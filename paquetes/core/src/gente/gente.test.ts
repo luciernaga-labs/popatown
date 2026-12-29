@@ -61,6 +61,20 @@ const tapa = (rutas: readonly Ruta[], x: number) =>
   );
 
 describe('rutas', () => {
+  test('rodean lo que estorba y siguen por el otro lado', () => {
+    const poste = { piezas: [], solidos: [{ en: [0, 0] as const, radio: 0.3 }] };
+    const rutas = trazar({
+      modelos: { poste },
+      objetos: [{ id: 'poste', modelo: 'poste', en: en(-20, 1) }],
+    });
+    const cerca = rutas.filter(
+      ({ desde, hasta }) => Math.min(desde.x, hasta.x) < -20 && Math.max(desde.x, hasta.x) > -20,
+    );
+    expect(tapa(trazar(), -20)).toBe(true);
+    expect(cerca.length).toBeGreaterThan(0);
+    for (const { desde } of cerca) expect(desde.z).toBeLessThan(0);
+  });
+
   test('van por los dos lados del sendero, sin salirse ni juntarse en las puntas', () => {
     const rutas = trazar();
     expect(rutas).toHaveLength(6);

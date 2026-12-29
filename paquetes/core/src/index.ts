@@ -16,12 +16,17 @@ export type {
   Frente,
   Gente,
   Luz,
+  Medida,
+  Modelo,
+  Objeto,
   Personaje,
+  Pieza,
   Piso,
   Porte,
   Rumbo,
   Suelo,
   Superficie,
+  Tonos,
   Vano,
   Via,
 } from './ciudad/contrato.ts';
@@ -34,4 +39,8 @@ export { dondeEsta, type Lugar, type Persona, poblar } from './gente/persona.ts'
 export { type Ruta, trazarRutas } from './gente/rutas.ts';
 export { Malla, type Vector } from './malla/malla.ts';
 export { crearProyeccion, type Proyeccion, type Punto } from './mapa/proyeccion.ts';
+export { armar } from './objetos/modelo.ts';
+export { escogerNivel, triangulosPorNivel } from './objetos/niveles.ts';
+export { solidosDe } from './objetos/solidos.ts';
+export { nivelEn } from './suelo/nivel.ts';
 export { type ParteDeSuelo, repartirSuelo } from './suelo/repartir.ts';

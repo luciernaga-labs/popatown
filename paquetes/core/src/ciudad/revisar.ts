@@ -1,4 +1,13 @@
-import type { Acabado, Ciudad, Coordenada, Cupula, Detalle, Luz } from './contrato.ts';
+import type {
+  Acabado,
+  Ciudad,
+  Coordenada,
+  Cupula,
+  Detalle,
+  Luz,
+  Modelo,
+  Pieza,
+} from './contrato.ts';
 
 /** Busca datos que romperían el mundo. Devuelve los problemas encontrados. */
 export function revisarCiudad(ciudad: Ciudad): string[] {
@@ -14,8 +23,6 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     if (!puntos.every(esCoordenada)) problemas.push(`${id}: tiene coordenadas inválidas.`);
   };
   const revisarMedida = crearRevisor(problemas);
-
-  const colorMalo = (color: number) => !Number.isInteger(color) || color < 0 || color > 0xffffff;
 
   revisarPuntos('origen', [ciudad.origen], 1);
   revisarPuntos('vista', [ciudad.vista.desde], 1);
@@ -84,6 +91,17 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarMedida(id, 'radio del tronco', radioTronco);
     if (alturaLibre >= altura) problemas.push(`${id}: la copa empieza más arriba que la punta.`);
   }
+  for (const [clave, modelo] of Object.entries(ciudad.modelos ?? {})) {
+    revisarModelo(clave, modelo, problemas);
+  }
+  for (const { id, modelo, en, giro = 0 } of ciudad.objetos ?? []) {
+    revisarId(id);
+    revisarPuntos(id, [en], 1);
+    if (!Object.hasOwn(ciudad.modelos ?? {}, modelo)) {
+      problemas.push(`${id}: el modelo ${modelo} no existe.`);
+    }
+    if (!Number.isFinite(giro)) problemas.push(`${id}: el giro debe ser un número.`);
+  }
   if (ciudad.luz) revisarLuz(ciudad.luz, problemas);
   if (ciudad.gente) {
     const { personajes, densidad, alcance } = ciudad.gente;
@@ -101,6 +119,8 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   if (ciudad.creditos.length === 0) problemas.push('Faltan los créditos de los datos.');
   return problemas;
 }
+
+const colorMalo = (color: number) => !Number.isInteger(color) || color < 0 || color > 0xffffff;
 
 function crearRevisor(problemas: string[]) {
   return (id: string, nombre: string, valor: number | undefined) => {
@@ -195,6 +215,53 @@ function vanosEncimados(detalles: readonly Detalle[]): (readonly [number, number
       )
       .map((otro) => [uno.en, otro.en] as const),
   );
+}
+
+function revisarModelo(clave: string, modelo: Modelo, problemas: string[]): void {
+  const { piezas, lejos = [], solidos = [] } = modelo;
+  const revisarMedida = crearRevisor(problemas);
+  for (const [i, version] of [{ desde: 0, piezas }, ...lejos].entries()) {
+    const nombre = i === 0 ? clave : `${clave}, versión ${i + 1}`;
+    if (version.piezas.length === 0) problemas.push(`${nombre}: no tiene piezas.`);
+    if (i > 0 && !(version.desde > (lejos[i - 2]?.desde ?? 0))) {
+      problemas.push(`${nombre}: debe empezar más lejos que la anterior.`);
+    }
+    for (const [j, pieza] of version.piezas.entries()) {
+      revisarPieza(`${nombre}, ${pieza.forma} ${j + 1}`, pieza, problemas);
+    }
+  }
+  for (const { radio } of solidos) revisarMedida(clave, 'radio de un sólido', radio);
+}
+
+function revisarPieza(id: string, pieza: Pieza, problemas: string[]): void {
+  const tonos = 'tonos' in pieza && pieza.tonos ? [pieza.tonos.arriba, pieza.tonos.abajo] : [];
+  if ([pieza.color, ...tonos].some(colorMalo)) {
+    problemas.push(`${id}: un color no está entre 0 y 0xffffff.`);
+  }
+  if ('lados' in pieza && !(Number.isInteger(pieza.lados) && pieza.lados >= 3)) {
+    problemas.push(`${id}: necesita al menos 3 lados.`);
+  }
+  if (!tieneForma(pieza)) problemas.push(`${id}: tiene una medida inválida o le faltan puntos.`);
+}
+
+function tieneForma(pieza: Pieza): boolean {
+  const positivas = (medidas: readonly number[]) => medidas.every((medida) => medida > 0);
+  switch (pieza.forma) {
+    case 'caja':
+      return positivas([...pieza.medidas, ...(pieza.tapa ?? [])]);
+    case 'torno':
+      return pieza.perfil.length > 1 && pieza.perfil.every(([radio]) => radio >= 0);
+    case 'tubo':
+      return pieza.puntos.length > 1 && positivas(pieza.puntos.map(([, radio]) => radio));
+    case 'lamina': {
+      const [primera = []] = pieza.filas;
+      return (
+        pieza.filas.length > 1 &&
+        primera.length > 1 &&
+        pieza.filas.every(({ length }) => length === primera.length)
+      );
+    }
+  }
 }
 
 function revisarLuz({ utc, diaDelAno, ambientes }: Luz, problemas: string[]): void {

@@ -1,7 +1,16 @@
 // Adaptado de Bogotown (dist/vida.js y dist/carriles.js), © 2026 Julián Núñez y colaboradores. MIT: apps/juego/public/licencias/bogotown.txt
 import type { Ciudad, Via } from '../ciudad/contrato.ts';
-import { type Anillo, desplazar, engrosar, orientar, restar, unir } from '../malla/poligonos.ts';
+import {
+  type Anillo,
+  desplazar,
+  engrosar,
+  orientar,
+  restar,
+  rodea,
+  unir,
+} from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { solidosDe } from '../objetos/solidos.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 
 /** Un pedazo recto por donde alguien va y vuelve. */
@@ -132,13 +141,14 @@ function buscarLibre(
   return { tipo: 'ruta', desde: ubicar(a), hasta: ubicar(b), largo: b - a, nivel };
 }
 
-/** Por nivel, el piso que no es calzada menos los muros y el paso de los carros. */
+/** Por nivel, el piso que no es calzada menos los muros, los objetos y el paso de los carros. */
 function buscarZonas(
-  { edificios, vias }: Ciudad,
+  ciudad: Ciudad,
   suelo: readonly ParteDeSuelo[],
   proyeccion: Proyeccion,
   alcance: number,
 ): Zona[] {
+  const { edificios, vias } = ciudad;
   const radio = alcance + PASO_DE_CARRO + CUERPO;
   const area: Caja = { x0: -radio, x1: radio, z0: -radio, z1: radio };
   // Un anillo que no toca el área no la cambia, sea borde o hueco: quitarlo ahorra casi todo el trabajo.
@@ -155,7 +165,10 @@ function buscarZonas(
     ),
     PASO_DE_CARRO * 2,
   );
-  const estorbos = unir([...muros, ...carros]);
+  const objetos = cercanos(
+    solidosDe(ciudad, proyeccion).map(({ centro, radio }) => circulo(centro, radio + CUERPO)),
+  );
+  const estorbos = unir([...muros, ...carros, ...objetos]);
 
   const piso = suelo.filter(({ superficie }) => superficie !== 'calzada');
   return [...new Set(piso.map(({ nivel }) => nivel))].map((nivel) => {
@@ -163,6 +176,16 @@ function buscarZonas(
     const junto = desplazar(cercanos(partes.flatMap(({ anillos }) => anillos)), RENDIJA);
     const libre = restar(desplazar(unir(junto), -RENDIJA - CUERPO), estorbos);
     return { nivel, anillos: libre.map((anillo) => ({ anillo, caja: cajaDe(anillo) })) };
+  });
+}
+
+/** Un polígono que contiene el círculo completo. */
+function circulo({ x, z }: Punto, radio: number): Anillo {
+  const LADOS = 12;
+  const esquina = radio / Math.cos(Math.PI / LADOS);
+  return Array.from({ length: LADOS }, (_, i) => {
+    const angulo = (i / LADOS) * Math.PI * 2;
+    return { x: x + Math.cos(angulo) * esquina, z: z + Math.sin(angulo) * esquina };
   });
 }
 
@@ -181,18 +204,13 @@ function cajaDe(anillo: Anillo): Caja {
 
 const seTocan = (a: Caja, b: Caja) => a.x0 <= b.x1 && a.x1 >= b.x0 && a.z0 <= b.z1 && a.z1 >= b.z0;
 
-/** Cuenta los bordes que cruza una línea hacia el oriente: impar es adentro, y así los huecos salen solos. */
-function estaAdentro({ x, z }: Punto, anillos: Zona['anillos']): boolean {
+/** Cada anillo que lo rodea cambia la respuesta: así los huecos salen solos. */
+function estaAdentro(punto: Punto, anillos: Zona['anillos']): boolean {
+  const { x, z } = punto;
   let adentro = false;
   for (const { anillo, caja } of anillos) {
     if (x > caja.x1 || x < caja.x0 || z > caja.z1 || z < caja.z0) continue;
-    let a = anillo.at(-1);
-    for (const b of anillo) {
-      if (a && a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) {
-        adentro = !adentro;
-      }
-      a = b;
-    }
+    if (rodea(anillo, punto)) adentro = !adentro;
   }
   return adentro;
 }

@@ -16,12 +16,14 @@ export class Malla {
   }
 
   /** Una normal por punta: las caras vecinas se funden y parecen una sola curva. */
-  private trianguloSuave(puntas: readonly [Punta, Punta, Punta], color: number): void {
+  trianguloSuave(puntas: readonly [Punta, Punta, Punta], color: number): void {
     const [a, b, c] = puntas;
     const normal = normalDe(a.en, b.en, c.en);
     if (!normal) return;
     const alReves = puntas.reduce((suma, { hacia }) => suma + punto(normal, hacia), 0) < 0;
-    for (const { en, hacia } of alReves ? [a, c, b] : [a, b, c]) this.poner(en, hacia, color);
+    for (const { en, hacia, color: propio } of alReves ? [a, c, b] : [a, b, c]) {
+      this.poner(en, hacia, propio ?? color);
+    }
   }
 
   private poner(vertice: Vector, normal: Vector, color: number): void {
@@ -92,9 +94,11 @@ interface Giro {
   readonly vuelta?: number;
 }
 
-interface Punta {
+export interface Punta {
   readonly en: Vector;
   readonly hacia: Vector;
+  /** Si falta, usa el del triángulo. */
+  readonly color?: number;
 }
 
 /** Hacia dónde mira un punto del perfil: cuánto hacia afuera del eje y cuánto hacia arriba. */

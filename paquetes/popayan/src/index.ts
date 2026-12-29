@@ -5,6 +5,7 @@ import { arboles, especies } from './arboles/parque-caldas.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { gente } from './gente.ts';
 import { luz } from './luz.ts';
+import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { calles } from './suelo/calles.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 
@@ -47,6 +48,8 @@ export const popayan: Ciudad = {
   suelos: [...anillo, ...suelos, ...trazado],
   especies,
   arboles,
+  modelos,
+  objetos,
   gente,
   creditos: [
     {

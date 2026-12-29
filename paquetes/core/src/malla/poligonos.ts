@@ -72,6 +72,19 @@ export function engrosar(lineas: readonly Anillo[], ancho: number): Anillo[] {
   return aAnillos(rutas);
 }
 
+/** Si una línea hacia el oriente cruza el anillo un número impar de veces, el punto está adentro. */
+export function rodea(anillo: Anillo, { x, z }: Punto): boolean {
+  let adentro = false;
+  let a = anillo.at(-1);
+  for (const b of anillo) {
+    if (a && a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) {
+      adentro = !adentro;
+    }
+    a = b;
+  }
+  return adentro;
+}
+
 export function unir(anillos: readonly Anillo[]): Anillo[] {
   return aAnillos(unionD(aRutas(anillos), [], FillRule.NonZero, DECIMALES));
 }
