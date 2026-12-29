@@ -102,8 +102,12 @@ function alcance(detalle: Detalle): number {
 
 test('los balcones del costado occidental son 5, 2, 5 y 4, de sur a norte', () => {
   const casas = ['9900487', '9900488', '9900489', '9900490'].map((n) => buscar(`conjunto-${n}`));
-  const balcones = casas.map(({ fachada }) => fachada?.frentes[0]?.pisos[1]);
-  expect(balcones.map((piso) => piso?.cantidad)).toEqual([5, 2, 5, 4]);
+  const balcones = casas.map(({ fachada }) =>
+    (fachada?.frentes.find(({ mira }) => mira === 'oriente')?.detalles ?? [])
+      .filter((detalle) => detalle.tipo === 'baranda' && detalle.vuelo > 0)
+      .reduce((total, { en = [] }) => total + en.length, 0),
+  );
+  expect(balcones).toEqual([5, 2, 5, 4]);
 });
 
 /** Los topes que puso Rendimiento para celular. */
@@ -116,6 +120,14 @@ test.each([
   ['conjunto-9820279', 1500],
   ['edificio-558076636', 1500],
   ['edificio-558076637', 1500],
+  ['conjunto-9900487', 1500],
+  ['conjunto-9900488', 1500],
+  ['conjunto-9900489', 1500],
+  ['conjunto-9900490', 1500],
+  ['edificio-712155047', 1500],
+  ['edificio-712154936', 1500],
+  ['edificio-767338827', 1500],
+  ['conjunto-9900473', 1500],
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);
