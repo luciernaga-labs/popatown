@@ -31,6 +31,7 @@ Se empieza en el parque, frente a la Catedral. Por ahora pide teclado: en un cel
 | `pnpm dev` | Abre el juego en local |
 | `pnpm revisar` | Linter, tipos, pruebas y compilación |
 | `pnpm formato` | Arregla el formato |
+| `pnpm fachadas` | Mide edificios, compara mallas y toma capturas de las fachadas |
 | `pnpm --filter @popatown/popayan datos` | Baja de nuevo los datos de OpenStreetMap |
 
 ## Publicación
@@ -47,6 +48,7 @@ Cloudflare publica `main` y crea un link de prueba para las demás ramas del rep
 
 - [Arquitectura](docs/arquitectura.md)
 - [Cómo contribuir](CONTRIBUIR.md)
+- [Guía de fachadas](docs/guia-fachadas.md)
 - [Créditos](CREDITOS.md)
 
 Creado por Alejandro Mosquera en [Luciérnaga Labs](https://luciernagalabs.io). Código con licencia [MIT](LICENSE).

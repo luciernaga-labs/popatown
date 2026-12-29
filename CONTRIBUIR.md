@@ -29,6 +29,8 @@ Es la forma más fácil de ayudar. Cada edificio tiene una receta corta: cuánto
 
 Las recetas están en `paquetes/popayan/src/fachadas/`. El id sale de `paquetes/popayan/datos/centro.json`: es `edificio-` o `conjunto-` más el número del edificio en OpenStreetMap. Si algo es estimado, dilo en un comentario.
 
+Para hacer una casa o una cuadra completa, sigue la [guía de fachadas](docs/guia-fachadas.md).
+
 ## Commits
 
 Cortos, de una sola línea y con el formato estándar. Se revisan solos al hacer el commit.

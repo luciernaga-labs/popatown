@@ -26,7 +26,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 
 - **Las fronteras se prueban.** `herramientas/fronteras.test.ts` falla si un paquete importa lo que no debe o si el core menciona a Popayán.
 - **El dato real manda.** La altura de un edificio sale de su `altura`, luego de sus `pisos` y solo al final del estilo de la ciudad.
-- **Una receta por edificio.** Lo que se ve en las fotos va en `paquetes/popayan/src/fachadas/`, aparte de los datos de OpenStreetMap, para poder bajarlos de nuevo sin perder nada.
+- **Una receta por edificio.** Lo que se ve en las fotos va en `paquetes/popayan/src/fachadas/`, aparte de los datos de OpenStreetMap, para poder bajarlos de nuevo sin perder nada. Cómo se hace una está en la [guía de fachadas](guia-fachadas.md).
 - **Un edificio puede tener varios cuerpos.** Los que nacen del piso recortan al edificio y los que tienen `desde` van montados encima. Así ninguno se mete dentro de otro.
 - **Los detalles se miden desde el centro del muro.** Positivo es a la derecha de quien mira. `paquetes/popayan/src/fachadas.test.ts` revisa que ninguno se salga, que los edificios con receta no se encimen y que no pasen su tope de triángulos.
 - **Un vano hondo corta el muro.** Con `fondo` se hunde y puede llevar otros detalles `dentro`: así se hace un portal. Con `abierto` se ve el otro lado y se dibuja el cuarto por dentro. Sin ninguno de los dos va a ras, que cuesta menos.

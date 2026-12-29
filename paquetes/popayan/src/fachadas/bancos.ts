@@ -1,9 +1,10 @@
 import type { Detalle } from '@popatown/core';
 import { escudos } from './adornos.ts';
+import { barandas } from './casona.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 06, escaladas con el largo de los frentes. Los pilares salen de sus coordenadas;
-// lo que dice «estimado» no se pudo medir. Los faroles del portal están pendientes.
+// lo que dice «estimado», y el ancho y el vuelo de las barandas, no se pudo medir. Los faroles del portal están pendientes.
 
 const MURO = 0xf4f3ef;
 const MOLDURA = 0xfaf9f5;
@@ -53,7 +54,7 @@ export const bancolombia: Receta = {
               // El ancho de abajo es estimado.
               { tipo: 'vano', en: EJES, ancho: 1.6, base: 0, alto: 2.85, color: OSCURO },
               { tipo: 'vano', en: EJES, ancho: 0.8, base: 3.75, alto: 2.75 },
-              hierro(EJES, 1.2, 3.75, 0.9, 0.35),
+              barandas(EJES, 1.2, 3.75, 0.9, 0.35),
               // Pilastras planas entre los ejes. Ancho y vuelo estimados.
               {
                 tipo: 'relieve',
@@ -114,11 +115,11 @@ export const bancoDeOccidente: Receta = {
           pilares(PORTAL, 0.73, 0, 3.5, 0.5),
           // Cornisa gruesa, que se adelanta bajo cada balcón.
           { tipo: 'relieve', base: 3.55, alto: 0.5, vuelo: 0.2, color: MOLDURA },
-          hierro(BALCONES, 1.7, 4.1, 1, 0.5),
+          barandas(BALCONES, 1.7, 4.1, 1, 0.5),
           // La galería va entre pilares.
-          hierro([-8.5], 2.8, 4.1, 1, 0),
-          hierro([-5.165], 2.85, 4.1, 1, 0),
-          hierro([-1.82], 2.8, 4.1, 1, 0),
+          barandas([-8.5], 2.8, 4.1, 1, 0),
+          barandas([-5.165], 2.85, 4.1, 1, 0),
+          barandas([-1.82], 2.8, 4.1, 1, 0),
           // Escudo de piedra junto a la calle 5. Sin talla.
           escudos([15.31], 2.05, 0.9, 1.1, 0xb9b4aa),
           // Galería abierta sobre los vanos 3, 4 y 5. El fondo es estimado.
@@ -142,17 +143,6 @@ export const bancoDeOccidente: Receta = {
     ],
   },
 };
-
-/** Baranda de hierro. Los anchos y los vuelos son estimados. */
-function hierro(
-  en: readonly number[],
-  ancho: number,
-  base: number,
-  alto: number,
-  vuelo: number,
-): Detalle {
-  return { tipo: 'baranda', en, ancho, base, alto, material: 'hierro', vuelo };
-}
 
 /** Pilares cuadrados con la cara a ras del muro, dentro del portal. */
 function pilares(

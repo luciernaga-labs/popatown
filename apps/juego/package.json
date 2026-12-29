@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "tipos": "tsc -p ."
+    "tipos": "tsc -p . && tsc -p herramientas"
   },
   "dependencies": {
     "@popatown/core": "workspace:*",
