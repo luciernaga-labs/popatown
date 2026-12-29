@@ -281,6 +281,57 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  test('revisa el alumbrado', () => {
+    const horario = { prende: 18, apaga: 6, demora: 0.5 };
+    const luz: Luz = {
+      utc: 0,
+      diaDelAno: 1,
+      entrada: 9,
+      ritmo: [{ desde: 0, segundosPorHora: 60 }],
+      nubes: { vueltas: [0, 0], inicio: [0, 0] },
+      ambientes: [
+        {
+          hora: 0,
+          sol: { color: 0, intensidad: 0 },
+          relleno: { cielo: 0, piso: 0, intensidad: 0 },
+          cielo: { alto: 0, medio: 0, horizonte: 0 },
+          nubes: { borde: 0, centro: 0, cantidad: 0 },
+          niebla: { color: 0, densidad: 0 },
+          exposicion: 1,
+        },
+      ],
+      alumbrado: {
+        grupos: {
+          calle: { color: 0xffffff, intensidad: 1, horario, alturas: [-1, 0, 4, 8] },
+          torre: {
+            color: -1,
+            intensidad: 0,
+            horario: { prende: 18, apaga: 18, demora: -1 },
+            alturas: [4, 4, 5, 8],
+          },
+        },
+        focos: [
+          { id: 'bien', en: [0, 0], grupo: 'calle', radio: 5, fuerza: 0 },
+          { id: 'mal', en: [0, 100], grupo: 'plaza', radio: 0, fuerza: -1 },
+        ],
+        ventanas: { color: 0, parte: 2, horario, edificios: ['nadie'] },
+      },
+    };
+    expect(revisarCiudad({ ...ciudad, luz })).toEqual([
+      'mal: tiene coordenadas inválidas.',
+      'mal: radio del foco debe ser mayor que cero.',
+      'mal: la fuerza del foco es negativa.',
+      'mal: el grupo de focos plaza no existe.',
+      'torre: el color debe estar entre 0 y 0xffffff.',
+      'torre: intensidad debe ser mayor que cero.',
+      'torre: prende y apaga deben ser dos horas distintas, entre 0 y 24.',
+      'torre: la demora debe ser menor que lo que dura encendido.',
+      'torre: las alturas de la luz no van de abajo hacia arriba.',
+      'ventanas: la parte debe estar entre 0 y 1.',
+      'ventanas: el edificio nadie no existe.',
+    ]);
+  });
+
   test('encuentra los datos malos', () => {
     const mala: Ciudad = {
       ...ciudad,

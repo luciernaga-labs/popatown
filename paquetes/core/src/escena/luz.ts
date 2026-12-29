@@ -5,6 +5,7 @@ import {
   HemisphereLight,
   type Mesh,
   NeutralToneMapping,
+  type Object3D,
   PCFShadowMap,
   type Scene,
   Vector3,
@@ -70,6 +71,12 @@ function iluminarPorHoras(
   // La ciudad no se mueve y el sol va por paradas: el mapa no se rehace en cada cuadro.
   pintor.shadowMap.autoUpdate = false;
 
+  // Lo que recibe sombra en la ciudad ya está puesto cuando se crea la luz.
+  const conSombra: Object3D[] = [];
+  mundo.traverse((cosa) => {
+    if (cosa.receiveShadow) conSombra.push(cosa);
+  });
+
   let puesta: number | undefined;
   let lista = false;
   const haciaElSol = new Vector3();
@@ -111,6 +118,9 @@ function iluminarPorHoras(
       directa.shadow.needsUpdate = true;
       pintor.shadowMap.needsUpdate = true;
     }
+    // De noche no hay sol: leer sus sombras sería un gasto en cada píxel.
+    const haySol = soles.some(({ directa }) => directa.intensity > 0);
+    for (const cosa of conSombra) cosa.receiveShadow = haySol;
   };
 }
 

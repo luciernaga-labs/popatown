@@ -12,6 +12,7 @@ import {
 import { crearAzar } from '../azar/azar.ts';
 import type { Desgaste } from '../ciudad/contrato.ts';
 import type { Gasto } from '../edificio/desgaste.ts';
+import { agregar } from './programa.ts';
 
 const LADO = 128;
 /** Celdas a lo ancho de cada capa de ruido: de la mancha grande al grano. Cada una pesa la mitad. */
@@ -62,15 +63,6 @@ export function envejecer(
         diffuseColor.rgb *= max(vec3(0.0), mix(vec3(1.0), gastado, vMuro.z * fuerza));`,
     });
   };
-}
-
-/** Pone código después de las partes de Three.js. Si una ya no existe, falla: el muro quedaría liso sin avisar. */
-function agregar(programa: string, partes: Readonly<Record<string, string>>): string {
-  return Object.entries(partes).reduce((junto, [parte, codigo]) => {
-    const marca = `#include <${parte}>`;
-    if (!junto.includes(marca)) throw new Error(`Three.js ya no trae ${marca} en su material.`);
-    return junto.replace(marca, [marca, codigo].join('\n'));
-  }, programa);
 }
 
 /** Ruido suave que se repite sin costura. */

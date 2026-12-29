@@ -3,8 +3,8 @@ import type { Ambiente, Luz } from '@popatown/core';
 /** Luna alta, para caminar viendo. No está en su sitio real: es una ayuda. */
 const noche: Omit<Ambiente, 'hora'> = {
   sol: { color: 0xff9a5c, intensidad: 0 },
-  relleno: { cielo: 0xaab2d0, piso: 0x807a86, intensidad: 1.9 },
-  rebote: { color: 0xb9c4e2, intensidad: 0.8, desde: [0.5, 0.75, -0.43] },
+  relleno: { cielo: 0xaab2d0, piso: 0x807a86, intensidad: 1.55 },
+  rebote: { color: 0xb9c4e2, intensidad: 0.6, desde: [0.5, 0.75, -0.43] },
   cielo: { alto: 0x0c1430, medio: 0x18234a, horizonte: 0x303a60 },
   nubes: { borde: 0x36426c, centro: 0x232c50, cantidad: 0.4 },
   niebla: { color: 0x303a60, densidad: 0.0018 },

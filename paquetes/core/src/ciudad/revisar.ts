@@ -1,10 +1,13 @@
 import type {
   Acabado,
+  Alumbrado,
   Ciudad,
   Coordenada,
   Cupula,
   Detalle,
+  Foco,
   Gente,
+  Horario,
   Luz,
   Modelo,
   Pieza,
@@ -114,6 +117,11 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     if (!Number.isFinite(giro)) problemas.push(`${id}: el giro debe ser un número.`);
   }
   if (ciudad.luz) revisarLuz(ciudad.luz, problemas);
+  for (const { id, en } of ciudad.luz?.alumbrado?.focos ?? []) {
+    revisarId(id);
+    revisarPuntos(id, [en], 1);
+  }
+  revisarAlumbrado(ciudad, problemas);
   if (ciudad.gente) {
     revisarGente(ciudad.gente, problemas);
     for (const { id, en } of ciudad.gente.puestos ?? []) {
@@ -425,6 +433,72 @@ function revisarLuz(luz: Luz, problemas: string[]): void {
       problemas.push(`${id}: la exposición debe ser mayor que cero.`);
     }
   }
+}
+
+function revisarAlumbrado(ciudad: Ciudad, problemas: string[]): void {
+  const alumbrado = ciudad.luz?.alumbrado;
+  const revisarMedida = crearRevisor(problemas);
+  for (const [id, foco] of focosDe(ciudad)) {
+    revisarMedida(id, 'radio del foco', foco.radio);
+    if (!((foco.fuerza ?? 1) >= 0)) problemas.push(`${id}: la fuerza del foco es negativa.`);
+    revisarMedida(id, 'altura de la lámpara', foco.lampara?.altura);
+    revisarMedida(id, 'radio de la lámpara', foco.lampara?.radio);
+    if (alumbrado && !Object.hasOwn(alumbrado.grupos, foco.grupo)) {
+      problemas.push(`${id}: el grupo de focos ${foco.grupo} no existe.`);
+    }
+  }
+  if (alumbrado) revisarGrupos(alumbrado, ciudad, problemas);
+}
+
+function revisarGrupos({ grupos, ventanas }: Alumbrado, ciudad: Ciudad, problemas: string[]): void {
+  const revisarMedida = crearRevisor(problemas);
+  if (Object.keys(grupos).length > 3) problemas.push('alumbrado: caben máximo tres grupos.');
+  for (const [clave, { color, intensidad, horario, alturas }] of Object.entries(grupos)) {
+    if (colorMalo(color)) problemas.push(`${clave}: el color debe estar entre 0 y 0xffffff.`);
+    revisarMedida(clave, 'intensidad', intensidad);
+    revisarHorario(clave, horario, problemas);
+    const [desde, lleno, baja, hasta] = alturas;
+    if (!(desde < lleno && lleno <= baja && baja < hasta)) {
+      problemas.push(`${clave}: las alturas de la luz no van de abajo hacia arriba.`);
+    }
+  }
+  if (!ventanas) return;
+  const { color, parte, horario, edificios } = ventanas;
+  if (colorMalo(color)) problemas.push('ventanas: el color debe estar entre 0 y 0xffffff.');
+  if (!(parte >= 0 && parte <= 1)) problemas.push('ventanas: la parte debe estar entre 0 y 1.');
+  revisarHorario('ventanas', horario, problemas);
+  const conocidos = new Set(ciudad.edificios.map(({ id }) => id));
+  for (const id of edificios) {
+    if (!conocidos.has(id)) problemas.push(`ventanas: el edificio ${id} no existe.`);
+  }
+}
+
+function revisarHorario(id: string, { prende, apaga, demora }: Horario, problemas: string[]): void {
+  if (![prende, apaga].every((hora) => hora >= 0 && hora < 24) || prende === apaga) {
+    problemas.push(`${id}: prende y apaga deben ser dos horas distintas, entre 0 y 24.`);
+  }
+  if (!(demora >= 0 && demora < (apaga - prende + 24) % 24)) {
+    problemas.push(`${id}: la demora debe ser menor que lo que dura encendido.`);
+  }
+}
+
+function focosDe({ modelos = {}, edificios, luz }: Ciudad): (readonly [string, Foco])[] {
+  const deDetalles = (id: string, detalles: readonly Detalle[]): (readonly [string, Foco])[] =>
+    detalles.flatMap((detalle) => {
+      if (detalle.tipo === 'vano') return deDetalles(id, detalle.dentro ?? []);
+      return detalle.tipo === 'adorno' && detalle.foco ? [[id, detalle.foco] as const] : [];
+    });
+  return [
+    ...Object.entries(modelos).flatMap(([clave, { foco }]) =>
+      foco ? [[clave, foco] as const] : [],
+    ),
+    ...edificios.flatMap(({ id, fachada }) =>
+      (fachada ? [fachada, ...(fachada.cuerpos ?? [])] : [])
+        .flatMap(({ frentes }) => frentes)
+        .flatMap(({ detalles = [] }) => deDetalles(id, detalles)),
+    ),
+    ...(luz?.alumbrado?.focos ?? []).map((foco) => [foco.id, foco] as const),
+  ];
 }
 
 function esCoordenada([longitud, latitud]: Coordenada): boolean {
