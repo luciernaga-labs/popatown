@@ -13,7 +13,7 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene dos entradas:
 
@@ -61,6 +61,10 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Los objetos tienen versiones más simples.** Cada modelo dice desde qué distancia se usa cada una, y en celular empiezan más cerca. La sombra sale siempre de la segunda versión, así que no depende de la cámara. `paquetes/popayan/src/objetos.test.ts` revisa los topes de triángulos.
 - **La gente rodea los objetos.** Cada modelo trae los círculos que ocupa y las rutas los descuentan. Son varios y no uno: un solo círculo para una banca de 5,6 m cerraría media plaza.
 - **Los adornos de fachada van en la malla del edificio.** Un farol de pared o una estatua se arma con las mismas piezas de los objetos, pero se copia en el muro y no suma llamadas. Por eso `edificio` puede usar `objetos`, y no al revés.
+- **Las banderas van aparte de los muros.** Una lámina con `alViento` sale a una segunda malla (`core/src/edificio/telas.ts`) que se pinta en una sola llamada para toda la ciudad. Cada punto sabe cuánta tela lo separa de la orilla cosida: ahí no se mueve, y en la otra punta es donde más.
+- **El viento sale de la hora y de un reloj propio.** `Ciudad.viento` dice hacia dónde sopla y con qué fuerza a cada hora. La fuerza cambia cuánto se mueven las cosas, nunca qué tan seguido: si no, saltarían. El reloj (`core/src/viento/viento.ts`) da la vuelta cada 64 segundos y todas las ondas caben enteras en ella. Lo demás lo hace la tarjeta gráfica con lo que comparte `core/src/escena/viento.ts`.
+- **El viento no mueve las sombras.** La de un árbol o una bandera es la de su forma quieta, porque moverla pediría rehacer el mapa en cada cuadro.
+- **Lo nuevo se dibuja desde el primer cuadro.** Three.js arma el programa de un material la primera vez que lo pinta, y eso se siente como un tirón a mitad del paseo. Por eso la malla de banderas se pinta siempre, aunque no se vea.
 - **El cielo se pinta de último.** `core/src/escena/cielo.ts` mezcla tres colores, el sol y unas nubes que salen de manchas hechas con código (`core/src/luz/nubes.ts`). Como va al fondo, no gasta en lo que tapan los edificios. Las nubes dan vueltas enteras en un día: a medianoche no saltan.
 - **La noche se ve.** Una luz pareja y otra suave y sin sombra, que hace de luna, dejan caminar donde no llega un farol. Sin sol no se leen las sombras, así que la noche cuesta menos que el día.
 - **Los faroles alumbran con un mapa y no con luces reales.** `core/src/alumbrado/mapa.ts` pinta desde arriba el círculo de cada foco, y cada píxel lo lee una sola vez, haya diez focos o cien. El mapa tiene tres canales: uno por grupo de focos, con su color, su horario y las alturas que alumbra. `core/src/escena/alumbrado.ts` lo suma a cualquier material con `alumbrar`: suelo, edificios, objetos, árboles, gente y animales. Va de último, después de cualquier otro cambio al material, para no borrarlo. De día no se lee.
@@ -76,7 +80,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Los animales se dibujan en dos llamadas.** Todas sus piezas van en un `BatchedMesh` y sus sombras, en manchas como las de la gente. La forma es del core (`core/src/escena/bichos.ts`); la ciudad pone cuántos, de qué color y dónde.
 - **En celular salen 14 caminantes.** Siempre los mismos para cada semilla. Quienes están en un puesto o sentados salen todos.
 - **Cada decisión al azar tiene su propia secuencia.** `crearAzar(semilla, uso, id)`: agregar una no cambia las demás.
-- **Se pinta según lo que se mueve.** `core/src/escena/bucle.ts` va a 60 cuadros por segundo al andar o girar con las flechas. Si solo se mueven la gente o los animales, va a 60 en computador y a 30 en celular, para cuidar la batería; con palomas en el aire sube a 60. Al mover la mirada, un celular va hasta 60 y un computador, hasta lo que dé la pantalla. Sin nadie a la vista, o a más de 400 m (130 para los animales), va a 15: basta para las nubes y las sombras. Se detiene con la pestaña oculta. Si el equipo pide menos movimiento, todos y el día quedan quietos, las palomas pasan a la cornisa sin volar y se pinta solo cuando algo cambia.
+- **Se pinta según lo que se mueve.** `core/src/escena/bucle.ts` va a 60 cuadros por segundo al andar o girar con las flechas. Si solo se mueven la gente o los animales, va a 60 en computador y a 30 en celular, para cuidar la batería; con palomas en el aire sube a 60. Al mover la mirada, un celular va hasta 60 y un computador, hasta lo que dé la pantalla. Sin nadie a la vista, o a más de 400 m (130 para los animales), va cerca de 30 si hay hojas o banderas a menos de 40 m, y si no a 15: basta para las nubes y las sombras. Se detiene con la pestaña oculta. Si el equipo pide menos movimiento, todos, el viento y el día quedan quietos, las palomas pasan a la cornisa sin volar y se pinta solo cuando algo cambia.
 - **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `mover`, `soltar`, `contar` y `fijarHora`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` recorre la ciudad desde el aire y desde el arranque, en poco más de dos minutos y con la hora fija, y al final deja correr el día para ver cuánto cuesta rehacer las sombras. Muestra un resumen para copiar. Nada se envía.
 
 ## Límites de hoy
@@ -105,5 +109,6 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Las ventanas encendidas son estimadas y salen solo en fachadas con detalles, no en las que se describen por pisos. El color de los faroles, el de la Catedral y el de la cúpula están por confirmar.
 - La gente y los puestos son los mismos a toda hora.
 - Todos los días son iguales: el mismo 21 de junio, con las mismas nubes y sin lluvia.
-- Los árboles están quietos y no reciben sombra; se puede pasar entre sus hojas.
+- El viento solo mueve hojas y banderas, y sus sombras quedan quietas. La bandera del Palacio está modelada extendida, así que no cae aunque haya calma.
+- Los árboles no reciben sombra y se puede pasar entre sus hojas.
 - No hay montes en el horizonte. Las nubes no hacen sombra.

@@ -8,6 +8,7 @@ import {
   type Punto,
   partir,
   ponerEdificio,
+  ponerTelas,
 } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from './index.ts';
@@ -167,6 +168,7 @@ test.each([
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);
+  ponerTelas({ malla, suelto: [], afuera: [] }, buscar(id), estilo, proyeccion);
   expect(malla.posiciones.length / 9).toBeLessThanOrEqual(tope);
 });
 

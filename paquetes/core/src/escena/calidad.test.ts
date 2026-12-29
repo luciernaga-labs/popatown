@@ -1,5 +1,11 @@
-import { describe, expect, test } from 'vitest';
-import { ajustarResolucion, RESOLUCION_INICIAL, type Resolucion } from './calidad.ts';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  ajustarResolucion,
+  crearDensidad,
+  elegirCalidad,
+  RESOLUCION_INICIAL,
+  type Resolucion,
+} from './calidad.ts';
 
 const correr = (
   desde: Resolucion,
@@ -98,4 +104,15 @@ describe('resolución adaptable', () => {
     expect(subidas).toBeLessThanOrEqual(7);
     expect(enBaja / 300).toBeGreaterThan(0.9);
   });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+test('mirar las hojas sin moverse no baja la nitidez, aunque la pantalla no dé 30 exactos', () => {
+  vi.stubGlobal('devicePixelRatio', 2);
+  const { densidad, cuadrosAlViento: objetivo } = elegirCalidad(true);
+  const cambios: number[] = [];
+  const nitidez = crearDensidad(densidad, (valor) => cambios.push(valor));
+  for (let i = 0; i < 600; i++) nitidez.medir({ pasaron: 0.038, objetivo });
+  expect(cambios).toEqual([]);
 });

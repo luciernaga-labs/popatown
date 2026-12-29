@@ -368,6 +368,41 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  test('revisa el viento', () => {
+    const tela = {
+      forma: 'lamina',
+      filas: [
+        [
+          [0, 1, 0],
+          [1, 1, 0],
+        ],
+        [
+          [0, 0, 0],
+          [1, 0, 0],
+        ],
+      ],
+      alViento: true,
+      color: 0,
+    } as const;
+    const problemas = revisarCiudad({
+      ...ciudad,
+      viento: {
+        hacia: Number.NaN,
+        fuerzas: [
+          { hora: 9, fuerza: 2 },
+          { hora: 5, fuerza: 0 },
+        ],
+      },
+      modelos: { toldo: { piezas: [tela] } },
+    });
+    expect(problemas).toEqual([
+      'toldo, lamina 1: al viento solo va en un adorno de fachada.',
+      'viento: hacia debe ser un número.',
+      'viento: las fuerzas deben ir en orden, con horas entre 0 y 24.',
+      'viento: la fuerza debe estar entre 0 y 1.',
+    ]);
+  });
+
   test('encuentra los datos malos', () => {
     const mala: Ciudad = {
       ...ciudad,

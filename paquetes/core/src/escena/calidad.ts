@@ -13,12 +13,19 @@ export interface Calidad {
   readonly cuadrosAlAndar: number;
   /** Tope al mover la mirada. */
   readonly cuadrosAlMirar: number;
+  /** Cuando no hay nadie a la vista, pero sí hojas o banderas al viento. */
+  readonly cuadrosAlViento: number;
   /** Cuando no hay nadie a la vista y solo pasan las nubes y las sombras. */
   readonly cuadrosDelCielo: number;
 }
 
 /** Bastan para que nada se vea a saltos. Con menos de 12, `repartirTiempo` perdería pasos. */
 const CUADROS_DEL_CIELO = 15;
+/**
+ * A 15, las hojas más cercanas irían a saltos. En una pantalla de 60 salen 30. Va por debajo de `LENTO`
+ * a propósito: con 30, la espera entre cuadros parecería lentitud y bajaría la nitidez estando quieto.
+ */
+const CUADROS_AL_VIENTO = 27;
 
 /** Un aparato que se maneja con el dedo se trata como celular: menos memoria y menos calor. */
 export const elegirCalidad = (tactil: boolean): Calidad =>
@@ -30,6 +37,7 @@ export const elegirCalidad = (tactil: boolean): Calidad =>
         cuadros: 30,
         cuadrosAlAndar: 60,
         cuadrosAlMirar: 60,
+        cuadrosAlViento: CUADROS_AL_VIENTO,
         cuadrosDelCielo: CUADROS_DEL_CIELO,
       }
     : {
@@ -39,6 +47,7 @@ export const elegirCalidad = (tactil: boolean): Calidad =>
         cuadros: 60,
         cuadrosAlAndar: 60,
         cuadrosAlMirar: Number.POSITIVE_INFINITY,
+        cuadrosAlViento: CUADROS_AL_VIENTO,
         cuadrosDelCielo: CUADROS_DEL_CIELO,
       };
 

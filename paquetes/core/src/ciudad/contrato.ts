@@ -370,6 +370,8 @@ export type Pieza =
       /** Una tela o un papel sin grosor, que se ve por los dos lados. Todas las filas llevan los mismos puntos. */
       readonly forma: 'lamina';
       readonly filas: readonly (readonly Medida[])[];
+      /** Cosida por el primer punto de cada fila; lo demás lo mueve el viento. Solo en un adorno de fachada. */
+      readonly alViento?: boolean;
       readonly color: number;
       readonly tonos?: Tonos;
     };
@@ -635,6 +637,18 @@ export interface FocoSuelto extends Foco {
   readonly en: Coordenada;
 }
 
+export interface Viento {
+  /** Hacia dónde sopla, en grados: 0 es el norte y 90 el oriente. */
+  readonly hacia: number;
+  /** En orden de hora, de 0, sin viento, a 1. Entre una y otra se pasa poco a poco, también a medianoche. */
+  readonly fuerzas: readonly [FuerzaDelViento, ...FuerzaDelViento[]];
+}
+
+export interface FuerzaDelViento {
+  readonly hora: number;
+  readonly fuerza: number;
+}
+
 export interface Credito {
   readonly texto: string;
   readonly enlace: string;
@@ -659,6 +673,8 @@ export interface Ciudad {
   readonly estilo: Estilo;
   /** Si falta, hay una luz pareja y sin sombras. */
   readonly luz?: Luz;
+  /** Mueve las hojas y las banderas. Si falta, están quietas. */
+  readonly viento?: Viento;
   readonly edificios: readonly Edificio[];
   readonly vias: readonly Via[];
   /**

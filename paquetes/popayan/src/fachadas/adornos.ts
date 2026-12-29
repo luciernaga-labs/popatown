@@ -280,8 +280,10 @@ interface Asta {
 /** De la orilla del asta a la suelta: parte del ancho y metros que sale el pliegue. */
 const PLIEGUES = [
   [0, 0],
-  [0.33, 0.14],
+  [0.2, 0.1],
+  [0.36, 0.14],
   [0.66, 0],
+  [0.83, 0.06],
   [1, 0.12],
 ] as const;
 
@@ -327,6 +329,7 @@ export function banderas(
         (color, i): Pieza => ({
           forma: 'lamina',
           filas: orillas.slice(i, i + 2),
+          alViento: true,
           color,
         }),
       ),

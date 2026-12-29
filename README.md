@@ -32,7 +32,7 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 
 ## Ver una hora
 
-El día pasa solo. Para dejarlo quieto en una hora se agrega a la dirección, por ejemplo `?hora=17:30`. Si el aparato pide menos movimiento, se queda a las 9:00.
+El día pasa solo. Para dejarlo quieto en una hora se agrega a la dirección, por ejemplo `?hora=17:30`. El viento sigue la hora: casi calma en la mañana y más fuerte en la tarde. Si el aparato pide menos movimiento, el día se queda a las 9:00 y no hay viento.
 
 ## Comandos
 
