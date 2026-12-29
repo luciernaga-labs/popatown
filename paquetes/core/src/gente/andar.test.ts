@@ -18,7 +18,7 @@ const persona = (velocidad: number): Caminante => ({
   velocidad,
   fase: 0.3,
 });
-const cuerpo = (altura: number): Cuerpo => ({ altura, soltura: 1.05, braceo: 1 });
+const cuerpo = (altura: number): Cuerpo => ({ altura, ancho: 1, soltura: 1.05, braceo: 1 });
 /** Un punto de la suela, a `avance` partes de la altura del tobillo. */
 const suela = ({ origen, arriba, frente }: Hueso, avance: number, altura: number): Vector => {
   const poner = (i: 0 | 1 | 2) =>
@@ -79,10 +79,12 @@ describe.each([
 });
 
 test('la zancada crece con la pierna y con la velocidad', () => {
-  const normal = medirZancada({ altura: 1.71, soltura: 1, braceo: 1 }, 1.25);
+  const normal = medirZancada({ altura: 1.71, ancho: 1, soltura: 1, braceo: 1 }, 1.25);
   expect(normal).toBeCloseTo(1.39, 1);
-  expect(medirZancada({ altura: 1.5, soltura: 1, braceo: 1 }, 1.25)).toBeLessThan(normal);
-  expect(medirZancada({ altura: 1.71, soltura: 1, braceo: 1 }, 1.5)).toBeGreaterThan(normal);
+  expect(medirZancada({ altura: 1.5, ancho: 1, soltura: 1, braceo: 1 }, 1.25)).toBeLessThan(normal);
+  expect(medirZancada({ altura: 1.71, ancho: 1, soltura: 1, braceo: 1 }, 1.5)).toBeGreaterThan(
+    normal,
+  );
 });
 
 test('cada brazo va al contrario de la pierna de su lado', () => {

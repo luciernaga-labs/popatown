@@ -2,10 +2,12 @@ import {
   type BufferGeometry,
   Color,
   DoubleSide,
+  DynamicDrawUsage,
   Frustum,
   Group,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshLambertMaterial,
   type PerspectiveCamera,
   Sphere,
@@ -16,34 +18,48 @@ import { caminar, type Hueso, type Postura, pararse } from '../gente/andar.ts';
 import { type Aspecto, vestir } from '../gente/aspecto.ts';
 import { esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
-import { type Caminante, limitar, poblar } from '../gente/persona.ts';
+import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
 import { quedarse } from '../gente/quedarse.ts';
 import { trazarRutas } from '../gente/rutas.ts';
-import { type Ocupante, ocupar } from '../gente/sitio.ts';
+import { A_LOS_PIES, type Ocupante, ocupar } from '../gente/sitio.ts';
 import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { abrirFalda, crearPartes, type Parte } from './cuerpo.ts';
-import { ALTO_MANCHA, crearManchas, SIN_DIBUJAR } from './manchas.ts';
+import { ALTO_MANCHA, crearManchas } from './manchas.ts';
 
 /** Metros. Más lejos alguien mide unos tres puntos en pantalla: no vale la pena moverlo. */
 const LEJOS = 400;
 /** Caminantes en un aparato táctil. Quienes están en un sitio salen todos. */
-const CAMINANTES_EN_CELULAR = 14;
+const CAMINANTES_EN_CELULAR = 140;
 const ZAPATO = 0x2a2725;
 /** Metros. Más cerca, la cámara vería a la persona por dentro. */
 const EN_LA_CARA = 0.5;
+/** Desde esos metros, alguien se mueve en uno de cada tantos cuadros: de lejos no se nota. */
+const TURNOS = [
+  { desde: 55, cada: 3 },
+  { desde: 25, cada: 2 },
+];
+/** Metros. Lo que ocupa alguien alrededor de su cadera, con el paso más largo. */
+const ALCANCE = 1.1;
+
+/** Desde dónde se mira a la gente. */
+export interface Mirada {
+  /** Solo se mueve y se dibuja a quien se ve. Si falta, o si van quietos, a todos. */
+  readonly camara?: PerspectiveCamera;
+  /** Quien camina lo esquiva, y quien aun así le quede en la cara no se dibuja. */
+  readonly jugador?: Punto;
+}
 
 export interface GenteEnEscena {
   readonly grupo: Group;
-  /**
-   * Pone a todos donde van en ese segundo. Quietos, no se mueven de ahí. Si hay un jugador, quien
-   * camina lo esquiva y quien aun así le quede en la cara no se dibuja.
-   */
-  mover(segundos: number, quietos: boolean, jugador?: Punto): void;
+  /** Pone a cada quien donde va en ese segundo. Quietos, no se mueven de ahí. */
+  mover(segundos: number, quietos: boolean, mirada?: Mirada): void;
   /** Si la cámara alcanza a ver a alguien. No sabe si un edificio lo tapa. */
   seVe(camara: PerspectiveCamera): boolean;
 }
+
+type Escala = readonly [ancho: number, alto: number, fondo: number];
 
 /** Qué hueso sigue cada parte, de qué color es y quién la lleva. */
 interface Pieza {
@@ -51,51 +67,101 @@ interface Pieza {
   readonly huesos: (postura: Postura) => readonly Hueso[];
   readonly color: (aspecto: Aspecto) => number;
   readonly lleva?: (aspecto: Aspecto) => boolean;
-  /** Cuánto se estira hacia adelante y atrás: 1 es lo normal. */
-  readonly fondo?: (postura: Postura) => number;
+  /** Cuánto se estira frente a la altura: 1 es lo normal. */
+  readonly escala: (aspecto: Aspecto, postura: Postura) => Escala;
+  /** Cuánto toma de cada forma de su malla, de 0 a 1. */
+  readonly formas?: (aspecto: Aspecto) => readonly number[];
 }
 
+/** El fondo cambia menos que el ancho: así nadie parece un barril. */
+const delTronco = ({ ancho }: Aspecto): Escala => [ancho, 1, 0.5 + ancho / 2];
+const deExtremidad = ({ grosor }: Aspecto): Escala => [grosor, 1, grosor];
+/** La pantaloneta va suelta: si queda al ras de la rodilla, el ruedo sale dentado. */
+const delMuslo = ({ grosor, falda, pantaloneta }: Aspecto): Escala => {
+  const ancho = grosor * (pantaloneta && !falda ? 1.16 : 1);
+  return [ancho, 1, ancho];
+};
+const igual = (): Escala => [1, 1, 1];
+const deLaCabeza = ({ cabeza }: Aspecto): Escala => [cabeza, cabeza, cabeza];
+const deLaPierna = ({ falda, pantaloneta, piel, abajo }: Aspecto) =>
+  falda || pantaloneta ? piel : abajo;
+
 const PIEZAS: readonly Pieza[] = [
-  { parte: 'tronco', huesos: ({ tronco }) => [tronco], color: ({ arriba }) => arriba },
-  { parte: 'cabeza', huesos: ({ cabeza }) => [cabeza], color: ({ piel }) => piel },
+  {
+    parte: 'tronco',
+    huesos: ({ tronco }) => [tronco],
+    color: ({ arriba }) => arriba,
+    escala: delTronco,
+    formas: ({ barriga }) => [barriga],
+  },
+  {
+    parte: 'cabeza',
+    huesos: ({ cabeza }) => [cabeza],
+    color: ({ piel }) => piel,
+    escala: deLaCabeza,
+  },
   {
     parte: 'peloCorto',
     huesos: ({ cabeza }) => [cabeza],
     color: ({ pelo }) => pelo,
     lleva: ({ peloLargo }) => !peloLargo,
+    escala: deLaCabeza,
   },
   {
     parte: 'peloLargo',
     huesos: ({ cabeza }) => [cabeza],
     color: ({ pelo }) => pelo,
     lleva: ({ peloLargo }) => peloLargo,
+    escala: deLaCabeza,
   },
   {
-    parte: 'sombrero',
+    parte: 'tocado',
     huesos: ({ cabeza }) => [cabeza],
-    color: ({ sombrero = 0 }) => sombrero,
-    lleva: ({ sombrero }) => sombrero !== undefined,
+    color: ({ tocado }) => tocado?.color ?? 0,
+    lleva: ({ tocado }) => tocado !== undefined,
+    escala: deLaCabeza,
+    formas: ({ tocado }) => (tocado?.tipo === 'gorra' ? [0, 1] : [1, 0]),
+  },
+  {
+    parte: 'carga',
+    huesos: ({ tronco }) => [tronco],
+    color: ({ carga }) => carga?.color ?? 0,
+    lleva: ({ carga }) => carga !== undefined,
+    escala: delTronco,
+    formas: ({ carga, barriga }) => (carga?.tipo === 'morral' ? [0, 1, barriga] : [1, 0, barriga]),
   },
   {
     parte: 'falda',
     huesos: faldaDe,
     color: ({ abajo }) => abajo,
     lleva: ({ falda }) => falda,
-    fondo: abrirFalda,
+    escala: ({ ancho }, postura) => [ancho, 1, ancho * abrirFalda(postura)],
   },
   {
     parte: 'muslo',
     huesos: ({ muslos }) => muslos,
     color: ({ falda, piel, abajo }) => (falda ? piel : abajo),
+    escala: delMuslo,
   },
   {
     parte: 'pierna',
     huesos: ({ piernas }) => piernas,
-    color: ({ falda, piel, abajo }) => (falda ? piel : abajo),
+    color: deLaPierna,
+    escala: deExtremidad,
   },
-  { parte: 'pie', huesos: ({ pies }) => pies, color: () => ZAPATO },
-  { parte: 'brazo', huesos: ({ brazos }) => brazos, color: ({ arriba }) => arriba },
-  { parte: 'antebrazo', huesos: ({ antebrazos }) => antebrazos, color: ({ piel }) => piel },
+  { parte: 'pie', huesos: ({ pies }) => pies, color: () => ZAPATO, escala: igual },
+  {
+    parte: 'brazo',
+    huesos: ({ brazos }) => brazos,
+    color: ({ arriba }) => arriba,
+    escala: deExtremidad,
+  },
+  {
+    parte: 'antebrazo',
+    huesos: ({ antebrazos }) => antebrazos,
+    color: ({ piel }) => piel,
+    escala: deExtremidad,
+  },
 ];
 
 /** Dibuja a la gente con una malla por parte del cuerpo, repetida para todos. */
@@ -118,98 +184,214 @@ export function crearGente(
   const aspectos = vestir(ciudad.gente, personas);
 
   const partes = crearPartes();
-  const material = new MeshLambertMaterial({ side: DoubleSide });
-  const mallas = PIEZAS.flatMap(({ parte, huesos, color, lleva = () => true, fondo = () => 1 }) => {
-    const quienes = aspectos.flatMap((aspecto, i) => (lleva(aspecto) ? [i] : []));
-    if (quienes.length === 0) return [];
-    const porPersona = PARES.has(parte) ? 2 : 1;
-    const malla = repetir(partes[parte], material, quienes.length * porPersona);
-    // La sombra de los edificios sí les cae encima. La suya es la mancha: si dieran sombra, habría
-    // que rehacer el mapa en cada cuadro.
-    malla.receiveShadow = true;
-    const tono = new Color();
-    for (const [orden, i] of quienes.entries()) {
-      const aspecto = aspectos[i];
-      if (!aspecto) continue;
-      tono.setHex(color(aspecto));
-      for (let j = 0; j < porPersona; j++) malla.setColorAt(orden * porPersona + j, tono);
-    }
-    return [{ malla, huesos, fondo, quienes, porPersona }];
+  const liso = new MeshLambertMaterial({ side: DoubleSide });
+  // Compartir el material con las que cambian de forma obligaría a escoger programa en cada cuadro.
+  const conFormas = new MeshLambertMaterial({ side: DoubleSide });
+  const piezas = PIEZAS.flatMap((pieza) => {
+    const cuantas = aspectos.filter((aspecto) => pieza.lleva?.(aspecto) ?? true).length;
+    if (cuantas === 0) return [];
+    const { parte, formas } = pieza;
+    const copias = crearCopias(partes[parte], formas ? conFormas : liso, {
+      personas: cuantas,
+      porPersona: PARES.has(parte) ? 2 : 1,
+    });
+    return [{ ...pieza, copias }];
   });
   const manchas = crearManchas(personas.length);
-  grupo.add(...mallas.map(({ malla }) => malla), manchas);
+  grupo.add(...piezas.map(({ copias }) => copias.malla), manchas);
 
-  const esferas = personas.map(() => new Sphere(new Vector3(), 1.1));
+  const gente = personas.map((persona, i) => {
+    const aspecto = aspectos[i];
+    if (!aspecto) throw new Error(`${persona.id} no tiene aspecto`);
+    return {
+      persona,
+      aspecto,
+      esfera: new Sphere(new Vector3(), ALCANCE),
+      piezas: piezas.flatMap(({ copias, lleva = () => true, huesos, color, escala, formas }) => {
+        if (!lleva(aspecto)) return [];
+        const matrices = new Float32Array(copias.porPersona * 16);
+        return [
+          {
+            huesos,
+            escala,
+            copias,
+            copia: { matrices, color: new Color(color(aspecto)), formas: formas?.(aspecto) },
+          },
+        ];
+      }),
+      /** Metros que va apartado de su ruta. */
+      apartado: 0,
+      /** El segundo de la última vez que se calculó. */
+      puesto: undefined as number | undefined,
+      seDibuja: true,
+      mancha: new Matrix4(),
+    };
+  });
+  type Alguien = (typeof gente)[number];
+
   const cono = new Frustum();
   const vista = new Matrix4();
   const matriz = new Matrix4();
-  /** Metros que cada quien va apartado de su ruta. */
-  const apartados = personas.map(() => 0);
-  let ultimo = 0;
-  /** A dónde se corre cada quien. Si no hay sitio, falta. */
-  const correrse = (
-    i: number,
-    { tronco }: Postura,
-    pasaron: number,
-    jugador?: Punto,
-  ): Punto | undefined => {
-    const recorrido = personas[i]?.recorrido;
-    if (!recorrido || !jugador) return SIN_CORRERSE;
-    const [x, , z] = tronco.origen;
-    let corrido = SIN_CORRERSE;
-    if (recorrido.tipo !== 'sitio') {
-      const { desde, hasta, largo } = recorrido;
-      const metros = esquivar(recorrido, { x, z }, jugador, apartados[i] ?? 0, pasaron);
-      apartados[i] = metros;
-      corrido = {
-        x: ((desde.z - hasta.z) / largo) * metros,
-        z: ((hasta.x - desde.x) / largo) * metros,
-      };
-    }
-    const lejos = Math.hypot(x + corrido.x - jugador.x, z + corrido.z - jugador.z);
-    return lejos < EN_LA_CARA ? undefined : corrido;
+  const enfocar = (camara: PerspectiveCamera) => {
+    camara.updateMatrixWorld();
+    cono.setFromProjectionMatrix(
+      vista.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse),
+    );
   };
+  const estaEnVista = ({ esfera }: Alguien, camara: PerspectiveCamera) =>
+    esfera.center.distanceTo(camara.position) < LEJOS && cono.intersectsSphere(esfera);
+
+  const poner = (alguien: Alguien, segundos: number, quietos: boolean, jugador?: Punto) => {
+    const { persona, aspecto, esfera } = alguien;
+    const postura = posar(persona, aspecto, segundos, quietos);
+    const pasaron = Math.max(segundos - (alguien.puesto ?? segundos), 0);
+    alguien.puesto = segundos;
+    const [x, y, z] = postura.tronco.origen;
+    const corrido = jugador ? correrse(alguien, jugador, pasaron) : SIN_CORRERSE;
+    if (!jugador) alguien.apartado = 0;
+    alguien.seDibuja = corrido !== undefined;
+    if (!corrido) return;
+    esfera.center.set(x + corrido.x, y, z + corrido.z);
+    for (const { huesos, escala, copia } of alguien.piezas) {
+      const estirada = escala(aspecto, postura);
+      for (const [j, hueso] of huesos(postura).entries()) {
+        acomodar(matriz, hueso, aspecto.altura, estirada, corrido).toArray(copia.matrices, j * 16);
+      }
+    }
+    // Sentado en un bordillo, bajo la cadera no se vería.
+    const adelante = 'asiento' in persona.recorrido ? A_LOS_PIES : 0;
+    const { nivel } = persona.recorrido;
+    const [fx, , fz] = postura.tronco.frente;
+    alguien.mancha.makeTranslation(
+      x + corrido.x + fx * adelante,
+      nivel + ALTO_MANCHA,
+      z + corrido.z + fz * adelante,
+    );
+  };
+
+  let cuadro = 0;
+  let quietosAntes: boolean | undefined;
+  let dibujados: readonly Alguien[] = [];
   return {
     grupo,
-    mover(segundos, quietos, jugador) {
-      const pasaron = segundos - ultimo;
-      ultimo = segundos;
-      if (!jugador) apartados.fill(0);
-      const posturas = personas.map((persona, i) => posar(persona, aspectos[i], segundos, quietos));
-      const corridos = posturas.map((postura, i) => correrse(i, postura, pasaron, jugador));
-      for (const { malla, huesos, fondo, quienes, porPersona } of mallas) {
-        for (const [orden, i] of quienes.entries()) {
-          const [postura, aspecto] = [posturas[i], aspectos[i]];
-          if (!postura || !aspecto) continue;
-          for (const [j, hueso] of huesos(postura).entries()) {
-            acomodar(matriz, hueso, aspecto, fondo(postura), corridos[i]);
-            malla.setMatrixAt(orden * porPersona + j, matriz);
-          }
+    mover(segundos, quietos, { camara: desde, jugador } = {}) {
+      // Quietos, nadie vuelve a calcularlos cuando la cámara gira: hay que ponerlos a todos.
+      const camara = quietos ? undefined : desde;
+      cuadro++;
+      const cambio = quietos !== quietosAntes;
+      quietosAntes = quietos;
+      if (camara) enfocar(camara);
+      const vistos = gente.filter((alguien, i) => {
+        const { persona, esfera } = alguien;
+        const { x, y, z } =
+          'velocidad' in persona ? dondeEsta(persona, segundos) : enSitio(persona);
+        esfera.center.set(x, y + ALTO_DE_LA_CADERA, z);
+        if (camara && !estaEnVista(alguien, camara)) {
+          alguien.puesto = undefined;
+          return false;
         }
-        malla.instanceMatrix.needsUpdate = true;
+        const lejos = camara ? esfera.center.distanceTo(camara.position) : 0;
+        const cada = TURNOS.find(({ desde }) => lejos > desde)?.cada ?? 1;
+        const leToca = alguien.puesto === undefined || cambio || (cuadro + i) % cada === 0;
+        if (leToca) poner(alguien, segundos, quietos, jugador);
+        return alguien.seDibuja;
+      });
+      const mismos =
+        vistos.length === dibujados.length && vistos.every((uno, i) => uno === dibujados[i]);
+      dibujados = vistos;
+      for (const { copias } of piezas) copias.empezar();
+      for (const { piezas: suyas } of vistos) {
+        for (const { copias, copia } of suyas) copias.agregar(copia, !mismos);
       }
-      for (const [i, postura] of posturas.entries()) {
-        const [x, y, z] = postura.tronco.origen;
-        esferas[i]?.center.set(x, y, z);
-        const piso = personas[i]?.recorrido.nivel ?? 0;
-        const corrido = corridos[i];
-        if (corrido) matriz.makeTranslation(x + corrido.x, piso + ALTO_MANCHA, z + corrido.z);
-        else matriz.copy(SIN_DIBUJAR);
-        manchas.setMatrixAt(i, matriz);
-      }
+      for (const { copias } of piezas) copias.terminar(!mismos);
+      for (const [i, { mancha }] of vistos.entries()) manchas.setMatrixAt(i, mancha);
+      manchas.count = vistos.length;
       manchas.instanceMatrix.needsUpdate = true;
     },
     seVe(camara) {
-      camara.updateMatrixWorld();
-      cono.setFromProjectionMatrix(
-        vista.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse),
-      );
-      return esferas.some(
-        (esfera) =>
-          esfera.center.distanceTo(camara.position) < LEJOS && cono.intersectsSphere(esfera),
-      );
+      enfocar(camara);
+      return gente.some((alguien) => estaEnVista(alguien, camara));
     },
   };
+}
+
+/** Metros. Más o menos: solo ubica la esfera de quien todavía no se ha calculado. */
+const ALTO_DE_LA_CADERA = 0.8;
+const enSitio = ({ recorrido: { x, z, nivel } }: Ocupante) => ({ x, y: nivel, z });
+
+/** Lo que una persona pone en una malla. */
+interface Copia {
+  readonly matrices: Float32Array;
+  readonly color: Color;
+  readonly formas: readonly number[] | undefined;
+}
+
+/** Una malla repetida en la que solo ocupan lugar las personas a la vista, una tras otra. */
+function crearCopias(
+  geometria: BufferGeometry,
+  material: MeshLambertMaterial,
+  { personas, porPersona }: { readonly personas: number; readonly porPersona: number },
+) {
+  const malla = new InstancedMesh(geometria, material, personas * porPersona);
+  malla.instanceMatrix.setUsage(DynamicDrawUsage);
+  // Three.js guarda la caja del primer cuadro, y la gente se sale de ella.
+  malla.frustumCulled = false;
+  // La sombra de los edificios sí les cae encima. La suya es la mancha: si dieran sombra, habría que
+  // rehacer el mapa en cada cuadro.
+  malla.receiveShadow = true;
+  /** Three.js lee de aquí cuánto toma cada copia de cada forma. */
+  const molde = new Mesh(geometria, material);
+  // La textura de las formas nace del tamaño de `count`: se crea antes de recortarlo.
+  if (molde.morphTargetInfluences) malla.setMorphAt(0, molde);
+  let cuantas = 0;
+  return {
+    malla,
+    porPersona,
+    empezar() {
+      cuantas = 0;
+    },
+    agregar({ matrices, color, formas }: Copia, esNueva: boolean) {
+      malla.instanceMatrix.array.set(matrices, cuantas * 16);
+      for (let j = 0; j < porPersona && esNueva; j++) {
+        malla.setColorAt(cuantas + j, color);
+        if (!formas) continue;
+        molde.morphTargetInfluences = [...formas];
+        malla.setMorphAt(cuantas + j, molde);
+      }
+      cuantas += porPersona;
+    },
+    terminar(cambiaron: boolean) {
+      malla.count = cuantas;
+      malla.instanceMatrix.clearUpdateRanges();
+      malla.instanceMatrix.addUpdateRange(0, cuantas * 16);
+      malla.instanceMatrix.needsUpdate = true;
+      if (!cambiaron) return;
+      if (malla.instanceColor) malla.instanceColor.needsUpdate = true;
+      if (malla.morphTexture) malla.morphTexture.needsUpdate = true;
+    },
+  };
+}
+
+/** A dónde se corre alguien para dejar pasar. Si aun así queda en la cara, falta. */
+function correrse(
+  alguien: { readonly persona: Caminante | Ocupante; apartado: number; readonly esfera: Sphere },
+  jugador: Punto,
+  pasaron: number,
+): Punto | undefined {
+  const { recorrido } = alguien.persona;
+  const { x, z } = alguien.esfera.center;
+  let corrido = SIN_CORRERSE;
+  if (recorrido.tipo === 'ruta') {
+    const { desde, hasta, largo } = recorrido;
+    const metros = esquivar(recorrido, { x, z }, jugador, alguien.apartado, pasaron);
+    alguien.apartado = metros;
+    corrido = {
+      x: ((desde.z - hasta.z) / largo) * metros,
+      z: ((hasta.x - desde.x) / largo) * metros,
+    };
+  }
+  const lejos = Math.hypot(x + corrido.x - jugador.x, z + corrido.z - jugador.z);
+  return lejos < EN_LA_CARA ? undefined : corrido;
 }
 
 /** De pie cuelga del tronco; sentada sigue las piernas. */
@@ -235,46 +417,33 @@ const PARES: ReadonlySet<Parte> = new Set(['muslo', 'pierna', 'pie', 'brazo', 'a
 
 function posar(
   persona: Caminante | Ocupante,
-  aspecto: Aspecto | undefined,
+  aspecto: Aspecto,
   segundos: number,
   quietos: boolean,
 ): Postura {
-  if (!aspecto) throw new Error(`${persona.id} no tiene aspecto`);
   if (!('velocidad' in persona)) {
     return quedarse(persona, aspecto, quietos ? EN_REPOSO : gestoDe(persona, segundos));
   }
   return quietos ? pararse(persona, aspecto, segundos) : caminar(persona, aspecto, segundos);
 }
 
-function repetir(geometria: BufferGeometry, material: MeshLambertMaterial, veces: number) {
-  const malla = new InstancedMesh(geometria, material, veces);
-  // Three.js guarda la caja del primer cuadro, y la gente se sale de ella.
-  malla.frustumCulled = false;
-  return malla;
-}
-
-const escala = new Vector3();
+const estirar = new Vector3();
 const arriba = new Vector3();
 const lado = new Vector3();
 const frente = new Vector3();
-const poner = (destino: Vector3, [x, y, z]: Vector) => destino.set(x, y, z);
 
 function acomodar(
   matriz: Matrix4,
   hueso: Hueso,
-  { altura, grosor }: Aspecto,
-  fondo: number,
-  corrido: Punto | undefined,
-): void {
-  if (!corrido) {
-    matriz.copy(SIN_DIBUJAR);
-    return;
-  }
-  poner(arriba, hueso.arriba);
-  lado.crossVectors(arriba, poner(frente, hueso.frente)).normalize();
+  altura: number,
+  [ancho, alto, fondo]: Escala,
+  corrido: Punto,
+): Matrix4 {
+  arriba.set(...hueso.arriba);
+  lado.crossVectors(arriba, frente.set(...hueso.frente)).normalize();
   frente.crossVectors(lado, arriba);
   matriz.makeBasis(lado, arriba, frente);
-  matriz.scale(escala.set(altura * grosor, altura, altura * grosor * fondo));
+  matriz.scale(estirar.set(altura * ancho, altura * alto, altura * fondo));
   const [x, y, z] = hueso.origen;
-  matriz.setPosition(x + corrido.x, y, z + corrido.z);
+  return matriz.setPosition(x + corrido.x, y, z + corrido.z);
 }

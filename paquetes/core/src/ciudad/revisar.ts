@@ -394,13 +394,31 @@ function revisarGente(gente: Gente, problemas: string[]): void {
   else if (todos.every(([, { peso }]) => peso === 0)) {
     problemas.push('gente: algún personaje debe tener un peso mayor que cero.');
   }
-  for (const [clave, { altura, peso, colores }] of todos) {
+  for (const [clave, personaje] of todos) {
+    const { altura, peso, colores, gorra, morral, bolso, pantaloneta = 0 } = personaje;
     revisarMedida(clave, 'altura', altura);
     if (!(Number.isFinite(peso) && peso >= 0)) {
       problemas.push(`${clave}: el peso no puede ser negativo.`);
     }
     for (const [prenda, opciones] of Object.entries(colores)) {
       if (opciones.length === 0) problemas.push(`${clave}: no tiene colores de ${prenda}.`);
+    }
+    const esParte = (valor: number) => valor >= 0 && valor <= 1;
+    for (const [nombre, prenda] of Object.entries({ gorra, morral, bolso })) {
+      if (!prenda) continue;
+      if (prenda.colores.length === 0) problemas.push(`${clave}: no tiene colores de ${nombre}.`);
+      if (!esParte(prenda.parte)) {
+        problemas.push(`${clave}: la parte con ${nombre} debe estar entre 0 y 1.`);
+      }
+    }
+    if (gorra && personaje.sombrero !== undefined) {
+      problemas.push(`${clave}: lleva gorra o sombrero, no los dos.`);
+    }
+    if (pantaloneta > 0 && personaje.falda) {
+      problemas.push(`${clave}: lleva falda o pantaloneta, no las dos.`);
+    }
+    if (!esParte(pantaloneta)) {
+      problemas.push(`${clave}: la parte con pantaloneta debe estar entre 0 y 1.`);
     }
   }
   for (const { id, personaje, giro, asiento, rutina } of puestos) {

@@ -49,6 +49,7 @@ export type {
   Pieza,
   Piso,
   Porte,
+  Prenda,
   Puesto,
   Ritmo,
   Rumbo,

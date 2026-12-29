@@ -6,6 +6,8 @@ import { type Caminante, dondeEsta, type Lugar, suavizar } from './persona.ts';
 export interface Cuerpo {
   /** En metros. */
   readonly altura: number;
+  /** Qué tan ancho es el tronco: 1 es lo normal. Separa los hombros y las piernas. */
+  readonly ancho: number;
   /** Cuánto se alarga o se acorta el paso: 1 es lo normal. */
   readonly soltura: number;
   /** Cuánto mueve los brazos: 1 es lo normal. */
@@ -52,6 +54,8 @@ export const CUERPO = {
   cuello: 0.345,
 } as const;
 
+/** Cuánto sube la cadera de quien está quieto y de pie: las rodillas quedan casi rectas. */
+export const ESTIRADO = 0.006;
 /** Parte del ciclo, a cada lado de la mitad de la pisada, en que el pie está en el piso. */
 const APOYO = 0.26;
 /** Entre un pie y el otro, en partes de la altura y del centro a cada lado. */
@@ -95,7 +99,7 @@ export function caminar(persona: Caminante, cuerpo: Cuerpo, segundos: number): P
   // Entre un pie y el otro las piernas están más abiertas y el cuerpo baja.
   const bajada = (caida * (1 - Math.cos(4 * Math.PI * ciclo))) / 2;
   const fuerza = (0.19 + velocidad * 0.09) * cuerpo.braceo * (0.55 + 0.45 * lugar.ritmo);
-  return armar(cuerpo.altura, lugar, {
+  return armar(cuerpo, lugar, {
     bajada,
     pies: [pie(0), pie(0.5)],
     bracear: colgar((lado) => {
@@ -109,11 +113,12 @@ export function caminar(persona: Caminante, cuerpo: Cuerpo, segundos: number): P
 }
 
 /** De pie y quieto donde está en ese segundo. */
-export function pararse(persona: Caminante, { altura }: Cuerpo, segundos: number): Postura {
+export function pararse(persona: Caminante, cuerpo: Cuerpo, segundos: number): Postura {
   const lugar = dondeEsta(persona, segundos);
   const pie: Pie = { ...lugar, alzada: 0, cabeceo: 0 };
   const bracear = colgar(() => ({ hombro: 0.03, codo: 0.2 }));
-  return armar(altura, lugar, { bajada: 0, pies: [pie, pie], bracear });
+  const bajada = -ESTIRADO * cuerpo.altura;
+  return armar(cuerpo, lugar, { bajada, pies: [pie, pie], bracear });
 }
 
 export interface Pie extends Lugar {
@@ -185,7 +190,11 @@ function colgar(
   };
 }
 
-export function armar(altura: number, { x, y, z, rumbo }: Lugar, pose: Pose): Postura {
+export function armar(
+  { altura, ancho }: Pick<Cuerpo, 'altura' | 'ancho'>,
+  { x, y, z, rumbo }: Lugar,
+  pose: Pose,
+): Postura {
   const { bajada, pies, bracear, sentada = false, ladoPie = LADO_PIE } = pose;
   const frente = mirar(rumbo);
   const derecha = aLaDerecha(rumbo);
@@ -193,12 +202,12 @@ export function armar(altura: number, { x, y, z, rumbo }: Lugar, pose: Pose): Po
   const tronco = normalizar(sumar(ARRIBA, frente, pose.inclinacion ?? 0.035));
 
   const pierna = (pie: Pie, lado: number) => {
-    const inicio = sumar(cadera, derecha, lado * CUERPO.ladoCadera * altura);
+    const inicio = sumar(cadera, derecha, lado * CUERPO.ladoCadera * altura * ancho);
     const punta = mirar(pie.rumbo);
     const { avance, alto } = apoyar(pie.cabeceo * pie.ritmo);
     const planta: Vector = [pie.x, pie.y + (alto + ALZADA * pie.alzada) * altura, pie.z];
     const tobillo = sumar(
-      sumar(planta, aLaDerecha(pie.rumbo), lado * ladoPie * altura),
+      sumar(planta, aLaDerecha(pie.rumbo), lado * ladoPie * altura * ancho),
       punta,
       avance * altura,
     );
@@ -227,7 +236,7 @@ export function armar(altura: number, { x, y, z, rumbo }: Lugar, pose: Pose): Po
     const origen = sumar(
       sumar(cadera, tronco, CUERPO.hombro * altura),
       derecha,
-      lado * CUERPO.ladoHombro * altura,
+      lado * CUERPO.ladoHombro * altura * ancho,
     );
     const { brazo: arriba, antebrazo } = bracear(lado, origen, { cadera, frente, derecha });
     return {

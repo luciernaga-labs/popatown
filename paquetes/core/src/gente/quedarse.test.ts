@@ -93,7 +93,7 @@ const uno = (resto: Partial<Puesto> = {}): Ocupante => {
 };
 const lejos = (a: Vector, b: Vector) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const posar = (quien: Ocupante, altura: number, t: number) =>
-  quedarse(quien, { altura, soltura: 1, braceo: 1 }, gestoDe(quien, t));
+  quedarse(quien, { altura, ancho: 1, soltura: 1, braceo: 1 }, gestoDe(quien, t));
 
 describe('ocupar', () => {
   test('un puesto, una persona: en su sitio, a la altura del piso y con su giro', () => {

@@ -66,20 +66,22 @@ test('en celular salen menos caminantes, pero todos los de los puestos', () => {
   if (!ciudad.gente) throw new Error('Falta la gente');
   const puestos = [-3, -1, 1].map((x, i) => ({
     id: `puesto-${i}`,
-    en: en(x, 8),
+    en: en(x, 12),
     giro: 0,
     personaje: 'ana',
     ...(i === 0 ? {} : { asiento: 0.45 }),
   }));
-  const llena = { ...ciudad, gente: { ...ciudad.gente, densidad: 60, puestos } };
+  const vias = ciudad.vias.map((via) => ({ ...via, ancho: 40 }));
+  const llena = { ...ciudad, vias, gente: { ...ciudad.gente, densidad: 60, puestos } };
+  const TOPE = 140;
   const cuantas = (tactil: boolean) => {
     const [tronco, ...resto] = crear(llena, tactil).grupo.children;
     expect(resto.length).toBeLessThan(12);
     if (!(tronco instanceof InstancedMesh)) throw new Error('Falta la malla del tronco');
     return tronco.count;
   };
-  expect(cuantas(true)).toBe(17);
-  expect(cuantas(false)).toBeGreaterThan(25);
+  expect(cuantas(true)).toBe(TOPE + puestos.length);
+  expect(cuantas(false)).toBeGreaterThan(TOPE + 20);
 });
 
 test('quietos quedan de pie y al seguir caminan', () => {
@@ -97,6 +99,39 @@ test('quietos quedan de pie y al seguir caminan', () => {
   expect(leer()).toEqual(antes);
   gente.mover(5, false);
   expect(leer()).not.toEqual(antes);
+});
+
+test('solo se dibuja a quien se ve, y al volver a mirar queda donde va', () => {
+  const [gente, completa] = [crear(ciudad), crear(ciudad)];
+  const [tronco] = gente.grupo.children;
+  const [entero] = completa.grupo.children;
+  if (!(tronco instanceof InstancedMesh && entero instanceof InstancedMesh)) throw new Error();
+  const centro = new Vector3(0, 1, 0);
+  gente.mover(1, false, { camara: mirar(new Vector3(0, 5, 20), centro) });
+  completa.mover(1, false);
+  expect(tronco.count).toBeGreaterThan(0);
+  gente.mover(2, false, { camara: mirar(new Vector3(0, 5, 20), new Vector3(0, 5, 200)) });
+  expect(tronco.count).toBe(0);
+  gente.mover(30, false, { camara: mirar(new Vector3(0, 5, 60), centro) });
+  completa.mover(30, false);
+  expect(tronco.count).toBe(entero.count);
+  const leer = (malla: InstancedMesh) =>
+    Array.from({ length: malla.count }, (_, i) => {
+      const matriz = new Matrix4();
+      malla.getMatrixAt(i, matriz);
+      return matriz.toArray();
+    });
+  expect(leer(tronco)).toEqual(leer(entero));
+});
+
+test('con menos movimiento salen todos: al girar la cámara nadie los vuelve a calcular', () => {
+  const [gente, completa] = [crear(ciudad), crear(ciudad)];
+  const [tronco] = gente.grupo.children;
+  const [entero] = completa.grupo.children;
+  if (!(tronco instanceof InstancedMesh && entero instanceof InstancedMesh)) throw new Error();
+  gente.mover(2, true, { camara: mirar(new Vector3(0, 5, 20), new Vector3(0, 5, 200)) });
+  completa.mover(2, true);
+  expect(tronco.count).toBe(entero.count);
 });
 
 test('una ciudad sin gente no dibuja nada', () => {

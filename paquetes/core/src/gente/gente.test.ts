@@ -71,19 +71,19 @@ describe('rutas', () => {
     );
     expect(tapa(trazar(), -20)).toBe(true);
     expect(cerca.length).toBeGreaterThan(0);
-    for (const { desde } of cerca) expect(desde.z).toBeLessThan(0);
+    for (const { desde } of cerca) expect(desde.z).toBeLessThanOrEqual(0.01);
   });
 
-  test('van por los dos lados del sendero, sin salirse ni juntarse en las puntas', () => {
+  test('van en carriles por todo el sendero, sin salirse ni juntarse en las puntas', () => {
     const rutas = trazar();
-    expect(rutas).toHaveLength(6);
+    expect(rutas).toHaveLength(9);
     for (const { desde, hasta, largo, nivel } of rutas) {
       expect(Math.abs(desde.z)).toBeLessThanOrEqual(1.1 + 1e-6);
       expect(desde.z).toBeCloseTo(hasta.z);
       expect(largo).toBeCloseTo(80 / 3 - 1.64 * 2, 1);
       expect(nivel).toBe(0);
     }
-    expect(new Set(rutas.map(({ desde }) => Math.sign(desde.z)))).toEqual(new Set([-1, 1]));
+    expect(new Set(rutas.map(({ desde }) => Math.round(desde.z)))).toEqual(new Set([-1, 0, 1]));
   });
 
   test('se cortan antes de un muro', () => {
@@ -93,9 +93,9 @@ describe('rutas', () => {
     for (const x of [-0.3, 0, 5, 10, 10.3]) expect(tapa(rutas, x)).toBe(false);
   });
 
-  test('se corren hacia el centro si algo tapa solo el borde', () => {
-    const poste = { id: 'casa', contorno: cuadrado(-40, 1, 40, 5) };
-    expect(trazar({ edificios: [poste] })).toHaveLength(6);
+  test('si algo tapa un borde, quedan los demás carriles', () => {
+    const muro = { id: 'casa', contorno: cuadrado(-40, 1, 40, 5) };
+    expect(trazar({ edificios: [muro] })).toHaveLength(6);
   });
 
   test('no pisan la calzada ni el paso de los carros', () => {
@@ -154,11 +154,59 @@ describe('poblar', () => {
     expect(new Set(personas.map(({ id }) => id)).size).toBe(personas.length);
   });
 
-  test('en promedio respeta la densidad', () => {
+  test('hay más gente con más densidad, hasta que se llenan las rutas', () => {
     const largo = rutas.reduce((suma, ruta) => suma + ruta.largo, 0);
-    const semillas = Array.from({ length: 300 }, (_, i) => poblar(ciudad, rutas, i).length);
-    const promedio = semillas.reduce((a, b) => a + b, 0) / semillas.length;
-    expect(promedio / ((largo * gente.densidad) / 100)).toBeCloseTo(1, 1);
+    const contar = (densidad: number) => {
+      const otra = { ...ciudad, gente: { ...gente, densidad } };
+      const semillas = Array.from({ length: 300 }, (_, i) => poblar(otra, rutas, i).length);
+      return semillas.reduce((a, b) => a + b, 0) / semillas.length;
+    };
+    // Quienes salen acompañados suman; quienes no caben restan.
+    expect(contar(1) / (largo / 100)).toBeGreaterThan(0.9);
+    expect(contar(1) / (largo / 100)).toBeLessThan(2.2);
+    expect(contar(2)).toBeGreaterThan(contar(1));
+    expect(contar(100)).toBe(contar(50));
+  });
+
+  test('nadie atraviesa a nadie, aunque los senderos se crucen', () => {
+    const cruce = {
+      id: 'cruce',
+      trazado: [en(3, -40), en(-6, 40)],
+      ancho: 4,
+      superficie: 'piedra',
+    };
+    const vias = [...ciudad.vias, cruce as (typeof ciudad.vias)[number]];
+    const llena = { ...ciudad, vias, gente: { ...gente, densidad: 100 } };
+    const todas = poblar(llena, trazar({ vias }), 3);
+    expect(todas.length).toBeGreaterThan(10);
+    for (let t = 0; t < 600; t += 0.25) {
+      const lugares = todas.map((persona) => dondeEsta(persona, t));
+      for (const [i, a] of lugares.entries()) {
+        for (const b of lugares.slice(i + 1)) {
+          if (Math.hypot(a.x - b.x, a.z - b.z) < 0.8 - 1e-6) throw new Error(`Se tocan en ${t}`);
+        }
+      }
+    }
+  });
+
+  test('quienes van juntos no se separan, tampoco al devolverse', () => {
+    const grupos = Array.from({ length: 20 }, (_, i) => poblar(ciudad, rutas, i)).flatMap((todas) =>
+      todas.filter(({ id, grupo }) => grupo === id).map((una) => ({ una, todas })),
+    );
+    expect(grupos.length).toBeGreaterThan(5);
+    for (const { una, todas } of grupos) {
+      const otras = todas.filter(({ id, grupo }) => grupo === una.id && id !== una.id);
+      expect(otras.length).toBeGreaterThan(0);
+      for (const otra of otras) {
+        const lejos = Array.from({ length: 60 }, (_, t) => {
+          const [a, b] = [dondeEsta(una, t), dondeEsta(otra, t)];
+          expect(a.rumbo).toBeCloseTo(b.rumbo);
+          return Math.hypot(a.x - b.x, a.z - b.z);
+        });
+        expect(Math.max(...lejos)).toBeLessThan(3);
+        expect(Math.max(...lejos) - Math.min(...lejos)).toBeLessThan(1e-6);
+      }
+    }
   });
 
   test('agregar un personaje no mueve a nadie, y solo cambia a quienes les toca', () => {
@@ -175,10 +223,16 @@ describe('poblar', () => {
     }
   });
 
-  test('una ruta nueva no cambia a la gente de las demás', () => {
-    expect(poblar(ciudad, rutas.slice(2), 3)).toEqual(
-      personas.filter(({ recorrido }) => rutas.indexOf(recorrido) >= 2),
-    );
+  test('una ruta nueva no cambia a la gente que está lejos', () => {
+    const nueva: Ruta = {
+      tipo: 'ruta',
+      desde: { x: 0, z: 50 },
+      hasta: { x: 20, z: 50 },
+      largo: 20,
+      nivel: 0,
+    };
+    const despues = poblar(ciudad, [nueva, ...rutas], 3);
+    expect(despues.filter(({ recorrido }) => recorrido.desde.z < 40)).toEqual(personas);
   });
 
   test('el peso decide qué tan seguido sale cada personaje', () => {
@@ -237,6 +291,23 @@ describe('dondeEsta', () => {
       antes = ahora;
     }
   });
+});
+
+test('la revisión avisa si las prendas no cuadran', () => {
+  const ana: Personaje = {
+    ...personaje,
+    falda: true,
+    sombrero: 1,
+    pantaloneta: 0.5,
+    gorra: { parte: 0.2, colores: [] },
+    morral: { parte: 2, colores: [1] },
+  };
+  expect(revisarCiudad({ ...ciudad, gente: { ...gente, personajes: { ana } } })).toEqual([
+    'ana: no tiene colores de gorra.',
+    'ana: la parte con morral debe estar entre 0 y 1.',
+    'ana: lleva gorra o sombrero, no los dos.',
+    'ana: lleva falda o pantaloneta, no las dos.',
+  ]);
 });
 
 test('la revisión avisa si la gente trae datos malos', () => {
