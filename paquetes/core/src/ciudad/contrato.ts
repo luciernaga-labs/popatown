@@ -428,6 +428,16 @@ export interface Credito {
   readonly enlace: string;
 }
 
+/** Por dónde se puede caminar. */
+export interface Paseo {
+  /** Un sitio despejado donde se empieza. */
+  readonly desde: Coordenada;
+  /** Hacia dónde se mira al empezar, en grados: 0 es el norte y 90 el oriente. */
+  readonly giro: number;
+  /** Borde del que no se puede salir. Si falta, no hay. */
+  readonly limite?: readonly Coordenada[];
+}
+
 /** Todo lo que el core necesita saber de una ciudad. */
 export interface Ciudad {
   readonly id: string;
@@ -456,5 +466,7 @@ export interface Ciudad {
   readonly objetos?: readonly Objeto[];
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
+  /** Si falta, se empieza a caminar en el origen, mirando al norte. */
+  readonly paseo?: Paseo;
   readonly creditos: readonly Credito[];
 }

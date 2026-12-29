@@ -1,4 +1,4 @@
-import { type Ciudad, crearProyeccion } from '@popatown/core';
+import { type Ciudad, crearMundo, crearProyeccion } from '@popatown/core';
 import type { Escena, Toma } from '@popatown/core/escena';
 import { explicar, type Medicion, type Muestra, redactar } from './resumen.ts';
 
@@ -48,6 +48,24 @@ function crearRecorrido(ciudad: Ciudad): readonly [Vista, ...Vista[]] {
       }),
     },
   ];
+}
+
+/** Una vuelta sobre sí mismo desde donde se empieza a caminar. */
+function crearArranque(ciudad: Ciudad): Vista {
+  const { aCoordenada } = crearProyeccion(ciudad.origen);
+  const { x, z, rumbo } = crearMundo(ciudad).jugador;
+  return {
+    nombre: 'El arranque',
+    toma: (giro) => ({
+      desde: aCoordenada({ x, z }),
+      altura: 1.65,
+      hacia: aCoordenada({
+        x: x + Math.sin(rumbo + giro) * 40,
+        z: z - Math.cos(rumbo + giro) * 40,
+      }),
+      alturaHacia: 1.65,
+    }),
+  };
 }
 
 /** Modo escondido para medir en un equipo real. Nada sale del navegador. */
@@ -103,7 +121,7 @@ export function medir(escena: Escena, ciudad: Ciudad, lienzo: HTMLCanvasElement)
   ofrecer(
     titulo('Prueba de fluidez'),
     parrafo(
-      'La cámara recorre la ciudad sola durante 90 segundos y al final verás el resultado. Nada se envía.',
+      'La cámara recorre la ciudad sola durante casi dos minutos y al final verás el resultado. Nada se envía.',
     ),
     parrafo(
       'Antes de empezar, quita el ahorro de batería, cierra las otras aplicaciones y no toques la pantalla.',
@@ -121,7 +139,7 @@ async function recorrer(
   avisar: (faltan: number) => void,
 ): Promise<Pick<Medicion, 'vistas' | 'calor'>> {
   const recorrido = crearRecorrido(ciudad);
-  let faltan = recorrido.length * SEGUNDOS_POR_VISTA + SEGUNDOS_DE_CALOR;
+  let faltan = (recorrido.length + 1) * SEGUNDOS_POR_VISTA + SEGUNDOS_DE_CALOR;
   const pasar = async (vista: Vista, segundos: number) => {
     const alEmpezar = faltan;
     const muestra = await mostrarVista(escena, vista, segundos, signal, (pasaron) => {
@@ -137,8 +155,10 @@ async function recorrer(
   const vistas: Muestra[] = [];
   for (const vista of recorrido) vistas.push(await pasar(vista, SEGUNDOS_POR_VISTA));
   const final = await pasar(recorrido[0], SEGUNDOS_DE_CALOR);
+  // Va después del calor: así lo demás se compara con las medidas de antes.
+  const arranque = await pasar(crearArranque(ciudad), SEGUNDOS_POR_VISTA);
   return {
-    vistas,
+    vistas: [...vistas, arranque],
     calor: {
       antes: primeros(vistas[0]?.intervalos ?? [], SEGUNDOS_DE_CALOR * 1000 - ESPERA),
       despues: final.intervalos,

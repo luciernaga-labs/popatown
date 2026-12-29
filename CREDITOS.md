@@ -19,7 +19,7 @@
 
 ## Código adaptado
 
-- [Bogotown](https://github.com/juliannunezbarrero/bogotown), © 2026 Julián Núñez y colaboradores, con [licencia MIT](apps/juego/public/licencias/bogotown.txt). De ahí se adapta el andar de la gente.
+- [Bogotown](https://github.com/juliannunezbarrero/bogotown), © 2026 Julián Núñez y colaboradores, con [licencia MIT](apps/juego/public/licencias/bogotown.txt). De ahí se adapta el andar de la gente, y se toman los valores de velocidad, ratón y vaivén al caminar en primera persona.
 
 ## Inspiración
 

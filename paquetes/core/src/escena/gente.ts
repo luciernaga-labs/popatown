@@ -17,13 +17,14 @@ import {
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { caminar, type Hueso, type Postura, pararse } from '../gente/andar.ts';
 import { type Aspecto, vestir } from '../gente/aspecto.ts';
+import { esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
 import { type Caminante, limitar, poblar } from '../gente/persona.ts';
 import { quedarse } from '../gente/quedarse.ts';
 import { trazarRutas } from '../gente/rutas.ts';
 import { type Ocupante, ocupar } from '../gente/sitio.ts';
 import type { Vector } from '../malla/malla.ts';
-import type { Proyeccion } from '../mapa/proyeccion.ts';
+import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { abrirFalda, crearPartes, type Parte } from './cuerpo.ts';
 
@@ -34,11 +35,16 @@ const CAMINANTES_EN_CELULAR = 14;
 const ZAPATO = 0x2a2725;
 /** Metros. La separa del piso para que no parpadee. */
 const ALTO_MANCHA = 0.015;
+/** Metros. Más cerca, la cámara vería a la persona por dentro. */
+const EN_LA_CARA = 0.5;
 
 export interface GenteEnEscena {
   readonly grupo: Group;
-  /** Pone a todos donde van en ese segundo. Quietos, no se mueven de ahí. */
-  mover(segundos: number, quietos: boolean): void;
+  /**
+   * Pone a todos donde van en ese segundo. Quietos, no se mueven de ahí. Si hay un jugador, quien
+   * camina lo esquiva y quien aun así le quede en la cara no se dibuja.
+   */
+  mover(segundos: number, quietos: boolean, jugador?: Punto): void;
   /** Si la cámara alcanza a ver a alguien. No sabe si un edificio lo tapa. */
   seVe(camara: PerspectiveCamera): boolean;
 }
@@ -141,16 +147,46 @@ export function crearGente(
   const cono = new Frustum();
   const vista = new Matrix4();
   const matriz = new Matrix4();
+  /** Metros que cada quien va apartado de su ruta. */
+  const apartados = personas.map(() => 0);
+  let ultimo = 0;
+  /** A dónde se corre cada quien. Si no hay sitio, falta. */
+  const correrse = (
+    i: number,
+    { tronco }: Postura,
+    pasaron: number,
+    jugador?: Punto,
+  ): Punto | undefined => {
+    const recorrido = personas[i]?.recorrido;
+    if (!recorrido || !jugador) return SIN_CORRERSE;
+    const [x, , z] = tronco.origen;
+    let corrido = SIN_CORRERSE;
+    if (recorrido.tipo !== 'sitio') {
+      const { desde, hasta, largo } = recorrido;
+      const metros = esquivar(recorrido, { x, z }, jugador, apartados[i] ?? 0, pasaron);
+      apartados[i] = metros;
+      corrido = {
+        x: ((desde.z - hasta.z) / largo) * metros,
+        z: ((hasta.x - desde.x) / largo) * metros,
+      };
+    }
+    const lejos = Math.hypot(x + corrido.x - jugador.x, z + corrido.z - jugador.z);
+    return lejos < EN_LA_CARA ? undefined : corrido;
+  };
   return {
     grupo,
-    mover(segundos, quietos) {
+    mover(segundos, quietos, jugador) {
+      const pasaron = segundos - ultimo;
+      ultimo = segundos;
+      if (!jugador) apartados.fill(0);
       const posturas = personas.map((persona, i) => posar(persona, aspectos[i], segundos, quietos));
+      const corridos = posturas.map((postura, i) => correrse(i, postura, pasaron, jugador));
       for (const { malla, huesos, fondo, quienes, porPersona } of mallas) {
         for (const [orden, i] of quienes.entries()) {
           const [postura, aspecto] = [posturas[i], aspectos[i]];
           if (!postura || !aspecto) continue;
           for (const [j, hueso] of huesos(postura).entries()) {
-            acomodar(matriz, hueso, aspecto, fondo(postura));
+            acomodar(matriz, hueso, aspecto, fondo(postura), corridos[i]);
             malla.setMatrixAt(orden * porPersona + j, matriz);
           }
         }
@@ -160,7 +196,10 @@ export function crearGente(
         const [x, y, z] = postura.tronco.origen;
         esferas[i]?.center.set(x, y, z);
         const piso = personas[i]?.recorrido.nivel ?? 0;
-        manchas.setMatrixAt(i, matriz.makeTranslation(x, piso + ALTO_MANCHA, z));
+        const corrido = corridos[i];
+        if (corrido) matriz.makeTranslation(x + corrido.x, piso + ALTO_MANCHA, z + corrido.z);
+        else matriz.copy(SIN_DIBUJAR);
+        manchas.setMatrixAt(i, matriz);
       }
       manchas.instanceMatrix.needsUpdate = true;
     },
@@ -193,6 +232,10 @@ function faldaDe({ sentada, tronco, muslos: [izquierdo, derecho] }: Postura): re
     },
   ];
 }
+
+const SIN_CORRERSE: Punto = { x: 0, z: 0 };
+/** Todo queda en un punto, que no pinta nada. */
+const SIN_DIBUJAR = new Matrix4().makeScale(0, 0, 0);
 
 const PARES: ReadonlySet<Parte> = new Set(['muslo', 'pierna', 'pie', 'brazo', 'antebrazo']);
 
@@ -239,11 +282,22 @@ const lado = new Vector3();
 const frente = new Vector3();
 const poner = (destino: Vector3, [x, y, z]: Vector) => destino.set(x, y, z);
 
-function acomodar(matriz: Matrix4, hueso: Hueso, { altura, grosor }: Aspecto, fondo: number): void {
+function acomodar(
+  matriz: Matrix4,
+  hueso: Hueso,
+  { altura, grosor }: Aspecto,
+  fondo: number,
+  corrido: Punto | undefined,
+): void {
+  if (!corrido) {
+    matriz.copy(SIN_DIBUJAR);
+    return;
+  }
   poner(arriba, hueso.arriba);
   lado.crossVectors(arriba, poner(frente, hueso.frente)).normalize();
   frente.crossVectors(lado, arriba);
   matriz.makeBasis(lado, arriba, frente);
   matriz.scale(escala.set(altura * grosor, altura, altura * grosor * fondo));
-  matriz.setPosition(...hueso.origen);
+  const [x, y, z] = hueso.origen;
+  matriz.setPosition(x + corrido.x, y, z + corrido.z);
 }

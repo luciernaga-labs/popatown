@@ -21,6 +21,8 @@ const TOPE_CELULAR = 45_000;
 const TOPE_COMPUTADOR = 90_000;
 /** Las hojas miden menos que esto del centro a la punta, en metros. */
 const HOJA_MAXIMA = 8;
+/** Metros. Una hoja se encoge al acercarse a la cámara, para no verla cortada en la cara. */
+const EN_LA_CARA = { nada: '0.3', toda: '1.0' };
 
 /**
  * Siembra los árboles. Cada uno pierde hojas al alejarse y las que quedan crecen, así que no hay un
@@ -115,7 +117,10 @@ function crearMaterial(detalle: { value: number }): MeshLambertMaterial {
         '#include <begin_vertex>',
         `float asoma = clamp(1.0 + (detalle - hoja.w) / (${BORDE} * detalle), 0.0, 1.0);
         float crece = pow(detalle, -0.45);
-        vec3 transformed = position + hoja.xyz * ${HOJA_MAXIMA.toFixed(1)} * (1.0 - asoma * crece);`,
+        vec3 alCentro = hoja.xyz * ${HOJA_MAXIMA.toFixed(1)};
+        float lejos = distance((modelMatrix * vec4(position + alCentro, 1.0)).xyz, cameraPosition);
+        float lugar = smoothstep(${EN_LA_CARA.nada}, ${EN_LA_CARA.toda}, lejos - length(alCentro));
+        vec3 transformed = position + alCentro * (1.0 - asoma * crece * lugar);`,
       );
     // Three.js voltea la normal en el revés de la hoja y la dejaría negra.
     programa.fragmentShader = programa.fragmentShader.replace(

@@ -2,6 +2,8 @@ import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { apuntar, crearLente } from '../camara/encuadre.ts';
 import { crearVuelo } from '../camara/vuelo.ts';
+import { crearChoques } from '../choques/choques.ts';
+import { reunirEstorbos } from '../choques/reunir.ts';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { volumenesDe } from '../edificio/volumen.ts';
 import type { Vector } from '../malla/malla.ts';
@@ -11,14 +13,18 @@ import { crearArboles } from './arboles.ts';
 import { crearBucle } from './bucle.ts';
 import { crearDensidad, elegirCalidad } from './calidad.ts';
 import { crearEdificios } from './edificios.ts';
+import { crearEntrada } from './entrada.ts';
 import { crearGente } from './gente.ts';
 import { iluminar } from './luz.ts';
 import { crearObjetos } from './objetos.ts';
+import { CERCA_A_PIE, campoAPie, crearPaseo, type Paseo } from './paseo.ts';
 import { crearSuelo } from './suelo.ts';
 
 const ALTURA_OBJETIVO = 5;
 /** Segundos. Tras una pausa la gente sigue donde iba, sin dar un salto. */
 const AVANCE_MAXIMO = 0.1;
+/** Metros. Desde el aire nada queda más cerca, y un valor grande evita que lo lejano parpadee. */
+const CERCA_EN_EL_AIRE = 1;
 /** Metros que debe moverse la cámara para volver a pintar. */
 const MOVIMIENTO_MINIMO = 0.001;
 
@@ -44,8 +50,14 @@ export interface Contadores {
   readonly densidad: number;
 }
 
+/** Lo que pide quien abre la escena para caminar. */
+export interface OpcionesAPie {
+  /** Avisa una sola vez, cuando la persona empieza a caminar. */
+  readonly alArrancar?: () => void;
+}
+
 export interface Escena {
-  /** Regresa a la vista de entrada, con su encuadre. */
+  /** Regresa a la vista de entrada desde el aire, con su encuadre. */
   volver(): void;
   /** Pone la cámara y pinta en ese momento. Dura hasta que alguien toque la ciudad. */
   mover(toma: Toma): void;
@@ -53,10 +65,15 @@ export interface Escena {
 }
 
 /**
- * Dibuja la ciudad en el lienzo. Pinta seguido solo si hay gente a la vista; si no, cuando algo cambia,
- * para no gastar batería.
+ * Dibuja la ciudad en el lienzo, desde el aire o a pie desde donde diga `Ciudad.paseo`. Pinta seguido
+ * solo si alguien se mueve; si no, cuando algo cambia, para no gastar batería.
  */
-export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
+export function crearEscena(
+  lienzo: HTMLCanvasElement,
+  ciudad: Ciudad,
+  /** Si falta, la ciudad se ve desde el aire. */
+  aPie?: OpcionesAPie,
+): Escena {
   const proyeccion = crearProyeccion(ciudad.origen);
 
   const tactil = matchMedia('(pointer: coarse)').matches;
@@ -94,7 +111,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
   const lentePara = crearLente(partida, objetivo, protagonistas);
 
   const camara = new PerspectiveCamera();
-  camara.near = 1;
+  camara.near = CERCA_EN_EL_AIRE;
   camara.far = 4000;
   // Los controles mueven la guía y la cámara la sigue sin tocar los edificios. Si movieran la
   // cámara, cada subida quedaría sumada y al salir del edificio no volvería a bajar.
@@ -114,12 +131,15 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
 
   // La toma no pasa por los controles: ellos no dejan mirar hacia arriba desde el suelo.
   let toma: Toma | undefined;
+  let paseo: Paseo | undefined;
   const ponerCamara = () => {
     if (toma) {
       const ojo = proyeccion.aMetros(toma.desde);
       const mira = proyeccion.aMetros(toma.hacia);
       camara.position.set(ojo.x, toma.altura, ojo.z);
       camara.lookAt(mira.x, toma.alturaHacia, mira.z);
+    } else if (paseo) {
+      paseo.ponerCamara(camara);
     } else {
       const { x, y, z } = guia.position;
       // Los controles leen esta matriz para desplazar, y Three.js solo actualiza la de la cámara que pinta.
@@ -132,27 +152,38 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
   const menosMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
   let segundos = 0;
   gente.mover(segundos, menosMovimiento.matches);
-  /** Pinta y dice si hay alguien caminando a la vista. */
+  /** Pinta y dice si algo sigue moviéndose. */
   const pintar = (pasaron = 0): boolean => {
+    const avance = Math.min(pasaron, AVANCE_MAXIMO);
+    const anda = !toma && (paseo?.seguir(avance) ?? false);
     ponerCamara();
-    const camina = !menosMovimiento.matches && gente.seVe(camara);
-    if (camina && pasaron > 0) {
-      segundos += Math.min(pasaron, AVANCE_MAXIMO);
-      gente.mover(segundos, false);
-    }
+    const quietos = menosMovimiento.matches;
+    const hayGente = gente.seVe(camara);
+    if (!quietos && hayGente) segundos += avance;
+    // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
+    if (hayGente && (quietos ? anda : avance > 0))
+      gente.mover(segundos, quietos, toma ? undefined : paseo?.en);
     pintor.render(mundo, camara);
-    return camina;
+    return anda || (hayGente && !quietos);
   };
 
   const densidad = crearDensidad(calidad.densidad, (valor) => pintor.setPixelRatio(valor));
   const bucle = crearBucle(calidad.cuadros, (cuadro) => {
     // Mientras el giro se frena, `update` avisa otro cambio y ese cambio pide el cuadro que sigue.
-    controles.update();
+    if (!paseo) controles.update();
     // Con una toma pinta quien la mueve: aquí se pintaría dos veces.
     if (toma) return false;
     densidad.medir(cuadro);
     return pintar(cuadro.pasaron);
   });
+  if (aPie) {
+    controles.enabled = false;
+    const choques = crearChoques(reunirEstorbos(ciudad, partes, proyeccion));
+    const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
+    const entrada = crearEntrada(lienzo, rumbo, bucle.pedir);
+    const conVaiven = !menosMovimiento.matches;
+    paseo = crearPaseo(ciudad, partes, choques, entrada, conVaiven, aPie.alArrancar);
+  }
   // En la distancia máxima los controles pueden avisar en cada cuadro por un redondeo, y nunca se
   // dejaría de pintar. Girar y desplazar siempre cambian la posición: basta mirar esa.
   const pintada = guia.position.clone();
@@ -174,17 +205,20 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
   const ajustarLente = () => {
     const { clientWidth, clientHeight } = lienzo;
     if (clientWidth === 0 || clientHeight === 0) return;
-    const { campo, corrimiento } = lentePara(clientWidth / clientHeight);
-    camara.fov = campo;
+    const aspecto = clientWidth / clientHeight;
+    const { campo, corrimiento } = lentePara(aspecto);
+    const caminando = paseo && !toma;
+    camara.fov = caminando ? campoAPie(aspecto) : campo;
+    camara.near = caminando ? CERCA_A_PIE : CERCA_EN_EL_AIRE;
     guia.fov = campo;
-    camara.aspect = clientWidth / clientHeight;
+    camara.aspect = aspecto;
     // También actualiza la proyección.
     camara.setViewOffset(
       clientWidth,
       clientHeight,
       0,
-      // El corrimiento acomoda la vista de entrada; una toma ya dice a dónde mira.
-      toma ? 0 : corrimiento * clientHeight,
+      // El corrimiento acomoda la vista de entrada; quien camina o hace una toma ya dice a dónde mira.
+      toma || paseo ? 0 : corrimiento * clientHeight,
       clientWidth,
       clientHeight,
     );

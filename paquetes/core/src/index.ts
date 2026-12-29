@@ -1,3 +1,5 @@
+export { type Choques, crearChoques } from './choques/choques.ts';
+export { reunirEstorbos, SUBIDA_MAXIMA } from './choques/reunir.ts';
 export { alturaDe } from './ciudad/altura.ts';
 export type {
   Acabado,
@@ -19,6 +21,7 @@ export type {
   Medida,
   Modelo,
   Objeto,
+  Paseo,
   Paso,
   Personaje,
   Pieza,
@@ -34,6 +37,7 @@ export type {
 } from './ciudad/contrato.ts';
 export { revisarCiudad } from './ciudad/revisar.ts';
 export { ponerEdificio } from './edificio/edificio.ts';
+export { type Estorbos, estorbosDe, type Poste } from './edificio/estorbos.ts';
 export { frentesDe, type Parte, partir } from './edificio/partes.ts';
 export { elMasLargo, type Tramo } from './edificio/tramo.ts';
 export { type Aspecto, vestir } from './gente/aspecto.ts';
@@ -51,6 +55,16 @@ export { type Ruta, trazarRutas } from './gente/rutas.ts';
 export { type Ocupante, ocupar, type Sitio } from './gente/sitio.ts';
 export { Malla, type Vector } from './malla/malla.ts';
 export { crearProyeccion, type Proyeccion, type Punto } from './mapa/proyeccion.ts';
+export {
+  avanzar,
+  crearMundo,
+  type Jugador,
+  type Mundo,
+  type Orden,
+  PASO,
+  RADIO_JUGADOR,
+  repartirTiempo,
+} from './mundo/mundo.ts';
 export { armar } from './objetos/modelo.ts';
 export { escogerNivel, triangulosPorNivel } from './objetos/niveles.ts';
 export { ponerEn, solidosDe } from './objetos/solidos.ts';
