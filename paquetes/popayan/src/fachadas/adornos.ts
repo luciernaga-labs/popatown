@@ -126,3 +126,122 @@ export function escudos(
     color,
   };
 }
+
+const HOJAS = 0x66704f;
+
+interface Mata {
+  readonly ancho: number;
+  /** Metros que cuelga por fuera de la baranda. */
+  readonly caida: number;
+  readonly flores?: number;
+}
+
+/** Mata echada sobre el pasamanos: una lámina quebrada, más ancha que alta, que cae hacia la calle. */
+export function matas(
+  en: readonly number[],
+  pasamanos: number,
+  { ancho, caida, flores }: Mata,
+): Detalle {
+  // Para que la orilla no quede pareja: cuánto sube, sale y cae en cada punto, de izquierda a derecha.
+  const puntas = [
+    [0.02, 0.02, 0.35],
+    [0.16, 0.1, 1],
+    [0.1, 0.17, 0.55],
+    [0.2, 0.12, 0.85],
+    [0.12, 0.18, 0.45],
+    [0.03, 0.03, 0.7],
+  ] as const;
+  const fila = (punto: (sube: number, sale: number, cae: number) => readonly [number, number]) =>
+    puntas.map(([sube, sale, cae], i): Medida => {
+      const [y, z] = punto(sube, sale, cae);
+      return [(i / (puntas.length - 1) - 0.5) * ancho, y, z];
+    });
+  const piezas: Pieza[] = [
+    {
+      forma: 'lamina',
+      filas: [
+        fila(() => [0, -0.12]),
+        fila((sube) => [sube, 0]),
+        fila((_, sale, cae) => [-cae * caida, sale]),
+      ],
+      color: HOJAS,
+    },
+  ];
+  if (flores !== undefined) {
+    const sitios = [
+      [-0.4, 0.06],
+      [-0.22, -0.16],
+      [-0.04, 0.1],
+      [0.16, -0.12],
+      [0.36, 0.03],
+    ] as const;
+    piezas.push(...sitios.map(([x, y]) => flor(x * ancho, y, 0.21, flores)));
+  }
+  return { tipo: 'adorno', en, base: pasamanos, separacion: 0.5, piezas };
+}
+
+/** Matera pequeña colgada en la baranda, con una mata baja y pocas flores. */
+export function materas(en: readonly number[], pasamanos: number, flores: number): Detalle {
+  return {
+    tipo: 'adorno',
+    en,
+    base: pasamanos,
+    separacion: 0.62,
+    piezas: [
+      { forma: 'caja', centro: [0, -0.1, 0], medidas: [0.25, 0.2, 0.2], color: 0x2b2624 },
+      {
+        forma: 'torno',
+        pie: [0, 0, 0],
+        perfil: [
+          [0.21, 0],
+          [0, 0.2],
+        ],
+        lados: 4,
+        color: HOJAS,
+      },
+      flor(-0.09, 0.09, 0.13, flores),
+      flor(0.08, 0.13, 0.1, flores),
+    ],
+  };
+}
+
+function flor(x: number, y: number, z: number, color: number): Pieza {
+  const r = 0.055;
+  return {
+    forma: 'lamina',
+    filas: [
+      [
+        [x - r, y - r * 0.6, z],
+        [x + r * 0.6, y - r, z],
+      ],
+      [
+        [x - r * 0.6, y + r, z - 0.03],
+        [x + r, y + r * 0.6, z - 0.03],
+      ],
+    ],
+    color,
+  };
+}
+
+/** Bajante negra del canal: cruza bajo el alero, llega al muro y baja hasta la franja. */
+export function bajantes(en: readonly number[], alero: number, hasta = 4.3): Detalle {
+  const alto = alero - hasta;
+  const radio = 0.05;
+  return {
+    tipo: 'adorno',
+    en,
+    base: hasta,
+    piezas: [
+      {
+        forma: 'tubo',
+        puntos: [
+          [[0, 0, 0.06], radio],
+          [[0, alto - 0.8, 0.06], radio],
+          [[0, alto - 0.5, 0.75], radio],
+        ],
+        lados: 3,
+        color: 0x1e1c1c,
+      },
+    ],
+  };
+}

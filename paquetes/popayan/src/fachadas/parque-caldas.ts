@@ -1,6 +1,14 @@
 import { alcaldia } from './alcaldia.ts';
 import { bancoDeOccidente, bancolombia } from './bancos.ts';
 import { catedral } from './catedral.ts';
+import { bancoDeBogota, esquinaNoroccidental, gobernacion, secretaria } from './norte.ts';
+import {
+  balconDeMadera,
+  casaDeDosBalcones,
+  casaDeLaCalle4,
+  casaDeLaCalle5,
+  casaDeLasFlores,
+} from './occidente.ts';
 import { palacio } from './palacio.ts';
 import type { Receta } from './receta.ts';
 import { torre } from './torre.ts';
@@ -39,39 +47,18 @@ export const parqueCaldas: Readonly<Record<string, Receta>> = {
   'edificio-558076637': bancolombia,
   'conjunto-7969079': alcaldia,
 
-  // --- Costado occidental ---
-  // Balcones contados en fotos de 2011 a 2016 (ficha 07). Las puertas y el reparto parejo son estimados.
-  'conjunto-9900487': casa('oriente', 9, 5),
-  'conjunto-9900488': casa('oriente', 4, 2),
-  'conjunto-9900489': casa('oriente', 5, 5),
-  'conjunto-9900490': casa('oriente', 6, 4),
-  'edificio-712155047': casa('oriente', 3, 4),
+  // --- Costado occidental, de norte a sur ---
+  'conjunto-9900490': casaDeLaCalle4,
+  'conjunto-9900489': casaDeLasFlores,
+  'conjunto-9900488': casaDeDosBalcones,
+  'conjunto-9900487': casaDeLaCalle5,
+  'edificio-712155047': balconDeMadera,
 
-  // --- Costado norte ---
-  'conjunto-9900473': casa('sur', 8, 8),
-  // Gobernación. OpenStreetMap dice 5 pisos, pero en la foto este frente tiene 2 y once ejes.
-  'conjunto-9900472': {
-    ...casa('sur', 11, 11),
-    altura: 9.2,
-    // Sin el Banco de Bogotá, que OpenStreetMap dibuja adentro. Así el frente mide 45,1 m.
-    contorno: [
-      [-76.6061345, 2.4423593],
-      [-76.6065209, 2.4424823],
-      [-76.6064156, 2.442814],
-      [-76.6063943, 2.4428072],
-      [-76.6061251, 2.442722],
-      [-76.6060658, 2.4427032],
-      [-76.6058936, 2.4426487],
-      [-76.6058722, 2.4427164],
-      [-76.6055962, 2.4426289],
-      [-76.6056493, 2.4424615],
-      [-76.6059198, 2.4425471],
-      [-76.6059245, 2.4425323],
-      [-76.6060599, 2.4425778],
-    ],
-  },
-  // Cantidad estimada: los árboles lo tapan en las fotos revisadas.
-  'edificio-767338827': casa('sur', 4, 4),
+  // --- Costado norte, de occidente a oriente ---
+  'edificio-712154936': esquinaNoroccidental,
+  'conjunto-9900472': gobernacion,
+  'edificio-767338827': bancoDeBogota,
+  'conjunto-9900473': secretaria,
 };
 
 /** Casa típica de dos pisos: puertas abajo y balcones arriba. El alero se midió en la esquina de la carrera 6. */
