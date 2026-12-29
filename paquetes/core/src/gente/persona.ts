@@ -28,8 +28,8 @@ export interface Lugar {
 /** En metros por segundo. */
 const VELOCIDAD_MINIMA = 1.03;
 const VELOCIDAD_MAXIMA = 1.51;
-/** Metros antes de cada punta en los que frena para devolverse, y después en los que arranca. */
-const FRENADO = 0.5;
+/** Metros antes de cada punta en los que frena para devolverse, y después en los que arranca. Da para unos tres pasos. */
+const FRENADO = 1;
 
 /** Reparte gente por las rutas. La misma semilla da siempre las mismas personas. */
 export function poblar({ gente }: Ciudad, rutas: readonly Ruta[], semilla: number): Persona[] {
@@ -74,7 +74,9 @@ function escoger(personajes: Gente['personajes'], semilla: number, id: string): 
 /** Dónde va alguien en ese segundo. No guarda nada: se puede preguntar por cualquier momento. */
 export function dondeEsta({ recorrido, velocidad, fase }: Persona, segundos: number): Lugar {
   const { desde, hasta, largo, nivel } = recorrido;
-  const vuelta = (fase + (segundos * velocidad) / largo) % 2;
+  const total = fase + (segundos * velocidad) / largo;
+  // También sirve para segundos negativos: el paso pregunta un poco antes y un poco después.
+  const vuelta = total - Math.floor(total / 2) * 2;
   // De 0 a 1 es la ida, y de 1 a 2 la vuelta.
   const avance = 1 - Math.abs(1 - vuelta);
   const alInicio = avance < 0.5;
@@ -99,4 +101,4 @@ export function dondeEsta({ recorrido, velocidad, fase }: Persona, segundos: num
   };
 }
 
-const suavizar = (t: number) => t * t * (3 - 2 * t);
+export const suavizar = (t: number) => t * t * (3 - 2 * t);

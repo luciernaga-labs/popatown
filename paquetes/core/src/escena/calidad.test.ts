@@ -1,10 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import { ajustarResolucion, RESOLUCION_INICIAL, type Resolucion } from './calidad.ts';
 
-const correr = (desde: Resolucion, cuadrosPorSegundo: number, segundos: number, minima = 0.5) => {
+const correr = (
+  desde: Resolucion,
+  cuadrosPorSegundo: number,
+  segundos: number,
+  minima = 0.5,
+  objetivo = 60,
+) => {
   let resolucion = desde;
   for (let i = 0; i < cuadrosPorSegundo * segundos; i++) {
-    resolucion = ajustarResolucion(resolucion, 1 / cuadrosPorSegundo, minima);
+    resolucion = ajustarResolucion(resolucion, 1 / cuadrosPorSegundo, minima, objetivo);
   }
   return resolucion;
 };
@@ -24,7 +30,7 @@ describe('resolución adaptable', () => {
   });
 
   test('un tirón suelto no la cambia', () => {
-    const tiron = ajustarResolucion(correr(RESOLUCION_INICIAL, 60, 1), 3, 0.5);
+    const tiron = ajustarResolucion(correr(RESOLUCION_INICIAL, 60, 1), 3, 0.5, 60);
     expect(correr(tiron, 60, 3).escala).toBe(1);
   });
 
@@ -47,8 +53,41 @@ describe('resolución adaptable', () => {
     expect(correr(correr(firme, 20, 2), 60, 5).escala).toBe(1);
   });
 
-  test('entre 28 y 50 cuadros no se mueve', () => {
+  test('entre 28 y 48 cuadros no se mueve', () => {
     const baja = correr(RESOLUCION_INICIAL, 20, 1.6);
     expect(correr(baja, 40, 30).escala).toBeCloseTo(0.85);
+  });
+
+  test('con tope de 30 también vuelve a subir', () => {
+    const baja = correr(RESOLUCION_INICIAL, 20, 1.6);
+    expect(correr(baja, 30, 3, 0.5, 30).escala).toBeCloseTo(0.85);
+    expect(correr(baja, 30, 5, 0.5, 30).escala).toBe(1);
+    // Sin tope, ir a 30 no demuestra que sobre tiempo.
+    expect(correr(baja, 30, 30).escala).toBeCloseTo(0.85);
+  });
+
+  test('con tope de 30, un cuadro perdido no le impide subir', () => {
+    let resolucion = correr(RESOLUCION_INICIAL, 20, 1.6);
+    for (let i = 0; i < 180; i++) {
+      resolucion = ajustarResolucion(resolucion, i % 45 === 44 ? 0.05 : 1 / 30, 0.5, 30);
+    }
+    expect(resolucion.escala).toBe(1);
+  });
+
+  test('con tope de 30, si la subida no aguanta prueba cada vez menos', () => {
+    // Un equipo que solo llega a 30 con la imagen reducida.
+    let resolucion = RESOLUCION_INICIAL;
+    let subidas = 0;
+    let enBaja = 0;
+    for (let t = 0; t < 300; ) {
+      const duracion = resolucion.escala > 0.9 ? 0.05 : 1 / 30;
+      const nueva = ajustarResolucion(resolucion, duracion, 0.5, 30);
+      if (nueva.escala > resolucion.escala) subidas++;
+      if (duracion < 0.05) enBaja += duracion;
+      resolucion = nueva;
+      t += duracion;
+    }
+    expect(subidas).toBeLessThanOrEqual(7);
+    expect(enBaja / 300).toBeGreaterThan(0.9);
   });
 });

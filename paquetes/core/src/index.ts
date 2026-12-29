@@ -21,6 +21,7 @@ export type {
 } from './ciudad/contrato.ts';
 export { revisarCiudad } from './ciudad/revisar.ts';
 export { ponerEdificio } from './edificio/edificio.ts';
+export { type Aspecto, vestir } from './gente/aspecto.ts';
 export { dondeEsta, type Lugar, type Persona, poblar } from './gente/persona.ts';
 export { type Ruta, trazarRutas } from './gente/rutas.ts';
 export { Malla, type Vector } from './malla/malla.ts';
