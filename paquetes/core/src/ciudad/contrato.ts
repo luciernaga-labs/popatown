@@ -5,9 +5,47 @@ export interface Edificio {
   readonly id: string;
   /** Puntos del contorno, sin repetir el primero al final. */
   readonly contorno: readonly Coordenada[];
+  readonly nombre?: string;
+  /** Huecos del edificio, con el mismo formato del contorno. */
+  readonly patios?: readonly (readonly Coordenada[])[];
   /** En metros. Si falta, se calcula con los pisos o con el estilo de la ciudad. */
   readonly altura?: number;
   readonly pisos?: number;
+  readonly fachada?: Fachada;
+}
+
+export type Rumbo = 'norte' | 'sur' | 'oriente' | 'occidente';
+export type Vano = 'puerta' | 'ventana' | 'balcon' | 'arco';
+
+/** Los vanos de un piso, repartidos a la misma distancia por todo el frente. */
+export interface Piso {
+  readonly vano: Vano;
+  readonly cantidad: number;
+}
+
+/** Un lado del edificio, visto desde la calle. */
+export interface Frente {
+  readonly mira: Rumbo;
+  /** De abajo hacia arriba. */
+  readonly pisos: readonly Piso[];
+  /** Columnas desde el suelo que cubren uno o varios pisos. */
+  readonly columnas?: { readonly cantidad: number; readonly pisos: number };
+  /** Pone un reloj en el centro del último piso. */
+  readonly reloj?: boolean;
+}
+
+export interface Cupula {
+  readonly centro: Coordenada;
+  readonly radio: number;
+  /** Altura en metros donde empieza la curva. */
+  readonly arranque: number;
+}
+
+/** La receta para dibujar un edificio como es. */
+export interface Fachada {
+  readonly techo: 'teja' | 'plano';
+  readonly frentes: readonly Frente[];
+  readonly cupula?: Cupula;
 }
 
 export interface Via {
@@ -28,6 +66,9 @@ export interface Estilo {
     readonly via: number;
     readonly muro: number;
     readonly techo: number;
+    readonly carpinteria: number;
+    readonly hierro: number;
+    readonly piedra: number;
   };
 }
 
@@ -42,6 +83,12 @@ export interface Ciudad {
   readonly nombre: string;
   /** Punto cero del mundo. Cambiarlo mueve toda la ciudad. */
   readonly origen: Coordenada;
+  /** Desde dónde se ve la ciudad al entrar. La altura es en metros. */
+  readonly vista: {
+    readonly desde: Coordenada;
+    readonly altura: number;
+    readonly hacia: Coordenada;
+  };
   readonly estilo: Estilo;
   readonly edificios: readonly Edificio[];
   readonly vias: readonly Via[];

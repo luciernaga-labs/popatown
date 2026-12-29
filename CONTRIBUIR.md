@@ -5,6 +5,30 @@
 3. Haz el cambio y corre `pnpm revisar`.
 4. Abre el pull request y llena la plantilla.
 
+## Adopta un edificio
+
+Es la forma más fácil de ayudar. Cada edificio tiene una receta corta: cuántos pisos, qué hay en cada uno y hacia dónde mira.
+
+```ts
+'conjunto-9820280': {
+  altura: 7.8,
+  fachada: {
+    techo: 'teja',
+    frentes: [
+      {
+        mira: 'norte',
+        pisos: [
+          { vano: 'puerta', cantidad: 4 },
+          { vano: 'balcon', cantidad: 4 },
+        ],
+      },
+    ],
+  },
+},
+```
+
+Las recetas están en `paquetes/popayan/src/fachadas/`. El id sale de `paquetes/popayan/datos/centro.json`: es `edificio-` o `conjunto-` más el número del edificio en OpenStreetMap. Si algo es estimado, dilo en un comentario.
+
 ## Commits
 
 Cortos, de una sola línea y con el formato estándar. Se revisan solos al hacer el commit.

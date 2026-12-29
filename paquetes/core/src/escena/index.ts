@@ -16,6 +16,7 @@ import { crearEdificios } from './edificios.ts';
 import { crearVias } from './vias.ts';
 
 const RADIO_SUELO = 1500;
+const ALTURA_OBJETIVO = 5;
 const DENSIDAD_MAXIMA = 2;
 
 /** Dibuja la ciudad en el lienzo. Solo pinta cuando algo cambia, para no gastar batería. */
@@ -30,19 +31,23 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): void {
   const mallas = [suelo, crearVias(ciudad, proyeccion), crearEdificios(ciudad, proyeccion)];
 
   const sol = new DirectionalLight(0xffffff, 2);
-  sol.position.set(-1, 2, 1.5);
+  sol.position.set(-0.9, 1.5, -1);
   const mundo = new Scene();
   mundo.background = new Color(colores.cielo);
-  mundo.add(new HemisphereLight(0xffffff, colores.suelo, 1.6), sol, ...mallas);
+  mundo.add(new HemisphereLight(0xffffff, colores.suelo, 2.1), sol, ...mallas);
 
   const camara = new PerspectiveCamera(50, 1, 1, 4000);
-  camara.position.set(110, 150, 190);
+  const desde = proyeccion.aMetros(ciudad.vista.desde);
+  const hacia = proyeccion.aMetros(ciudad.vista.hacia);
+  camara.position.set(desde.x, ciudad.vista.altura, desde.z);
   const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
   const pintar = () => pintor.render(mundo, camara);
 
   const controles = new OrbitControls(camara, lienzo);
-  controles.maxPolarAngle = Math.PI / 2.1;
-  controles.minDistance = 20;
+  controles.target.set(hacia.x, ALTURA_OBJETIVO, hacia.z);
+  controles.update();
+  controles.maxPolarAngle = Math.PI / 2;
+  controles.minDistance = 10;
   controles.maxDistance = 900;
   controles.addEventListener('change', pintar);
 

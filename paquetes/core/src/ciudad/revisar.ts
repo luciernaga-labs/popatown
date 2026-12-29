@@ -20,14 +20,26 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   };
 
   revisarPuntos('origen', [ciudad.origen], 1);
+  revisarPuntos('vista', [ciudad.vista.desde, ciudad.vista.hacia], 2);
+  revisarMedida('vista', 'altura', ciudad.vista.altura);
   revisarMedida('estilo', 'pisosPorDefecto', ciudad.estilo.pisosPorDefecto);
   revisarMedida('estilo', 'alturaPiso', ciudad.estilo.alturaPiso);
   if (ciudad.edificios.length === 0) problemas.push('La ciudad no tiene edificios.');
-  for (const { id, contorno, altura, pisos } of ciudad.edificios) {
+  for (const { id, contorno, patios = [], altura, pisos, fachada } of ciudad.edificios) {
     revisarId(id);
-    revisarPuntos(id, contorno, 3);
+    for (const anillo of [contorno, ...patios]) revisarPuntos(id, anillo, 3);
     revisarMedida(id, 'altura', altura);
     revisarMedida(id, 'pisos', pisos);
+    if (fachada?.cupula) {
+      revisarPuntos(id, [fachada.cupula.centro], 1);
+      revisarMedida(id, 'radio de la cúpula', fachada.cupula.radio);
+      revisarMedida(id, 'arranque de la cúpula', fachada.cupula.arranque);
+    }
+    for (const frente of fachada?.frentes ?? []) {
+      if (frente.pisos.length === 0)
+        problemas.push(`${id}: el frente ${frente.mira} no tiene pisos.`);
+      for (const { cantidad } of frente.pisos) revisarMedida(id, 'cantidad de vanos', cantidad);
+    }
   }
   for (const { id, trazado, ancho } of ciudad.vias) {
     revisarId(id);

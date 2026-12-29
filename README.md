@@ -2,7 +2,7 @@
 
 Popayán, la Ciudad Blanca, reconstruida casa por casa con código y datos abiertos.
 
-> En construcción. Hoy muestra los volúmenes del centro sobre el mapa real. Vienen las fachadas, los carros y la gente.
+> En construcción. Hoy muestra el centro con sus patios y techos de teja, y las fachadas del Parque Caldas. Vienen el parque, los carros y la gente.
 
 ## Correrlo
 

@@ -5,10 +5,20 @@ const ciudad: Ciudad = {
   id: 'prueba',
   nombre: 'Ciudad de prueba',
   origen: [10, 45],
+  vista: { desde: [10, 45], altura: 20, hacia: [10.001, 45] },
   estilo: {
     pisosPorDefecto: 2,
     alturaPiso: 3,
-    colores: { cielo: 0, suelo: 0, via: 0, muro: 0, techo: 0 },
+    colores: {
+      cielo: 0,
+      suelo: 0,
+      via: 0,
+      muro: 0,
+      techo: 0,
+      carpinteria: 0,
+      hierro: 0,
+      piedra: 0,
+    },
   },
   edificios: [
     {
