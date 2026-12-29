@@ -2,6 +2,7 @@ import type { Ciudad } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
 import { aplicarRecetas } from './aplicar-recetas.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
+import { conDesgaste } from './fachadas/desgaste.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { gente } from './gente.ts';
 import { luz } from './luz.ts';
@@ -37,9 +38,11 @@ export const popayan: Ciudad = {
       bordillo: 0x5a5753,
       superficies: { anden: 0x8f8a80, piedra: 0xb9ab9a, pasto: 0x6d7049 },
     },
+    // Beige rosado, medido por Arte al pie de la Torre. La fuerza es la de la foto.
+    desgaste: { color: 0xe0d3bf, alto: 1.35, fuerza: 1 },
   },
   luz,
-  edificios: aplicarRecetas(edificios, parqueCaldas),
+  edificios: aplicarRecetas(edificios, conDesgaste(parqueCaldas)),
   vias: [...aplicarRecetas(vias, calles), ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
   suelos: [...anillo, ...suelos, ...trazado],

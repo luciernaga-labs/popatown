@@ -193,6 +193,8 @@ export interface Cuerpo extends Acabado {
 export interface Fachada extends Acabado {
   readonly cupula?: Cupula;
   readonly cuerpos?: readonly Cuerpo[];
+  /** Cuánto se nota aquí el desgaste del estilo, de 0 a 2. Si falta, 1. */
+  readonly desgaste?: number;
 }
 
 export type Superficie = 'calzada' | 'anden' | 'piedra' | 'pasto' | 'tierra';
@@ -392,6 +394,17 @@ export interface Estilo {
     /** El color de cada piso. Las que falten usan el de la vía, la piedra o el suelo. */
     readonly superficies?: Readonly<Partial<Record<Superficie, number>>>;
   };
+  /** Cómo envejecen los muros claros. Si falta, quedan lisos. */
+  readonly desgaste?: Desgaste;
+}
+
+export interface Desgaste {
+  /** sRGB. El que toma un muro blanco con la humedad que sube del piso. */
+  readonly color: number;
+  /** Metros hasta donde puede subir la humedad. Su borde es irregular. */
+  readonly alto: number;
+  /** De 0 a 1. Cuánto se notan la humedad y las manchas de la cal. */
+  readonly fuerza: number;
 }
 
 /** Cómo se ve la ciudad a una hora. Los colores son sRGB. */
