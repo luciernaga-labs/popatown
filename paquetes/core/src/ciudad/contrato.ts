@@ -26,26 +26,123 @@ export interface Piso {
 /** Un lado del edificio, visto desde la calle. */
 export interface Frente {
   readonly mira: Rumbo;
-  /** De abajo hacia arriba. */
+  /** De abajo hacia arriba. Puede ir vacío si hay detalles. */
   readonly pisos: readonly Piso[];
   /** Columnas desde el suelo que cubren uno o varios pisos. */
   readonly columnas?: { readonly cantidad: number; readonly pisos: number };
-  /** Pone un reloj en el centro del último piso. */
-  readonly reloj?: boolean;
+  /** Lo que va en un sitio exacto del muro. Se mide en el tramo más largo que mira a ese rumbo. */
+  readonly detalles?: readonly Detalle[];
 }
+
+/** Metros desde el centro del frente, positivos a la derecha de quien lo mira. Uno por copia. */
+export type Puestos = readonly number[];
+
+/** Algo puesto en un sitio exacto del muro. `base` y `alto` son metros; `base` se mide desde el piso. */
+export type Detalle =
+  | {
+      /** Puerta, ventana o arco. Por ahora va a ras del muro. */
+      readonly tipo: 'vano';
+      readonly en: Puestos;
+      readonly ancho: number;
+      readonly base: number;
+      /** Con la curva incluida. */
+      readonly alto: number;
+      /** Si falta, es recto. */
+      readonly forma?: 'recto' | 'arco' | 'rebajado';
+      /** Si no trae color, usa el de la piedra. */
+      readonly marco?: { readonly ancho: number; readonly color?: number };
+      /** Si falta, usa el de la carpintería. */
+      readonly color?: number;
+    }
+  | {
+      /** Lo que sale recto del muro: cornisa, zócalo, pilastra, recuadro, escalón. */
+      readonly tipo: 'relieve';
+      /** Sin puestos ni ancho recorre todo el frente y dobla hacia los lados que también tienen receta. */
+      readonly en?: Puestos;
+      readonly ancho?: number;
+      readonly base: number;
+      readonly alto: number;
+      readonly vuelo: number;
+      /** Dibuja solo el borde, con este grosor. Si nace del piso, queda abierto por debajo. */
+      readonly borde?: number;
+      /** Una fila de dientes por debajo. */
+      readonly denticulos?: boolean;
+      /** Si falta, usa el del muro. */
+      readonly color?: number;
+    }
+  | {
+      /** Una forma libre: frontón, remate en pico, voluta. Tiene cuerpo por detrás del muro. */
+      readonly tipo: 'silueta';
+      readonly en: Puestos;
+      readonly base: number;
+      /** De izquierda a derecha, desde el centro de la silueta y desde su base. */
+      readonly puntos: readonly (readonly [lado: number, alto: number])[];
+      readonly vuelo: number;
+      /** Si falta, usa el del muro. */
+      readonly color?: number;
+    }
+  | {
+      /** Columna redonda con capitel. Los anillos usan el color de la piedra. */
+      readonly tipo: 'columna';
+      readonly en: Puestos;
+      /** Diámetro abajo. */
+      readonly ancho: number;
+      readonly base: number;
+      /** Con pedestal y capitel. */
+      readonly alto: number;
+      /** Alto del pedestal. */
+      readonly pedestal?: number;
+      /** Metros del muro al centro. En cero es media columna pegada al muro. */
+      readonly separacion: number;
+    }
+  | {
+      /** Esfera con marcas y dos agujas. */
+      readonly tipo: 'reloj';
+      readonly en: Puestos;
+      /** Altura del centro. */
+      readonly base: number;
+      readonly radio: number;
+    };
 
 export interface Cupula {
   readonly centro: Coordenada;
   readonly radio: number;
   /** Altura en metros donde empieza la curva. */
   readonly arranque: number;
+  /** Altura en metros donde termina la curva. Si falta, es casi media esfera. */
+  readonly tope?: number;
+  /** El cilindro de abajo. El radio es el de su cornisa. */
+  readonly tambor?: { readonly radio: number; readonly desde: number; readonly ventanas: number };
+  readonly costillas?: { readonly cantidad: number; readonly color: number };
+  /** Torrecita con aberturas y cono, desde el tope de la curva. */
+  readonly linterna?: { readonly radio: number; readonly lados: number; readonly hasta: number };
+}
+
+/** Cómo termina un volumen. Lo comparten el edificio y cada uno de sus cuerpos. */
+export interface Acabado {
+  readonly techo: 'teja' | 'plano';
+  /** Metros que sube el muro por encima de la altura. Tapa el techo y quita el alero de la calle. */
+  readonly antepecho?: number;
+  readonly frentes: readonly Frente[];
+  /** Los que falten salen del estilo de la ciudad. */
+  readonly colores?: Readonly<
+    Partial<Record<'muro' | 'techo' | 'carpinteria' | 'hierro' | 'piedra', number>>
+  >;
+}
+
+/** Una parte del edificio con altura propia: una torre, un segundo cuerpo, un ala. */
+export interface Cuerpo extends Acabado {
+  readonly contorno: readonly Coordenada[];
+  /** Si falta, nace del piso y ocupa el lugar del edificio. Si está, va montado encima. */
+  readonly desde?: number;
+  /** Desde el piso, no desde donde nace. */
+  readonly altura: number;
 }
 
 /** La receta para dibujar un edificio como es. */
-export interface Fachada {
-  readonly techo: 'teja' | 'plano';
-  readonly frentes: readonly Frente[];
+export interface Fachada extends Acabado {
   readonly cupula?: Cupula;
+  readonly cuerpos?: readonly Cuerpo[];
 }
 
 export type Superficie = 'calzada' | 'anden' | 'piedra' | 'pasto' | 'tierra';

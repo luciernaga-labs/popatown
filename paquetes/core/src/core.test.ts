@@ -3,6 +3,7 @@ import {
   alturaDe,
   type Ciudad,
   crearProyeccion,
+  type Detalle,
   type Fachada,
   type Luz,
   revisarCiudad,
@@ -94,15 +95,56 @@ describe('revisión de la ciudad', () => {
     expect(revisarCiudad(perdida)).toEqual(['vista: encuadra otra, que no existe.']);
   });
 
-  test('avisa si el reloj cae encima de un vano', () => {
-    const fachada: Fachada = {
+  describe('fachadas por cuerpos', () => {
+    const contorno = ciudad.edificios[0]?.contorno ?? [];
+    const conDetalles = (...detalles: Detalle[]): Fachada => ({
       techo: 'teja',
-      frentes: [{ mira: 'norte', pisos: [{ vano: 'arco', cantidad: 3 }], reloj: true }],
-    };
-    const edificios = ciudad.edificios.map((edificio) => ({ ...edificio, fachada }));
-    expect(revisarCiudad({ ...ciudad, edificios })).toEqual([
-      'casa: el reloj queda encima del vano del centro.',
-    ]);
+      frentes: [{ mira: 'norte', pisos: [], detalles }],
+    });
+    const vano = { tipo: 'vano', en: [0], ancho: 1, base: 0, alto: 2 } as const;
+    const relieve = { tipo: 'relieve', base: 0, alto: 1, vuelo: 0.1 } as const;
+    const cuerpo = { contorno, altura: 9, techo: 'plano', frentes: [] } as const;
+    const casos: [string, Fachada, string[]][] = [
+      ['un frente vacío', conDetalles(), ['casa, frente norte: no tiene pisos ni detalles.']],
+      [
+        'una medida de cero',
+        conDetalles({ ...vano, ancho: 0 }),
+        ['casa, frente norte: ancho de vano debe ser mayor que cero.'],
+      ],
+      [
+        'dos vanos encimados',
+        conDetalles({ ...vano, en: [0, 0.9, 2] }, { ...vano, base: 2 }),
+        ['casa, frente norte: los vanos en 0 y 0.9 se enciman.'],
+      ],
+      [
+        'un relieve con puestos y sin ancho',
+        conDetalles({ ...relieve, en: [0] }),
+        ['casa, frente norte: un relieve lleva puestos y ancho, o ninguno de los dos.'],
+      ],
+      [
+        'un cuerpo que empieza donde termina',
+        { ...conDetalles(vano), cuerpos: [{ ...cuerpo, desde: 9 }] },
+        ['casa, cuerpo 1: empieza más arriba de donde termina.'],
+      ],
+      [
+        'una cúpula al revés',
+        {
+          ...conDetalles(vano),
+          cupula: {
+            centro: [10, 45],
+            radio: 3,
+            arranque: 8,
+            tambor: { radio: 4, desde: 9, ventanas: 8 },
+          },
+        },
+        ['casa: las alturas de la cúpula no van de abajo hacia arriba.'],
+      ],
+      ['una fachada correcta', { ...conDetalles(vano, relieve), cuerpos: [cuerpo] }, []],
+    ];
+    test.each(casos)('%s', (_, fachada, problemas) => {
+      const edificios = ciudad.edificios.map((edificio) => ({ ...edificio, fachada }));
+      expect(revisarCiudad({ ...ciudad, edificios })).toEqual(problemas);
+    });
   });
 
   test('revisa los suelos', () => {

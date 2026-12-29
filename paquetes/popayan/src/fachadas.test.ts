@@ -1,0 +1,147 @@
+import {
+  crearProyeccion,
+  type Detalle,
+  type Edificio,
+  elMasLargo,
+  frentesDe,
+  Malla,
+  type Punto,
+  partir,
+  ponerEdificio,
+} from '@popatown/core';
+import { expect, test } from 'vitest';
+import { popayan } from './index.ts';
+
+const { estilo, edificios } = popayan;
+const proyeccion = crearProyeccion(popayan.origen);
+
+function buscar(id: string): Edificio {
+  const edificio = edificios.find((uno) => uno.id === id);
+  if (!edificio) throw new Error(`No está ${id}`);
+  return edificio;
+}
+
+test('ningún edificio está metido en otro', () => {
+  const PASO = 0.5;
+  const plantas = edificios.map(({ id, contorno, patios = [] }) => {
+    const [borde = [], ...huecos] = [contorno, ...patios].map((anillo) =>
+      anillo.map(proyeccion.aMetros),
+    );
+    return { id, borde, huecos, caja: rodear(borde) };
+  });
+  const cruces = plantas.flatMap((una, i) =>
+    plantas.slice(i + 1).flatMap((otra) => {
+      const x0 = Math.max(una.caja.x0, otra.caja.x0);
+      const x1 = Math.min(una.caja.x1, otra.caja.x1);
+      const z0 = Math.max(una.caja.z0, otra.caja.z0);
+      const z1 = Math.min(una.caja.z1, otra.caja.z1);
+      let puntos = 0;
+      for (let x = x0 + PASO / 2; x < x1; x += PASO) {
+        for (let z = z0 + PASO / 2; z < z1; z += PASO) {
+          if (ocupa(una, { x, z }) && ocupa(otra, { x, z })) puntos++;
+        }
+      }
+      const area = puntos * PASO * PASO;
+      return area > 5 ? [`${una.id} y ${otra.id}: ${area} m²`] : [];
+    }),
+  );
+  expect(cruces).toEqual([]);
+});
+
+test('los frentes corregidos miden lo que dicen las fichas', () => {
+  const largo = (id: string, mira: 'norte' | 'sur' | 'occidente') => {
+    const [parte] = partir(buscar(id), estilo, proyeccion);
+    return parte && elMasLargo(frentesDe(parte, mira))?.largo;
+  };
+  expect(largo('edificio-197016016', 'norte')).toBeCloseTo(8.3, 1);
+  expect(largo('conjunto-9820285', 'norte')).toBeCloseTo(24.8, 1);
+  expect(largo('edificio-197016003', 'norte')).toBeCloseTo(26.7, 1);
+  expect(largo('conjunto-9900472', 'sur')).toBeCloseTo(45.1, 1);
+});
+
+test('las partes de un edificio suman su contorno', () => {
+  for (const edificio of edificios.filter(({ fachada }) => fachada?.cuerpos)) {
+    const [resto, ...cuerpos] = partir(edificio, estilo, proyeccion);
+    const dePiso = cuerpos.filter(({ entero }) => entero);
+    const suma = [resto, ...dePiso].reduce(
+      (total, parte) => total + (parte?.anillos ?? []).reduce((s, a) => s + areaDe(a), 0),
+      0,
+    );
+    const { contorno } = edificio;
+    expect(Math.abs(suma - Math.abs(areaDe(contorno.map(proyeccion.aMetros))))).toBeLessThan(0.5);
+  }
+});
+
+test('ningún detalle se sale de su muro', () => {
+  const salidos = edificios.flatMap((edificio) =>
+    partir(edificio, estilo, proyeccion).flatMap((parte) =>
+      (parte.acabado?.frentes ?? []).flatMap(({ mira, detalles = [] }) => {
+        if (detalles.length === 0) return [];
+        const mitad = (elMasLargo(frentesDe(parte, mira))?.largo ?? 0) / 2;
+        return detalles
+          .filter((detalle) => alcance(detalle) > mitad + 0.01)
+          .map(({ tipo, base }) => `${edificio.id}, ${mira}: ${tipo} a ${base} m`);
+      }),
+    ),
+  );
+  expect(salidos).toEqual([]);
+});
+
+/** Metros del centro del frente a la orilla más lejana. Las siluetas sí pueden salirse, por las volutas. */
+function alcance(detalle: Detalle): number {
+  if (detalle.tipo === 'silueta') return 0;
+  const mitad = detalle.tipo === 'reloj' ? detalle.radio : (detalle.ancho ?? 0) / 2;
+  const marco = detalle.tipo === 'vano' ? (detalle.marco?.ancho ?? 0) : 0;
+  return Math.max(0, ...(detalle.en ?? []).map((en) => Math.abs(en) + mitad + marco));
+}
+
+test('los balcones del costado occidental son 5, 2, 5 y 4, de sur a norte', () => {
+  const casas = ['9900487', '9900488', '9900489', '9900490'].map((n) => buscar(`conjunto-${n}`));
+  const balcones = casas.map(({ fachada }) => fachada?.frentes[0]?.pisos[1]);
+  expect(balcones.map((piso) => piso?.cantidad)).toEqual([5, 2, 5, 4]);
+});
+
+/** Los topes que puso Rendimiento para celular. */
+test.each([
+  ['edificio-197016003', 3000],
+  ['conjunto-9900472', 3000],
+  ['edificio-197016016', 1500],
+  ['conjunto-9820285', 1500],
+  ['conjunto-7969079', 1500],
+])('%s no pasa de %i triángulos', (id, tope) => {
+  const malla = new Malla();
+  ponerEdificio(malla, buscar(id), estilo, proyeccion);
+  expect(malla.posiciones.length / 9).toBeLessThanOrEqual(tope);
+});
+
+interface Planta {
+  readonly borde: readonly Punto[];
+  readonly huecos: readonly (readonly Punto[])[];
+}
+
+const ocupa = ({ borde, huecos }: Planta, punto: Punto) =>
+  dentro(borde, punto) && !huecos.some((hueco) => dentro(hueco, punto));
+
+function dentro(anillo: readonly Punto[], { x, z }: Punto): boolean {
+  let adentro = false;
+  let a = anillo.at(-1);
+  for (const b of anillo) {
+    if (a && a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) {
+      adentro = !adentro;
+    }
+    a = b;
+  }
+  return adentro;
+}
+
+function rodear(anillo: readonly Punto[]) {
+  const xs = anillo.map(({ x }) => x);
+  const zs = anillo.map(({ z }) => z);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+}
+
+const areaDe = (anillo: readonly Punto[]) =>
+  anillo.reduce((suma, a, i) => {
+    const b = anillo[(i + 1) % anillo.length] ?? a;
+    return suma + (a.x * b.z - b.x * a.z) / 2;
+  }, 0);
