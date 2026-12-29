@@ -7,7 +7,7 @@ import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import type { Palanca } from '../mandos/dedos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
-import { crearLucesDeNoche } from './alumbrado.ts';
+import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 import { crearAnimales } from './animales.ts';
 import { crearArboles } from './arboles.ts';
 import { crearBucle } from './bucle.ts';
@@ -95,8 +95,9 @@ export function crearEscena(
   const animales = crearAnimales(fauna);
   const lucesDeNoche = crearLucesDeNoche(ciudad, partes, proyeccion);
   if (lucesDeNoche) {
-    for (const malla of [suelo, edificios, ...(objetos ? [objetos] : [])]) {
-      for (const material of [malla.material].flat()) lucesDeNoche.alumbrar(material);
+    const alumbrados = [suelo, edificios, arboles, gente.grupo, animales.grupo];
+    for (const material of materialesConLuz(objetos ? [...alumbrados, objetos] : alumbrados)) {
+      lucesDeNoche.alumbrar(material);
     }
     mundo.add(lucesDeNoche.grupo);
   }

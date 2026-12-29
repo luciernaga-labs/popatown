@@ -2,7 +2,7 @@
 
 Popayán, la Ciudad Blanca, reconstruida casa por casa con código y datos abiertos.
 
-> En construcción. Hoy muestra el centro con sus patios y techos de teja, el Parque Caldas con el monumento, sus bancas, faroles, árboles y fachadas, gente que camina, conversa y atiende sus puestos, palomas que se espantan y un perro. El día pasa: se entra a las 9 de la mañana y en 18 minutos reales vuelven a ser las 9; de noche alumbran los faroles, la Catedral y algunas ventanas. Se recorre caminando en primera persona. Vienen los carros.
+> En construcción. Hoy muestra el centro con sus patios y techos de teja, el Parque Caldas con el monumento, sus bancas, faroles, farolas de calle, árboles y fachadas, gente que camina, conversa y atiende sus puestos, palomas que se espantan y un perro. El día pasa: se entra a las 9 de la mañana y en 18 minutos reales vuelven a ser las 9; de noche alumbran los faroles, la Catedral y algunas ventanas. Se recorre caminando en primera persona. Vienen los carros.
 
 ## Correrlo
 

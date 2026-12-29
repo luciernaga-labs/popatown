@@ -2,6 +2,7 @@ import {
   crearProyeccion,
   crearVentanas,
   encendido,
+  nivelEn,
   repartirSuelo,
   reunirFocos,
 } from '@popatown/core';
@@ -10,14 +11,23 @@ import { alumbrado } from './alumbrado.ts';
 import { popayan } from './index.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
-const focos = reunirFocos(popayan, repartirSuelo(popayan, proyeccion), proyeccion);
+const suelo = repartirSuelo(popayan, proyeccion);
+const focos = reunirFocos(popayan, suelo, proyeccion);
 
 describe('la noche', () => {
-  test('alumbran los 24 faroles del parque y todos los de pared', () => {
+  test('alumbran los 24 faroles del parque, las 16 farolas de calle y todos los de pared', () => {
     const conLampara = focos.filter(({ lampara }) => lampara);
-    expect(conLampara.filter(({ id }) => id.startsWith('farol-parque'))).toHaveLength(24);
+    const de = (inicio: string) => conLampara.filter(({ id }) => id.startsWith(inicio));
+    expect(de('farol-parque')).toHaveLength(24);
+    expect(de('farola-calle')).toHaveLength(16);
     // Si cambia, alguien puso o quitó un farol, o `conFocos` dejó de reconocer su vidrio.
-    expect(conLampara.filter(({ id }) => !id.startsWith('farol-parque'))).toHaveLength(26);
+    expect(conLampara).toHaveLength(24 + 16 + 26);
+  });
+
+  test('la cabeza de cada farola queda sobre la calzada', () => {
+    for (const { id, en } of focos.filter((foco) => foco.id.startsWith('farola-calle'))) {
+      expect(nivelEn(suelo, en), id).toBeLessThan(0);
+    }
   });
 
   test('ningún foco queda fuera del mapa de luz', () => {

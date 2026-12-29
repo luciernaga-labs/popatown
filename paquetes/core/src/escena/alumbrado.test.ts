@@ -1,8 +1,15 @@
-import { MeshLambertMaterial, ShaderLib, type WebGLRenderer } from 'three';
+import {
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  ShaderLib,
+  type WebGLRenderer,
+} from 'three';
 import { expect, test } from 'vitest';
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { crearLucesDeNoche } from './alumbrado.ts';
+import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 
 const horario = { prende: 18, apaga: 6, demora: 0 };
 const ciudad: Ciudad = {
@@ -76,6 +83,17 @@ test('se suma a otro cambio del material sin compartir su programa', () => {
   expect(programa.fragmentShader).toContain('mapaDeLuz');
   expect(programa.fragmentShader).toContain('lo de antes');
   expect(programa.uniforms).toHaveProperty('hayLuz');
+});
+
+test('reúne una sola vez cada material que recibe luz', () => {
+  const [hojas, gente, mancha] = [
+    new MeshLambertMaterial(),
+    new MeshLambertMaterial(),
+    new MeshBasicMaterial(),
+  ];
+  const bosque = new Group().add(new Mesh(undefined, hojas), new Mesh(undefined, hojas));
+  const todos = materialesConLuz([bosque, new Mesh(undefined, [gente, mancha])]);
+  expect([...todos]).toEqual([hojas, gente]);
 });
 
 test('de día no dibuja nada, salvo en el primer cuadro para armar los programas', () => {

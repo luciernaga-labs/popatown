@@ -34,6 +34,7 @@ export type {
   Estilo,
   Fachada,
   Foco,
+  FocoDeModelo,
   FocoSuelto,
   Frente,
   Gente,

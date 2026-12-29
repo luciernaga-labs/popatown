@@ -393,7 +393,7 @@ export interface Modelo {
   /** Dónde se sienta alguien, a la altura del asiento y mirando hacia el frente del modelo. */
   readonly asientos?: readonly Medida[];
   /** La luz que da de noche. */
-  readonly foco?: Foco;
+  readonly foco?: FocoDeModelo;
 }
 
 /** Un modelo puesto en un sitio. Queda a la altura del piso que tenga debajo. */
@@ -623,6 +623,11 @@ export interface Foco {
   readonly fuerza?: number;
   /** La bombilla o el globo, si se ve. La altura va desde el pie de lo que la lleva. */
   readonly lampara?: { readonly altura: number; readonly radio: number };
+}
+
+export interface FocoDeModelo extends Foco {
+  /** Metros desde el pie, si no está sobre él: al final de un brazo. */
+  readonly en?: readonly [x: number, z: number];
 }
 
 export interface FocoSuelto extends Foco {
