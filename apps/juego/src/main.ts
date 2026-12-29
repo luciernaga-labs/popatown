@@ -18,6 +18,8 @@ for (const { texto, enlace } of popayan.creditos) {
   const a = document.createElement('a');
   a.textContent = texto;
   a.href = enlace;
+  a.target = '_blank';
+  a.rel = 'noopener';
   creditos.append(a);
 }
 

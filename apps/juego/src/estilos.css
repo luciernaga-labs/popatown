@@ -27,13 +27,57 @@ body {
   position: fixed;
   right: env(safe-area-inset-right);
   bottom: env(safe-area-inset-bottom);
+  display: flex;
   background: rgb(255 255 255 / 80%);
 }
 
-#creditos a {
-  display: inline-block;
+#creditos a,
+#creditos button {
   padding: 4px 8px;
+  border: 0;
+  background: none;
   color: #222;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+#acerca {
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  overflow: auto;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: #222;
+  font-size: 16px;
+}
+
+#acerca h1,
+#acerca h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+#acerca h2 {
+  font-size: 16px;
+}
+
+#acerca p {
+  margin: 0 0 16px;
+}
+
+#acerca a {
+  color: #8c3f26;
+}
+
+#sin-javascript {
+  position: fixed;
+  top: 0;
+  margin: 16px;
+  font-size: 16px;
 }
 
 #ayuda {
@@ -60,12 +104,16 @@ body {
   margin: 0;
 }
 
-#ayuda kbd {
+kbd {
   padding: 1px 5px;
   border-radius: 4px;
   background: #fff;
   font: inherit;
   font-weight: 600;
+}
+
+#acerca kbd {
+  background: #eee;
 }
 
 #ayuda .con-dedos {
@@ -119,17 +167,30 @@ body {
   #creditos {
     top: env(safe-area-inset-top);
     bottom: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     background: none;
+    /* El hueco entre los enlaces sigue siendo para mirar. */
+    pointer-events: none;
   }
 
   /* Se ve pequeño, pero se puede tocar en 44 puntos de alto. */
-  #creditos a {
+  #creditos a,
+  #creditos button {
     padding: 14px 12px;
     background: rgb(255 255 255 / 80%) content-box;
+    pointer-events: auto;
   }
 
   #ayuda {
     top: calc(env(safe-area-inset-top) + 56px);
+  }
+}
+
+/* Los créditos ocupan dos filas. */
+@media (pointer: coarse) and (max-width: 500px) {
+  #ayuda {
+    top: calc(env(safe-area-inset-top) + 96px);
   }
 }
 
@@ -177,6 +238,7 @@ body {
   text-align: center;
 }
 
+#acerca > button,
 #medidor button {
   display: block;
   width: 100%;

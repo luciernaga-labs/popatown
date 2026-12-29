@@ -1,10 +1,80 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-CO">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Popatown</title>
-    <meta name="description" content="Popayán, la Ciudad Blanca, reconstruida casa por casa con código y datos abiertos" />
+    <title>Popatown: camina por el centro de Popayán en 3D</title>
+    <meta
+      name="description"
+      content="Una representación digital de Popayán, la Ciudad Blanca. Camina en 3D por el Parque Caldas y el centro histórico desde el navegador, gratis y sin instalar nada."
+    />
+    <link rel="canonical" href="%SITIO%/" />
+    <meta name="theme-color" content="#f8f6f1" />
+    <link rel="icon" href="/icono-192.png" type="image/png" sizes="192x192" />
+    <link rel="icon" href="/icono.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/icono-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Popatown" />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:url" content="%SITIO%/" />
+    <meta property="og:title" content="Popatown: camina por el centro de Popayán en 3D" />
+    <meta
+      property="og:description"
+      content="Una representación digital de Popayán, la Ciudad Blanca, hecha con código y datos abiertos. Se recorre desde el navegador."
+    />
+    <meta property="og:image" content="%SITIO%/compartir.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Representación digital del Parque Caldas y la Catedral de Popayán, en Popatown" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "%SITIO%/#sitio",
+            "url": "%SITIO%/",
+            "name": "Popatown",
+            "inLanguage": "es-CO",
+            "publisher": { "@id": "https://luciernagalabs.io/#organizacion" }
+          },
+          {
+            "@type": "VideoGame",
+            "@id": "%SITIO%/#juego",
+            "url": "%SITIO%/",
+            "name": "Popatown",
+            "description": "Una representación digital del centro histórico de Popayán, Colombia, en 3D, para recorrerla a pie desde el navegador.",
+            "image": "%SITIO%/compartir.jpg",
+            "inLanguage": "es-CO",
+            "gamePlatform": "Navegador web",
+            "playMode": "https://schema.org/SinglePlayer",
+            "isAccessibleForFree": true,
+            "license": "https://opensource.org/license/mit",
+            "sameAs": "https://github.com/luciernaga-labs/popatown",
+            "about": {
+              "@type": "Place",
+              "name": "Centro histórico de Popayán",
+              "address": {
+                "@type": "PostalAddress",
+                "addressLocality": "Popayán",
+                "addressRegion": "Cauca",
+                "addressCountry": "CO"
+              }
+            },
+            "author": { "@type": "Person", "name": "Alejandro Mosquera" },
+            "publisher": { "@id": "https://luciernagalabs.io/#organizacion" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://luciernagalabs.io/#organizacion",
+            "name": "Luciérnaga Labs",
+            "url": "https://luciernagalabs.io/"
+          }
+        ]
+      }
+    </script>
     <link rel="stylesheet" href="/src/estilos.css" />
   </head>
   <body>
@@ -20,7 +90,42 @@
         <span>Pulgar derecho: mirar</span>
       </p>
     </div>
-    <footer id="creditos"></footer>
+    <noscript><p id="sin-javascript">Para caminar por la ciudad hay que activar JavaScript.</p></noscript>
+    <main id="acerca" popover aria-labelledby="titulo">
+      <h1 id="titulo">Popatown</h1>
+      <p>
+        Una representación digital de Popayán, la Ciudad Blanca de Colombia, hecha con código y datos
+        abiertos. Su centro histórico se recorre a pie, en 3D y desde el navegador, gratis y sin
+        instalar nada.
+      </p>
+      <p>
+        Está en construcción. Hoy lo más detallado es el Parque Caldas, con la Catedral, la Torre
+        del Reloj, la Alcaldía, la Gobernación y el Palacio Arzobispal. Hay gente, puestos y
+        palomas, y un día entero pasa en 18 minutos.
+      </p>
+      <h2>Cómo caminar</h2>
+      <p>
+        En computador: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para caminar, flechas o
+        ratón para mirar y <kbd>Shift</kbd> para correr. En celular: el pulgar izquierdo camina y el
+        derecho mira.
+      </p>
+      <h2>Quién lo hace</h2>
+      <p>
+        Lo creó Alejandro Mosquera en
+        <a href="https://luciernagalabs.io/es/" target="_blank" rel="noopener">Luciérnaga Labs</a>.
+        El código es abierto:
+        <a href="https://github.com/luciernaga-labs/popatown/blob/main/CONTRIBUIR.md" target="_blank" rel="noopener">puedes ayudar</a>
+        haciendo la fachada de un edificio. Los datos, las fotos consultadas y los proyectos que lo
+        inspiraron están en los
+        <a href="https://github.com/luciernaga-labs/popatown/blob/main/CREDITOS.md" target="_blank" rel="noopener">créditos</a>.
+      </p>
+      <button type="button" popovertarget="acerca" popovertargetaction="hide">Cerrar</button>
+    </main>
+    <footer id="creditos">
+      <button type="button" popovertarget="acerca">Acerca de</button>
+      <a href="https://github.com/luciernaga-labs/popatown" target="_blank" rel="noopener">Contribuir</a>
+      <a href="https://luciernagalabs.io/es/" target="_blank" rel="noopener">Luciérnaga Labs</a>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
