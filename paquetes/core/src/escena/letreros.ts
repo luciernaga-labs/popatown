@@ -7,14 +7,19 @@ import {
   RGFormat,
 } from 'three';
 import type { Ciudad } from '../ciudad/contrato.ts';
-import { armarLetreros, largoDe, letrerosDe, RENGLON } from '../edificio/letreros.ts';
+import {
+  acomodar,
+  armarLetreros,
+  largoDe,
+  letrerosDe,
+  MAYUSCULA,
+  RENGLON,
+} from '../edificio/letreros.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { aGeometria } from './geometria.ts';
 
 /** Una letra corriente, para no imitar la de ninguna marca. */
 const LETRA = 'Arial, Helvetica, sans-serif';
-/** Píxeles de alto de una mayúscula en la imagen. */
-const MAYUSCULA = 56;
 /** Alto de una mayúscula de esa letra, en partes de su tamaño. */
 const PROPORCION = 0.716;
 
@@ -28,13 +33,14 @@ export function crearLetreros(
   const pincel = lienzo.getContext('2d');
   if (letreros.length === 0 || !pincel) return undefined;
 
-  const renglon = Math.ceil(RENGLON * MAYUSCULA);
-  lienzo.width = Math.ceil(Math.max(...letreros.map(largoDe)) * MAYUSCULA);
-  lienzo.height = renglon * letreros.length;
+  const { largo: ancho, renglones, puestos } = acomodar(letreros);
+  const alto = Math.ceil(RENGLON * MAYUSCULA);
+  lienzo.width = Math.ceil(ancho * MAYUSCULA);
+  lienzo.height = alto * renglones;
   pincel.fillRect(0, 0, lienzo.width, lienzo.height);
   pincel.fillStyle = 'white';
   pincel.textAlign = 'center';
-  for (const [i, letrero] of letreros.entries()) {
+  for (const { letrero, renglon, inicio } of puestos) {
     const largo = largoDe(letrero) * MAYUSCULA;
     const escribir = (tamano: number) => {
       pincel.font = `bold ${tamano}px ${LETRA}`;
@@ -44,7 +50,11 @@ export function crearLetreros(
     const ocupa = escribir(tamano);
     // Si no cabe se achica entero: la letra de cada equipo tiene un ancho un poco distinto.
     if (ocupa > largo) escribir((tamano * largo) / ocupa);
-    pincel.fillText(letrero.texto, largo / 2, i * renglon + ((RENGLON + 1) / 2) * MAYUSCULA);
+    pincel.fillText(
+      letrero.texto,
+      inicio * MAYUSCULA + largo / 2,
+      renglon * alto + ((RENGLON + 1) / 2) * MAYUSCULA,
+    );
   }
 
   const { malla, uv } = armarLetreros(letreros);

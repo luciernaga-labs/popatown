@@ -124,11 +124,14 @@ export type Detalle =
       readonly base: number;
       /** Con el pasamanos. */
       readonly alto: number;
-      /** `rombos` es la reja de hierro de una ventana: barras cruzadas, sin pasamanos. */
-      readonly material: 'hierro' | 'rombos' | 'balaustres';
+      /**
+       * `rombos` es la reja de hierro de una ventana: barras cruzadas, sin pasamanos. `ovalos` es la de
+       * un balcón con aros alargados al frente, en vez de barrotes.
+       */
+      readonly material: 'hierro' | 'ovalos' | 'rombos' | 'balaustres';
       /** Si es mayor que cero es un balcón: lleva losa y cierra a los lados. */
       readonly vuelo: number;
-      /** Balaustres, espacios entre barrotes o rombos a lo ancho, si se contaron. Si falta, salen del ancho. */
+      /** Balaustres, óvalos, espacios entre barrotes o rombos a lo ancho, si se contaron. Si falta, salen del ancho. */
       readonly cantidad?: number;
       /** Apoya la losa en molduras escalonadas. */
       readonly mensula?: boolean;
@@ -180,7 +183,13 @@ export interface Cupula {
   readonly tope?: number;
   /** El cilindro de abajo. El radio es el de su cornisa. */
   readonly tambor?: { readonly radio: number; readonly desde: number; readonly ventanas: number };
-  readonly costillas?: { readonly cantidad: number; readonly color: number };
+  readonly costillas?: {
+    /** De costillas, o de pares si llevan `par`. */
+    readonly cantidad: number;
+    readonly color: number;
+    /** Metros entre los centros de las dos costillas de cada par, abajo. Si falta, van sueltas. */
+    readonly par?: number;
+  };
   /** Torrecita con aberturas y cono, desde el tope de la curva. */
   readonly linterna?: { readonly radio: number; readonly lados: number; readonly hasta: number };
 }

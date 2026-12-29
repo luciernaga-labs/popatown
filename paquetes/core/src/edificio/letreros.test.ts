@@ -3,7 +3,7 @@ import type { Detalle, Edificio, Estilo, Rumbo } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { ponerEdificio } from './edificio.ts';
-import { armarLetreros, letrerosDe } from './letreros.ts';
+import { acomodar, armarLetreros, letrerosDe } from './letreros.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
 const estilo: Estilo = {
@@ -94,4 +94,17 @@ test('las letras no cambian la malla del edificio', () => {
     return malla.posiciones;
   };
   expect(dibujar([letrero])).toEqual(dibujar([]));
+});
+
+test('los textos cortos comparten renglón, sin pisarse', () => {
+  const textos = [4, 1, 2, 4].map((ancho) => ({ ...letrero, ancho }));
+  const letreros = letrerosDe(casa('sur', textos), estilo, proyeccion);
+  const { largo, renglones, puestos } = acomodar(letreros);
+  expect(largo).toBe(8);
+  expect(renglones).toBe(3);
+  expect(puestos.map(({ renglon }) => renglon)).toEqual([0, 1, 1, 2]);
+  expect(puestos[2]?.inicio).toBeGreaterThan(2);
+  const { uv } = armarLetreros(letreros);
+  expect(Math.min(...uv)).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...uv)).toBeLessThanOrEqual(1);
 });

@@ -9,6 +9,8 @@ import type { De } from './trazo.ts';
 const DELANTE = 0.02;
 /** Alto del rectángulo de un letrero, en altos de una mayúscula: también caben tildes y colas. */
 export const RENGLON = 1.7;
+/** Píxeles de alto de una mayúscula en la imagen de los textos. */
+export const MAYUSCULA = 56;
 
 /** Un letrero ya puesto en su muro. */
 export interface Letrero extends Omit<De<'letrero'>, 'tipo' | 'en'> {
@@ -31,18 +33,35 @@ export const letrerosDe = (edificio: Edificio, estilo: Estilo, proyeccion: Proye
 /** Lo que ocupa un letrero en la imagen de los textos, en altos de una mayúscula. */
 export const largoDe = ({ ancho, alto }: Letrero): number => ancho / alto;
 
-/**
- * Un rectángulo por letrero y dónde lee cada punta en la imagen de los textos, que lleva un renglón
- * por letrero, de arriba abajo, y mide de ancho lo que el más largo.
- */
+/** Lo que se deja entre dos textos del mismo renglón, para que de lejos no se mezclen. */
+const AIRE = 0.5;
+
+/** Reparte los textos en renglones que miden lo que el más largo. En altos de una mayúscula. */
+export function acomodar(letreros: readonly Letrero[]) {
+  const largo = Math.max(...letreros.map(largoDe));
+  let renglon = 0;
+  let libre = 0;
+  const puestos = letreros.map((letrero) => {
+    if (libre + largoDe(letrero) > largo) {
+      renglon++;
+      libre = 0;
+    }
+    const puesto = { letrero, renglon, inicio: libre };
+    libre += largoDe(letrero) + AIRE;
+    return puesto;
+  });
+  return { largo, renglones: renglon + 1, puestos };
+}
+
+/** Un rectángulo por letrero y dónde lee cada punta en la imagen de los textos. */
 export function armarLetreros(letreros: readonly Letrero[]): {
   readonly malla: Malla;
   readonly uv: readonly number[];
 } {
   const malla = new Malla();
   const uv: number[] = [];
-  const largo = Math.max(...letreros.map(largoDe));
-  for (const [i, letrero] of letreros.entries()) {
+  const { largo, renglones, puestos } = acomodar(letreros);
+  for (const { letrero, renglon, inicio: desde } of puestos) {
     const { tramo, centro, base, alto, ancho, color, separacion = 0 } = letrero;
     const y0 = base - ((RENGLON - 1) / 2) * alto;
     const y1 = y0 + RENGLON * alto;
@@ -59,9 +78,9 @@ export function armarLetreros(letreros: readonly Letrero[]): {
       [tramo.n.x, 0, tramo.n.z],
       color,
     );
-    const u = largoDe(letrero) / largo;
-    const [v0, v1] = [1 - (i + 1) / letreros.length, 1 - i / letreros.length];
-    uv.push(0, v0, u, v0, u, v1, 0, v0, u, v1, 0, v1);
+    const [u0, u1] = [desde / largo, (desde + largoDe(letrero)) / largo];
+    const [v0, v1] = [1 - (renglon + 1) / renglones, 1 - renglon / renglones];
+    uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
   }
   return { malla, uv };
 }

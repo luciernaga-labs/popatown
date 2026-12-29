@@ -1,10 +1,11 @@
-import { bajantes, faroles, matas } from './adornos.ts';
+import type { Detalle } from '@popatown/core';
+import { bajantes, desagues, faroles, maceteros, matas } from './adornos.ts';
 import { balconEsquinero } from './balcon-esquinero.ts';
 import {
   balcones,
+  barandas,
   casona,
   desdeLaIzquierda,
-  entre,
   franja,
   PIEDRA,
   parejos,
@@ -14,11 +15,11 @@ import {
   rejas,
   ventanas,
 } from './casona.ts';
-import { juanValdez } from './letreros.ts';
+import { acertemos, bancoUnion, camaraDeComercio, juanValdez } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
-// Costado occidental, de la ficha 07: fotos de alejo1595 (2016), kaxtillo (2015) y MariacamilaT (2011).
-// Las bajantes van entre balcones, como en las fotos; su puesto exacto es estimado.
+// Costado occidental, de la ficha 07: fotos de Alejandro (29-12-2026), alejo1595 (2016), kaxtillo (2015) y
+// MariacamilaT (2011). El puesto exacto de bajantes y desagües es estimado.
 // Los puestos se midieron desde el extremo sur de cada casa, con ±0,7 m; en la casa de la calle 5, ±1,5 m
 // arriba y ±2 m abajo. El alero de las cuatro casas es corrido: por eso tienen la misma altura.
 
@@ -35,7 +36,7 @@ export const esquinaConLaCalle5: Receta = casona(
     oriente: [
       franja(),
       ...balcones(enCalle5([2.3, 9.6, 16.9, 24.3, 33.1])),
-      bajantes(enCalle5([6, 13.2, 20.6, 28.7]), ALTURA),
+      desagues(enCalle5([6, 13.2, 20.6, 28.7]), ALTURA),
       puertas(enCalle5([2.5, 8, 16.5, 24, 28])),
       puertas(enCalle5([12.7]), 0.9),
       ventanas(enCalle5([5.5, 20]), 0.7, 2),
@@ -76,7 +77,7 @@ export const casaDeDosBalcones: Receta = casona(
     oriente: [
       franja(4.03, 0.2, 0.07),
       ...balcones(enDosBalcones([5.5, 12.1])),
-      bajantes(enDosBalcones([1.6, 8.8]), ALTURA),
+      desagues(enDosBalcones([1.6, 8.8]), ALTURA),
       puertas(enDosBalcones([1.9]), 1.3),
       puertas(enDosBalcones([5.5, 12.1])),
       peldanos(enDosBalcones([1.9, 5.5])),
@@ -84,38 +85,106 @@ export const casaDeDosBalcones: Receta = casona(
       // Nicho pequeño y alto. Su tamaño es estimado.
       { tipo: 'vano', en: enDosBalcones([3.7]), ancho: 0.9, base: 2.1, alto: 0.4, fondo: 0.2 },
       ventanas(enDosBalcones([8.1]), 0.7, 1.9, 1.3),
+      faroles(enDosBalcones([14]), 2.4, 0.7),
+      ...enDosBalcones([1.65]).flatMap(acertemos),
+      ...enDosBalcones([13.2]).flatMap(bancoUnion),
     ],
   },
 );
 
 const EJES_CON_FLORES = desdeLaIzquierda(19.4, [1.6, 5.5, 9.2, 12.9, 16.7]);
 const [EJE_1 = 0, EJE_2 = 0, EJE_3 = 0, EJE_4 = 0, EJE_5 = 0] = EJES_CON_FLORES;
-/** Flores rojas en todos los balcones y una puerta en arco en el centro. */
+const FRANJA_BAJA = 3.55;
+const BALCON = { piso: 4.4, ancho: 1.9 };
+const ARCO = { ancho: 1.7, base: 0.15, alto: 2.8 };
+const VENTANA_BAJA = { ancho: 1.3, base: 0.25, alto: 2.45 };
+const NEGRO = 0x1d1917;
+/** La hoja del arco: tableros negros sobre madera café, en tres filas. Se dibujan los dos batientes cerrados. */
+const TABLEROS: readonly Detalle[] = [
+  { tipo: 'relieve', en: [0], ancho: 0.14, base: 0.15, alto: 2.5, vuelo: 0.05, color: NEGRO },
+  ...[0.95, 1.7].map(
+    (base): Detalle => ({
+      tipo: 'relieve',
+      en: [0],
+      ancho: ARCO.ancho,
+      base,
+      alto: 0.12,
+      vuelo: 0.04,
+      color: NEGRO,
+    }),
+  ),
+  ...(
+    [
+      [0.3, 0.55],
+      [1.17, 0.43],
+      [1.92, 0.6],
+    ] as const
+  ).map(
+    ([base, alto]): Detalle => ({
+      tipo: 'relieve',
+      en: [-0.45, 0.45],
+      ancho: 0.5,
+      base,
+      alto,
+      vuelo: 0.03,
+      color: NEGRO,
+    }),
+  ),
+];
+
+/**
+ * Reja de óvalos y flores en todos los balcones, y una puerta en arco en el centro. En la foto cada reja
+ * tiene unos 11 óvalos: van 6 porque la casa ya está en su tope de triángulos.
+ */
 export const casaDeLasFlores: Receta = casona(
   ALTURA,
   { muro: 0xfaf9f5, techo: 0x7f5a49 },
   {
     oriente: [
-      franja(4, 0.28, 0.12),
-      ...balcones(EJES_CON_FLORES),
-      bajantes(entre(EJES_CON_FLORES, [0, 2, 3]), ALTURA),
-      matas(EJES_CON_FLORES, 5.4, MATA),
+      franja(FRANJA_BAJA, 0.12, 0.07),
+      ...balcones(EJES_CON_FLORES, { ...BALCON, ovalos: true, mensula: false, marco: 0.2 }),
+      // Su ménsula lleva una moldura más que las otras y se angosta menos.
+      ...[0, 1, 2].map(
+        (i): Detalle => ({
+          tipo: 'relieve',
+          en: EJES_CON_FLORES,
+          ancho: 1.75 - i * 0.2,
+          base: 4.1 - i * 0.14,
+          alto: 0.14,
+          vuelo: 0.42 - i * 0.13,
+        }),
+      ),
+      // La primera va pegada al balcón, como en la foto.
+      bajantes([EJE_1 + 1.15, (EJE_3 + EJE_4) / 2, (EJE_4 + EJE_5) / 2], ALTURA),
+      maceteros(EJES_CON_FLORES, BALCON.piso, MATA.flores),
       puertas([EJE_1, EJE_2, EJE_5]),
       {
         tipo: 'vano',
         en: [EJE_3],
-        ancho: 1.4,
-        base: 0,
-        alto: 3,
-        forma: 'arco',
+        ...ARCO,
+        forma: 'rebajado',
         fondo: 0.3,
-        marco: { ancho: 0.22 },
+        marco: { ancho: 0.3 },
+        color: 0x46302a,
+        dentro: TABLEROS,
       },
       peldanos([EJE_3], 1.7),
-      ventanas([EJE_4], 0.5, 2.2),
-      rejas([EJE_4], 0.5, 2.2),
-      faroles([EJE_1 - 1.2, (EJE_4 + EJE_5) / 2], 2.9),
+      {
+        tipo: 'vano',
+        en: [EJE_4],
+        ...VENTANA_BAJA,
+        fondo: 0.3,
+        dentro: [
+          {
+            ...barandas([0], VENTANA_BAJA.ancho, VENTANA_BAJA.base, VENTANA_BAJA.alto, 0),
+            material: 'rombos',
+            cantidad: 5,
+          },
+        ],
+      },
+      faroles([(EJE_4 + EJE_5) / 2], 2.4, 0.7),
       ...juanValdez((EJE_1 + EJE_2) / 2),
+      ...camaraDeComercio(EJE_2 + 1.6),
     ],
   },
 );
@@ -139,7 +208,7 @@ export const esquinaConLaCalle4: Receta = casona(
       ventanas(enCalle4([17.2]), 0.8, 1.7),
       rejas(enCalle4([17.2]), 0.8, 1.7),
       faroles(enCalle4([18.4]), 2.8),
-      ...portada(enCalle4([20.9])[0] ?? 0),
+      ...portada(enCalle4([20.9])[0] ?? 0, { piedra: 0x8a7d72 }),
     ],
     // Se ven al menos cinco balcones con flores y otra portada junto a la esquina. Puestos estimados.
     norte: [

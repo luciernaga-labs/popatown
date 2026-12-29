@@ -15,6 +15,7 @@ import type {
   Pieza,
   Viento,
 } from './contrato.ts';
+import { cabenOvalos } from './ovalos.ts';
 import { esTela } from './tela.ts';
 
 /** Busca datos que romperían el mundo. Devuelve los problemas encontrados. */
@@ -244,6 +245,7 @@ function revisarCupula(id: string, cupula: Cupula, problemas: string[]): void {
   revisarMedida(id, 'radio del tambor', tambor?.radio);
   revisarMedida(id, 'cantidad de ventanas del tambor', tambor?.ventanas);
   revisarMedida(id, 'cantidad de costillas', costillas?.cantidad);
+  revisarMedida(id, 'separación de las costillas', costillas?.par);
   revisarMedida(id, 'radio de la linterna', linterna?.radio);
   if ((linterna?.lados ?? 3) < 3) problemas.push(`${id}: la linterna necesita al menos 3 lados.`);
   const alturas = [tambor?.desde ?? 0, arranque, tope];
@@ -346,6 +348,9 @@ function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void
   if (tipo === 'baranda') {
     revisarMedida(id, 'cantidad de la baranda', detalle.cantidad);
     if (!(detalle.vuelo >= 0)) problemas.push(`${id}: el vuelo de la baranda es negativo.`);
+    if (detalle.material === 'ovalos' && !cabenOvalos(detalle)) {
+      problemas.push(`${id}: los óvalos de la baranda no caben.`);
+    }
     if (detalle.material === 'rombos' && detalle.vuelo > 0) {
       problemas.push(`${id}: una reja de rombos no lleva vuelo.`);
     }

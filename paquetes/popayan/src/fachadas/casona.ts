@@ -35,6 +35,8 @@ interface Balcon {
   readonly color?: number;
   readonly mensula?: boolean;
   readonly barrotes?: number;
+  /** Reja de aros alargados en vez de barrotes. */
+  readonly ovalos?: boolean;
   /** Ancho del marco blanco con orejas. */
   readonly marco?: number;
 }
@@ -42,7 +44,15 @@ interface Balcon {
 /** Puerta hundida y balcón de hierro sobre ménsula de yeso escalonada. */
 export function balcones(
   en: readonly number[],
-  { piso = PISO_DE_BALCON, ancho = 1.7, color, mensula = true, barrotes, marco }: Balcon = {},
+  {
+    piso = PISO_DE_BALCON,
+    ancho = 1.7,
+    color,
+    mensula = true,
+    barrotes,
+    ovalos,
+    marco,
+  }: Balcon = {},
 ): readonly Detalle[] {
   return [
     {
@@ -60,6 +70,7 @@ export function balcones(
       ...barandas(en, ancho, piso, 1, 0.5),
       mensula,
       ...(barrotes !== undefined && { cantidad: barrotes }),
+      ...(ovalos && { material: 'ovalos' }),
     },
   ];
 }
@@ -128,9 +139,21 @@ export function peldanos(en: readonly number[], ancho = 1.5): Detalle {
   return { tipo: 'relieve', en, ancho, base: 0, alto: 0.15, vuelo: 0.3, color: 0x8b857c };
 }
 
-/** Portada de piedra: dos pilastras, dintel y cornisa. `piso` es la altura de la grada que tiene delante. */
-export function portada(en: number, piso = 0): readonly Detalle[] {
-  const alto = 3.05;
+interface Portada {
+  /** Altura de la grada que tiene delante. */
+  readonly piso?: number;
+  /** El del vano y el del dintel, sin la cornisa. */
+  readonly alto?: number;
+  readonly dintel?: number;
+  readonly piedra?: number;
+  readonly hoja?: number;
+}
+
+/** Portada de piedra: dos pilastras, dintel y cornisa. */
+export function portada(
+  en: number,
+  { piso = 0, alto = 3.05, dintel = 0.4, piedra = PIEDRA, hoja = PORTON }: Portada = {},
+): readonly Detalle[] {
   return [
     {
       tipo: 'vano',
@@ -139,8 +162,8 @@ export function portada(en: number, piso = 0): readonly Detalle[] {
       base: piso,
       alto,
       fondo: 0.35,
-      marco: { ancho: 0.12, color: PIEDRA },
-      color: PORTON,
+      marco: { ancho: 0.12, color: piedra },
+      color: hoja,
     },
     {
       tipo: 'relieve',
@@ -149,25 +172,25 @@ export function portada(en: number, piso = 0): readonly Detalle[] {
       base: 0,
       alto: piso + alto,
       vuelo: 0.18,
-      color: PIEDRA,
+      color: piedra,
     },
     {
       tipo: 'relieve',
       en: [en],
       ancho: 3,
       base: piso + alto,
-      alto: 0.4,
+      alto: dintel,
       vuelo: 0.2,
-      color: PIEDRA,
+      color: piedra,
     },
     {
       tipo: 'relieve',
       en: [en],
       ancho: 3.3,
-      base: piso + alto + 0.4,
+      base: piso + alto + dintel,
       alto: 0.15,
       vuelo: 0.38,
-      color: PIEDRA,
+      color: piedra,
     },
   ];
 }

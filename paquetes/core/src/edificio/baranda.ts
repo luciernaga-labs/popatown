@@ -1,4 +1,5 @@
 import type { Estilo } from '../ciudad/contrato.ts';
+import { cuantosOvalos, OVALO, PASAMANOS } from '../ciudad/ovalos.ts';
 import type { Malla } from '../malla/malla.ts';
 import { ponerCaja, type Rango, type Tramo, ubicar } from './tramo.ts';
 import type { De } from './trazo.ts';
@@ -8,7 +9,7 @@ const LOSA = 0.16;
 const MENSULA = { alto: 0.14, escalones: [[0.7, 0.15] as const, [0.4, 0.3] as const] };
 const BALAUSTRE = { lado: 0.12, cada: 0.23, pasamanos: 0.1 };
 /** Un barrote es una lámina que mira a la calle: de cerca se lee igual y cuesta la quinta parte. */
-const BARROTE = { ancho: 0.035, cada: 0.2, pasamanos: 0.06 };
+const BARROTE = { ancho: 0.035, cada: 0.2, pasamanos: PASAMANOS };
 /** `delante` la separa de la hoja cuando va dentro de un vano hundido. */
 const ROMBO = { ancho: 0.2, alto: 0.33, barra: 0.025, delante: 0.04 };
 
@@ -25,7 +26,7 @@ export function ponerBaranda(
   const lados = [centro - ancho / 2, centro + ancho / 2] as const;
   if (vuelo > 0) ponerLosa(malla, tramo, lados, base, baranda, piedra);
   if (material === 'rombos') ponerRombos(malla, tramo, lados, baranda, hierro);
-  else if (material === 'hierro') ponerHierro(malla, tramo, lados, baranda, hierro);
+  else if (material !== 'balaustres') ponerHierro(malla, tramo, lados, baranda, hierro);
   else ponerBalaustres(malla, tramo, lados, baranda, exenta, piedra);
 }
 
@@ -151,18 +152,58 @@ function ponerRombos(
   }
 }
 
+/** Un aro alargado: media vuelta arriba, media abajo y los dos costados rectos. */
+function ponerOvalo(
+  malla: Malla,
+  tramo: Tramo,
+  centro: number,
+  [abajo, arriba]: Rango,
+  fuera: number,
+  color: number,
+): void {
+  const { radio, barra } = OVALO;
+  const vuelta = [
+    ...[0, 1, 2, 3].map((i) => [(i * Math.PI) / 3, arriba - radio] as const),
+    ...[3, 4, 5, 6].map((i) => [(i * Math.PI) / 3, abajo + radio] as const),
+  ];
+  const punta = ([angulo, y]: readonly [number, number], r: number) =>
+    ubicar(tramo, centro + Math.cos(angulo) * r, y + Math.sin(angulo) * r, fuera);
+  let antes = vuelta.at(-1);
+  for (const punto of vuelta) {
+    if (antes) {
+      malla.cuadro(
+        punta(antes, radio - barra),
+        punta(antes, radio),
+        punta(punto, radio),
+        punta(punto, radio - barra),
+        [tramo.n.x, 0, tramo.n.z],
+        color,
+      );
+    }
+    antes = punto;
+  }
+}
+
 function ponerHierro(
   malla: Malla,
   tramo: Tramo,
   [s0, s1]: Rango,
-  { ancho, base, alto, vuelo, cantidad }: De<'baranda'>,
+  { ancho, base, alto, vuelo, cantidad, material }: De<'baranda'>,
   color: number,
 ): void {
   const { u, n } = tramo;
   const { ancho: grueso, cada, pasamanos } = BARROTE;
   const [bajo, tope] = [base + alto - pasamanos, base + alto];
   const p = (s: number, y: number, d: number) => ubicar(tramo, s, y, d);
-  const cuantos = (cantidad ?? Math.max(1, Math.round(ancho / cada))) + 1;
+  const conOvalos = material === 'ovalos';
+  if (conOvalos) {
+    const ovalos = cantidad ?? cuantosOvalos(ancho);
+    for (let i = 0; i < ovalos; i++) {
+      ponerOvalo(malla, tramo, s0 + ((i + 0.5) / ovalos) * ancho, [base, bajo], vuelo, color);
+    }
+  }
+  // Con óvalos solo quedan los dos postes de las puntas.
+  const cuantos = conOvalos ? 2 : (cantidad ?? Math.max(1, Math.round(ancho / cada))) + 1;
   for (let i = 0; i < cuantos; i++) {
     const s = s0 + (i / (cuantos - 1)) * (ancho - grueso);
     const t = s + grueso;

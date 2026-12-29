@@ -12,12 +12,47 @@ const letrero = (
 ): Letrero => ({ tipo: 'letrero', texto, color, en: [en], base, alto, ancho });
 
 /** Dorado, visto en el sitio el 29-12-2026: en 2016 era rojo. */
-const DORADO_VALDEZ = 0x7a6838;
-/** En dos renglones. Medidas de la foto de alejo1595 (06-08-2016), con ±0,3 m. */
-export const juanValdez = (en: number): readonly Detalle[] => [
-  letrero('Juan Valdez', DORADO_VALDEZ, en, { base: 3.2, alto: 0.2, ancho: 1.6 }),
-  letrero('Café', DORADO_VALDEZ, en, { base: 2.88, alto: 0.2, ancho: 1.6 }),
+const DORADO = 0x978a68;
+/** Lo que sobresale una placa. */
+const SALIENTE = 0.06;
+/** Una placa y, delante, un letrero por renglón. */
+const placa = (
+  en: number,
+  medidas: { base: number; alto: number; ancho: number; color: number },
+  letras: readonly Letrero[],
+): readonly Detalle[] => [
+  { tipo: 'relieve', en: [en], vuelo: SALIENTE, ...medidas },
+  ...letras.map((una) => ({ ...una, separacion: SALIENTE })),
 ];
+
+// Los de la carrera 7 se midieron en las fotos de Alejandro (29-12-2026) contra las puertas, con ±0,2 m.
+
+export const juanValdez = (en: number): readonly Detalle[] =>
+  placa(en, { base: 2.5, alto: 0.7, ancho: 1.7, color: 0xfcfcfa }, [
+    letrero('Juan Valdez', DORADO, en, { base: 2.88, alto: 0.21, ancho: 1.45 }),
+    letrero('Café', DORADO, en, { base: 2.58, alto: 0.21, ancho: 0.8 }),
+  ]);
+
+/** Sobre el muro, junto a la puerta, sin el símbolo que lleva encima. */
+export const camaraDeComercio = (en: number): readonly Detalle[] => [
+  letrero('CÁMARA DE COMERCIO DEL', DORADO, en, { base: 2.16, alto: 0.06, ancho: 0.95 }),
+  letrero('CAUCA', DORADO, en, { base: 1.94, alto: 0.16, ancho: 0.95 }),
+];
+
+/** Cinco renglones junto a la puerta. En la foto el farol tapa una parte. */
+export const bancoUnion = (en: number): readonly Detalle[] => [
+  letrero('BANCO', DORADO, en, { base: 2.52, alto: 0.13, ancho: 0.8 }),
+  letrero('UNIÓN', DORADO, en, { base: 2.24, alto: 0.18, ancho: 0.85 }),
+  letrero('Agente de', DORADO, en, { base: 2.02, alto: 0.07, ancho: 0.45 }),
+  letrero('Western', DORADO, en, { base: 1.84, alto: 0.11, ancho: 0.6 }),
+  letrero('Union', DORADO, en, { base: 1.67, alto: 0.11, ancho: 0.6 }),
+];
+
+/** Placa ancha sobre la puerta. Las letras van corridas a la derecha: a la izquierda va el logo. */
+export const acertemos = (en: number): readonly Detalle[] =>
+  placa(en, { base: 2.78, alto: 0.85, ancho: 3, color: 0xe3e3e0 }, [
+    letrero('ACERTEMOS', DORADO, en + 0.25, { base: 3.05, alto: 0.3, ancho: 2.2 }),
+  ]);
 
 /** Junto a la portada: puesto de fotos de kaxtillo (2015) y color de una foto de prensa (01-12-2026). */
 export const letreroDelBancoDeBogota = (en: number): Detalle =>
@@ -31,14 +66,14 @@ export const letreroDeBancolombia = (en: number): Detalle =>
 export const letreroDeDavivienda = (en: number): Detalle =>
   letrero('Davivienda', 0x2e2a2a, en, { base: 2.1, alto: 0.2, ancho: 2 });
 
-const PLACA = { base: 3.65, alto: 0.6, vuelo: 0.06 };
 const CAFE = 0x3a302a;
 /** Placa sobre un arco, en la foto de Hernan Vanegas (29-07-2022). Medidas a ojo, con ±0,3 m. */
-export const placaDeSudameris = (en: number): readonly Detalle[] => [
+export const placaDeSudameris = (en: number): readonly Detalle[] =>
   // Sobra a la derecha: ahí va el logo, que no se copia.
-  { tipo: 'relieve', en: [en + 0.3], ancho: 3.4, ...PLACA, color: 0xfcfcfa },
-  ...['SUDAMERIS', 'BANCO GNB'].map((texto, i) => ({
-    ...letrero(texto, CAFE, en, { base: PLACA.base + 0.09 + i * 0.25, alto: 0.17, ancho: 1.6 }),
-    separacion: PLACA.vuelo,
-  })),
-];
+  placa(
+    en + 0.3,
+    { base: 3.65, alto: 0.6, ancho: 3.4, color: 0xfcfcfa },
+    ['SUDAMERIS', 'BANCO GNB'].map((texto, i) =>
+      letrero(texto, CAFE, en, { base: 3.74 + i * 0.25, alto: 0.17, ancho: 1.6 }),
+    ),
+  );

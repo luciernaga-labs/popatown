@@ -18,29 +18,34 @@ import {
 import { letreroDelBancoDeBogota } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
-// Costado norte, de la ficha 07: fotos de DavidSMSilva (18-01-2022), Bernard Gagnon
+// Costado norte, de la ficha 07: fotos de DavidSMSilva (18-01-2022), Alejandro (tres del 29-12-2026), Bernard Gagnon
 // (carrera 7, 19-01-2020), kaxtillo (2015) y alejo1595 (2016).
 // Los puestos salen del ritmo parejo que se ve en ellas.
 
-const MIEL = 0xb59a7e;
+const MIEL = 0xad8f6a;
+/** Las bajas están a oscuras detrás de la reja. */
+const POSTIGO = 0x3d2a20;
 const VINO = 0x5f3a38;
 const HOJA = { piso: 4.6, color: MIEL } as const;
 
 const EJES = parejos(45.1, 11);
 const [PORTADA_OCCIDENTAL = 0, PORTADA_ORIENTAL = 0] = [EJES[3], EJES[7]];
 const CON_VENTANA = EJES.filter((_, i) => i !== 3 && i !== 7);
-/** Los puestos y la cantidad de este costado son estimados: solo se ve que la fila es larga. */
+/** Los ocho ejes se cuentan en la foto de la esquina. */
 const EJES_CARRERA_7 = parejos(38.5, 8);
-/** En la foto la puerta está en el extremo norte. Que ocupe el primer eje, y su medida, es estimado. */
+/**
+ * La puerta está en el extremo norte, bajo la última ventana: la calle baja y el zócalo crece. Aquí el suelo
+ * es plano y no caben las dos, así que la puerta ocupa el puesto de la ventana.
+ */
 const [PUERTA_CARRERA_7 = 0, ...VENTANAS_CARRERA_7] = EJES_CARRERA_7;
 
-/** Zócalo alto con remate, que se corta en las portadas. Un poco más oscuro, o a la sombra no se leería. */
+/** Zócalo alto con remate, que se corta en las portadas. Apenas más oscuro, o a la sombra no se leería. */
 const ZOCALO: readonly Detalle[] = [
-  { tipo: 'relieve', base: 0, alto: 1.25, vuelo: 0.1, color: 0xdedacf },
-  { tipo: 'relieve', base: 1.25, alto: 0.12, vuelo: 0.17, color: 0xcdc8bc },
+  { tipo: 'relieve', base: 0, alto: 1.25, vuelo: 0.1, color: 0xe7e4db },
+  { tipo: 'relieve', base: 1.25, alto: 0.12, vuelo: 0.17, color: 0xdcd8cd },
 ];
 
-/** Postigos color miel, con la reja metida en el hueco y pegada a la hoja. */
+/** Postigos oscuros, con la reja metida en el hueco y pegada a la hoja. */
 function ventanasConRombos(en: readonly number[]): Detalle {
   return {
     tipo: 'vano',
@@ -50,10 +55,38 @@ function ventanasConRombos(en: readonly number[]): Detalle {
     alto: 2.1,
     fondo: 0.3,
     marco: { ancho: 0.2 },
-    color: MIEL,
+    color: POSTIGO,
     dentro: [{ ...barandas([0], 1, 1.6, 2.1, 0), material: 'rombos' }],
   };
 }
+
+/** Más delgada y menos salida que las ménsulas, para que se quiebre debajo de cada balcón. */
+const CORNISA = franja(4.24, 0.31, 0.12);
+
+/** Medida en la foto de Alejandro (29-12-2026) contra la franja, con ±0,2 m. */
+const PORTADA = { alto: 2.5, dintel: 0.7, piedra: 0x8a7d72, hoja: 0x553a2f } as const;
+
+/** El pie de las pilastras, más salido, y la moldura donde arranca el dintel. */
+const pedestales = (en: number, piso: number): readonly Detalle[] => [
+  {
+    tipo: 'relieve',
+    en: [en - 1.21, en + 1.21],
+    ancho: 0.68,
+    base: 0,
+    alto: piso + 0.95,
+    vuelo: 0.25,
+    color: PORTADA.piedra,
+  },
+  {
+    tipo: 'relieve',
+    en: [en],
+    ancho: 3.15,
+    base: piso + PORTADA.alto + 0.1,
+    alto: 0.12,
+    vuelo: 0.28,
+    color: PORTADA.piedra,
+  },
+];
 
 /** Gobernación. OpenStreetMap dice 5 pisos, pero en la foto este frente tiene 2 y once ejes. */
 export const gobernacion: Receta = {
@@ -66,20 +99,29 @@ export const gobernacion: Receta = {
         ventanasConRombos(CON_VENTANA),
         orejas(CON_VENTANA, 3.7, 1, 0.2),
         // Las gradas del suelo suben 0,3 m frente a la primera portada y 0,15 m frente a la segunda.
-        ...portada(PORTADA_OCCIDENTAL, 0.3),
-        ...portada(PORTADA_ORIENTAL, 0.15),
+        ...portada(PORTADA_OCCIDENTAL, { ...PORTADA, piso: 0.3 }),
+        ...pedestales(PORTADA_OCCIDENTAL, 0.3),
+        ...portada(PORTADA_ORIENTAL, { ...PORTADA, piso: 0.15 }),
+        ...pedestales(PORTADA_ORIENTAL, 0.15),
         faroles(
           [PORTADA_OCCIDENTAL, PORTADA_ORIENTAL].flatMap((eje) => [eje - 2.05, eje + 2.05]),
           2.8,
           0.7,
         ),
-        franja(4.2, 0.35, 0.2),
+        CORNISA,
         ...balcones(EJES, { ...HOJA, ancho: 1.9, marco: 0.2 }),
-        materas(EJES, 5.6, 0xa8434a),
+        // Solo se ven hacia el oriente.
+        materas(EJES.slice(8), 5.6, 0xa8434a),
         // Las dos salen del balcón de la portada oriental, una de cada punta.
         banderas([PORTADA_ORIENTAL - 0.8], 4.6, COLOMBIA),
         banderas([PORTADA_ORIENTAL + 0.75], 4.6, CAUCA),
-        bajantes(entre(EJES, [0, 2, 4, 6, 8]), 9.2, 4.55),
+        // Pegadas al balcón de su izquierda. La primera y la última son estimadas.
+        bajantes(
+          [0, 2, 3, 6, 8].map((i) => (EJES[i] ?? 0) + 1.08),
+          9.2,
+          4.55,
+          0x4f3a31,
+        ),
       ],
       occidente: [
         ...ZOCALO,
@@ -94,8 +136,9 @@ export const gobernacion: Receta = {
           fondo: 0.3,
           marco: { ancho: 0.2 },
         },
-        franja(4.2, 0.35, 0.2),
-        ...balcones(EJES_CARRERA_7, { ...HOJA, ancho: 1.9, mensula: false, barrotes: 6 }),
+        CORNISA,
+        ...balcones(EJES_CARRERA_7, { ...HOJA, ancho: 1.9, barrotes: 6 }),
+        bajantes(entre(EJES_CARRERA_7, [1, 3, 5, 6]), 9.2, 4.55, 0x4f3a31),
       ],
     },
   ),
@@ -171,7 +214,7 @@ export const bancoDeBogota: Receta = casona(
 const EJES_DE_LA_SECRETARIA = parejos(31.3, 8);
 const conMata = (indices: readonly number[]) =>
   EJES_DE_LA_SECRETARIA.filter((_, i) => indices.includes(i)).map((eje) => eje - 0.5);
-/** La más sobria: ventanas altas sin marco, sin portada y sin zócalo. El octavo eje es estimado. */
+/** La más sobria: ventanas altas sin marco, sin portada y sin zócalo. */
 export const secretaria: Receta = casona(
   8.5,
   { muro: 0xeeece6, techo: 0x6f4c3e, carpinteria: 0x17171a },
@@ -181,7 +224,10 @@ export const secretaria: Receta = casona(
       ...balcones(EJES_DE_LA_SECRETARIA, { ancho: 1.9, marco: 0.14 }),
       ventanas(EJES_DE_LA_SECRETARIA.slice(0, 7), 0.35, 2.3, 1.1),
       ventanas(EJES_DE_LA_SECRETARIA.slice(7), 0.6, 1.6, 0.9),
-      faroles([(EJES_DE_LA_SECRETARIA[2] ?? 0) + 1], 2.8),
+      faroles(
+        [2, 7].map((i) => (EJES_DE_LA_SECRETARIA[i] ?? 0) + 1),
+        2.8,
+      ),
       matas(conMata([0, 2, 3, 5, 6]), 5.4, { ancho: 0.7, caida: 0.18 }),
       bajantes(entre(EJES_DE_LA_SECRETARIA, [0, 2, 4, 6]), 8.5, 4.21),
     ],
@@ -192,9 +238,58 @@ export const secretaria: Receta = casona(
 const PISOS_NOROCCIDENTAL = [4.3, 7.7] as const;
 const alSur = parejos(14.8, 4);
 const alOriente = (puestos: readonly number[]) => desdeLaIzquierda(13.1, puestos);
+
+/** Moldura corta y suelta, un poco arriba de cada puerta de balcón. */
+const cornisas = (en: readonly number[], piso: number): Detalle => ({
+  tipo: 'relieve',
+  en,
+  ancho: 1.4,
+  base: piso + 2.6,
+  alto: 0.16,
+  vuelo: 0.12,
+});
+
+/** Las pilastras y el friso que encierran el arco; el primer balcón se apoya encima. Medidas estimadas. */
+const portal = (en: number): readonly Detalle[] => [
+  // La piedra que queda entre el arco y las pilastras.
+  ...([-1, 1] as const).map(
+    (lado): Detalle => ({
+      tipo: 'silueta',
+      en: [en],
+      base: 1.9,
+      puntos: [
+        [lado * 1.25, 0],
+        [lado * 1.25, 1.4],
+        [0, 1.4],
+      ],
+      vuelo: 0.09,
+      fondo: 0,
+      color: PORTADA.piedra,
+    }),
+  ),
+  {
+    tipo: 'relieve',
+    en: [en - 1.45, en + 1.45],
+    ancho: 0.5,
+    base: 0,
+    alto: 3.3,
+    vuelo: 0.25,
+    color: PORTADA.piedra,
+  },
+  {
+    tipo: 'relieve',
+    en: [en],
+    ancho: 3.4,
+    base: 3.3,
+    alto: 0.6,
+    vuelo: 0.3,
+    color: PORTADA.piedra,
+  },
+];
 /**
  * El edificio alto de la esquina: cuatro pisos, vino tinto y balcones que doblan. Lo que se ve son la
- * esquina, los balcones y el portal; la cantidad de ejes y la altura son estimadas.
+ * esquina, los balcones y el portal; la cantidad de ejes y la altura son estimadas. El cuarto piso se
+ * reconoce por una ventana sobre la moldura del tercero, en la foto de la esquina (29-12-2026).
  */
 export const esquinaNoroccidental: Receta = casona(
   14,
@@ -203,6 +298,7 @@ export const esquinaNoroccidental: Receta = casona(
     sur: [
       franja(11.1, 0.18, 0.08),
       ...PISOS_NOROCCIDENTAL.map((piso) => ventanas(alSur, piso, 2.4, 1.1)),
+      ...PISOS_NOROCCIDENTAL.map((piso) => cornisas(alSur, piso)),
       ventanas(alSur, 12, 1.1, 1),
       puertas(alSur.slice(0, 3), 1.6),
       ...PISOS_NOROCCIDENTAL.map((piso) =>
@@ -213,24 +309,30 @@ export const esquinaNoroccidental: Receta = casona(
           lado: 4.6,
           vuelo: 0.9,
           losa: 0xf6f5f2,
-          baranda: { color: 0x1e1c1c, grosor: 0.04, cada: 0.3 },
+          grueso: 0.4,
+          baranda: { color: 0x1e1c1c, grosor: 0.04, cada: 0.6 },
+          // En la foto las equis miden unos 0,15 m y los barrotes van más juntos: así cabe en su tope.
+          equis: 0.4,
         }),
       ),
     ],
     oriente: [
       franja(11.1, 0.18, 0.08),
       ...PISOS_NOROCCIDENTAL.map((piso) => ventanas(alOriente([2.5, 6.6, 10.7]), piso, 2.4, 1.1)),
+      ...PISOS_NOROCCIDENTAL.map((piso) => cornisas(alOriente([2.5, 6.6, 10.7]), piso)),
       ventanas(alOriente([2.5, 6.6, 10.7]), 12, 1.1, 1),
       {
         tipo: 'vano',
         en: alOriente([1.95]),
         ancho: 1.6,
         base: 0,
-        alto: 3.2,
+        alto: 2.85,
         forma: 'arco',
         fondo: 0.4,
-        marco: { ancho: 0.5, color: 0x8a857c },
+        marco: { ancho: 0.45, color: PORTADA.piedra },
       },
+      ...portal(alOriente([1.95])[0] ?? 0),
+      faroles(alOriente([4.2]), 2.6, 0.7),
       puertas(alOriente([6.6, 10.7]), 1.6),
     ],
   },

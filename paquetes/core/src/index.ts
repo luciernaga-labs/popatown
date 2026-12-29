@@ -63,6 +63,7 @@ export type {
 export { revisarCiudad } from './ciudad/revisar.ts';
 export { ponerEdificio } from './edificio/edificio.ts';
 export { type Estorbos, estorbosDe, type Poste } from './edificio/estorbos.ts';
+export { acomodar, letrerosDe, MAYUSCULA, RENGLON } from './edificio/letreros.ts';
 export { frentesDe, type Parte, partir } from './edificio/partes.ts';
 export { ponerTelas, type Telas } from './edificio/telas.ts';
 export { elMasLargo, type Tramo } from './edificio/tramo.ts';

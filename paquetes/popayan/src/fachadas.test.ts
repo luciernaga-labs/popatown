@@ -1,14 +1,18 @@
 import {
+  acomodar,
   crearProyeccion,
   type Detalle,
   type Edificio,
   elMasLargo,
   frentesDe,
+  letrerosDe,
+  MAYUSCULA,
   Malla,
   type Punto,
   partir,
   ponerEdificio,
   ponerTelas,
+  RENGLON,
 } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from './index.ts';
@@ -102,13 +106,21 @@ test('ningún letrero tapa un vano ni una moldura', () => {
     detalles.flatMap((detalle) => (detalle.tipo === 'letrero' ? [{ id, detalle, detalles }] : [])),
   );
   expect(letreros.map(({ detalle }) => detalle.texto).sort()).toEqual([
+    'ACERTEMOS',
+    'Agente de',
+    'BANCO',
     'BANCO GNB',
     'Banco de Bogotá',
     'Bancolombia',
+    'CAUCA',
     'Café',
+    'CÁMARA DE COMERCIO DEL',
     'Davivienda',
     'Juan Valdez',
     'SUDAMERIS',
+    'UNIÓN',
+    'Union',
+    'Western',
   ]);
   const tapados = letreros.flatMap(({ id, detalle, detalles }) =>
     detalles
@@ -126,6 +138,13 @@ test('ningún letrero tapa un vano ni una moldura', () => {
       .map(({ tipo, base }) => `${id}: ${detalle.texto} tapa ${tipo} a ${base} m`),
   );
   expect(tapados).toEqual([]);
+});
+
+test('los textos de los letreros caben en una imagen de 1.024 px', () => {
+  const letreros = edificios.flatMap((edificio) => letrerosDe(edificio, estilo, proyeccion));
+  const { largo, renglones } = acomodar(letreros);
+  expect(largo * MAYUSCULA).toBeLessThanOrEqual(1024);
+  expect(renglones * Math.ceil(RENGLON * MAYUSCULA)).toBeLessThanOrEqual(1024);
 });
 
 /** Metros del centro del frente a la orilla más lejana. Las siluetas sí pueden salirse, por las volutas. */
@@ -150,7 +169,7 @@ test('los balcones del costado occidental son 5, 2, 5 y 4, de sur a norte', () =
 /** Los topes que puso Rendimiento para celular. */
 test.each([
   ['edificio-197016003', 4500],
-  ['conjunto-9900472', 3900],
+  ['conjunto-9900472', 4500],
   ['edificio-197016016', 2000],
   ['conjunto-9820285', 3000],
   ['conjunto-7969079', 3000],

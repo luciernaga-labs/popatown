@@ -137,7 +137,7 @@ edificios: aplicarRecetas(edificios, { ...parqueCaldas, ...calleNueva }),
 | `barandas(en, ancho, base, alto, vuelo)` | Solo el hierro, cuando la puerta es distinta o hay una galería. |
 | `puertas(en, ancho = 1.2, color)` | Puerta hundida de 2,7 m de alto. |
 | `ventanas(en, base, alto, ancho = 1, color)` | Ventana hundida. |
-| `rejas(en, base, alto, ancho = 1)` | Barrotes rectos. Va aparte, con las medidas de su ventana. Para una reja de rombos, una `baranda` con `material: 'rombos'` dentro del vano, como en `ventanasConRombos` de `norte.ts`; cuesta 40 triángulos por ventana. |
+| `rejas(en, base, alto, ancho = 1)` | Barrotes rectos. Va aparte, con las medidas de su ventana. Para una reja de rombos, una `baranda` con `material: 'rombos'` dentro del vano, como en `ventanasConRombos` de `norte.ts`; cuesta 40 triángulos por ventana. Para un balcón con reja de óvalos, `balcones` con `ovalos: true`; cuesta unos 80 triángulos más por balcón. |
 | `franja(base = 4.03, alto = 0.25, vuelo = 0.1)` | Moldura entre los dos pisos. |
 | `peldanos(en, ancho = 1.5)`, `orejas(en, base, ancho, marco)` | Escalón de una puerta y remate de un marco. |
 | `portada(en, piso = 0)` | Puerta principal con pilastras y cornisa de piedra. `piso` es la altura de la grada, si hay. |
@@ -145,8 +145,10 @@ edificios: aplicarRecetas(edificios, { ...parqueCaldas, ...calleNueva }),
 | `bajantes(en, alero, hasta = 4.3)` | Tubo desde el alero hasta la franja. |
 | `matas(en, pasamanos, { ancho, caida, flores })` | Mata que cuelga por fuera de la baranda. |
 | `materas(en, pasamanos, flores)` | Matera pequeña sobre la baranda. |
+| `maceteros(en, piso, flores)` | Macetero de barro en el piso del balcón, detrás de la reja. |
+| `desagues(en, alero)` | Tubo corto que sale del canal y se mete en el muro, sin bajante. |
 | `banderas(en, piso, bandera, asta)` | Bandera caída en un asta de balcón. Solo donde una foto la muestre. `COLOMBIA` y `CAUCA` ya traen sus franjas y sus cortes. El viento la mueve sola: sus láminas llevan `alViento` y van cosidas por el primer punto de cada fila. |
-| `balconEsquinero({ ... })` | Balcón que dobla la esquina. Solo por la **derecha** del frente donde se pone: si dobla por la izquierda, se escribe en el otro frente. Con `tejadillo` lleva pies derechos y calado. |
+| `balconEsquinero({ ... })` | Balcón que dobla la esquina. Solo por la **derecha** del frente donde se pone: si dobla por la izquierda, se escribe en el otro frente. Con `tejadillo` lleva pies derechos y calado; con `equis`, una franja de equis bajo el pasamanos. |
 | `escudos`, `estatuas` | Escudo sin talla y figura genérica. |
 | Un letrero | El nombre de un local, en letras sobre el muro. Ver «Letreros». |
 
@@ -159,7 +161,7 @@ De `casona` a `portada` están en `casona.ts`; `balconEsquinero`, en `balcon-esq
 
 ### Letreros
 
-Cada local tiene su función en `fachadas/letreros.ts` y la casa solo dice dónde va. `en` es el centro del texto, `base` el pie de las letras, `alto` el de una mayúscula y `ancho` lo más que ocupa. Si el texto no cabe, se achica sin deformarse. Dos renglones son dos letreros. Si el local tiene placa, es un `relieve` y las letras llevan en `separacion` lo que ella sale: así está `placaDeSudameris`.
+Cada local tiene su función en `fachadas/letreros.ts` y la casa solo dice dónde va. `en` es el centro del texto, `base` el pie de las letras, `alto` el de una mayúscula y `ancho` lo más que ocupa. Si el texto no cabe, se achica sin deformarse. Dos renglones son dos letreros. Si el local tiene placa, es un `relieve` y las letras llevan en `separacion` lo que ella sale: así arma `placa` las de Juan Valdez, Acertemos y Sudameris. Los textos cortos comparten renglón en la imagen: cabe uno más mientras ella no pase de 1.024 px de alto.
 
 - Van los locales de hoy, confirmados. Las fotos viejas dan una pista del diseño, no del nombre. Sin confirmar, el muro queda liso.
 - Solo el nombre y su color, con la misma letra corriente para todos. Sin logo, emblema, promociones ni una letra que imite la de la marca.
@@ -181,7 +183,7 @@ Sin una captura para comparar, se parte de los colores de una casa vecina y se m
 
 ## 7. Triángulos
 
-- Casa: **1.500**. Edificio principal: **3.000**. Un caso mayor se acuerda antes: la Gobernación llega a 3.900 porque tiene dos frentes largos.
+- Casa: **1.500**. Edificio principal: **3.000**. Un caso mayor se acuerda antes: la Gobernación llega a 4.500 porque tiene dos frentes largos.
 - Lo que más pesa son los barrotes, las matas con flores y los vanos hundidos.
 - Si no cabe, se recorta en el frente que se ve de lejos, nunca en el principal.
 - Los adornos van en la malla del edificio y no suman llamadas de dibujo.
