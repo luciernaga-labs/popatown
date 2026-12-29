@@ -10,6 +10,8 @@ export type {
   Frente,
   Piso,
   Rumbo,
+  Suelo,
+  Superficie,
   Vano,
   Via,
 } from './ciudad/contrato.ts';

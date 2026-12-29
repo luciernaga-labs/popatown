@@ -1,0 +1,164 @@
+import { describe, expect, test } from 'vitest';
+import type { Ciudad, Coordenada, Estilo } from '../ciudad/contrato.ts';
+import { Malla } from '../malla/malla.ts';
+import { type Anillo, giro, orientar, restar, triangular, unir } from '../malla/poligonos.ts';
+import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { NIVEL_CALZADA, type ParteDeSuelo, repartirSuelo } from './repartir.ts';
+import { ponerSuelo } from './suelo.ts';
+
+const proyeccion = crearProyeccion([0, 0]);
+const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
+const cuadrado = (x0: number, z0: number, x1: number, z1: number) => [
+  en(x0, z0),
+  en(x1, z0),
+  en(x1, z1),
+  en(x0, z1),
+];
+const BORDILLO = 0x000009;
+const estilo: Estilo = {
+  pisosPorDefecto: 2,
+  alturaPiso: 3,
+  colores: {
+    cielo: 0,
+    suelo: 1,
+    via: 2,
+    muro: 0,
+    techo: 0,
+    carpinteria: 0,
+    hierro: 0,
+    piedra: 3,
+    bordillo: BORDILLO,
+    superficies: { pasto: 4 },
+  },
+};
+/** Una calle que choca con un edificio y con un parque, y un sendero que cruza el parque. */
+const ciudad: Ciudad = {
+  id: 'prueba',
+  nombre: 'Prueba',
+  origen: [0, 0],
+  vista: { desde: en(0, 0), altura: 10, encuadre: ['casa'] },
+  estilo,
+  edificios: [{ id: 'casa', contorno: cuadrado(-30, 2, -10, 20) }],
+  vias: [
+    { id: 'calle', trazado: [en(-60, 0), en(60, 0)], ancho: 7 },
+    { id: 'sendero', trazado: [en(30, -40), en(30, -1)], ancho: 2, superficie: 'piedra' },
+  ],
+  suelos: [
+    { id: 'parque', superficie: 'pasto', contorno: cuadrado(10, -50, 50, -2) },
+    { id: 'plaza', superficie: 'piedra', nivel: -0.15, contorno: cuadrado(58, -10, 80, 10) },
+    { id: 'grada', superficie: 'piedra', nivel: 0.3, contorno: cuadrado(90, 0, 95, 5) },
+  ],
+  creditos: [],
+};
+const partes = repartirSuelo(ciudad, proyeccion);
+const area = (anillos: readonly Anillo[]) =>
+  anillos.reduce((suma, anillo) => suma + giro(anillo) / 2, 0);
+const zona = (cumple: (parte: ParteDeSuelo) => boolean) =>
+  unir(partes.filter(cumple).flatMap(({ anillos }) => anillos));
+const cruce = (a: readonly Anillo[], b: readonly Anillo[]) => area(a) - area(restar(a, b));
+
+describe('reparto del suelo', () => {
+  test('cubre todo el disco sin huecos y sin que dos partes se monten', () => {
+    const disco = 24 * 1500 ** 2 * Math.sin(Math.PI / 24);
+    const suma = partes.reduce((total, { anillos }) => total + area(anillos), 0);
+    expect(Math.abs(suma / disco - 1)).toBeLessThan(0.001);
+    for (const [i, a] of partes.entries()) {
+      for (const b of partes.slice(i + 1)) {
+        expect(Math.abs(cruce(a.anillos, b.anillos))).toBeLessThan(0.05);
+      }
+    }
+  });
+
+  test('ninguna parte hundida queda debajo de un edificio, y la calzada tampoco de un parque', () => {
+    const [casa = [], parque = []] = [ciudad.edificios[0], ciudad.suelos?.[0]].map((elemento) =>
+      (elemento?.contorno ?? []).map(proyeccion.aMetros),
+    );
+    const hundido = zona(({ nivel }) => nivel < 0);
+    expect(cruce(orientar([casa]), hundido)).toBeCloseTo(0);
+    expect(
+      cruce(
+        orientar([parque]),
+        zona(({ superficie }) => superficie === 'calzada'),
+      ),
+    ).toBeCloseTo(0);
+  });
+
+  test('un sendero de piedra queda a ras y sobre el pasto', () => {
+    const sendero = partes.filter(
+      ({ superficie, nivel }) => superficie === 'piedra' && nivel === 0,
+    );
+    expect(sendero).toHaveLength(1);
+    expect(area(sendero[0]?.anillos ?? [])).toBeGreaterThan(70);
+  });
+
+  test('una ciudad sin suelos funciona', () => {
+    const { suelos: _, ...sinSuelos } = ciudad;
+    const tipos = repartirSuelo(sinSuelos, proyeccion).map(({ superficie }) => superficie);
+    expect(tipos).toEqual(['calzada', 'bordillo', 'piedra', 'anden', 'base']);
+  });
+});
+
+describe('malla del suelo', () => {
+  const malla = new Malla();
+  ponerSuelo(malla, partes, estilo);
+  const caras = Array.from({ length: malla.posiciones.length / 9 }, (_, i) => {
+    const p = malla.posiciones.slice(i * 9, i * 9 + 9);
+    const eje = (k: number) => [p[k] ?? 0, p[k + 3] ?? 0, p[k + 6] ?? 0];
+    const [nx = 0, ny = 0, nz = 0] = malla.normales.slice(i * 9, i * 9 + 3);
+    return { xs: eje(0), ys: eje(1), zs: eje(2), nx, ny, nz };
+  });
+  const medio = (valores: number[]) => (Math.min(...valores) + Math.max(...valores)) / 2;
+
+  test('todo mira hacia arriba o es un borde vertical', () => {
+    for (const { ny } of caras) expect(ny === 1 || Math.abs(ny) < 1e-9).toBe(true);
+  });
+
+  test('el bordillo mira hacia la parte hundida y la grada hacia afuera', () => {
+    const hundido = zona(({ nivel }) => nivel < 0);
+    const alto = zona(({ nivel }) => nivel > 0);
+    const punto = (x: number, z: number): Anillo[] => [
+      [
+        { x: x - 0.02, z: z - 0.02 },
+        { x: x + 0.02, z: z - 0.02 },
+        { x: x + 0.02, z: z + 0.02 },
+        { x: x - 0.02, z: z + 0.02 },
+      ],
+    ];
+    const bordes = caras.filter(({ ny }) => Math.abs(ny) < 1e-9);
+    expect(bordes.length).toBeGreaterThan(20);
+    for (const { xs, ys, zs, nx, nz } of bordes) {
+      const adelante = punto(medio(xs) + nx * 0.1, medio(zs) + nz * 0.1);
+      if (Math.min(...ys) < 0) {
+        expect(Math.min(...ys)).toBe(NIVEL_CALZADA);
+        expect(cruce(adelante, hundido)).toBeGreaterThan(0);
+      } else {
+        expect(cruce(adelante, alto)).toBeCloseTo(0);
+      }
+    }
+  });
+
+  test('entre la calle y una plaza al mismo nivel no hay bordillo', () => {
+    const enLaUnion = caras.filter(
+      ({ ny, xs, zs }) => ny === 0 && Math.abs(medio(xs) - 58) < 0.1 && Math.abs(medio(zs)) < 3,
+    );
+    expect(enLaUnion).toEqual([]);
+  });
+});
+
+test('una isla dentro de un hueco conserva su propio hueco', () => {
+  const anillo = (lado: number, desde: number): Anillo => [
+    { x: desde, z: desde },
+    { x: desde + lado, z: desde },
+    { x: desde + lado, z: desde + lado },
+    { x: desde, z: desde + lado },
+  ];
+  const zonas = [
+    ...orientar([anillo(20, 0), anillo(16, 2)]),
+    ...orientar([anillo(10, 5), anillo(4, 8)]),
+  ];
+  const total = triangular(zonas, []).reduce((suma, [a, b, c]) => {
+    if (!a || !b || !c) throw new Error('triángulo incompleto');
+    return suma + Math.abs(giro([a, b, c])) / 2;
+  }, 0);
+  expect(total).toBeCloseTo(400 - 256 + 100 - 16);
+});

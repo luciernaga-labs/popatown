@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { alturaDe, type Ciudad, crearProyeccion, type Fachada, revisarCiudad } from './index.ts';
+import {
+  alturaDe,
+  type Ciudad,
+  crearProyeccion,
+  type Fachada,
+  revisarCiudad,
+  type Suelo,
+} from './index.ts';
 
 const ciudad: Ciudad = {
   id: 'prueba',
@@ -94,6 +101,17 @@ describe('revisión de la ciudad', () => {
     const edificios = ciudad.edificios.map((edificio) => ({ ...edificio, fachada }));
     expect(revisarCiudad({ ...ciudad, edificios })).toEqual([
       'casa: el reloj queda encima del vano del centro.',
+    ]);
+  });
+
+  test('revisa los suelos', () => {
+    const suelos: Suelo[] = [
+      { id: 'casa', superficie: 'pasto', contorno: [[10, 45]], nivel: Number.NaN },
+    ];
+    expect(revisarCiudad({ ...ciudad, suelos })).toEqual([
+      'casa: el id está repetido.',
+      'casa: necesita al menos 3 puntos.',
+      'casa: el nivel debe ser un número.',
     ]);
   });
 

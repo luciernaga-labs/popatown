@@ -48,12 +48,26 @@ export interface Fachada {
   readonly cupula?: Cupula;
 }
 
+export type Superficie = 'calzada' | 'anden' | 'piedra' | 'pasto' | 'tierra';
+
+/** Una zona del piso con borde propio: un parque, una plaza, un prado. */
+export interface Suelo {
+  readonly id: string;
+  readonly superficie: Superficie;
+  readonly contorno: readonly Coordenada[];
+  readonly huecos?: readonly (readonly Coordenada[])[];
+  /** Altura en metros respecto al andén, que está en cero. Negativa para una calle hundida, positiva para una grada. */
+  readonly nivel?: number;
+}
+
 export interface Via {
   readonly id: string;
   readonly nombre?: string;
   readonly trazado: readonly Coordenada[];
   /** En metros. */
   readonly ancho: number;
+  /** Si falta, es calzada: va hundida y con bordillo. Con otra superficie queda a ras del andén. */
+  readonly superficie?: Superficie;
 }
 
 /** Lo que se usa cuando un edificio no trae su propio dato. */
@@ -69,6 +83,10 @@ export interface Estilo {
     readonly carpinteria: number;
     readonly hierro: number;
     readonly piedra: number;
+    /** Si falta, usa el color de la piedra. */
+    readonly bordillo?: number;
+    /** El color de cada piso. Las que falten usan el de la vía, la piedra o el suelo. */
+    readonly superficies?: Readonly<Partial<Record<Superficie, number>>>;
   };
 }
 
@@ -92,5 +110,7 @@ export interface Ciudad {
   readonly estilo: Estilo;
   readonly edificios: readonly Edificio[];
   readonly vias: readonly Via[];
+  /** Si dos se cruzan, gana la que tiene nivel propio y luego la última. */
+  readonly suelos?: readonly Suelo[];
   readonly creditos: readonly Credito[];
 }

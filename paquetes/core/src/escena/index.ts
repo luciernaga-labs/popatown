@@ -1,10 +1,7 @@
 import {
-  CircleGeometry,
   Color,
   DirectionalLight,
   HemisphereLight,
-  Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
@@ -17,9 +14,8 @@ import { volumenesDe } from '../edificio/volumen.ts';
 import type { Vector } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearEdificios } from './edificios.ts';
-import { crearVias } from './vias.ts';
+import { crearSuelo } from './suelo.ts';
 
-const RADIO_SUELO = 1500;
 const ALTURA_OBJETIVO = 5;
 const DENSIDAD_MAXIMA = 2;
 
@@ -28,11 +24,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): void {
   const { colores } = ciudad.estilo;
   const proyeccion = crearProyeccion(ciudad.origen);
 
-  const suelo = new Mesh(
-    new CircleGeometry(RADIO_SUELO, 48).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({ color: colores.suelo }),
-  );
-  const mallas = [suelo, crearVias(ciudad, proyeccion), crearEdificios(ciudad, proyeccion)];
+  const mallas = [crearSuelo(ciudad, proyeccion), crearEdificios(ciudad, proyeccion)];
 
   const sol = new DirectionalLight(0xffffff, 2);
   sol.position.set(-0.9, 1.5, -1);

@@ -13,18 +13,22 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, edificios, vías y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, edificios, vías, suelos y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene dos entradas:
 
 - `@popatown/core`: lógica pura. Corre en Node y se prueba sin navegador.
 - `@popatown/core/escena`: lo que dibuja, con Three.js. Es lo único que puede usarlo.
 
+Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está en `herramientas/fronteras.test.ts`.
+
 ## Decisiones
 
 - **Las fronteras se prueban.** `herramientas/fronteras.test.ts` falla si un paquete importa lo que no debe o si el core menciona a Popayán.
 - **El dato real manda.** La altura de un edificio sale de su `altura`, luego de sus `pisos` y solo al final del estilo de la ciudad.
 - **Una receta por edificio.** Lo que se ve en las fotos va en `paquetes/popayan/src/fachadas/`, aparte de los datos de OpenStreetMap, para poder bajarlos de nuevo sin perder nada.
+- **El suelo se reparte, no se apila.** `core/src/suelo` recorta calles, andenes, piedra y pasto para que ninguna parte se monte sobre otra: así no parpadean. El piso queda en 0, la calzada 15 cm más abajo y el bordillo cierra la diferencia. Todo el suelo es una sola malla.
+- **En los suelos gana la última.** Si dos zonas al mismo nivel se cruzan, se ve la que va después en la lista; las que tienen `nivel` propio van antes que todas. Las zonas y correcciones vistas en fotos van en `paquetes/popayan/src/suelo/`, aparte de los datos descargados.
 - **El origen del mapa es fijo.** No depende de dónde aparece el jugador.
 - **La cámara sube, no choca.** Al acercarse a un edificio pasa por encima. La altura mínima solo depende de dónde está, así que no hay saltos y al salir vuelve a bajar.
 - **La ciudad dice qué edificios encuadrar, no cómo.** El core abre y corre la lente según la forma de la pantalla; la cámara no se mueve de donde la dejó la persona.
@@ -32,9 +36,10 @@ El core tiene dos entradas:
 
 ## Límites de hoy
 
-- El terreno es plano.
+- El terreno es plano: las calles no suben ni bajan, solo hay bordillos y gradas.
 - La cámara no baja al nivel de la calle entre dos edificios; para eso hará falta caminar.
 - El tamaño del suelo y las distancias de la cámara están ajustados a un centro histórico; una ciudad más grande pedirá calcularlos.
 - Solo tienen fachada los edificios con receta; los demás muestran muros lisos.
 - No se leen los edificios cuyo borde viene partido en varios pedazos en OpenStreetMap.
-- El ancho de las vías es estimado según su tipo.
+- El ancho de las vías es estimado según su tipo, y todos los andenes miden lo mismo.
+- El suelo no tiene textura: la losa y el pasto son un color liso.

@@ -1,5 +1,5 @@
 import { globSync, readFileSync } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 const RAIZ = resolve(import.meta.dirname, '..');
@@ -9,6 +9,16 @@ const PERMITIDOS: Readonly<Record<string, readonly string[]>> = {
   'paquetes/core': [],
   'paquetes/popayan': ['@popatown/core'],
   'apps/juego': ['@popatown/core', '@popatown/popayan'],
+};
+
+/** Qué carpetas del core puede importar cada una. `escena` puede importarlas todas. */
+const CAPAS: Readonly<Record<string, readonly string[]>> = {
+  ciudad: [],
+  mapa: ['ciudad'],
+  malla: ['mapa'],
+  edificio: ['ciudad', 'mapa', 'malla'],
+  suelo: ['ciudad', 'mapa', 'malla'],
+  camara: ['ciudad', 'mapa', 'malla', 'edificio'],
 };
 
 const leerCodigo = (carpeta: string) =>
@@ -48,6 +58,27 @@ describe('core', () => {
   test('no menciona a Popayán', () => {
     const menciones = archivos.filter(({ codigo }) => /popay[aá]n/i.test(codigo));
     expect(menciones.map(({ ruta }) => ruta)).toEqual([]);
+  });
+
+  test('cada carpeta solo importa las que tiene debajo', () => {
+    const carpetaDe = (ruta: string) =>
+      relative(resolve(RAIZ, 'paquetes/core/src'), ruta).split(sep)[0] ?? '';
+    const carpetas = archivos
+      .filter(({ ruta }) => dirname(ruta) !== join('paquetes', 'core', 'src'))
+      .map(({ ruta }) => carpetaDe(resolve(RAIZ, ruta)));
+    expect([...new Set(carpetas)].sort()).toEqual([...Object.keys(CAPAS), 'escena'].sort());
+
+    const cruces = archivos
+      .filter(({ ruta }) => !ruta.endsWith('.test.ts'))
+      .flatMap(({ ruta, codigo }) => {
+        const permitidas = CAPAS[carpetaDe(resolve(RAIZ, ruta))];
+        if (!permitidas) return [];
+        return leerImportaciones(codigo)
+          .filter((de) => de.startsWith('../'))
+          .filter((de) => !permitidas.includes(carpetaDe(resolve(RAIZ, dirname(ruta), de))))
+          .map((de) => `${ruta} importa ${de}`);
+      });
+    expect(cruces).toEqual([]);
   });
 
   test('la lógica pura no usa Three.js ni la escena', () => {
