@@ -25,29 +25,46 @@ const ANCHOS: Readonly<Record<string, number>> = {
 interface Elemento {
   readonly id: number;
   readonly tags?: Readonly<Record<string, string>>;
-  readonly geometry?: readonly { lat: number; lon: number }[];
+  readonly geometry?: Geometria;
+  /** Solo en relaciones: los bordes de un edificio con patios. */
+  readonly members?: readonly { role: string; geometry?: Geometria }[];
 }
 
-const consulta = `[out:json][timeout:60];(way["building"](${CAJA});way["highway"~"^(${Object.keys(ANCHOS).join('|')})$"]["area"!="yes"](${CAJA}););out tags geom;`;
+type Geometria = readonly { lat: number; lon: number }[];
+
+const consulta = `[out:json][timeout:60];(way["building"](${CAJA});relation["building"](${CAJA});way["highway"~"^(${Object.keys(ANCHOS).join('|')})$"]["area"!="yes"](${CAJA}););out geom;`;
 const elementos = await consultar(consulta);
 
 const edificios: Edificio[] = [];
 const vias: Via[] = [];
-for (const { id, tags = {}, geometry = [] } of elementos.toSorted((a, b) => a.id - b.id)) {
-  const puntos = geometry.map(({ lat, lon }): Coordenada => [lon, lat]);
+let omitidos = 0;
+for (const elemento of elementos.toSorted((a, b) => a.id - b.id)) {
+  const { id, tags = {}, geometry = [] } = elemento;
+  const nombre = tags['name'];
   const ancho = ANCHOS[tags['highway'] ?? ''];
   if (tags['building']) {
+    const [contorno, ...patios] = leerAnillos(elemento);
+    if (!contorno) {
+      omitidos++;
+      continue;
+    }
     const altura = leerMedida(tags['height']);
     const pisos = leerMedida(tags['building:levels']);
     edificios.push({
-      id: `edificio-${id}`,
-      contorno: puntos.slice(0, -1),
+      id: `${elemento.members ? 'conjunto' : 'edificio'}-${id}`,
+      ...(nombre && { nombre }),
+      contorno,
+      ...(patios.length > 0 && { patios }),
       ...(altura && { altura }),
       ...(pisos && { pisos }),
     });
   } else if (ancho) {
-    const nombre = tags['name'];
-    vias.push({ id: `via-${id}`, ...(nombre && { nombre }), trazado: puntos, ancho });
+    vias.push({
+      id: `via-${id}`,
+      ...(nombre && { nombre }),
+      trazado: geometry.map(aCoordenada),
+      ancho,
+    });
   }
 }
 
@@ -87,7 +104,26 @@ async function consultar(texto: string): Promise<readonly Elemento[]> {
   throw new AggregateError(fallos, 'Ningún servidor de OpenStreetMap respondió.');
 }
 
+if (omitidos > 0) console.log(`${omitidos} edificios omitidos: su borde viene en varias partes.`);
+
 function leerMedida(texto: string | undefined): number | undefined {
   const valor = Number.parseFloat(texto ?? '');
   return valor > 0 ? valor : undefined;
+}
+
+function aCoordenada({ lat, lon }: Geometria[number]): Coordenada {
+  return [lon, lat];
+}
+
+/** El contorno primero y luego los patios. Vacío si el borde no viene en una sola pieza cerrada. */
+function leerAnillos({ geometry = [], members }: Elemento): Coordenada[][] {
+  const partes = members ?? [{ role: 'outer', geometry }];
+  const bordes = partes.filter(({ role }) => role === 'outer');
+  const huecos = partes.filter(({ role }) => role === 'inner');
+  if (bordes.length !== 1 || !bordes[0]?.geometry?.length) return [];
+  const anillos = [...bordes, ...huecos].map(({ geometry: puntos = [] }) =>
+    puntos.map(aCoordenada),
+  );
+  const cerrados = anillos.every((anillo) => String(anillo[0]) === String(anillo.at(-1)));
+  return cerrados ? anillos.map((anillo) => anillo.slice(0, -1)) : [];
 }

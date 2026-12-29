@@ -12,6 +12,8 @@
     "tipos": "tsc -p . && tsc -p src/escena"
   },
   "dependencies": {
+    "clipper2-ts": "^3.0.1",
+    "earcut": "^3.3.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
