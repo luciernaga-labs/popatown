@@ -5,18 +5,43 @@ import type { Receta } from './receta.ts';
 // el ancho. Error esperado: 7 %. Se dibuja completa, como estaba antes de la caída de teja de 2024.
 
 const REPISA = 0x8a6e54;
-const CORNISA = 0x5a4735;
+/** Más clara que en la foto, donde ya estaba a la sombra: el motor la vuelve a oscurecer. */
+const CORNISA = 0x8c7a66;
+const SIN_REVOQUE = 0x746c5c;
 const TABLERO = 0x252420;
+/** Bronce con verdín. Color estimado. */
+const BRONCE = 0x5b5f56;
+const BRONCE_OSCURO = 0x3f3f3c;
+const BOLA = 0x55534b;
+
+type Punto = readonly [lado: number, alto: number];
+/** Un vano del campanario, con lo que cuelga y lo que se cruza adentro. */
+interface Arco {
+  readonly en: number;
+  readonly dentro?: readonly Detalle[];
+}
+
+const BASE_ARCO = 12.15;
 
 /** La parte alta, igual en las cuatro caras. */
-const campanario = (arcos: readonly [number, number]): readonly Detalle[] => [
+const campanario = (arcos: readonly [Arco, Arco]): readonly Detalle[] => [
   { tipo: 'relieve', base: 11.5, alto: 0.35, vuelo: 0.15, color: REPISA },
-  // Faltan el hueco real, las campanas y los puntales.
-  { tipo: 'vano', en: arcos, ancho: 1.3, base: 12.15, alto: 3, forma: 'arco' },
+  ...arcos.map(
+    ({ en, dentro = [] }): Detalle => ({
+      tipo: 'vano',
+      en: [en],
+      ancho: 1.3,
+      base: BASE_ARCO,
+      alto: 3,
+      forma: 'arco',
+      abierto: true,
+      dentro,
+    }),
+  ),
   // Impostas a los lados de los arcos.
   {
     tipo: 'relieve',
-    en: [arcos[0] - 0.9, arcos[1] + 0.9],
+    en: arcos.flatMap(({ en }) => [en - 0.9, en + 0.9]),
     ancho: 0.5,
     base: 14.5,
     alto: 0.08,
@@ -39,11 +64,67 @@ const campanario = (arcos: readonly [number, number]): readonly Detalle[] => [
   { tipo: 'relieve', base: 16.76, alto: 0.19, vuelo: 0.25, color: CORNISA },
 ];
 
-const cara = (mira: Rumbo, arcos: readonly [number, number], ...propios: readonly Detalle[]) => ({
+const cara = (mira: Rumbo, arcos: readonly [Arco, Arco], ...propios: readonly Detalle[]) => ({
   mira,
   pisos: [],
   detalles: [...campanario(arcos), ...propios],
 });
+
+/** Arcos de los otros lados, a la misma distancia del centro. */
+const LISOS = [{ en: -1.55 }, { en: 1.55 }] as const;
+/**
+ * Las campanas cuelgan de una viga a la altura de las impostas. Los puntales se midieron en la foto de
+ * Bernard Gagnon; su grosor y cuánto se meten son estimados.
+ */
+const CON_CAMPANAS = [
+  {
+    en: -1.5,
+    dentro: [
+      viga(),
+      campana(0.45, 0.55, 13.9, BRONCE),
+      puntal([-0.63, 0.53], [0.4, 1.45]),
+      puntal([-0.26, 0], [0.25, 1.1]),
+    ],
+  },
+  {
+    en: 1.6,
+    dentro: [
+      viga(),
+      campana(0.7, 0.7, 13.6, BRONCE_OSCURO),
+      puntal([-0.63, 1.35], [0.6, 0.2]),
+      puntal([-0.6, 0.92], [-0.12, 0]),
+    ],
+  },
+] as const;
+
+/** Metros del muro norte al centro de la torre. */
+const AL_CENTRO = 4.2;
+/** La bola y la cruz de la cúspide. La veleta está pendiente. */
+const REMATE: readonly Detalle[] = [
+  {
+    tipo: 'torneado',
+    en: [0],
+    base: 19.05,
+    separacion: -AL_CENTRO,
+    perfil: [
+      [0.18, 0],
+      [0.3, 0.2],
+      [0.3, 0.55],
+      [0.18, 0.78],
+      [0, 0.85],
+    ],
+    color: BOLA,
+  },
+  {
+    tipo: 'silueta',
+    en: [0],
+    base: 19.85,
+    puntos: cruz(0.38, 1.05, 1.35, 0.03),
+    vuelo: 0.03 - AL_CENTRO,
+    fondo: AL_CENTRO + 0.03,
+    color: TABLERO,
+  },
+];
 
 export const torre: Receta = {
   // OpenStreetMap le da 7,2 m de frente. En las fotos mide 8,3 m, casi cuadrada.
@@ -61,8 +142,16 @@ export const torre: Receta = {
     frentes: [
       cara(
         'norte',
-        [-1.5, 1.6],
-        { tipo: 'vano', en: [-1.2, 1.2], ancho: 0.6, base: 7.3, alto: 1.2 },
+        CON_CAMPANAS,
+        {
+          tipo: 'vano',
+          en: [-1.2, 1.2],
+          ancho: 0.6,
+          base: 7.3,
+          alto: 1.2,
+          fondo: 0.3,
+          dentro: [7.55, 7.85, 8.15].map(barrote),
+        },
         {
           tipo: 'relieve',
           en: [0],
@@ -73,17 +162,112 @@ export const torre: Receta = {
           color: TABLERO,
         },
         { tipo: 'reloj', en: [0], base: 13.1, radio: 0.675 },
+        ...REMATE,
+        // Muro sin revoque, según la foto F6. El lado izquierdo es estimado: lo tapa una persona.
+        {
+          tipo: 'silueta',
+          en: [0.65],
+          base: 0.55,
+          puntos: [
+            [-0.6, 0],
+            [-0.6, 0.5],
+            [-0.35, 1.05],
+            [-0.15, 1.15],
+            [0.6, 0.8],
+            [0.6, 0],
+          ],
+          vuelo: 0.01,
+          fondo: 0,
+          color: SIN_REVOQUE,
+        },
       ),
       cara(
         'occidente',
-        [-1.55, 1.55],
-        { tipo: 'vano', en: [0], ancho: 0.25, base: 9.85, alto: 0.9 },
+        LISOS,
+        { tipo: 'vano', en: [0], ancho: 0.25, base: 9.85, alto: 0.9, fondo: 0.3 },
         // Puerta baja hacia el sur. Medida y lugar estimados.
-        { tipo: 'vano', en: [3], ancho: 1, base: 0, alto: 2 },
+        { tipo: 'vano', en: [3], ancho: 1, base: 0, alto: 2, fondo: 0.3 },
       ),
-      cara('oriente', [-1.55, 1.55]),
+      cara('oriente', LISOS),
       // No hay foto de este lado: se repiten los arcos.
-      cara('sur', [-1.55, 1.55]),
+      cara('sur', LISOS),
     ],
   },
 };
+
+function barrote(base: number): Detalle {
+  return { tipo: 'relieve', en: [0], ancho: 0.6, base, alto: 0.05, vuelo: 0.12, color: REPISA };
+}
+
+function campana(ancho: number, alto: number, base: number, color: number): Detalle {
+  const radio = ancho / 2;
+  return {
+    tipo: 'torneado',
+    en: [0],
+    base,
+    separacion: 0,
+    perfil: [
+      [0, 0],
+      [radio, 0],
+      [radio * 0.72, alto * 0.25],
+      [radio * 0.6, alto * 0.7],
+      [radio * 0.4, alto * 0.95],
+      [0, alto],
+    ],
+    color,
+  };
+}
+
+function viga(): Detalle {
+  return {
+    tipo: 'silueta',
+    en: [0],
+    base: 14.5,
+    puntos: [
+      [-0.65, 0],
+      [-0.65, 0.1],
+      [0.65, 0.1],
+      [0.65, 0],
+    ],
+    vuelo: 0.05,
+    fondo: 0.05,
+    color: TABLERO,
+  };
+}
+
+/** Una barra inclinada detrás de la campana, con las puntas cortadas a plomo. */
+function puntal([x0, y0]: Punto, [x1, y1]: Punto): Detalle {
+  const GROSOR = 0.12;
+  const alto = (GROSOR * Math.hypot(x1 - x0, y1 - y0)) / (x1 - x0);
+  return {
+    tipo: 'silueta',
+    en: [0],
+    base: BASE_ARCO,
+    puntos: [
+      [x0, y0],
+      [x0, y0 + alto],
+      [x1, y1 + alto],
+      [x1, y1],
+    ],
+    vuelo: -0.6,
+    fondo: 0.72,
+    color: TABLERO,
+  };
+}
+
+function cruz(brazo: number, cruce: number, alto: number, mitad: number): readonly Punto[] {
+  return [
+    [-mitad, 0],
+    [-mitad, cruce - mitad],
+    [-brazo, cruce - mitad],
+    [-brazo, cruce + mitad],
+    [-mitad, cruce + mitad],
+    [-mitad, alto],
+    [mitad, alto],
+    [mitad, cruce + mitad],
+    [brazo, cruce + mitad],
+    [brazo, cruce - mitad],
+    [mitad, cruce - mitad],
+    [mitad, 0],
+  ];
+}

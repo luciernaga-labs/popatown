@@ -14,6 +14,8 @@ export interface Parte {
   readonly acabado?: Acabado;
   /** El contorno del edificio entero, si a esta parte le salieron muros nuevos al cortar. */
   readonly entero?: Anillo;
+  /** Es lo que quedó del edificio después de quitarle sus cuerpos. */
+  readonly recortada?: boolean;
 }
 
 /** Metros que un muro puede apartarse del contorno original y seguir siendo el mismo. */
@@ -39,7 +41,7 @@ export function partir(edificio: Edificio, estilo: Estilo, { aMetros }: Proyecci
   });
   const recorte = cuerpos.filter((cuerpo) => cuerpo.entero).flatMap((cuerpo) => cuerpo.anillos);
   if (recorte.length === 0) return [{ anillos, ...propia }, ...cuerpos];
-  return [{ anillos: restar(anillos, recorte), ...propia, entero }, ...cuerpos];
+  return [{ anillos: restar(anillos, recorte), ...propia, entero, recortada: true }, ...cuerpos];
 }
 
 /** Hasta dónde sube el muro que da a la calle. */
@@ -56,6 +58,22 @@ export function frentesDe(parte: Parte, mira: Rumbo): Tramo[] {
   return tramos.filter(({ origen, u, largo }) => {
     const mitad = { x: origen.x + (u.x * largo) / 2, z: origen.z + (u.z * largo) / 2 };
     return muros.some((muro) => distancia(mitad, muro) < MISMO_MURO);
+  });
+}
+
+/** La franja de ese ancho que pasa por la calle, por delante de unos cuerpos que le quitaron sitio a la parte. */
+export function delanteDe(
+  { entero = [] }: Parte,
+  cuerpos: readonly Anillo[],
+  ancho: number,
+): Anillo[] {
+  const muros = ladosDe(entero);
+  return cuerpos.flatMap(ladosDe).flatMap(([a, b]): Anillo[] => {
+    const mitad = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    if (!muros.some((muro) => distancia(mitad, muro) < MISMO_MURO)) return [];
+    const largo = Math.hypot(b.x - a.x, b.z - a.z);
+    const [x, z] = [((b.z - a.z) / largo) * ancho, ((a.x - b.x) / largo) * ancho];
+    return orientar([[a, b, { x: b.x + x, z: b.z + z }, { x: a.x + x, z: a.z + z }]]);
   });
 }
 

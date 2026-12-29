@@ -1,8 +1,8 @@
 import type { Cupula, Estilo } from '../ciudad/contrato.ts';
 import type { Malla } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
-import { ponerTrazo, trazarVano } from './detalle.ts';
 import { ponerCaja, type Tramo } from './tramo.ts';
+import { ponerTrazo, trazarVano } from './trazo.ts';
 
 type Colores = Estilo['colores'];
 type Perfil = readonly (readonly [radio: number, y: number])[];

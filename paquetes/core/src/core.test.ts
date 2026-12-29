@@ -112,6 +112,21 @@ describe('revisión de la ciudad', () => {
         ['casa, frente norte: ancho de vano debe ser mayor que cero.'],
       ],
       [
+        'algo dentro de un vano sin fondo',
+        conDetalles({ ...vano, dentro: [relieve] }),
+        ['casa, frente norte: un vano con algo dentro necesita fondo.'],
+      ],
+      [
+        'un vano abierto y con fondo',
+        conDetalles({ ...vano, abierto: true, fondo: 1 }),
+        ['casa, frente norte: un vano abierto no lleva fondo.'],
+      ],
+      [
+        'un vano abierto bajo un antepecho',
+        { ...conDetalles({ ...vano, abierto: true }), antepecho: 1 },
+        ['casa, frente norte: un vano abierto no va en un muro con antepecho.'],
+      ],
+      [
         'dos vanos encimados',
         conDetalles({ ...vano, en: [0, 0.9, 2] }, { ...vano, base: 2 }),
         ['casa, frente norte: los vanos en 0 y 0.9 se enciman.'],

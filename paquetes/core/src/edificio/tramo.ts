@@ -59,13 +59,26 @@ export function ponerCaja(
   [d0, d1]: Rango,
   color: number,
   /** Las caras que quedan contra otra pieza o contra el piso no hace falta dibujarlas. */
-  { arriba = true, abajo = true }: { readonly arriba?: boolean; readonly abajo?: boolean } = {},
+  {
+    arriba = true,
+    abajo = true,
+    puntas = true,
+  }: { readonly arriba?: boolean; readonly abajo?: boolean; readonly puntas?: boolean } = {},
 ): void {
   const p = (s: number, y: number, d: number) => ubicar(tramo, s, y, d);
   const { u, n } = tramo;
   malla.cuadro(p(s0, y0, d1), p(s0, y1, d1), p(s1, y1, d1), p(s1, y0, d1), [n.x, 0, n.z], color);
-  malla.cuadro(p(s0, y0, d0), p(s0, y1, d0), p(s0, y1, d1), p(s0, y0, d1), [-u.x, 0, -u.z], color);
-  malla.cuadro(p(s1, y0, d0), p(s1, y1, d0), p(s1, y1, d1), p(s1, y0, d1), [u.x, 0, u.z], color);
+  if (puntas) {
+    malla.cuadro(
+      p(s0, y0, d0),
+      p(s0, y1, d0),
+      p(s0, y1, d1),
+      p(s0, y0, d1),
+      [-u.x, 0, -u.z],
+      color,
+    );
+    malla.cuadro(p(s1, y0, d0), p(s1, y1, d0), p(s1, y1, d1), p(s1, y0, d1), [u.x, 0, u.z], color);
+  }
   if (arriba)
     malla.cuadro(p(s0, y1, d0), p(s0, y1, d1), p(s1, y1, d1), p(s1, y1, d0), [0, 1, 0], color);
   if (abajo)

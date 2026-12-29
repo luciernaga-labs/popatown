@@ -7,6 +7,8 @@ import type { Receta } from './receta.ts';
 /** Los siete ejes, de occidente a oriente. */
 const [EJE_1, EJE_2, EJE_3, EJE_4, EJE_5, EJE_6, EJE_7] = [10.9, 7.6, 4.2, 0.3, -3.7, -7, -10.3];
 const BALCONES = [EJE_2, EJE_6];
+/** Lo que se hunden las puertas. Estimado: es el de las casas del costado occidental. */
+const FONDO = 0.3;
 
 const cornisas: readonly Detalle[] = [
   { tipo: 'relieve', base: 0, alto: 0.6, vuelo: 0.06 },
@@ -20,10 +22,10 @@ const cornisas: readonly Detalle[] = [
 
 const frente: readonly Detalle[] = [
   ...cornisas,
-  ...arco([EJE_1, EJE_5, EJE_6, EJE_7], 1.3, 0, 3.3),
+  ...puerta([EJE_1, EJE_5, EJE_6, EJE_7], 1.3, 3.3),
   // Estos dos arcos son ventanas. Su alféizar es estimado.
   ...arco([EJE_2, EJE_3], 1.3, 0.7, 2.6),
-  ...arco([EJE_4], 2, 0, 3.6),
+  ...puerta([EJE_4], 2, 3.6),
   ...ventana([EJE_1, EJE_3, EJE_5, EJE_7]),
   // Balcones laterales, entre pilastras y bajo un frontón curvo.
   { tipo: 'vano', en: BALCONES, ancho: 1.1, base: 5.35, alto: 2.8, forma: 'arco' },
@@ -51,10 +53,17 @@ const frente: readonly Detalle[] = [
       [2, 0],
     ],
     vuelo: 0.25,
+    fondo: 0,
   },
   // Balcón central: un arco entre dos huecos rectos.
   { tipo: 'vano', en: [EJE_4], ancho: 1.1, base: 5.35, alto: 2.8, forma: 'arco' },
-  { tipo: 'vano', en: [EJE_4 - 1.05, EJE_4 + 1.05], ancho: 0.5, base: 5.35, alto: 2.2 },
+  {
+    tipo: 'vano',
+    en: [EJE_4 - 1.05, EJE_4 + 1.05],
+    ancho: 0.5,
+    base: 5.35,
+    alto: 2.2,
+  },
   // Remates sobre el antepecho. El alto del central es estimado.
   remate(BALCONES, 2.3, 0.6, 0.9),
   remate([EJE_4], 1.6, 0.8, 1.2),
@@ -98,6 +107,10 @@ function arco(en: readonly number[], ancho: number, base: number, alto: number):
   return [{ tipo: 'vano', en, ancho, base, alto, forma: 'arco', marco: { ancho: 0.3 } }];
 }
 
+function puerta(en: readonly number[], ancho: number, alto: number): Detalle[] {
+  return arco(en, ancho, 0, alto).map((vano) => ({ ...vano, fondo: FONDO }));
+}
+
 /** Ventana del segundo piso, con su frontón partido y el medallón. */
 function ventana(en: readonly number[]): Detalle[] {
   return [
@@ -120,6 +133,7 @@ function ventana(en: readonly number[]): Detalle[] {
         [1, 0],
       ],
       vuelo: 0.18,
+      fondo: 0,
     },
   ];
 }

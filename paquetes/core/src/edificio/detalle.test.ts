@@ -130,3 +130,39 @@ test('el reloj marca las 3, no las 9', () => {
   const x = reloj.filter(({ color }) => color === HIERRO).map((punto) => punto.x);
   expect(promedio(x)).toBeLessThan(-0.001);
 });
+
+describe('vanos hondos', () => {
+  test('el fondo queda detrás del muro y lo de adentro, contra él', () => {
+    const hondo = { ...vano, fondo: 2, dentro: [{ ...vano, en: [0], ancho: 0.4 }] } as const;
+    const puntos = dibujar('norte', [hondo]).filter(({ color }) => color === VANO);
+    // El muro norte está en z = -5 y hacia adentro crece.
+    expect(Math.max(...puntos.map(({ z }) => z))).toBeCloseTo(-3);
+    expect(Math.min(...puntos.map(({ z }) => z))).toBeCloseTo(-3.05);
+    expect(promedio(puntos.map(({ x }) => x))).toBeCloseTo(-3);
+  });
+
+  test('una moldura corrida no cruza una puerta honda, pero sí una a ras', () => {
+    const zocalo = { tipo: 'relieve', base: 0, alto: 0.5, vuelo: 0.05 } as const;
+    const puerta = { tipo: 'vano', en: [0], ancho: 2, base: 0, alto: 3 } as const;
+    const enLaPuerta = (detalles: readonly Detalle[]) =>
+      dibujar('norte', detalles).filter(({ x, z }) => z < -5.01 && Math.abs(x) < 0.99);
+    expect(enLaPuerta([zocalo, { ...puerta, fondo: 1 }])).toEqual([]);
+    const bordes = dibujar('norte', [zocalo, { ...puerta, fondo: 1 }]).map(({ x }) => Math.abs(x));
+    expect(bordes.some((x) => Math.abs(x - 1) < 1e-6)).toBe(true);
+  });
+
+  test('un pilar cuadrado cabe entero dentro del portal', () => {
+    const pilar = {
+      tipo: 'columna',
+      forma: 'cuadrada',
+      en: [0],
+      ancho: 0.6,
+      base: 0,
+      alto: 4,
+      separacion: -1,
+    } as const;
+    const puntos = dibujar('norte', [pilar]);
+    expect(Math.min(...puntos.map(({ z }) => z))).toBeGreaterThan(-5);
+    expect(Math.max(...alturas(puntos))).toBeCloseTo(4);
+  });
+});

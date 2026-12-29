@@ -161,10 +161,18 @@ function revisarAcabado(id: string, acabado: Acabado, problemas: string[]): void
       problemas.push(`${frente}: no tiene pisos ni detalles.`);
     }
     for (const { cantidad } of pisos) revisarMedida(frente, 'cantidad de vanos', cantidad);
-    for (const detalle of detalles) revisarDetalle(frente, detalle, problemas);
-    for (const [uno, otro] of vanosEncimados(detalles)) {
-      problemas.push(`${frente}: los vanos en ${uno} y ${otro} se enciman.`);
+    revisarDetalles(frente, detalles, problemas);
+    const abiertos = detalles.some((uno) => uno.tipo === 'vano' && uno.abierto);
+    if (abiertos && acabado.antepecho) {
+      problemas.push(`${frente}: un vano abierto no va en un muro con antepecho.`);
     }
+  }
+}
+
+function revisarDetalles(id: string, detalles: readonly Detalle[], problemas: string[]): void {
+  for (const detalle of detalles) revisarDetalle(id, detalle, problemas);
+  for (const [uno, otro] of vanosEncimados(detalles)) {
+    problemas.push(`${id}: los vanos en ${uno} y ${otro} se enciman.`);
   }
 }
 
@@ -179,17 +187,36 @@ function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void
     revisarMedida(id, 'radio del reloj', detalle.radio);
     return;
   }
+  if (tipo === 'torneado') {
+    const { perfil } = detalle;
+    if (perfil.length < 2) problemas.push(`${id}: el torneado necesita al menos 2 puntos.`);
+    if (!perfil.every(([radio]) => radio >= 0)) {
+      problemas.push(`${id}: el torneado tiene un radio negativo.`);
+    }
+    return;
+  }
   if (tipo === 'silueta') {
-    revisarMedida(id, 'vuelo de la silueta', detalle.vuelo);
+    const { vuelo, fondo = 0 } = detalle;
+    if (!(fondo >= 0 && vuelo > -fondo)) problemas.push(`${id}: la silueta no tiene grosor.`);
     if (detalle.puntos.length < 3) problemas.push(`${id}: la silueta necesita al menos 3 puntos.`);
     return;
   }
   revisarMedida(id, `ancho de ${tipo}`, detalle.ancho);
   revisarMedida(id, `alto de ${tipo}`, detalle.alto);
-  if (tipo === 'vano') revisarMedida(id, 'ancho del marco', detalle.marco?.ancho);
+  if (tipo === 'vano') {
+    const { marco, fondo, abierto, dentro } = detalle;
+    revisarMedida(id, 'ancho del marco', marco?.ancho);
+    revisarMedida(id, 'fondo del vano', fondo);
+    if (abierto && fondo !== undefined) problemas.push(`${id}: un vano abierto no lleva fondo.`);
+    if (dentro && !abierto && fondo === undefined) {
+      problemas.push(`${id}: un vano con algo dentro necesita fondo.`);
+    }
+    revisarDetalles(`${id}, dentro del vano`, dentro ?? [], problemas);
+  }
   if (tipo === 'columna') {
     revisarMedida(id, 'pedestal', detalle.pedestal);
-    if (!(detalle.separacion >= 0)) problemas.push(`${id}: la columna queda dentro del muro.`);
+    if (detalle.forma !== 'cuadrada' && !(detalle.separacion >= 0))
+      problemas.push(`${id}: la columna queda dentro del muro.`);
   }
   if (tipo === 'relieve') {
     revisarMedida(id, 'vuelo del relieve', detalle.vuelo);
