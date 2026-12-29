@@ -36,11 +36,12 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **La cámara sube, no choca.** Al acercarse a un edificio pasa por encima. La altura mínima solo depende de dónde está, así que no hay saltos y al salir vuelve a bajar.
 - **La ciudad dice qué edificios encuadrar, no cómo.** El core abre y corre la lente según la forma de la pantalla; la cámara no se mueve de donde la dejó la persona.
 - **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en cada momento; hoy solo se usa el primero.
-- **La sombra se calcula una vez.** Ni el sol ni los edificios se mueven, así que mover la cámara no la rehace. Cuando haya gente y carros, su sombra irá aparte.
-- **La nitidez se adapta.** Si la cámara va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Los aparatos táctiles empiezan con una sombra y una densidad menores.
-- **El lugar de cada persona sale del tiempo.** `core/src/gente` traza rutas por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente. Todavía no se dibuja.
+- **La sombra se calcula una vez.** Ni el sol ni los edificios se mueven, así que mover la cámara no la rehace. La gente recibe la sombra de los edificios, pero la suya es una mancha suave en el piso.
+- **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
+- **El lugar de cada persona sale del tiempo.** `core/src/gente` traza rutas por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente.
+- **Los pies no resbalan.** `core/src/gente/andar.ts` fija cada pisada donde el cuerpo pasa por encima de ella y dobla la pierna para alcanzarla, también al devolverse. `core/src/escena/gente.ts` dibuja a todos con una malla por parte del cuerpo.
 - **Cada decisión al azar tiene su propia secuencia.** `crearAzar(semilla, uso, id)`: agregar una no cambia las demás.
-- **Se pinta solo cuando algo cambia.** Cuando haya carros y gente, habrá que cambiar a un ciclo continuo.
+- **Se pinta seguido solo si hay gente a la vista.** `core/src/escena/bucle.ts` va hasta 60 cuadros por segundo en computador y 30 en celular; si la cámara se mueve, no hay tope. Se detiene con la pestaña oculta, sin gente a la vista o a más de 400 m. Si el equipo pide menos movimiento, la gente queda de pie y se pinta solo cuando algo cambia.
 - **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `volver`, `mover` y `contar`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` hace un recorrido de 90 segundos y muestra un resumen para copiar. Nada se envía.
 
 ## Límites de hoy
@@ -54,4 +55,6 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Cada casa tiene techo propio: las casas seguidas no comparten uno corrido.
 - El suelo no tiene textura: la losa y el pasto son un color liso.
 - Hay sombras hasta 95 m del origen del mapa; más allá solo cambia el tono de cada cara.
+- La gente va y vuelve por su tramo: no se detiene, no conversa y no esquiva a otros. No tiene cara, y todos comparten el mismo cuerpo con distinta altura, grosor, pelo y ropa.
+- El bucle no sabe si un edificio tapa a la gente: si está dentro del campo de la cámara, sigue pintando.
 - El cielo es de un solo color y no hay niebla ni montes.

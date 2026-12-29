@@ -6,6 +6,7 @@ import {
   poblar,
   repartirSuelo,
   trazarRutas,
+  vestir,
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { popayan } from './index.ts';
@@ -69,6 +70,37 @@ const alrededor = ({ x, z }: Punto): Punto[] => [
 test('hay rutas y gente en el parque', () => {
   expect(rutas.reduce((suma, { largo }) => suma + largo, 0)).toBeGreaterThan(1000);
   expect(poblar(popayan, rutas, 1).length).toBeGreaterThan(10);
+});
+
+describe('con la semilla de la ciudad', () => {
+  const { gente } = popayan;
+  if (!gente) throw new Error('Popayán no tiene gente');
+  const personas = poblar(popayan, rutas, gente.semilla);
+
+  test('la gente cabe en el celular', () => {
+    // El tope es 20.000 triángulos, y cada persona gasta hasta 600. Si una ruta nueva lo pasa, toca
+    // cambiar la semilla o bajar la densidad.
+    expect(personas.length).toBeGreaterThanOrEqual(15);
+    expect(personas.length * 600).toBeLessThanOrEqual(20_000);
+  });
+
+  test('en diez minutos no se ven dos iguales a menos de 6 metros', () => {
+    const aspectos = vestir(gente, personas);
+    const iguales = personas.flatMap((una, i) =>
+      personas.slice(i + 1).flatMap((otra, j) => {
+        const [a, b] = [aspectos[i], aspectos[i + 1 + j]];
+        return a?.arriba === b?.arriba && a?.abajo === b?.abajo ? [[una, otra] as const] : [];
+      }),
+    );
+    const juntas = iguales.filter(([una, otra]) => {
+      for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
+        const [a, b] = [dondeEsta(una, t), dondeEsta(otra, t)];
+        if (Math.hypot(a.x - b.x, a.z - b.z) < 6) return true;
+      }
+      return false;
+    });
+    expect(juntas).toEqual([]);
+  });
 });
 
 test('la revisión sí reconoce una calzada y una casa', () => {

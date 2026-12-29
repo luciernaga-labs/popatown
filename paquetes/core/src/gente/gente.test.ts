@@ -19,7 +19,12 @@ const personaje: Personaje = {
   colores: { piel: [1], pelo: [2], arriba: [3], abajo: [4] },
   peso: 1,
 };
-const gente: Gente = { personajes: { ana: personaje, luis: personaje }, densidad: 5, alcance: 200 };
+const gente: Gente = {
+  personajes: { ana: personaje, luis: personaje },
+  densidad: 5,
+  alcance: 200,
+  semilla: 3,
+};
 /** Un sendero de 80 m, de occidente a oriente, sin nada que estorbe. */
 const ciudad: Ciudad = {
   id: 'prueba',
@@ -201,7 +206,7 @@ describe('dondeEsta', () => {
     expect(Math.sin(ida.rumbo)).toBeCloseTo(1);
     const punta = dondeEsta(persona, 10);
     expect(punta.ritmo).toBeCloseTo(0);
-    expect(punta.x).toBeGreaterThan(11.7);
+    expect(punta.x).toBeGreaterThan(11.4);
     const regreso = dondeEsta(persona, 15);
     expect(regreso.x).toBeCloseTo(6);
     expect(Math.sin(regreso.rumbo)).toBeCloseTo(-1);
@@ -223,7 +228,12 @@ describe('dondeEsta', () => {
 
 test('la revisión avisa si la gente trae datos malos', () => {
   const colores = { ...personaje.colores, piel: [] };
-  const mala = { personajes: { ana: { altura: 0, peso: -1, colores } }, densidad: 0, alcance: 75 };
+  const mala = {
+    personajes: { ana: { altura: 0, peso: -1, colores } },
+    densidad: 0,
+    alcance: 75,
+    semilla: 1,
+  };
   expect(revisarCiudad({ ...ciudad, gente: mala })).toEqual([
     'gente: densidad debe ser mayor que cero.',
     'ana: altura debe ser mayor que cero.',

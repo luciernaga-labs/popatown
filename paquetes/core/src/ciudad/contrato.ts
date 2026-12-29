@@ -83,6 +83,7 @@ export interface Personaje {
     readonly abajo: readonly number[];
   };
   readonly falda?: boolean;
+  readonly peloLargo?: boolean;
   /** Color del sombrero, si lleva. */
   readonly sombrero?: number;
   /** Qué tan seguido aparece frente a los demás. */
@@ -95,6 +96,8 @@ export interface Gente {
   readonly densidad: number;
   /** Metros desde el origen de la ciudad. Más allá no se pone gente. */
   readonly alcance: number;
+  /** Decide cuánta gente sale, por dónde va y cómo se viste. */
+  readonly semilla: number;
 }
 
 /** Lo que se usa cuando un edificio no trae su propio dato. */

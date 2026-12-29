@@ -6,12 +6,19 @@ import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { volumenesDe } from '../edificio/volumen.ts';
 import type { Vector } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { repartirSuelo } from '../suelo/repartir.ts';
+import { crearBucle } from './bucle.ts';
 import { crearDensidad, elegirCalidad } from './calidad.ts';
 import { crearEdificios } from './edificios.ts';
+import { crearGente } from './gente.ts';
 import { iluminar } from './luz.ts';
 import { crearSuelo } from './suelo.ts';
 
 const ALTURA_OBJETIVO = 5;
+/** Segundos. Tras una pausa la gente sigue donde iba, sin dar un salto. */
+const AVANCE_MAXIMO = 0.1;
+/** Metros que debe moverse la cámara para volver a pintar. */
+const MOVIMIENTO_MINIMO = 0.001;
 
 /** Una cámara puesta a mano, sin ajustes. */
 export interface Toma {
@@ -43,7 +50,10 @@ export interface Escena {
   contar(): Contadores;
 }
 
-/** Dibuja la ciudad en el lienzo. Solo pinta cuando algo cambia, para no gastar batería. */
+/**
+ * Dibuja la ciudad en el lienzo. Pinta seguido solo si hay gente a la vista; si no, cuando algo cambia,
+ * para no gastar batería.
+ */
 export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
   const proyeccion = crearProyeccion(ciudad.origen);
 
@@ -51,10 +61,12 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
   const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
   const mundo = new Scene();
   const antes = performance.now();
-  const suelo = crearSuelo(ciudad, proyeccion);
+  const partes = repartirSuelo(ciudad, proyeccion);
+  const suelo = crearSuelo(partes, ciudad.estilo);
   const edificios = crearEdificios(ciudad, proyeccion);
+  const gente = crearGente(ciudad, partes, proyeccion);
   const generar = performance.now() - antes;
-  mundo.add(suelo, edificios);
+  mundo.add(suelo, edificios, gente.grupo);
   iluminar(ciudad, { mundo, pintor, suelo, edificios, ladoSombra: calidad.ladoSombra });
 
   const { desde, altura, encuadre } = ciudad.vista;
@@ -96,7 +108,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
 
   // La toma no pasa por los controles: ellos no dejan mirar hacia arriba desde el suelo.
   let toma: Toma | undefined;
-  const pintar = () => {
+  const ponerCamara = () => {
     if (toma) {
       const ojo = proyeccion.aMetros(toma.desde);
       const mira = proyeccion.aMetros(toma.hacia);
@@ -109,24 +121,50 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
       camara.position.set(x, alturaDeVuelo(guia.position, y), z);
       camara.lookAt(controles.target);
     }
+  };
+
+  const menosMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
+  let segundos = 0;
+  gente.mover(segundos, menosMovimiento.matches);
+  /** Pinta y dice si hay alguien caminando a la vista. */
+  const pintar = (pasaron = 0): boolean => {
+    ponerCamara();
+    const camina = !menosMovimiento.matches && gente.seVe(camara);
+    if (camina && pasaron > 0) {
+      segundos += Math.min(pasaron, AVANCE_MAXIMO);
+      gente.mover(segundos, false);
+    }
     pintor.render(mundo, camara);
+    return camina;
   };
 
   const densidad = crearDensidad(calidad.densidad, (valor) => pintor.setPixelRatio(valor));
-  let pedido = false;
-  const pedirCuadro = () => {
-    if (pedido) return;
-    pedido = true;
-    requestAnimationFrame((instante) => {
-      pedido = false;
-      // Mientras el giro se frena, `update` avisa otro cambio y ese cambio pide el cuadro que sigue.
-      controles.update();
-      densidad.medir(instante, pedido);
-      pintar();
-    });
-  };
-  controles.addEventListener('change', pedirCuadro);
+  const bucle = crearBucle(calidad.cuadros, (cuadro) => {
+    // Mientras el giro se frena, `update` avisa otro cambio y ese cambio pide el cuadro que sigue.
+    controles.update();
+    // Con una toma pinta quien la mueve: aquí se pintaría dos veces.
+    if (toma) return false;
+    densidad.medir(cuadro);
+    return pintar(cuadro.pasaron);
+  });
+  // En la distancia máxima los controles pueden avisar en cada cuadro por un redondeo, y nunca se
+  // dejaría de pintar. Girar y desplazar siempre cambian la posición: basta mirar esa.
+  const pintada = guia.position.clone();
+  controles.addEventListener('change', () => {
+    if (guia.position.distanceToSquared(pintada) < MOVIMIENTO_MINIMO ** 2) return;
+    pintada.copy(guia.position);
+    bucle.pedir();
+  });
+  menosMovimiento.addEventListener('change', ({ matches }) => {
+    gente.mover(segundos, matches);
+    bucle.pedir();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) bucle.parar();
+    else bucle.pedir();
+  });
 
+  let ultimaToma = 0;
   const ajustarLente = () => {
     const { clientWidth, clientHeight } = lienzo;
     if (clientWidth === 0 || clientHeight === 0) return;
@@ -149,7 +187,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
     if (!toma) return;
     toma = undefined;
     ajustarLente();
-    pedirCuadro();
+    bucle.pedir();
   };
   controles.addEventListener('start', soltarToma);
 
@@ -160,6 +198,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
     pintor.setPixelRatio(densidad.actual());
     pintor.setSize(clientWidth, clientHeight, false);
     pintar();
+    bucle.pedir();
   }).observe(lienzo);
 
   return {
@@ -171,7 +210,9 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
       const primera = !toma;
       toma = nueva;
       if (primera) ajustarLente();
-      pintar();
+      const ahora = performance.now();
+      pintar(primera ? 0 : (ahora - ultimaToma) / 1000);
+      ultimaToma = ahora;
     },
     contar: () => ({
       llamadas: pintor.info.render.calls,

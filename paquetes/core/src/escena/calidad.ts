@@ -1,17 +1,27 @@
+import type { Cuadro } from './bucle.ts';
+
 export interface Calidad {
   /** Lado del mapa de sombra, en puntos. */
   readonly ladoSombra: number;
   /** Máximo de puntos dibujados por cada punto de la página. */
   readonly densidad: number;
+  /** Cuadros por segundo cuando la cámara está quieta y solo se mueve la gente. */
+  readonly cuadros: number;
 }
 
 /** Un aparato que se maneja con el dedo se trata como celular: menos memoria y menos calor. */
 export const elegirCalidad = (tactil: boolean): Calidad =>
-  tactil ? { ladoSombra: 1024, densidad: 1.5 } : { ladoSombra: 2048, densidad: 2 };
+  tactil
+    ? { ladoSombra: 1024, densidad: 1.5, cuadros: 30 }
+    : { ladoSombra: 2048, densidad: 2, cuadros: 60 };
 
 /** Cuadros por segundo. */
 const LENTO = 28;
-const RAPIDO = 50;
+/**
+ * Con tope, cumplirlo es lo más rápido que se puede ir: no se ve cuánto tiempo sobra. Entonces se
+ * prueba a subir, y si no aguanta se espera el doble antes de volver a probar.
+ */
+const rapidoPara = (objetivo: number) => Math.max(objetivo * 0.8, LENTO * 1.01);
 /** Segundos. */
 const ANTES_DE_BAJAR = 1.5;
 const ANTES_DE_SUBIR = 4;
@@ -44,17 +54,19 @@ export const RESOLUCION_INICIAL: Resolucion = {
 };
 
 /**
- * Baja la resolución si la cámara va a saltos y la sube cuando sobra tiempo. Si una subida no
+ * Baja la resolución si la imagen va a saltos y la sube cuando sobra tiempo. Si una subida no
  * aguanta, espera el doble antes de volver a probar, para no ir y venir.
  */
 export function ajustarResolucion(
   antes: Resolucion,
   duracion: number,
   escalaMinima: number,
+  /** Cuadros por segundo que se buscaban. */
+  objetivo: number,
 ): Resolucion {
   const segundos = Math.min(duracion, CUADRO_MAXIMO);
   const promedio = antes.promedio ?? segundos;
-  const rapido = promedio < 1 / RAPIDO ? antes.rapido + segundos : 0;
+  const rapido = promedio < 1 / rapidoPara(objetivo) ? antes.rapido + segundos : 0;
   const aguanto = antes.subio && rapido >= ANTES_DE_SUBIR;
   const ahora: Resolucion = {
     ...antes,
@@ -82,22 +94,18 @@ export function ajustarResolucion(
   return ahora;
 }
 
-/** Mide los cuadros seguidos y avisa la densidad cuando cambia. */
+/** Mira cada cuadro y avisa la densidad cuando cambia. */
 export function crearDensidad(maxima: number, alCambiar: (densidad: number) => void) {
   let resolucion = RESOLUCION_INICIAL;
-  let anterior: number | undefined;
   const tope = () => Math.min(devicePixelRatio, maxima);
   return {
     actual: () => tope() * resolucion.escala,
-    /** `sigue` dice si ya se pidió otro cuadro: las pausas con la cámara quieta no son lentitud. */
-    medir(instante: number, sigue: boolean): void {
-      if (anterior !== undefined) {
-        const { escala } = resolucion;
-        const minima = Math.min(1 / tope(), 1);
-        resolucion = ajustarResolucion(resolucion, (instante - anterior) / 1000, minima);
-        if (resolucion.escala !== escala) alCambiar(tope() * resolucion.escala);
-      }
-      anterior = sigue ? instante : undefined;
+    medir({ pasaron, objetivo }: Cuadro): void {
+      if (pasaron === undefined) return;
+      const { escala } = resolucion;
+      const minima = Math.min(1 / tope(), 1);
+      resolucion = ajustarResolucion(resolucion, pasaron, minima, objetivo);
+      if (resolucion.escala !== escala) alCambiar(tope() * resolucion.escala);
     },
   };
 }
