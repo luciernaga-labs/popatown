@@ -1,0 +1,166 @@
+import {
+  crearProyeccion,
+  dondeEsta,
+  escogerNivel,
+  poblar,
+  repartirSuelo,
+  solidosDe,
+  trazarRutas,
+  triangulosPorNivel,
+} from '@popatown/core';
+import { describe, expect, test } from 'vitest';
+import { arboles } from './arboles/parque-caldas.ts';
+import { popayan } from './index.ts';
+import { modelos, objetos } from './objetos/parque-caldas.ts';
+import { PISOS, trazado } from './suelo/parque-caldas.ts';
+
+const proyeccion = crearProyeccion(popayan.origen);
+const suelo = repartirSuelo(popayan, proyeccion);
+
+type Metros = { readonly x: number; readonly z: number };
+/** Cuenta los bordes que cruza una línea hacia el oriente: si son impares, está adentro. */
+const dentroDe = (anillos: readonly (readonly Metros[])[], { x, z }: Metros) =>
+  anillos
+    .flatMap((anillo) => anillo.map((b, i) => [anillo.at(i - 1) ?? b, b] as const))
+    .filter(([a, b]) => a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x)
+    .length %
+    2 ===
+  1;
+const pisoEn = (punto: Metros) => suelo.find(({ anillos }) => dentroDe(anillos, punto));
+
+/** Largo y fondo de lo que toca el piso o sobresale, en metros. */
+const HUELLAS: Readonly<Record<string, readonly [largo: number, fondo: number]>> = {
+  'banca-plaza': [5.6, 1.2],
+  'banca-hierro': [1.6, 0.65],
+  'farol-bellota': [0.48, 0.48],
+  'farol-esfera': [0.48, 0.48],
+};
+const muebles = objetos
+  .filter(({ modelo }) => modelo !== 'monumento')
+  .map(({ id, modelo, en, giro = 0 }) => {
+    const pie = proyeccion.aMetros(en);
+    const [largo, fondo] = HUELLAS[modelo] ?? [0, 0];
+    const angulo = (giro * Math.PI) / 180;
+    const frente = { x: Math.sin(angulo), z: -Math.cos(angulo) };
+    const huella = Array.from({ length: 21 }, (_, i) => (i / 20 - 0.5) * largo).flatMap((a) =>
+      [-0.5, 0, 0.5].map((b) => ({
+        x: pie.x + frente.z * a + frente.x * b * fondo,
+        z: pie.z - frente.x * a + frente.z * b * fondo,
+      })),
+    );
+    return { id, modelo, huella, pie, frente };
+  });
+
+test('están el monumento, 14 bancas de plaza, 28 de hierro y 24 faroles', () => {
+  const cuantos = (nombre: string) => objetos.filter(({ modelo }) => modelo === nombre).length;
+  expect(cuantos('monumento')).toBe(1);
+  expect(cuantos('banca-plaza')).toBe(14);
+  expect(cuantos('banca-hierro')).toBe(28);
+  expect(cuantos('farol-bellota') + cuantos('farol-esfera')).toBe(24);
+  expect(objetos).toHaveLength(67);
+});
+
+test('el monumento va en el centro de la isla y mira al oriente', () => {
+  const monumento = objetos.find(({ modelo }) => modelo === 'monumento');
+  const isla = trazado.find(
+    ({ nivel, color }) => nivel === PISOS.isla.nivel && color === PISOS.isla.color,
+  );
+  if (!monumento || !isla) throw new Error('falta el monumento o la isla');
+  const puntos = isla.contorno.map(proyeccion.aMetros);
+  const pie = proyeccion.aMetros(monumento.en);
+  const lejania = puntos.map(({ x, z }) => Math.hypot(x - pie.x, z - pie.z));
+  expect(Math.max(...lejania) - Math.min(...lejania)).toBeLessThan(0.05);
+  // Nodo 4362120602 de OpenStreetMap.
+  const nodo = proyeccion.aMetros([-76.6063075, 2.4419102]);
+  expect(Math.hypot(nodo.x - pie.x, nodo.z - pie.z)).toBeLessThan(0.5);
+  expect(monumento.giro).toBeCloseTo(109);
+});
+
+test('las bancas de hierro y los faroles van en la jardinera, y las de plaza a ras del piso', () => {
+  for (const { id, modelo, huella } of muebles) {
+    for (const punto of huella) {
+      const piso = pisoEn(punto);
+      if (modelo === 'banca-plaza') {
+        expect(piso?.nivel, id).toBe(0);
+        expect(['calzada', 'bordillo'], id).not.toContain(piso?.superficie);
+      } else {
+        expect(['tierra', 'pasto'], id).toContain(piso?.superficie);
+      }
+    }
+  }
+});
+
+test('cada banca de hierro mira a un camino', () => {
+  for (const { id, modelo, pie, frente } of muebles) {
+    if (modelo !== 'banca-hierro') continue;
+    expect(pisoEn({ x: pie.x + frente.x * 1.6, z: pie.z + frente.z * 1.6 })?.nivel, id).toBe(0);
+  }
+});
+
+test('nada queda en un tronco ni encima de otra cosa', () => {
+  const troncos = arboles.map(({ en, radioTronco }) => ({
+    ...proyeccion.aMetros(en),
+    radio: radioTronco * 1.45,
+  }));
+  for (const [i, { id, huella }] of muebles.entries()) {
+    for (const { x, z } of huella) {
+      for (const tronco of troncos) {
+        expect(Math.hypot(tronco.x - x, tronco.z - z), id).toBeGreaterThan(tronco.radio);
+      }
+    }
+    for (const otro of muebles.slice(i + 1)) {
+      const cerca = huella.some((a) =>
+        otro.huella.some((b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.3),
+      );
+      expect(cerca, `${id} y ${otro.id}`).toBe(false);
+    }
+  }
+});
+
+test('nadie atraviesa el monumento, las bancas ni los faroles', () => {
+  const solidos = solidosDe(popayan, proyeccion);
+  expect(new Set(solidos.map(({ de }) => de)).size).toBe(objetos.length);
+  const rutas = trazarRutas(popayan, suelo, proyeccion);
+  const personas = poblar(popayan, rutas, popayan.gente?.semilla ?? 0);
+  for (const persona of personas) {
+    for (let t = 0; t < 600; t += 0.5) {
+      const { x, z } = dondeEsta(persona, t);
+      for (const { de, centro, radio } of solidos) {
+        const aire = Math.hypot(centro.x - x, centro.z - z) - radio;
+        if (aire < 0.3) throw new Error(`${persona.id} atraviesa ${de}`);
+      }
+    }
+  }
+});
+
+describe('triángulos', () => {
+  const porModelo = new Map(
+    Object.entries(modelos).map(([clave, modelo]) => [clave, triangulosPorNivel(modelo)]),
+  );
+
+  test('el monumento cumple los topes de su ficha', () => {
+    const [cerca = 0, medio = 0, lejos = 0] = porModelo.get('monumento') ?? [];
+    expect(cerca).toBeLessThanOrEqual(7000);
+    expect(medio).toBeLessThanOrEqual(1500);
+    expect(lejos).toBeLessThanOrEqual(350);
+  });
+
+  test.each([
+    ['computador', false, 25_000],
+    ['celular', true, 13_000],
+  ])('el mobiliario cabe en %s desde cualquier punto del parque', (_, tactil, tope) => {
+    let peor = 0;
+    for (let x = -60; x <= 60; x += 3) {
+      for (let z = -60; z <= 60; z += 3) {
+        const suma = muebles.reduce((total, { modelo: clave, pie }) => {
+          const modelo = modelos[clave];
+          if (!modelo) return total;
+          const nivel = escogerNivel(modelo, Math.hypot(pie.x - x, pie.z - z), tactil);
+          return total + (porModelo.get(clave)?.[nivel] ?? 0);
+        }, 0);
+        peor = Math.max(peor, suma);
+      }
+    }
+    expect(peor).toBeLessThanOrEqual(tope);
+  });
+});

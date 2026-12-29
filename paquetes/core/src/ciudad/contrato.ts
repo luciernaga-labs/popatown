@@ -202,6 +202,74 @@ export interface Arbol {
   readonly radioTronco: number;
 }
 
+/** Metros desde el pie del modelo: x a la derecha de quien mira el frente, y hacia arriba, z hacia el frente. */
+export type Medida = readonly [x: number, y: number, z: number];
+
+/** Una forma simple con su color sRGB. Con varias se arma un modelo. */
+export type Pieza =
+  | {
+      readonly forma: 'caja';
+      readonly centro: Medida;
+      readonly medidas: Medida;
+      /** Ancho y fondo de la cara de arriba, si se abre o se cierra. */
+      readonly tapa?: readonly [ancho: number, fondo: number];
+      readonly color: number;
+    }
+  | {
+      /** Un perfil que gira alrededor de un eje vertical. Con 4 lados queda cuadrado y de frente. */
+      readonly forma: 'torno';
+      readonly pie: Medida;
+      /** De abajo hacia arriba. El radio llega a las esquinas. */
+      readonly perfil: readonly (readonly [radio: number, y: number])[];
+      readonly lados: number;
+      readonly color: number;
+    }
+  | {
+      /** Un tubo que pasa por cada punto con su radio: un brazo, una pata curva, una rama. */
+      readonly forma: 'tubo';
+      readonly puntos: readonly (readonly [en: Medida, radio: number])[];
+      readonly lados: number;
+      /** Cierra las puntas con media esfera. Con dos puntos en el mismo sitio sale una bola. */
+      readonly redondo?: boolean;
+      readonly color: number;
+      readonly tonos?: Tonos;
+    }
+  | {
+      /** Una tela o un papel sin grosor, que se ve por los dos lados. Todas las filas llevan los mismos puntos. */
+      readonly forma: 'lamina';
+      readonly filas: readonly (readonly Medida[])[];
+      readonly color: number;
+      readonly tonos?: Tonos;
+    };
+
+/** El color de lo que mira al cielo y de lo que mira al piso, como en un bronce viejo. */
+export interface Tonos {
+  readonly arriba: number;
+  readonly abajo: number;
+}
+
+/** Una banca, un farol, un monumento: se arma una vez y se pone en varios sitios. */
+export interface Modelo {
+  readonly piezas: readonly Pieza[];
+  /** Versiones más simples, de cerca a lejos. Cada una se usa a partir de esos metros. */
+  readonly lejos?: readonly { readonly desde: number; readonly piezas: readonly Pieza[] }[];
+  /** Círculos que no dejan pasar, desde el pie. Si faltan, la gente lo atraviesa. */
+  readonly solidos?: readonly {
+    readonly en: readonly [x: number, z: number];
+    readonly radio: number;
+  }[];
+}
+
+/** Un modelo puesto en un sitio. Queda a la altura del piso que tenga debajo. */
+export interface Objeto {
+  readonly id: string;
+  /** Clave en `Ciudad.modelos`. */
+  readonly modelo: string;
+  readonly en: Coordenada;
+  /** Hacia dónde mira el frente, en grados: 0 es el norte y 90 el oriente. Si falta, es 0. */
+  readonly giro?: number;
+}
+
 /** Un tipo de persona. La semilla escoge entre sus colores. */
 export interface Personaje {
   /** En metros. */
@@ -309,6 +377,8 @@ export interface Ciudad {
   readonly suelos?: readonly Suelo[];
   readonly especies?: Readonly<Record<string, Especie>>;
   readonly arboles?: readonly Arbol[];
+  readonly modelos?: Readonly<Record<string, Modelo>>;
+  readonly objetos?: readonly Objeto[];
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
   readonly creditos: readonly Credito[];

@@ -13,6 +13,7 @@ import { crearDensidad, elegirCalidad } from './calidad.ts';
 import { crearEdificios } from './edificios.ts';
 import { crearGente } from './gente.ts';
 import { iluminar } from './luz.ts';
+import { crearObjetos } from './objetos.ts';
 import { crearSuelo } from './suelo.ts';
 
 const ALTURA_OBJETIVO = 5;
@@ -67,9 +68,11 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
   const suelo = crearSuelo(partes, ciudad.estilo);
   const edificios = crearEdificios(ciudad, proyeccion);
   const arboles = crearArboles(ciudad, proyeccion, tactil);
+  const objetos = crearObjetos(ciudad, partes, proyeccion, tactil);
   const gente = crearGente(ciudad, partes, proyeccion);
   const generar = performance.now() - antes;
   mundo.add(suelo, edificios, arboles, gente.grupo);
+  if (objetos) mundo.add(objetos);
   iluminar(ciudad, { mundo, pintor, suelo, edificios, ladoSombra: calidad.ladoSombra });
 
   const { desde, altura, encuadre } = ciudad.vista;
