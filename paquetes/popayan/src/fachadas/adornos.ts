@@ -128,6 +128,33 @@ export function escudos(
   };
 }
 
+/** Las tablas de una puerta de dos hojas: la del medio y las que separan sus tableros. */
+export function tableros(base: number, ancho: number, alto: number, color: number): Detalle {
+  const tabla = (
+    [x0, x1]: readonly [number, number],
+    [y0, y1]: readonly [number, number],
+  ): Pieza => ({
+    forma: 'lamina',
+    filas: [y0, y1].map((y) => [
+      [x0, y, 0],
+      [x1, y, 0],
+    ]),
+    color,
+  });
+  return {
+    tipo: 'adorno',
+    en: [0],
+    base,
+    separacion: 0.03,
+    piezas: [
+      tabla([-0.05, 0.05], [0, alto]),
+      ...[0.42, 0.66, 0.84].map((parte) =>
+        tabla([-ancho / 2, ancho / 2], [alto * parte - 0.04, alto * parte + 0.04]),
+      ),
+    ],
+  };
+}
+
 const HOJAS = 0x66704f;
 
 interface Mata {

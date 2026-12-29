@@ -21,7 +21,7 @@ describe('la noche', () => {
     expect(de('farol-parque')).toHaveLength(24);
     expect(de('farola-calle')).toHaveLength(16);
     // Si cambia, alguien puso o quitó un farol, o `conFocos` dejó de reconocer su vidrio.
-    expect(conLampara).toHaveLength(24 + 16 + 28);
+    expect(conLampara).toHaveLength(24 + 16 + 32);
   });
 
   test('la cabeza de cada farola queda sobre la calzada', () => {

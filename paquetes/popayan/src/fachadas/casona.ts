@@ -1,4 +1,5 @@
 import type { Detalle, Fachada } from '@popatown/core';
+import { tableros } from './adornos.ts';
 import type { Receta } from './receta.ts';
 
 // Piezas de una casona de dos pisos. Las medidas que traen salen del costado occidental del parque, tomadas
@@ -33,6 +34,8 @@ interface Balcon {
   readonly ancho?: number;
   /** El de la hoja de la puerta. */
   readonly color?: number;
+  /** El de las tablas que dividen la hoja en tableros. Sin él, la hoja es lisa. */
+  readonly tablas?: number;
   readonly mensula?: boolean;
   readonly barrotes?: number;
   /** Reja de aros alargados en vez de barrotes. */
@@ -48,6 +51,7 @@ export function balcones(
     piso = PISO_DE_BALCON,
     ancho = 1.7,
     color,
+    tablas,
     mensula = true,
     barrotes,
     ovalos,
@@ -64,6 +68,7 @@ export function balcones(
       fondo: FONDO,
       ...(marco !== undefined && { marco: { ancho: marco } }),
       ...(color !== undefined && { color }),
+      ...(tablas !== undefined && { dentro: [tableros(piso, 1.05, 2.4, tablas)] }),
     },
     ...(marco === undefined ? [] : [orejas(en, piso + 2.4, 1.05, marco)]),
     {

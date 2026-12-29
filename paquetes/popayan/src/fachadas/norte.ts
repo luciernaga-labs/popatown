@@ -1,6 +1,5 @@
 import type { Detalle } from '@popatown/core';
 import { bajantes, banderas, CAUCA, COLOMBIA, faroles, matas, materas } from './adornos.ts';
-import { balconEsquinero } from './balcon-esquinero.ts';
 import {
   balcones,
   barandas,
@@ -25,8 +24,7 @@ import type { Receta } from './receta.ts';
 const MIEL = 0xad8f6a;
 /** Las bajas están a oscuras detrás de la reja. */
 const POSTIGO = 0x3d2a20;
-const VINO = 0x5f3a38;
-const HOJA = { piso: 4.6, color: MIEL } as const;
+const HOJA = { piso: 4.6, color: MIEL, tablas: 0x7c6346 } as const;
 
 const EJES = parejos(45.1, 11);
 const [PORTADA_OCCIDENTAL = 0, PORTADA_ORIENTAL = 0] = [EJES[3], EJES[7]];
@@ -111,13 +109,13 @@ export const gobernacion: Receta = {
         CORNISA,
         ...balcones(EJES, { ...HOJA, ancho: 1.9, marco: 0.2 }),
         // Solo se ven hacia el oriente.
-        materas(EJES.slice(8), 5.6, 0xa8434a),
+        materas(EJES.slice(9), 5.6, 0xa8434a),
         // Las dos salen del balcón de la portada oriental, una de cada punta.
         banderas([PORTADA_ORIENTAL - 0.8], 4.6, COLOMBIA),
         banderas([PORTADA_ORIENTAL + 0.75], 4.6, CAUCA),
-        // Pegadas al balcón de su izquierda. La primera y la última son estimadas.
+        // La primera va antes del primer balcón; las demás, pegadas al balcón de su izquierda.
         bajantes(
-          [0, 2, 3, 6, 8].map((i) => (EJES[i] ?? 0) + 1.08),
+          [(EJES[0] ?? 0) - 1.08, ...[2, 3, 6, 10].map((i) => (EJES[i] ?? 0) + 1.08)],
           9.2,
           4.55,
           0x4f3a31,
@@ -137,7 +135,8 @@ export const gobernacion: Receta = {
           marco: { ancho: 0.2 },
         },
         CORNISA,
-        ...balcones(EJES_CARRERA_7, { ...HOJA, ancho: 1.9, barrotes: 6 }),
+        ...balcones(EJES_CARRERA_7, { ...HOJA, ancho: 1.9, marco: 0.2, barrotes: 6 }),
+        faroles(entre(EJES_CARRERA_7, [0, 6]), 3.4, 0.7),
         bajantes(entre(EJES_CARRERA_7, [1, 3, 5, 6]), 9.2, 4.55, 0x4f3a31),
       ],
     },
@@ -230,110 +229,6 @@ export const secretaria: Receta = casona(
       ),
       matas(conMata([0, 2, 3, 5, 6]), 5.4, { ancho: 0.7, caida: 0.18 }),
       bajantes(entre(EJES_DE_LA_SECRETARIA, [0, 2, 4, 6]), 8.5, 4.21),
-    ],
-  },
-);
-
-/** Losas de los balcones de los pisos 2 y 3, medidas a ojo contra la casa de enfrente. */
-const PISOS_NOROCCIDENTAL = [4.3, 7.7] as const;
-const alSur = parejos(14.8, 4);
-const alOriente = (puestos: readonly number[]) => desdeLaIzquierda(13.1, puestos);
-
-/** Moldura corta y suelta, un poco arriba de cada puerta de balcón. */
-const cornisas = (en: readonly number[], piso: number): Detalle => ({
-  tipo: 'relieve',
-  en,
-  ancho: 1.4,
-  base: piso + 2.6,
-  alto: 0.16,
-  vuelo: 0.12,
-});
-
-/** Las pilastras y el friso que encierran el arco; el primer balcón se apoya encima. Medidas estimadas. */
-const portal = (en: number): readonly Detalle[] => [
-  // La piedra que queda entre el arco y las pilastras.
-  ...([-1, 1] as const).map(
-    (lado): Detalle => ({
-      tipo: 'silueta',
-      en: [en],
-      base: 1.9,
-      puntos: [
-        [lado * 1.25, 0],
-        [lado * 1.25, 1.4],
-        [0, 1.4],
-      ],
-      vuelo: 0.09,
-      fondo: 0,
-      color: PORTADA.piedra,
-    }),
-  ),
-  {
-    tipo: 'relieve',
-    en: [en - 1.45, en + 1.45],
-    ancho: 0.5,
-    base: 0,
-    alto: 3.3,
-    vuelo: 0.25,
-    color: PORTADA.piedra,
-  },
-  {
-    tipo: 'relieve',
-    en: [en],
-    ancho: 3.4,
-    base: 3.3,
-    alto: 0.6,
-    vuelo: 0.3,
-    color: PORTADA.piedra,
-  },
-];
-/**
- * El edificio alto de la esquina: cuatro pisos, vino tinto y balcones que doblan. Lo que se ve son la
- * esquina, los balcones y el portal; la cantidad de ejes y la altura son estimadas. El cuarto piso se
- * reconoce por una ventana sobre la moldura del tercero, en la foto de la esquina (29-12-2026).
- */
-export const esquinaNoroccidental: Receta = casona(
-  14,
-  { muro: 0xf6f5f2, techo: 0x8a5a45, carpinteria: VINO },
-  {
-    sur: [
-      franja(11.1, 0.18, 0.08),
-      ...PISOS_NOROCCIDENTAL.map((piso) => ventanas(alSur, piso, 2.4, 1.1)),
-      ...PISOS_NOROCCIDENTAL.map((piso) => cornisas(alSur, piso)),
-      ventanas(alSur, 12, 1.1, 1),
-      puertas(alSur.slice(0, 3), 1.6),
-      ...PISOS_NOROCCIDENTAL.map((piso) =>
-        balconEsquinero({
-          en: 7.38,
-          piso,
-          frente: 3.4,
-          lado: 4.6,
-          vuelo: 0.9,
-          losa: 0xf6f5f2,
-          grueso: 0.4,
-          baranda: { color: 0x1e1c1c, grosor: 0.04, cada: 0.6 },
-          // En la foto las equis miden unos 0,15 m y los barrotes van más juntos: así cabe en su tope.
-          equis: 0.4,
-        }),
-      ),
-    ],
-    oriente: [
-      franja(11.1, 0.18, 0.08),
-      ...PISOS_NOROCCIDENTAL.map((piso) => ventanas(alOriente([2.5, 6.6, 10.7]), piso, 2.4, 1.1)),
-      ...PISOS_NOROCCIDENTAL.map((piso) => cornisas(alOriente([2.5, 6.6, 10.7]), piso)),
-      ventanas(alOriente([2.5, 6.6, 10.7]), 12, 1.1, 1),
-      {
-        tipo: 'vano',
-        en: alOriente([1.95]),
-        ancho: 1.6,
-        base: 0,
-        alto: 2.85,
-        forma: 'arco',
-        fondo: 0.4,
-        marco: { ancho: 0.45, color: PORTADA.piedra },
-      },
-      ...portal(alOriente([1.95])[0] ?? 0),
-      faroles(alOriente([4.2]), 2.6, 0.7),
-      puertas(alOriente([6.6, 10.7]), 1.6),
     ],
   },
 );
