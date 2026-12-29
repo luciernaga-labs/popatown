@@ -141,18 +141,19 @@ describe('con la semilla de la ciudad', () => {
   });
 
   test('en diez minutos nadie que camina toca a quien está en su sitio', () => {
-    const tocan = caminantes.flatMap((persona) =>
-      quietos.filter((quien) => {
-        const { muslos, pies } = quedarse(quien, CUERPO_MEDIO, gestoDe(quien, 0));
-        for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
-          const { x, z } = dondeEsta(persona, t);
-          for (const { origen } of [...muslos, ...pies]) {
-            if (Math.hypot(origen[0] - x, origen[2] - z) < 0.35) return true;
-          }
-        }
-        return false;
-      }),
-    );
+    const partes = quietos.map((quien) => {
+      const { muslos, pies } = quedarse(quien, CUERPO_MEDIO, gestoDe(quien, 0));
+      return { quien, puntos: [...muslos, ...pies].map(({ origen }) => origen) };
+    });
+    const tocan = caminantes.flatMap((persona) => {
+      const pisadas: Punto[] = [];
+      for (let t = 0; t < DIEZ_MINUTOS; t += CADA) pisadas.push(dondeEsta(persona, t));
+      return partes
+        .filter(({ puntos }) =>
+          pisadas.some(({ x, z }) => puntos.some((en) => Math.hypot(en[0] - x, en[2] - z) < 0.35)),
+        )
+        .map(({ quien }) => quien);
+    });
     expect(tocan).toEqual([]);
   });
 
