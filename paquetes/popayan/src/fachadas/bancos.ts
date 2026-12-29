@@ -1,6 +1,7 @@
 import type { Detalle } from '@popatown/core';
 import { escudos } from './adornos.ts';
-import { barandas } from './casona.ts';
+import { balconesDelNorte, ventanasDelNorte } from './calle-5-carrera-6.ts';
+import { barandas, franja, rejas } from './casona.ts';
 import { letreroDeBancolombia } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
@@ -82,10 +83,10 @@ export const bancolombia: Receta = {
 };
 
 /** Los ocho pilares del portal, desde la esquina norte. */
-const PORTAL = fila(-16.89, 8);
-const CENTRO_PORTAL = -5.16;
+const PORTAL = fila(-16.18, 8);
+const CENTRO_PORTAL = -4.45;
 /** Los vanos 1, 2, 6 y 7 del piso alto y el balcón solo del tramo sur. */
-const BALCONES = [-15.21, -11.86, 1.54, 4.89, 12.7];
+const BALCONES = [-14.5, -11.15, 2.25, 5.6, 13.41];
 
 /** Metros del filo del andén al muro del portal. */
 const HONDO = 3;
@@ -95,8 +96,9 @@ const FONDO_DEL_BANCO = [
   [-76.6057307, 2.4415041],
   [-76.6057569, 2.4414256],
   [-76.605732, 2.4414173],
-  [-76.6057801, 2.4412731],
-  [-76.6059613, 2.4413334],
+  // El muro de la calle 5 va en la línea de la calle ya abierta, 1,4 m más al norte que en OpenStreetMap.
+  [-76.6057753, 2.4412872],
+  [-76.6059575, 2.4413454],
 ] as const;
 
 /**
@@ -157,11 +159,11 @@ export const bancoDeOccidente: Receta = {
               { tipo: 'relieve', base: 3.55, alto: 0.5, vuelo: 0.2, color: MOLDURA },
               barandas(BALCONES, 1.7, 4.1, 1, 0.5),
               // La galería va entre pilares.
-              barandas([-8.5], 2.8, 4.1, 1, 0),
-              barandas([-5.165], 2.85, 4.1, 1, 0),
-              barandas([-1.82], 2.8, 4.1, 1, 0),
+              barandas([-7.79], 2.8, 4.1, 1, 0),
+              barandas([-4.455], 2.85, 4.1, 1, 0),
+              barandas([-1.11], 2.8, 4.1, 1, 0),
               // Escudo de piedra junto a la calle 5. Sin talla.
-              escudos([15.31], 2.05, 0.9, 1.1, 0xb9b4aa),
+              escudos([16.02], 2.05, 0.9, 1.1, 0xb9b4aa),
               // Galería abierta sobre los vanos 3, 4 y 5. El fondo es estimado.
               {
                 tipo: 'vano',
@@ -172,12 +174,33 @@ export const bancoDeOccidente: Receta = {
                 fondo: 2,
                 color: MURO,
               },
-              pilares([-6.84, -3.49], 0.5, 4.1, 2.1),
+              pilares([-6.13, -2.78], 0.5, 4.1, 2.1),
               { tipo: 'vano', en: BALCONES, ancho: 1.1, base: 4.1, alto: 2.1, fondo: 0.3 },
-              // Tramo sur, sin portal: el muro de abajo está en el mismo plano. El lugar de la puerta es estimado.
-              { tipo: 'vano', en: [12.7], ancho: 0.9, base: 0, alto: 2.3 },
-              zocalo(6.96, 12.25),
-              zocalo(13.15, 17.36),
+              // Tramo sur, sin portal: el muro de abajo está en el mismo plano. Ventana de reja con marco, en
+              // una foto de kaxtillo (29-07-2016). Su puesto es estimado.
+              {
+                tipo: 'vano',
+                en: [13.41],
+                ancho: 0.95,
+                base: 1.35,
+                alto: 1.85,
+                fondo: 0.25,
+                marco: { ancho: 0.15 },
+              },
+              rejas([13.41], 1.35, 1.85, 0.95),
+              zocalo(7.67, 16.67),
+            ],
+          },
+          {
+            // Sobre la calle 5 el muro sigue liso, sin portal. Puestos medidos en fotos de kaxtillo
+            // (29-07-2016), con ±1,5 m.
+            mira: 'sur',
+            pisos: [],
+            detalles: [
+              franja(3.6, 0.3, 0.1),
+              ...balconesDelNorte([-3.7, 0.6, 5.7]),
+              ...ventanasDelNorte([-8, -3.7, 0.6, 5.7]),
+              { tipo: 'relieve', base: 0, alto: 0.9, vuelo: 0.05, color: ZOCALO },
             ],
           },
         ],

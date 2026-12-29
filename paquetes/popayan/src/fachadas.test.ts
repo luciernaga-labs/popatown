@@ -184,6 +184,9 @@ test.each([
   ['edificio-712154931', 2400],
   ['edificio-767338827', 1500],
   ['conjunto-9900473', 1500],
+  ['edificio-558077068', 3000],
+  ['edificio-558082364', 3000],
+  ['conjunto-9820277', 1500],
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);
