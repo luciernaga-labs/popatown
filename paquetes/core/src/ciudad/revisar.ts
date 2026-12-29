@@ -55,6 +55,11 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarPuntos(id, trazado, 2);
     revisarMedida(id, 'ancho', ancho);
   }
+  for (const { id, contorno, huecos = [], nivel = 0 } of ciudad.suelos ?? []) {
+    revisarId(id);
+    for (const anillo of [contorno, ...huecos]) revisarPuntos(id, anillo, 3);
+    if (!Number.isFinite(nivel)) problemas.push(`${id}: el nivel debe ser un número.`);
+  }
   if (ciudad.creditos.length === 0) problemas.push('Faltan los créditos de los datos.');
   return problemas;
 }

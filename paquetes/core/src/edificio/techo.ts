@@ -1,5 +1,6 @@
 import type { Estilo } from '../ciudad/contrato.ts';
 import type { Malla, Vector } from '../malla/malla.ts';
+import { ponerPlano } from '../malla/planos.ts';
 import { type Anillo, desplazar, triangular } from '../malla/poligonos.ts';
 
 const ALERO = 0.9;
@@ -34,17 +35,6 @@ export function ponerTeja(
   for (const [a, b, c] of triangular(alero, anillos)) {
     if (a && b && c)
       malla.triangulo([a.x, y, a.z], [b.x, y, b.z], [c.x, y, c.z], ABAJO, colores.muro);
-  }
-}
-
-export function ponerPlano(
-  malla: Malla,
-  anillos: readonly Anillo[],
-  y: number,
-  color: number,
-): void {
-  for (const [a, b, c] of triangular(anillos, [])) {
-    if (a && b && c) malla.triangulo([a.x, y, a.z], [b.x, y, b.z], [c.x, y, c.z], ARRIBA, color);
   }
 }
 

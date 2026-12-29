@@ -1,6 +1,12 @@
 /** Baja de OpenStreetMap los edificios y las vías del centro. Uso: pnpm --filter @popatown/popayan datos */
 import { writeFile } from 'node:fs/promises';
-import type { Coordenada, Edificio, Via } from '@popatown/core';
+import {
+  type Coordenada,
+  crearProyeccion,
+  type Edificio,
+  type Suelo,
+  type Via,
+} from '@popatown/core';
 
 // Sur, oeste, norte, este: unas seis cuadras alrededor del Parque Caldas.
 const CAJA = '2.4389,-76.6093,2.4449,-76.6033';
@@ -20,7 +26,12 @@ const ANCHOS: Readonly<Record<string, number>> = {
   living_street: 5,
   pedestrian: 5,
   service: 4,
+  // La carrera 7 al norte del parque está en obra desde febrero de 2026.
+  construction: 7,
 };
+const ANCHO_SENDERO = 2.5;
+/** Metros que un sendero puede salirse del parque: los del Parque Caldas llegan hasta la calle. */
+const MARGEN_PARQUE = 20;
 
 interface Elemento {
   readonly id: number;
@@ -32,11 +43,13 @@ interface Elemento {
 
 type Geometria = readonly { lat: number; lon: number }[];
 
-const consulta = `[out:json][timeout:60];(way["building"](${CAJA});relation["building"](${CAJA});way["highway"~"^(${Object.keys(ANCHOS).join('|')})$"]["area"!="yes"](${CAJA}););out geom;`;
+const consulta = `[out:json][timeout:60];(way["building"](${CAJA});relation["building"](${CAJA});way["highway"~"^(${Object.keys(ANCHOS).join('|')}|footway)$"]["area"!="yes"](${CAJA});way["leisure"="park"](${CAJA}););out geom;`;
 const elementos = await consultar(consulta);
 
 const edificios: Edificio[] = [];
 const vias: Via[] = [];
+const suelos: Suelo[] = [];
+const senderos: Via[] = [];
 let omitidos = 0;
 for (const elemento of elementos.toSorted((a, b) => a.id - b.id)) {
   const { id, tags = {}, geometry = [] } = elemento;
@@ -58,24 +71,39 @@ for (const elemento of elementos.toSorted((a, b) => a.id - b.id)) {
       ...(altura && { altura }),
       ...(pisos && { pisos }),
     });
+  } else if (tags['leisure'] === 'park') {
+    const [contorno] = leerAnillos(elemento);
+    if (contorno) suelos.push({ id: `suelo-${id}`, superficie: 'pasto', contorno });
+  } else if (tags['highway'] === 'footway') {
+    // Los de pasto parecen bordes de prado, no senderos.
+    if (tags['surface'] === 'grass') continue;
+    const trazado = geometry.map(aCoordenada);
+    senderos.push({ id: `via-${id}`, trazado, ancho: ANCHO_SENDERO, superficie: 'piedra' });
   } else if (ancho) {
     vias.push({
       id: `via-${id}`,
       ...(nombre && { nombre }),
       trazado: geometry.map(aCoordenada),
       ancho,
+      // El mapa solo dice que están pavimentadas; la losa se vio en fotos.
+      ...(tags['highway'] === 'pedestrian' && { superficie: 'piedra' as const }),
     });
   }
 }
 
+vias.push(...senderos.filter(({ trazado }) => suelos.some((parque) => estaEn(parque, trazado))));
+
 // Una línea por elemento: así un cambio a una casa se lee fácil en un PR.
 const lista = (filas: readonly unknown[]) =>
   `[\n${filas.map((fila) => `    ${JSON.stringify(fila)}`).join(',\n')}\n  ]`;
-await writeFile(DESTINO, `{\n  "edificios": ${lista(edificios)},\n  "vias": ${lista(vias)}\n}\n`);
+await writeFile(
+  DESTINO,
+  `{\n  "edificios": ${lista(edificios)},\n  "vias": ${lista(vias)},\n  "suelos": ${lista(suelos)}\n}\n`,
+);
 
 const conAltura = edificios.filter(({ altura, pisos }) => altura || pisos).length;
 console.log(
-  `${edificios.length} edificios (${conAltura} con altura o pisos) y ${vias.length} vías.`,
+  `${edificios.length} edificios (${conAltura} con altura o pisos), ${vias.length} vías y ${suelos.length} parques.`,
 );
 
 /** Prueba los servidores en orden hasta que uno responda. */
@@ -109,6 +137,24 @@ if (omitidos > 0) console.log(`${omitidos} edificios omitidos: su borde viene en
 function leerMedida(texto: string | undefined): number | undefined {
   const valor = Number.parseFloat(texto ?? '');
   return valor > 0 ? valor : undefined;
+}
+
+/** Si todos los puntos caen en la caja del parque, con un margen. */
+function estaEn({ contorno }: Suelo, trazado: readonly Coordenada[]): boolean {
+  const [origen = [0, 0]] = contorno;
+  const { aMetros } = crearProyeccion(origen);
+  const borde = contorno.map(aMetros);
+  const xs = borde.map(({ x }) => x);
+  const zs = borde.map(({ z }) => z);
+  return trazado
+    .map(aMetros)
+    .every(
+      ({ x, z }) =>
+        x > Math.min(...xs) - MARGEN_PARQUE &&
+        x < Math.max(...xs) + MARGEN_PARQUE &&
+        z > Math.min(...zs) - MARGEN_PARQUE &&
+        z < Math.max(...zs) + MARGEN_PARQUE,
+    );
 }
 
 function aCoordenada({ lat, lon }: Geometria[number]): Coordenada {

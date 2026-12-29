@@ -1,0 +1,36 @@
+import type { Malla, Vector } from './malla.ts';
+import { type Anillo, triangular } from './poligonos.ts';
+
+const ARRIBA: Vector = [0, 1, 0];
+
+export function ponerPlano(
+  malla: Malla,
+  anillos: readonly Anillo[],
+  y: number,
+  color: number,
+): void {
+  for (const [a, b, c] of triangular(anillos, [])) {
+    if (a && b && c) malla.triangulo([a.x, y, a.z], [b.x, y, b.z], [c.x, y, c.z], ARRIBA, color);
+  }
+}
+
+/** Muros a lo largo del anillo. Miran hacia afuera si gira como los contornos y hacia adentro si va al revés. */
+export function ponerMuros(
+  malla: Malla,
+  anillo: Anillo,
+  [abajo, arriba]: readonly [abajo: number, arriba: number],
+  color: number,
+): void {
+  for (const [i, a] of anillo.entries()) {
+    const b = anillo[(i + 1) % anillo.length] ?? a;
+    const afuera = [b.z - a.z, 0, a.x - b.x] as const;
+    malla.cuadro(
+      [a.x, abajo, a.z],
+      [a.x, arriba, a.z],
+      [b.x, arriba, b.z],
+      [b.x, abajo, b.z],
+      afuera,
+      color,
+    );
+  }
+}
