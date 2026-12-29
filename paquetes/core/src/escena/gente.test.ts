@@ -141,3 +141,22 @@ test('una ciudad sin gente no dibuja nada', () => {
   expect(gente.grupo.children).toEqual([]);
   expect(gente.seVe(mirar(new Vector3(0, 20, 60), new Vector3()))).toBe(false);
 });
+
+test('un carrito que alguien empuja cuesta una sola llamada más, aunque haya varios', () => {
+  const modelos: Ciudad['modelos'] = {
+    carrito: { piezas: [{ forma: 'caja', centro: [0, 1, 1], medidas: [1, 1, 1], color: 1 }] },
+  };
+  const ambulantes = [-30, 10].map((x) => ({
+    id: `empuja${x}`,
+    personaje: 'ana',
+    modelo: 'carrito',
+    desde: en(x, 0),
+    hasta: en(x + 15, 0),
+  }));
+  const llamadas = (otra: Ciudad) => crear(otra).grupo.children.length;
+  const { gente } = ciudad;
+  if (!gente) throw new Error('Falta la gente');
+  expect(llamadas({ ...ciudad, modelos, gente: { ...gente, ambulantes } })).toBe(
+    llamadas(ciudad) + 1,
+  );
+});

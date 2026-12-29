@@ -1,8 +1,10 @@
 import {
+  ANCHO_DE_CARRITO,
   armar,
   crearProyeccion,
   dondeEsta,
   escogerNivel,
+  GIRO_DE_CARRITO,
   poblar,
   ponerEn,
   repartirSuelo,
@@ -15,7 +17,7 @@ import { arboles } from './arboles/parque-caldas.ts';
 import { popayan } from './index.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
-import { objetosDePuestos } from './puestos.ts';
+import { ambulantes, objetosDePuestos } from './puestos.ts';
 import { PISOS, trazado } from './suelo/parque-caldas.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
@@ -178,23 +180,40 @@ test('los puestos van a ras del piso', () => {
     for (let i = 0; i < posiciones.length; i += 3) {
       const [x = 0, y = 0, z = 0] = posiciones.slice(i, i + 3);
       // La sombrilla queda por encima de todos.
-      if (y <= 1.8) plantas.set(`${x},${z}`, [x, z]);
+      // Dos puntos a menos de un centímetro cuentan como uno.
+      if (y <= 1.8) plantas.set(`${x.toFixed(2)},${z.toFixed(2)}`, [x, z]);
     }
     expect(plantas.size, id).toBeGreaterThan(0);
-    for (const planta of plantas.values()) {
-      const punto = ponerEn(pie, giro, planta);
-      const piso = pisoEn(punto);
-      expect(piso?.nivel, id).toBe(0);
-      expect(['calzada', 'bordillo'], id).not.toContain(piso?.superficie);
-      for (const tronco of troncos) {
-        expect(Math.hypot(tronco.x - punto.x, tronco.z - punto.z), id).toBeGreaterThan(
-          tronco.radio,
-        );
-      }
-      for (const { id: mueble, huella } of muebles) {
-        const aire = Math.min(...huella.map((b) => Math.hypot(b.x - punto.x, b.z - punto.z)));
-        expect(aire, `${id} y ${mueble}`).toBeGreaterThan(0.3);
-      }
+    const puntos = [...plantas.values()].map((planta) => ponerEn(pie, giro, planta));
+    const pisos = puntos.map(pisoEn);
+    expect(new Set(pisos.map((piso) => piso?.nivel)), id).toEqual(new Set([0]));
+    const superficies = pisos.map((piso) => piso?.superficie);
+    expect(superficies.includes('calzada') || superficies.includes('bordillo'), id).toBe(false);
+    const lejosDe = (a: Metros) => Math.min(...puntos.map((b) => Math.hypot(a.x - b.x, a.z - b.z)));
+    for (const tronco of troncos) expect(lejosDe(tronco), id).toBeGreaterThan(tronco.radio);
+    for (const { id: mueble, huella } of muebles) {
+      expect(Math.min(...huella.map(lejosDe)), `${id} y ${mueble}`).toBeGreaterThan(0.3);
+    }
+  }
+});
+
+test('cada carrito que se empuja tiene por dónde ir, cabe en su giro y tiene la manija donde van las manos', () => {
+  expect(ambulantes.length).toBeGreaterThan(0);
+  for (const { modelo, desde, hasta } of ambulantes) {
+    const [a, b] = [proyeccion.aMetros(desde), proyeccion.aMetros(hasta)];
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(5);
+    const { posiciones } = armar(modelosDePuestos[modelo as keyof typeof modelosDePuestos].piezas);
+    const puntos = Array.from({ length: posiciones.length / 3 }, (_, i) => {
+      const [x = 0, y = 0, z = 0] = posiciones.slice(i * 3, i * 3 + 3);
+      return { x, y, z };
+    });
+    expect(Math.max(...puntos.map(({ x, z }) => Math.hypot(x, z)))).toBeLessThan(GIRO_DE_CARRITO);
+    expect(Math.max(...puntos.map(({ x }) => Math.abs(x))) * 2).toBeLessThan(ANCHO_DE_CARRITO);
+    // Nada queda más cerca del cuerpo que la manija.
+    expect(Math.min(...puntos.map(({ z }) => z))).toBeCloseTo(0.42, 1);
+    for (const lado of [-0.2, 0.2]) {
+      const cerca = puntos.map(({ x, y, z }) => Math.hypot(x - lado, y - 1, z - 0.42));
+      expect(Math.min(...cerca)).toBeLessThan(0.06);
     }
   }
 });
@@ -211,8 +230,8 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     for (let t = 0; t < 600; t += 0.5) {
       const { x, z } = dondeEsta(persona, t);
       for (const { de, centro, radio } of solidos) {
-        const aire = Math.hypot(centro.x - x, centro.z - z) - radio;
-        if (aire < 0.3) throw new Error(`${persona.id} atraviesa ${de}`);
+        const [dx, dz, limite] = [centro.x - x, centro.z - z, radio + 0.3];
+        if (dx * dx + dz * dz < limite * limite) throw new Error(`${persona.id} atraviesa ${de}`);
       }
     }
   }

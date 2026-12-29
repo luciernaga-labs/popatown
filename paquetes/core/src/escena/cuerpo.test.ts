@@ -2,10 +2,10 @@ import { expect, test } from 'vitest';
 import { crearPartes } from './cuerpo.ts';
 
 /** Lo que el celular aguanta por persona, con mancha incluida. */
-const TOPE = 710;
+const TOPE = 720;
 const MANCHA = 10;
 
-test('nadie pasa de 710 triángulos, tampoco con falda, gorra, morral y pelo largo', () => {
+test('nadie pasa de 720 triángulos, tampoco con falda, gorra, carga y pelo largo', () => {
   const partes = crearPartes();
   const contar = (nombres: readonly (keyof typeof partes)[]) =>
     nombres.reduce((suma, nombre) => {

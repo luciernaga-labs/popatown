@@ -3,6 +3,7 @@ import type { Ciudad, Coordenada, Gente, Personaje } from '../ciudad/contrato.ts
 import { revisarCiudad } from '../ciudad/revisar.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
+import { GIRO_DE_CARRITO, sacarAmbulantes } from './ambulantes.ts';
 import { type Caminante, dondeEsta, poblar } from './persona.ts';
 import { type Ruta, trazarRutas } from './rutas.ts';
 
@@ -290,6 +291,59 @@ describe('dondeEsta', () => {
       expect(Math.abs(Math.atan2(Math.sin(giro), Math.cos(giro)))).toBeLessThan(0.15);
       antes = ahora;
     }
+  });
+});
+
+describe('quien empuja un carrito', () => {
+  const quien = {
+    id: 'tinto',
+    personaje: 'ana',
+    modelo: 'carrito',
+    desde: en(-20, 0),
+    hasta: en(20, 0),
+  };
+  const conCarrito: Ciudad = {
+    ...ciudad,
+    modelos: {
+      carrito: { piezas: [{ forma: 'caja', centro: [0, 1, 1], medidas: [1, 1, 1], color: 1 }] },
+    },
+    gente: { ...gente, ambulantes: [quien] },
+  };
+
+  test('las rutas de los demás le dejan libre el camino y la vuelta', () => {
+    const suelo = repartirSuelo(conCarrito, proyeccion);
+    const [persona] = sacarAmbulantes(conCarrito, suelo, proyeccion);
+    if (!persona) throw new Error('Falta quien empuja');
+    expect(persona.empuja).toBe('carrito');
+    const { desde, hasta, largo } = persona.recorrido;
+    for (const ruta of trazarRutas(conCarrito, suelo, proyeccion)) {
+      for (let t = 0; t <= 1; t += 0.01) {
+        const x = ruta.desde.x + (ruta.hasta.x - ruta.desde.x) * t;
+        const z = ruta.desde.z + (ruta.hasta.z - ruta.desde.z) * t;
+        const alLado = x > desde.x && x < hasta.x ? Math.abs(z) : largo;
+        expect(alLado).toBeGreaterThan(0.7);
+        for (const punta of [desde, hasta]) {
+          expect(Math.hypot(punta.x - x, punta.z - z)).toBeGreaterThan(GIRO_DE_CARRITO);
+        }
+      }
+    }
+  });
+
+  test('la revisión avisa si falta su modelo o su personaje', () => {
+    const { modelos: _, ...sinModelo } = conCarrito;
+    const mala = { ...gente, ambulantes: [{ ...quien, personaje: 'nadie' }] };
+    const problemas = revisarCiudad({ ...sinModelo, gente: mala });
+    expect(problemas).toContain('tinto: el personaje nadie no existe.');
+    expect(problemas).toContain('tinto: el modelo carrito no existe.');
+  });
+
+  test('la revisión avisa si no tiene por dónde andar', () => {
+    const problemasHasta = (hasta: Coordenada) =>
+      revisarCiudad({ ...conCarrito, gente: { ...gente, ambulantes: [{ ...quien, hasta }] } });
+    const aviso = 'tinto: su recorrido debe medir al menos 2 metros.';
+    expect(problemasHasta(quien.desde)).toContain(aviso);
+    expect(problemasHasta(en(-18.5, 0))).toContain(aviso);
+    expect(problemasHasta(en(-17, 0))).not.toContain(aviso);
   });
 });
 

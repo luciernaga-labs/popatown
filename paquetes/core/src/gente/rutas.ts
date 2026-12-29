@@ -12,6 +12,7 @@ import {
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { ponerEn, solidosDe } from '../objetos/solidos.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import { ANCHO_DE_CARRITO, GIRO_DE_CARRITO } from './ambulantes.ts';
 
 /** Un pedazo recto por donde alguien va y vuelve. */
 export interface Ruta {
@@ -165,7 +166,14 @@ function buscarZonas(
       circulo(centro, radio + CUERPO),
     ),
   );
-  const estorbos = unir([...muros, ...carros, ...objetos]);
+  const paseos = (ciudad.gente?.ambulantes ?? []).map((quien) =>
+    [quien.desde, quien.hasta].map(proyeccion.aMetros),
+  );
+  const carritos = [
+    ...engrosar(paseos, ANCHO_DE_CARRITO + CUERPO * 2),
+    ...paseos.flat().map((punta) => circulo(punta, GIRO_DE_CARRITO + CUERPO)),
+  ];
+  const estorbos = unir([...muros, ...carros, ...objetos, ...carritos]);
 
   const piso = suelo.filter(({ superficie }) => superficie !== 'calzada');
   return [...new Set(piso.map(({ nivel }) => nivel))].map((nivel) => {

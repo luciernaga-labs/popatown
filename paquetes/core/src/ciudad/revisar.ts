@@ -19,6 +19,10 @@ import { MAXIMO_DE_GRUPOS } from './limites.ts';
 import { cabenOvalos } from './ovalos.ts';
 import { esTela } from './tela.ts';
 
+/** Aproximado: `ciudad` no conoce la proyección, y para avisar alcanza. */
+const metrosEntre = ([x1, y1]: Coordenada, [x2, y2]: Coordenada) =>
+  Math.hypot((x2 - x1) * Math.cos((y1 * Math.PI) / 180), y2 - y1) * 111_320;
+
 /** Busca datos que romperían el mundo. Devuelve los problemas encontrados. */
 export function revisarCiudad(ciudad: Ciudad): string[] {
   const problemas: string[] = [];
@@ -146,6 +150,17 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     for (const { id, en } of ciudad.gente.puestos ?? []) {
       revisarId(id);
       revisarPuntos(id, [en], 1);
+    }
+    for (const { id, modelo, desde, hasta } of ciudad.gente.ambulantes ?? []) {
+      revisarId(id);
+      revisarPuntos(id, [desde, hasta], 2);
+      // Arrancar y frenar ocupan dos metros. Con las coordenadas malas ya hay otro aviso.
+      if (metrosEntre(desde, hasta) < 2) {
+        problemas.push(`${id}: su recorrido debe medir al menos 2 metros.`);
+      }
+      if (!Object.hasOwn(ciudad.modelos ?? {}, modelo)) {
+        problemas.push(`${id}: el modelo ${modelo} no existe.`);
+      }
     }
   }
   for (const grupo of ciudad.animales ?? []) {
@@ -388,7 +403,7 @@ function vanosEncimados(detalles: readonly Detalle[]): (readonly [number, number
 }
 
 function revisarGente(gente: Gente, problemas: string[]): void {
-  const { personajes, densidad, alcance, puestos = [], ocupacion = 0 } = gente;
+  const { personajes, densidad, alcance, puestos = [], ambulantes = [], ocupacion = 0 } = gente;
   const revisarMedida = crearRevisor(problemas);
   revisarMedida('gente', 'densidad', densidad);
   revisarMedida('gente', 'alcance', alcance);
@@ -436,6 +451,11 @@ function revisarGente(gente: Gente, problemas: string[]): void {
     if (rutina?.length === 0) problemas.push(`${id}: la rutina no tiene pasos.`);
     for (const { movimiento, segundos } of rutina ?? []) {
       revisarMedida(id, `el tiempo de ${movimiento}`, segundos);
+    }
+  }
+  for (const { id, personaje } of ambulantes) {
+    if (!Object.hasOwn(personajes, personaje)) {
+      problemas.push(`${id}: el personaje ${personaje} no existe.`);
     }
   }
 }

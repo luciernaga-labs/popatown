@@ -10,6 +10,8 @@ import {
   poblar,
   quedarse,
   repartirSuelo,
+  sacarAmbulantes,
+  solidosDe,
   trazarRutas,
   vestir,
 } from '@popatown/core';
@@ -88,8 +90,8 @@ describe('con la semilla de la ciudad', () => {
     // Desde 140 caminantes el core empieza a dejar gente por fuera en un celular.
     expect(caminantes.length).toBeGreaterThan(110);
     expect(caminantes.length).toBeLessThanOrEqual(140);
-    expect(quietos.length).toBeGreaterThan(70);
-    expect(quietos.length).toBeLessThan(100);
+    expect(quietos.length).toBeGreaterThan(110);
+    expect(quietos.length).toBeLessThan(140);
   });
 
   test('hay un puesto de cada oficio, y además gente sentada', () => {
@@ -101,7 +103,7 @@ describe('con la semilla de la ciudad', () => {
     expect(sentados.length).toBeGreaterThanOrEqual(4);
     expect(sentados.some(({ charla }) => charla)).toBe(true);
     // Los oficios solo salen en su puesto.
-    const oficios = ['raspadero', 'lustrabotas', 'vendedora'];
+    const oficios = ['raspadero', 'lustrabotas', 'vendedora-de-maiz', 'vendedor', 'vendedora'];
     const sueltos = [...caminantes, ...sentados].map(({ personaje }) => personaje);
     expect(sueltos.filter((personaje) => oficios.includes(personaje))).toEqual([]);
   });
@@ -135,30 +137,75 @@ describe('con la semilla de la ciudad', () => {
         expect(Math.hypot(x - recorrido.x, z - recorrido.z), id).toBeGreaterThan(0.5);
       }
     }
-    expect(pisos.get('vende-raspados')).toBe(0);
+    expect(pisos.get('vende-raspados-1')).toBe(0);
     expect(pisos.get('lustra')).toBe(0);
     expect(pisos.get('vende-maiz')).toBe(0);
   });
 
   test('en diez minutos nadie que camina toca a quien está en su sitio', () => {
-    const partes = quietos.map((quien) => {
+    // El cuerpo de cada quien se calcula una vez: preguntarlo por cada pareja tarda segundos.
+    const cuerpos = quietos.map((quien) => {
       const { muslos, pies } = quedarse(quien, CUERPO_MEDIO, gestoDe(quien, 0));
-      return { quien, puntos: [...muslos, ...pies].map(({ origen }) => origen) };
+      return {
+        id: quien.id,
+        centro: quien.recorrido,
+        puntos: [...muslos, ...pies].map(({ origen: [x, , z] }) => ({ x, z })),
+      };
     });
-    const tocan = caminantes.flatMap((persona) => {
-      const pisadas: Punto[] = [];
-      for (let t = 0; t < DIEZ_MINUTOS; t += CADA) pisadas.push(dondeEsta(persona, t));
-      return partes
-        .filter(({ puntos }) =>
-          pisadas.some(({ x, z }) => puntos.some((en) => Math.hypot(en[0] - x, en[2] - z) < 0.35)),
-        )
-        .map(({ quien }) => quien);
-    });
-    expect(tocan).toEqual([]);
+    const tocan = new Set<string>();
+    for (const persona of caminantes) {
+      for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
+        const { x, z } = dondeEsta(persona, t);
+        for (const { id, centro, puntos } of cuerpos) {
+          // Ningún cuerpo llega a dos metros de su sitio.
+          if (Math.abs(centro.x - x) > 2 || Math.abs(centro.z - z) > 2) continue;
+          const cerca = puntos.some((punto) => Math.hypot(punto.x - x, punto.z - z) < 0.35);
+          if (cerca) tocan.add(`${persona.id} y ${id}`);
+        }
+      }
+    }
+    expect([...tocan]).toEqual([]);
+  });
+
+  test('en diez minutos ningún carrito toca a nadie, ni un objeto, ni se sale del andén', () => {
+    const ambulantes = sacarAmbulantes(popayan, suelo, proyeccion);
+    expect(ambulantes.length).toBeGreaterThan(0);
+    const fijos = [
+      ...solidosDe(popayan, proyeccion).map(({ de, centro, radio }) => ({
+        id: de,
+        ...centro,
+        radio,
+      })),
+      ...quietos.map(({ id, recorrido: { x, z } }) => ({ id, x, z, radio: 0.3 })),
+    ];
+    const tocan = new Set<string>();
+    for (const quien of ambulantes) {
+      for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
+        const { x, z, y, rumbo } = dondeEsta(quien, t);
+        // Quien empuja y dos círculos que cubren su carrito.
+        const bultos = [0, 0.7, 1.05].map((metros) => ({
+          x: x + Math.sin(rumbo) * metros,
+          z: z - Math.cos(rumbo) * metros,
+        }));
+        const caminan = caminantes.map((persona) => ({
+          id: persona.id,
+          ...dondeEsta(persona, t),
+          radio: 0.25,
+        }));
+        for (const bulto of bultos) {
+          if (pisoEn(bulto) !== y) tocan.add(`el piso en ${bulto.x}, ${bulto.z}`);
+          for (const otro of [...fijos, ...caminan]) {
+            const aire = Math.hypot(otro.x - bulto.x, otro.z - bulto.z) - otro.radio;
+            if (aire < 0.4) tocan.add(otro.id);
+          }
+        }
+      }
+    }
+    expect([...tocan]).toEqual([]);
   });
 
   test('en diez minutos no se ven dos iguales a menos de 6 metros', () => {
-    const personas = [...caminantes, ...quietos];
+    const personas = [...caminantes, ...sacarAmbulantes(popayan, suelo, proyeccion), ...quietos];
     const aspectos = vestir(gente, personas);
     const iguales = personas.flatMap((una, i) =>
       personas.slice(i + 1).flatMap((otra, j) => {

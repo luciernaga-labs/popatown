@@ -1,151 +1,10 @@
-import type { Medida, Modelo, Pieza } from '@popatown/core';
+import type { Medida, Modelo } from '@popatown/core';
+import { modelosDeCarros } from './carros.ts';
+import { butaco, caja, torno, vara } from './formas.ts';
 
-/**
- * Los puestos móviles del parque, según fotos de 2016 y 2022 y una nota de abril de 2026. Medidas y
- * colores son estimados.
- */
-const caja = (centro: Medida, medidas: Medida, color: number): Pieza => ({
-  forma: 'caja',
-  centro,
-  medidas,
-  color,
-});
-const torno = (
-  pie: Medida,
-  perfil: readonly (readonly [radio: number, y: number])[],
-  lados: number,
-  color: number,
-): Pieza => ({ forma: 'torno', pie, perfil, lados, color });
-const vara = (puntos: readonly Medida[], radio: number, color: number, lados = 5): Pieza => ({
-  forma: 'tubo',
-  puntos: puntos.map((en) => [en, radio]),
-  lados,
-  color,
-});
-/** Una rueda con el eje a lo ancho del puesto. */
-const rueda = ([x, y, z]: Medida, radio: number, lados: number, color: number): Pieza => ({
-  forma: 'tubo',
-  puntos: [
-    [[x - 0.025, y, z], 0.01],
-    [[x - 0.02, y, z], radio],
-    [[x + 0.02, y, z], radio],
-    [[x + 0.025, y, z], 0.01],
-  ],
-  lados,
-  color,
-});
-
-const AZUL = 0x2f6fa8;
+/** La silla del lustrabotas y el puesto de maíz, según fotos de 2016 y 2022. Medidas y colores son estimados. */
 const HIERRO = 0x26292b;
-const LAMINA = 0x9aa0a2;
-const ROJO = 0xb8323a;
-const NARANJA = 0xe08a2e;
 const BLANCO = 0xf0efea;
-
-const sombrilla = (lados: number): Pieza =>
-  torno(
-    [0.5, 0, 0],
-    [
-      [0.02, 2.38],
-      [0.9, 2.08],
-      [0.9, 2.1],
-      [0, 2.45],
-    ],
-    lados,
-    AZUL,
-  );
-
-/** Quien vende se para detrás, a 0,62 m del centro, y gira la rueda con la mano derecha. */
-const carroDeRaspados: Modelo = {
-  piezas: [
-    caja([0, 0.62, 0], [1.3, 0.56, 0.65], AZUL),
-    caja([0, 0.925, 0], [1.36, 0.05, 0.71], LAMINA),
-    ...[-0.5, 0.5].flatMap((x) => [
-      rueda([x, 0.24, 0.34], 0.24, 12, HIERRO),
-      vara(
-        [
-          [x, 0, -0.28],
-          [x, 0.35, -0.28],
-        ],
-        0.025,
-        HIERRO,
-        4,
-      ),
-    ]),
-    // La máquina que raspa el hielo.
-    caja([-0.02, 1.13, -0.12], [0.2, 0.36, 0.24], LAMINA),
-    torno(
-      [-0.02, 1.31, -0.12],
-      [
-        [0.09, 0],
-        [0.12, 0.14],
-      ],
-      8,
-      0xd8e6ea,
-    ),
-    rueda([-0.2, 1.17, -0.16], 0.25, 14, ROJO),
-    rueda([-0.23, 1.17, -0.16], 0.05, 8, HIERRO),
-    ...[ROJO, NARANJA, ROJO].map((color, i) =>
-      torno(
-        [0.2 + i * 0.13, 0.95, 0.16],
-        [
-          [0.05, 0],
-          [0.05, 0.17],
-          [0.018, 0.23],
-          [0.018, 0.27],
-          [0, 0.28],
-        ],
-        8,
-        color,
-      ),
-    ),
-    ...[0, 1].map((i) =>
-      torno(
-        [-0.42 + i * 0.12, 0.95, 0.18],
-        [
-          [0.03, 0],
-          [0.042, 0.11],
-        ],
-        7,
-        BLANCO,
-      ),
-    ),
-    vara(
-      [
-        [0.5, 0.95, 0],
-        [0.5, 2.42, 0],
-      ],
-      0.018,
-      BLANCO,
-    ),
-    sombrilla(10),
-  ],
-  lejos: [
-    {
-      desde: 15,
-      piezas: [
-        caja([0, 0.63, 0], [1.3, 0.64, 0.65], AZUL),
-        rueda([-0.5, 0.24, 0.34], 0.24, 6, HIERRO),
-        rueda([0.5, 0.24, 0.34], 0.24, 6, HIERRO),
-        caja([-0.02, 1.15, -0.12], [0.2, 0.4, 0.24], LAMINA),
-        rueda([-0.2, 1.17, -0.16], 0.25, 8, ROJO),
-        caja([0.33, 1.06, 0.16], [0.36, 0.22, 0.1], ROJO),
-        vara(
-          [
-            [0.5, 0.95, 0],
-            [0.5, 2.42, 0],
-          ],
-          0.02,
-          BLANCO,
-          3,
-        ),
-        sombrilla(6),
-      ],
-    },
-    { desde: 60, piezas: [caja([0, 0.5, 0], [1.3, 0.95, 0.65], AZUL), sombrilla(5)] },
-  ],
-  solidos: [-0.4, 0, 0.4].map((x) => ({ en: [x, 0], radio: 0.42 })),
-};
 
 const VERDE = 0x2f5a3c;
 const COJIN = 0xb99468;
@@ -273,19 +132,6 @@ const sillaDeLustrabotas: Modelo = {
   ],
 };
 
-const butaco = ([x, , z]: Medida, alto: number, color: number, lados: number) =>
-  torno(
-    [x, 0, z],
-    [
-      [0.22, 0],
-      [0.18, alto - 0.05],
-      [0.2, alto - 0.04],
-      [0.2, alto],
-      [0, alto],
-    ],
-    lados,
-    color,
-  );
 const mesita: Medida = [-0.5, 0, 0.22];
 
 /** Un butaco para sentarse y otro, a su derecha, con los vasos de maíz. */
@@ -336,7 +182,7 @@ const puestoDeMaiz: Modelo = {
 };
 
 export const modelosDePuestos = {
-  'carro-raspados': carroDeRaspados,
+  ...modelosDeCarros,
   'silla-lustrabotas': sillaDeLustrabotas,
   'puesto-maiz': puestoDeMaiz,
 } satisfies Record<string, Modelo>;

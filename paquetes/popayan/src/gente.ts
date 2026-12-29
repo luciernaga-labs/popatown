@@ -1,6 +1,6 @@
 import type { Gente } from '@popatown/core';
 import { descansan } from './descansan.ts';
-import { puestos } from './puestos.ts';
+import { ambulantes, puestos } from './puestos.ts';
 
 /** Todos los personajes comparten tonos: ninguno queda asociado a un solo grupo. */
 const piel = [0xf0c9a4, 0xd9a47a, 0xb97f56, 0x8f5a3a, 0x5f3b28];
@@ -8,7 +8,10 @@ const pelo = [0x17120f, 0x2b1d15, 0x4a3324];
 const canas = [0x8d8a86, 0xc9c6c1, 0x2b1d15];
 const jean = [0x3e5f8a, 0x6f8fb3, 0x2b3442, 0x55585e, 0x23272e, 0x8e8468];
 const gorras = [0xcdbb98, 0x25272b, 0xb8323a, 0x35557f, 0xd68a9b, 0xf0efea, 0x5d6b4c];
+/** Una gorra blanca sobre canas parece un gorro de baño. */
+const gorrasOscuras = [0x25272b, 0x8a3a42, 0x35557f, 0x5d6b4c];
 const morrales = [0x25272b, 0x35557f, 0x8a3a42, 0x6b7a5c, 0x5a5f68];
+const delantales = [0xf0efea, 0x35557f, 0x9c2f3a, 0xe6d9b8];
 const bolsos = [0x3a2c24, 0x7a5638, 0x25272b, 0xa8483f, 0xcdbb98];
 
 /**
@@ -81,7 +84,7 @@ export const gente: Gente = {
         arriba: [0xf0efea, 0xa9b8c4, 0xb3a387, 0x7d9170, 0x8a5a50],
         abajo: [0x4a4038, 0x6b6458, 0x8a7b62, 0x3a3f49],
       },
-      gorra: { parte: 0.4, colores: gorras },
+      gorra: { parte: 0.4, colores: gorrasOscuras },
       peso: 1.5,
     },
     'mayor-sombrero': {
@@ -122,7 +125,9 @@ export const gente: Gente = {
     },
     raspadero: {
       altura: 1.69,
-      colores: { piel, pelo, arriba: [0xe3d36b, 0xf0efea], abajo: jean },
+      colores: { piel, pelo, arriba: [0xb06a8c, 0x7d9170], abajo: [0x4a4038, 0x6b6458] },
+      gorra: { parte: 1, colores: gorrasOscuras },
+      delantal: { parte: 1, colores: delantales },
       peso: 0,
     },
     lustrabotas: {
@@ -130,11 +135,38 @@ export const gente: Gente = {
       colores: { piel, pelo, arriba: [0x5b7aa6, 0x7d9170], abajo: [0x2b3442, 0x4a4038] },
       peso: 0,
     },
-    vendedora: {
+    'vendedora-de-maiz': {
       altura: 1.57,
       peloLargo: true,
       sombrero: 0xd8c79a,
       colores: { piel, pelo, arriba: [0xe07a86, 0x3f9aa0], abajo: [0x4a4d54, 0x2b3442] },
+      peso: 0,
+    },
+    vendedor: {
+      altura: 1.68,
+      colores: {
+        piel,
+        pelo,
+        arriba: [0xf0efea, 0x5b7aa6, 0x7d9170, 0xb3a387, 0x8a5a50, 0x9aa0a6, 0xd9a13b, 0x3f9aa0],
+        abajo: [0x2b3442, 0x4a4038, 0x23272e, 0x3e5f8a],
+      },
+      gorra: { parte: 1, colores: gorras },
+      delantal: { parte: 0.45, colores: delantales },
+      peso: 0,
+    },
+    vendedora: {
+      altura: 1.57,
+      peloLargo: true,
+      colores: {
+        piel,
+        pelo,
+        arriba: [
+          0xe07a86, 0x4a4d54, 0xe0a24a, 0x7d9170, 0x3f9aa0, 0xa884b8, 0xf0efea, 0xb06a8c, 0x8a5a50,
+        ],
+        abajo: [0x2b3442, 0x3e5f8a, 0x4a4d54, 0x23272e],
+      },
+      gorra: { parte: 1, colores: gorras },
+      delantal: { parte: 0.7, colores: delantales },
       peso: 0,
     },
   },
@@ -142,5 +174,6 @@ export const gente: Gente = {
   alcance: 75,
   semilla: 14,
   puestos: [...puestos, ...descansan],
+  ambulantes,
   ocupacion: 0.3,
 };

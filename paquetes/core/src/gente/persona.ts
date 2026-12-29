@@ -21,6 +21,8 @@ export interface Caminante extends Persona {
   readonly fase: number;
   /** Quienes tienen el mismo van juntos. */
   readonly grupo?: string;
+  /** Clave en `Ciudad.modelos` del carrito que empuja. */
+  readonly empuja?: string;
 }
 
 export interface Lugar {

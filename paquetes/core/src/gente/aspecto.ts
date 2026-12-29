@@ -18,8 +18,10 @@ export interface Aspecto extends Cuerpo {
   readonly falda: boolean;
   readonly pantaloneta: boolean;
   readonly tocado?: { readonly tipo: 'gorra' | 'sombrero'; readonly color: number };
-  readonly carga?: { readonly tipo: 'morral' | 'bolso'; readonly color: number };
+  readonly carga?: { readonly tipo: Carga; readonly color: number };
 }
+
+export type Carga = 'morral' | 'bolso' | 'delantal';
 
 type Rango = readonly [minimo: number, maximo: number];
 
@@ -67,8 +69,9 @@ export function vestir({ personajes, semilla }: Gente, personas: readonly Person
 
     const contextura = escogerContextura(suerte('contextura'));
     const gorra = sombrero ?? lleva('gorra', personaje.gorra);
-    const morral = lleva('morral', personaje.morral);
-    const carga = morral ?? lleva('bolso', personaje.bolso);
+    const carga = (['delantal', 'morral', 'bolso'] as const)
+      .map((tipo) => ({ tipo, color: lleva(tipo, personaje[tipo]) }))
+      .find((una): una is { tipo: Carga; color: number } => una.color !== undefined);
     const cuerpo = {
       altura: altura * entre('altura', [0.96, 1.04]),
       ancho: entre('ancho', contextura.ancho),
@@ -85,9 +88,7 @@ export function vestir({ personajes, semilla }: Gente, personas: readonly Person
         : {
             tocado: { tipo: sombrero === undefined ? 'gorra' : 'sombrero', color: gorra } as const,
           }),
-      ...(carga === undefined
-        ? {}
-        : { carga: { tipo: morral === undefined ? 'bolso' : 'morral', color: carga } as const }),
+      ...(carga ? { carga } : {}),
     };
     const vecinas = vestidas.filter((otra) => puedenCruzarse(otra.persona, persona));
     const elegir = (intento: number): Aspecto => {

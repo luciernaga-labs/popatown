@@ -29,7 +29,7 @@ export function abrirFalda({ sentada, tronco, muslos }: Postura): number {
 /**
  * Las partes del cuerpo, en partes de la altura. Cada una se apoya en el origen de su hueso y mira
  * hacia +z; las extremidades cuelgan hacia abajo. Algunas traen formas que cada persona toma en parte:
- * en el tronco, la barriga; en el tocado y la carga, cuál de los dos se esconde. La carga además se acomoda sobre la barriga.
+ * en el tronco, la barriga; en el tocado y la carga, cuáles se esconden. La carga además se acomoda sobre la barriga.
  */
 export function crearPartes() {
   const { muslo, pierna, tobillo, talon, punta, brazo, cuello } = CUERPO;
@@ -121,7 +121,7 @@ export function crearPartes() {
       5,
       0.85,
     ),
-    tocado: conOpciones(
+    tocado: conOpciones([
       gorra(),
       tornear(
         [
@@ -133,8 +133,8 @@ export function crearPartes() {
         6,
         1.1,
       ),
-    ),
-    carga: conOpciones(morral(), bolso(), sobreLaBarriga),
+    ]),
+    carga: conOpciones([morral(), bolso(), delantal()], sobreLaBarriga),
   };
 }
 
@@ -232,25 +232,22 @@ function normalesDe(malla: BufferGeometry): number[] {
   ).flat();
 }
 
-/** Dos prendas en una sola malla: cada persona esconde la que no lleva, o las dos. */
+/** Varias prendas en una sola malla, con una forma que esconde cada una: cada persona deja solo la suya. */
 function conOpciones(
-  una: BufferGeometry,
-  otra: BufferGeometry,
+  prendas: readonly BufferGeometry[],
   otras: (malla: BufferGeometry) => readonly Forma[] = () => [],
 ): BufferGeometry {
-  const malla = unir(una, otra);
+  const malla = unir(...prendas);
   const posiciones = Array.from(malla.getAttribute('position').array);
-  const mitad = una.getAttribute('position').count * 3;
+  const deCual = prendas.flatMap((prenda, i) =>
+    new Array<number>(prenda.getAttribute('position').count * 3).fill(i),
+  );
   // Esconder es llevar todos sus puntos al origen: sin área no se pinta nada.
-  const esconder = (toca: (i: number) => boolean) => ({
-    posiciones: posiciones.map((valor, i) => (toca(i) ? -valor : 0)),
+  const esconder = (cual: number) => ({
+    posiciones: posiciones.map((valor, i) => (deCual[i] === cual ? -valor : 0)),
     normales: posiciones.map(() => 0),
   });
-  return conFormas(malla, [
-    esconder((i) => i < mitad),
-    esconder((i) => i >= mitad),
-    ...otras(malla),
-  ]);
+  return conFormas(malla, [...prendas.map((_, i) => esconder(i)), ...otras(malla)]);
 }
 
 /** Lo que va sobre el tronco sale con la barriga. */
@@ -346,6 +343,36 @@ const bolso = () =>
         [-0.085, 0.03, -0.058],
       ],
       [0.009, -0.005],
+    ),
+  );
+
+/** Peto y falda corta, con la tira que pasa por el cuello. Más largo atravesaría las piernas al sentarse. */
+const delantal = () =>
+  unir(
+    cinta(
+      [
+        [0, 0.275, 0.084],
+        [0, 0.12, 0.08],
+      ],
+      [0.055, 0],
+    ),
+    cinta(
+      [
+        [0, 0.12, 0.08],
+        [0, 0.03, 0.084],
+        [0, -0.075, 0.092],
+      ],
+      [0.082, 0],
+    ),
+    ...[-0.045, 0.045].map((x) =>
+      cinta(
+        [
+          [x, 0.27, 0.084],
+          [x * 0.95, 0.325, 0.056],
+          [x * 0.8, 0.345, 0],
+        ],
+        [0.008, 0],
+      ),
     ),
   );
 

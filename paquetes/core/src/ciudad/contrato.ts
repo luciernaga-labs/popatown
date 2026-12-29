@@ -437,6 +437,8 @@ export interface Personaje {
   readonly morral?: Prenda;
   /** Cruzado, con la correa sobre el pecho. */
   readonly bolso?: Prenda;
+  /** Quien lo lleva no carga morral ni bolso. */
+  readonly delantal?: Prenda;
   /** Parte de ellos que va de pantaloneta, de 0 a 1. Si falta, ninguno. */
   readonly pantaloneta?: number;
   /** Qué tan seguido aparece frente a los demás. Con 0 solo sale en los puestos que lo pidan. */
@@ -467,6 +469,21 @@ export interface Puesto {
   readonly grupo?: string;
 }
 
+/**
+ * Alguien que va y vuelve en línea recta empujando un carrito. El pie del modelo queda en los pies de
+ * quien lo empuja y el frente, hacia donde va. La manija va a 1 m del piso y 0,42 m adelante, y nada
+ * puede salir a más de 1,45 m: es lo que se deja libre para que dé la vuelta.
+ */
+export interface Ambulante {
+  readonly id: string;
+  /** Clave en `Gente.personajes`. */
+  readonly personaje: string;
+  /** Clave en `Ciudad.modelos`. Cada modelo distinto cuesta una llamada de dibujo. */
+  readonly modelo: string;
+  readonly desde: Coordenada;
+  readonly hasta: Coordenada;
+}
+
 export interface Paso {
   readonly movimiento: 'esperar' | 'preparar' | 'girar' | 'frotar' | 'entregar';
   readonly segundos: number;
@@ -481,6 +498,7 @@ export interface Gente {
   /** Decide cuánta gente sale, por dónde va y cómo se viste. */
   readonly semilla: number;
   readonly puestos?: readonly Puesto[];
+  readonly ambulantes?: readonly Ambulante[];
   /** Parte de los asientos de los objetos que tienen a alguien, de 0 a 1. Si falta, es 0. */
   readonly ocupacion?: number;
 }
