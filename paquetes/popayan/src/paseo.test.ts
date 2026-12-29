@@ -109,8 +109,8 @@ describe('caminar por el parque', () => {
 
   test('atraviesa las jardineras y nunca encuentra un escalón que no se pueda subir', () => {
     const { llegadas, pisadas } = recorrer([
-      { x: 38, z: -9 },
-      { x: -38, z: -9 },
+      { x: 38, z: -14 },
+      { x: -38, z: -14 },
     ]);
     const niveles = pisadas.map((pisada) => nivelEn(suelo, pisada));
     const escalones = niveles.map((nivel, i) => Math.abs(nivel - (niveles[i - 1] ?? nivel)));

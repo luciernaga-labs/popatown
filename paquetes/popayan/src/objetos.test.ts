@@ -80,11 +80,11 @@ test('el monumento va en el centro de la isla y mira al oriente', () => {
   expect(monumento.giro).toBeCloseTo(109);
 });
 
-test('las bancas de hierro y los faroles van en la jardinera, y las de plaza a ras del piso', () => {
+test('las bancas van en el andén y los faroles en la jardinera', () => {
   for (const { id, modelo, huella } of muebles) {
     for (const punto of huella) {
       const piso = pisoEn(punto);
-      if (modelo === 'banca-plaza') {
+      if (modelo.startsWith('banca')) {
         expect(piso?.nivel, id).toBe(0);
         expect(['calzada', 'bordillo'], id).not.toContain(piso?.superficie);
       } else {
@@ -97,7 +97,11 @@ test('las bancas de hierro y los faroles van en la jardinera, y las de plaza a r
 test('cada banca de hierro mira a un camino', () => {
   for (const { id, modelo, pie, frente } of muebles) {
     if (modelo !== 'banca-hierro') continue;
-    expect(pisoEn({ x: pie.x + frente.x * 1.6, z: pie.z + frente.z * 1.6 })?.nivel, id).toBe(0);
+    // Al frente queda por donde pasar, y a la espalda está la jardinera.
+    const a = (metros: number) =>
+      pisoEn({ x: pie.x + frente.x * metros, z: pie.z + frente.z * metros });
+    expect(a(2)?.nivel, id).toBe(0);
+    expect(a(-0.7)?.nivel, id).toBeGreaterThan(0);
   }
 });
 
