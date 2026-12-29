@@ -107,12 +107,13 @@ describe('revisión de la ciudad', () => {
 
   test('revisa los suelos', () => {
     const suelos: Suelo[] = [
-      { id: 'casa', superficie: 'pasto', contorno: [[10, 45]], nivel: Number.NaN },
+      { id: 'casa', superficie: 'pasto', contorno: [[10, 45]], nivel: Number.NaN, color: -1 },
     ];
     expect(revisarCiudad({ ...ciudad, suelos })).toEqual([
       'casa: el id está repetido.',
       'casa: necesita al menos 3 puntos.',
       'casa: el nivel debe ser un número.',
+      'casa: el color debe estar entre 0 y 0xffffff.',
     ]);
   });
 

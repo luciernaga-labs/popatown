@@ -79,6 +79,7 @@ function ponerAmbiente(
 
   edificios.castShadow = true;
   edificios.receiveShadow = true;
+  suelo.castShadow = true;
   suelo.receiveShadow = true;
   pintor.shadowMap.enabled = true;
   pintor.shadowMap.type = PCFShadowMap;

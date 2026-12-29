@@ -91,6 +91,65 @@ describe('reparto del suelo', () => {
     expect(area(sendero[0]?.anillos ?? [])).toBeGreaterThan(70);
   });
 
+  test('un sendero no se ve sobre un piso duro, pero sigue de largo sobre el pasto', () => {
+    const loseta = 0x0000aa;
+    const conPiso = repartirSuelo(
+      {
+        ...ciudad,
+        suelos: [
+          ...(ciudad.suelos ?? []),
+          { id: 'piso', superficie: 'piedra', color: loseta, contorno: cuadrado(20, -30, 40, -20) },
+        ],
+      },
+      proyeccion,
+    );
+    const pisos = conPiso.filter(({ color }) => color === loseta);
+    expect(area(pisos.flatMap(({ anillos }) => anillos))).toBeCloseTo(200, 0);
+    const areaDe = (lista: ParteDeSuelo[]) =>
+      area(
+        lista
+          .filter((p) => p.superficie === 'piedra' && p.nivel === 0 && p.color === undefined)
+          .flatMap(({ anillos }) => anillos),
+      );
+    expect(areaDe(partes) - areaDe(conPiso)).toBeCloseTo(20, 0);
+  });
+
+  test('un prado que tapa una plaza se ve, aunque la plaza sea de piso duro', () => {
+    const conPrado = repartirSuelo(
+      {
+        ...ciudad,
+        vias: ciudad.vias.slice(0, 1),
+        suelos: [
+          { id: 'plaza', superficie: 'piedra', contorno: cuadrado(0, -60, 40, -20) },
+          { id: 'prado', superficie: 'pasto', contorno: cuadrado(10, -50, 30, -30) },
+        ],
+      },
+      proyeccion,
+    );
+    const prado = conPrado.filter(({ superficie }) => superficie === 'pasto');
+    expect(area(prado.flatMap(({ anillos }) => anillos))).toBeCloseTo(400, 0);
+  });
+
+  test('una rendija entre dos calles hundidas no deja un bordillo en medio', () => {
+    const plaza = { superficie: 'piedra', nivel: NIVEL_CALZADA } as const;
+    const conRendija = repartirSuelo(
+      {
+        ...ciudad,
+        edificios: [{ id: 'casa', contorno: cuadrado(-30, -40, -10, -20) }],
+        suelos: [{ ...plaza, id: 'vecina', contorno: cuadrado(-20, 3.9, 20, 12) }],
+      },
+      proyeccion,
+    );
+    const enMedio = orientar([cuadrado(-15, 3.4, 15, 4).map(proyeccion.aMetros)]);
+    const bordillos = conRendija.filter(({ superficie }) => superficie === 'bordillo');
+    expect(
+      cruce(
+        enMedio,
+        bordillos.flatMap(({ anillos }) => anillos),
+      ),
+    ).toBeCloseTo(0);
+  });
+
   test('una ciudad sin suelos funciona', () => {
     const { suelos: _, ...sinSuelos } = ciudad;
     const tipos = repartirSuelo(sinSuelos, proyeccion).map(({ superficie }) => superficie);
@@ -135,6 +194,27 @@ describe('malla del suelo', () => {
         expect(cruce(adelante, alto)).toBeCloseTo(0);
       }
     }
+  });
+
+  test('los costados de lo elevado son de su color, y sin color son del bordillo', () => {
+    const ROJO = 0xff0000;
+    const costados = (color?: number) => {
+      const asiento = { id: 'asiento', superficie: 'piedra', nivel: 0.35 } as const;
+      const contorno = cuadrado(100, 0, 105, 5);
+      const suelos = [{ ...asiento, contorno, ...(color === undefined ? {} : { color }) }];
+      const elevada = new Malla();
+      ponerSuelo(elevada, repartirSuelo({ ...ciudad, suelos }, proyeccion), estilo);
+      const colores = new Set<string>();
+      for (let i = 0; i < elevada.posiciones.length; i += 9) {
+        const alto = Math.max(...[1, 4, 7].map((k) => elevada.posiciones[i + k] ?? 0));
+        if (alto === 0.35 && Math.abs(elevada.normales[i + 1] ?? 1) < 1e-9) {
+          colores.add(elevada.colores.slice(i, i + 3).join());
+        }
+      }
+      return [...colores];
+    };
+    expect(costados(ROJO)).toEqual(['1,0,0']);
+    expect(costados()).toEqual([[0, 0, BORDILLO / 255].join()]);
   });
 
   test('entre la calle y una plaza al mismo nivel no hay bordillo', () => {

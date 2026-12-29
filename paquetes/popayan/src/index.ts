@@ -5,7 +5,7 @@ import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { gente } from './gente.ts';
 import { luz } from './luz.ts';
 import { calles } from './suelo/calles.ts';
-import { anillo, plazoleta } from './suelo/parque-caldas.ts';
+import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 
 // TypeScript lee las coordenadas del JSON como listas sin tamaño fijo; la prueba revisa que estén bien.
 const { edificios, vias, suelos } = centro as unknown as Required<
@@ -41,9 +41,9 @@ export const popayan: Ciudad = {
   },
   luz,
   edificios: aplicarRecetas(edificios, parqueCaldas),
-  vias: aplicarRecetas(vias, calles),
-  // Gana la última: el jardín tapa la explanada y la plazoleta tapa el jardín.
-  suelos: [...anillo, ...suelos, plazoleta],
+  vias: [...aplicarRecetas(vias, calles), ...caminos],
+  // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
+  suelos: [...anillo, ...suelos, ...trazado],
   gente,
   creditos: [
     {

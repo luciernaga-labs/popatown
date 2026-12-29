@@ -58,6 +58,8 @@ export interface Suelo {
   readonly huecos?: readonly (readonly Coordenada[])[];
   /** Altura en metros respecto al andén, que está en cero. Negativa para una calle hundida, positiva para una grada. */
   readonly nivel?: number;
+  /** sRGB. Si falta, usa el de su superficie. Los costados de una zona elevada son del mismo color. */
+  readonly color?: number;
 }
 
 export interface Via {
@@ -167,7 +169,10 @@ export interface Ciudad {
   readonly luz?: Luz;
   readonly edificios: readonly Edificio[];
   readonly vias: readonly Via[];
-  /** Si dos se cruzan, gana la que tiene nivel propio y luego la última. */
+  /**
+   * Si dos se cruzan, gana la que tiene nivel propio y luego la última. Las vías a ras quedan debajo
+   * de un piso duro y encima del pasto y la tierra.
+   */
   readonly suelos?: readonly Suelo[];
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
