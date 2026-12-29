@@ -1,0 +1,67 @@
+import { alturaDe } from '../ciudad/altura.ts';
+import type { Acabado, Edificio, Estilo, Rumbo } from '../ciudad/contrato.ts';
+import { type Lado, ladosDe } from '../malla/planos.ts';
+import { type Anillo, giro, orientar, restar } from '../malla/poligonos.ts';
+import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { buscarTramos, type Tramo } from './tramo.ts';
+
+/** Un volumen con altura y acabado propios: el edificio, o lo que queda de él, y cada uno de sus cuerpos. */
+export interface Parte {
+  /** El contorno y sus patios, ya orientados. Un edificio recortado puede quedar en varios pedazos. */
+  readonly anillos: readonly Anillo[];
+  readonly desde: number;
+  readonly altura: number;
+  readonly acabado?: Acabado;
+  /** El contorno del edificio entero, si a esta parte le salieron muros nuevos al cortar. */
+  readonly entero?: Anillo;
+}
+
+/** Metros que un muro puede apartarse del contorno original y seguir siendo el mismo. */
+const MISMO_MURO = 0.05;
+
+/** Separa el edificio en sus cuerpos. Los que nacen del piso le quitan su lugar; los montados no. */
+export function partir(edificio: Edificio, estilo: Estilo, { aMetros }: Proyeccion): Parte[] {
+  const { contorno, patios = [], fachada } = edificio;
+  const anillos = orientar([contorno, ...patios].map((anillo) => anillo.map(aMetros)));
+  const propia = {
+    desde: 0,
+    altura: alturaDe(edificio, estilo),
+    ...(fachada && { acabado: fachada }),
+  };
+  if (!fachada?.cuerpos) return [{ anillos, ...propia }];
+
+  const entero = anillos[0] ?? [];
+  const cuerpos = fachada.cuerpos.map((cuerpo): Parte => {
+    const { desde, altura } = cuerpo;
+    const propios = orientar([cuerpo.contorno.map(aMetros)]);
+    if (desde !== undefined) return { anillos: propios, desde, altura, acabado: cuerpo };
+    return { anillos: propios, desde: 0, altura, acabado: cuerpo, entero };
+  });
+  const recorte = cuerpos.filter((cuerpo) => cuerpo.entero).flatMap((cuerpo) => cuerpo.anillos);
+  if (recorte.length === 0) return [{ anillos, ...propia }, ...cuerpos];
+  return [{ anillos: restar(anillos, recorte), ...propia, entero }, ...cuerpos];
+}
+
+/** Hasta dónde sube el muro que da a la calle. */
+export const topeDelMuro = ({ altura, acabado }: Parte) => altura + (acabado?.antepecho ?? 0);
+
+export const contornosDe = ({ anillos }: Parte) => anillos.filter((anillo) => giro(anillo) > 0);
+
+/** Los muros de la parte que miran a ese rumbo y dan a la calle. Los que nacieron al cortar no cuentan. */
+export function frentesDe(parte: Parte, mira: Rumbo): Tramo[] {
+  const { entero } = parte;
+  const tramos = contornosDe(parte).flatMap((contorno) => buscarTramos(contorno, mira));
+  if (!entero) return tramos;
+  const muros = ladosDe(entero);
+  return tramos.filter(({ origen, u, largo }) => {
+    const mitad = { x: origen.x + (u.x * largo) / 2, z: origen.z + (u.z * largo) / 2 };
+    return muros.some((muro) => distancia(mitad, muro) < MISMO_MURO);
+  });
+}
+
+function distancia({ x, z }: Punto, [a, b]: Lado): number {
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  const parte = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
+  const t = Math.min(Math.max(parte, 0), 1);
+  return Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
+}

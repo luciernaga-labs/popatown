@@ -1,4 +1,4 @@
-import type { Ciudad, Coordenada, Luz } from './contrato.ts';
+import type { Acabado, Ciudad, Coordenada, Cupula, Detalle, Luz } from './contrato.ts';
 
 /** Busca datos que romperían el mundo. Devuelve los problemas encontrados. */
 export function revisarCiudad(ciudad: Ciudad): string[] {
@@ -13,11 +13,7 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     if (puntos.length < minimo) problemas.push(`${id}: necesita al menos ${minimo} puntos.`);
     if (!puntos.every(esCoordenada)) problemas.push(`${id}: tiene coordenadas inválidas.`);
   };
-  const revisarMedida = (id: string, nombre: string, valor: number | undefined) => {
-    if (valor !== undefined && !(Number.isFinite(valor) && valor > 0)) {
-      problemas.push(`${id}: ${nombre} debe ser mayor que cero.`);
-    }
-  };
+  const revisarMedida = crearRevisor(problemas);
 
   const colorMalo = (color: number) => !Number.isInteger(color) || color < 0 || color > 0xffffff;
 
@@ -32,18 +28,22 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     for (const anillo of [contorno, ...patios]) revisarPuntos(id, anillo, 3);
     revisarMedida(id, 'altura', altura);
     revisarMedida(id, 'pisos', pisos);
-    if (fachada?.cupula) {
-      revisarPuntos(id, [fachada.cupula.centro], 1);
-      revisarMedida(id, 'radio de la cúpula', fachada.cupula.radio);
-      revisarMedida(id, 'arranque de la cúpula', fachada.cupula.arranque);
+    if (!fachada) continue;
+    const { cupula, cuerpos = [] } = fachada;
+    if (cupula) {
+      revisarPuntos(id, [cupula.centro], 1);
+      revisarCupula(id, cupula, problemas);
     }
-    for (const frente of fachada?.frentes ?? []) {
-      if (frente.pisos.length === 0)
-        problemas.push(`${id}: el frente ${frente.mira} no tiene pisos.`);
-      for (const { cantidad } of frente.pisos) revisarMedida(id, 'cantidad de vanos', cantidad);
-      if (frente.reloj && (frente.pisos.at(-1)?.cantidad ?? 0) % 2 === 1) {
-        problemas.push(`${id}: el reloj queda encima del vano del centro.`);
+    revisarAcabado(id, fachada, problemas);
+    for (const [i, cuerpo] of cuerpos.entries()) {
+      const nombre = `${id}, cuerpo ${i + 1}`;
+      revisarPuntos(nombre, cuerpo.contorno, 3);
+      revisarMedida(nombre, 'altura', cuerpo.altura);
+      revisarMedida(nombre, 'desde', cuerpo.desde);
+      if ((cuerpo.desde ?? 0) >= cuerpo.altura) {
+        problemas.push(`${nombre}: empieza más arriba de donde termina.`);
       }
+      revisarAcabado(nombre, cuerpo, problemas);
     }
   }
   if (ciudad.vista.encuadre.length === 0) problemas.push('vista: no encuadra ningún edificio.');
@@ -100,6 +100,101 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   }
   if (ciudad.creditos.length === 0) problemas.push('Faltan los créditos de los datos.');
   return problemas;
+}
+
+function crearRevisor(problemas: string[]) {
+  return (id: string, nombre: string, valor: number | undefined) => {
+    if (valor !== undefined && !(Number.isFinite(valor) && valor > 0)) {
+      problemas.push(`${id}: ${nombre} debe ser mayor que cero.`);
+    }
+  };
+}
+
+function revisarCupula(id: string, cupula: Cupula, problemas: string[]): void {
+  const { radio, arranque, tope = Number.POSITIVE_INFINITY, tambor, costillas, linterna } = cupula;
+  const revisarMedida = crearRevisor(problemas);
+  revisarMedida(id, 'radio de la cúpula', radio);
+  revisarMedida(id, 'arranque de la cúpula', arranque);
+  revisarMedida(id, 'radio del tambor', tambor?.radio);
+  revisarMedida(id, 'cantidad de ventanas del tambor', tambor?.ventanas);
+  revisarMedida(id, 'cantidad de costillas', costillas?.cantidad);
+  revisarMedida(id, 'radio de la linterna', linterna?.radio);
+  if ((linterna?.lados ?? 3) < 3) problemas.push(`${id}: la linterna necesita al menos 3 lados.`);
+  const alturas = [tambor?.desde ?? 0, arranque, tope];
+  if (linterna) alturas.push(linterna.hasta);
+  if (alturas.some((altura, i) => i > 0 && !(altura > (alturas[i - 1] ?? 0)))) {
+    const sinTope = linterna && cupula.tope === undefined;
+    problemas.push(
+      sinTope
+        ? `${id}: una cúpula con linterna necesita su tope.`
+        : `${id}: las alturas de la cúpula no van de abajo hacia arriba.`,
+    );
+  }
+}
+
+function revisarAcabado(id: string, acabado: Acabado, problemas: string[]): void {
+  const revisarMedida = crearRevisor(problemas);
+  revisarMedida(id, 'antepecho', acabado.antepecho);
+  for (const { mira, pisos, detalles = [] } of acabado.frentes) {
+    const frente = `${id}, frente ${mira}`;
+    if (pisos.length === 0 && detalles.length === 0) {
+      problemas.push(`${frente}: no tiene pisos ni detalles.`);
+    }
+    for (const { cantidad } of pisos) revisarMedida(frente, 'cantidad de vanos', cantidad);
+    for (const detalle of detalles) revisarDetalle(frente, detalle, problemas);
+    for (const [uno, otro] of vanosEncimados(detalles)) {
+      problemas.push(`${frente}: los vanos en ${uno} y ${otro} se enciman.`);
+    }
+  }
+}
+
+function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void {
+  const revisarMedida = crearRevisor(problemas);
+  const { tipo, en, base } = detalle;
+  if (en?.length === 0) problemas.push(`${id}: ${tipo} no dice dónde va.`);
+  if (!(en ?? []).every(Number.isFinite))
+    problemas.push(`${id}: ${tipo} tiene un puesto inválido.`);
+  if (!(base >= 0)) problemas.push(`${id}: ${tipo} empieza bajo el piso.`);
+  if (tipo === 'reloj') {
+    revisarMedida(id, 'radio del reloj', detalle.radio);
+    return;
+  }
+  if (tipo === 'silueta') {
+    revisarMedida(id, 'vuelo de la silueta', detalle.vuelo);
+    if (detalle.puntos.length < 3) problemas.push(`${id}: la silueta necesita al menos 3 puntos.`);
+    return;
+  }
+  revisarMedida(id, `ancho de ${tipo}`, detalle.ancho);
+  revisarMedida(id, `alto de ${tipo}`, detalle.alto);
+  if (tipo === 'vano') revisarMedida(id, 'ancho del marco', detalle.marco?.ancho);
+  if (tipo === 'columna') {
+    revisarMedida(id, 'pedestal', detalle.pedestal);
+    if (!(detalle.separacion >= 0)) problemas.push(`${id}: la columna queda dentro del muro.`);
+  }
+  if (tipo === 'relieve') {
+    revisarMedida(id, 'vuelo del relieve', detalle.vuelo);
+    revisarMedida(id, 'borde del relieve', detalle.borde);
+    if ((en === undefined) !== (detalle.ancho === undefined)) {
+      problemas.push(`${id}: un relieve lleva puestos y ancho, o ninguno de los dos.`);
+    }
+  }
+}
+
+function vanosEncimados(detalles: readonly Detalle[]): (readonly [number, number])[] {
+  const vanos = detalles.flatMap((detalle) =>
+    detalle.tipo === 'vano' ? detalle.en.map((en) => ({ ...detalle, en })) : [],
+  );
+  return vanos.flatMap((uno, i) =>
+    vanos
+      .slice(i + 1)
+      .filter(
+        (otro) =>
+          Math.abs(uno.en - otro.en) < (uno.ancho + otro.ancho) / 2 &&
+          uno.base < otro.base + otro.alto &&
+          otro.base < uno.base + uno.alto,
+      )
+      .map((otro) => [uno.en, otro.en] as const),
+  );
 }
 
 function revisarLuz({ utc, diaDelAno, ambientes }: Luz, problemas: string[]): void {

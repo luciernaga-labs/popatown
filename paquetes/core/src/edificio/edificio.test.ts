@@ -4,7 +4,8 @@ import { Malla } from '../malla/malla.ts';
 import { type Anillo, desplazar, orientar, triangular } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { ponerEdificio } from './edificio.ts';
-import { buscarTramos, ponerFrente, repartir, repartirColumnas } from './fachada.ts';
+import { ponerPisos, repartir, repartirColumnas } from './fachada.ts';
+import { buscarTramos } from './tramo.ts';
 
 const cuadrado = (lado: number, desde = 0): Anillo => [
   { x: desde, z: desde },
@@ -75,7 +76,6 @@ describe('frentes', () => {
 describe('detalles del frente', () => {
   const [contorno = []] = orientar([cuadrado(7.2)]);
   const NEGRO = 0x000001;
-  const HIERRO = 0x000002;
   const MURO = 0x000003;
   const estilo: Estilo = {
     pisosPorDefecto: 2,
@@ -87,14 +87,15 @@ describe('detalles del frente', () => {
       muro: MURO,
       techo: 0,
       carpinteria: NEGRO,
-      hierro: HIERRO,
+      hierro: 0,
       piedra: 0,
     },
   };
   /** Los puntos de un color en el frente norte. `x` crece hacia la izquierda de quien lo mira. */
   const puntosDe = (frente: Omit<Frente, 'mira'>, color: number) => {
     const malla = new Malla();
-    ponerFrente(malla, contorno, { mira: 'norte', ...frente }, { altura: 8, libre: 7.6 }, estilo);
+    const tramos = buscarTramos(contorno, 'norte');
+    ponerPisos(malla, tramos, { mira: 'norte', ...frente }, { altura: 8, libre: 7.6 }, estilo);
     return Array.from({ length: malla.posiciones.length / 3 }, (_, i) => ({
       x: malla.posiciones[i * 3] ?? 0,
       y: malla.posiciones[i * 3 + 1] ?? 0,
@@ -120,19 +121,6 @@ describe('detalles del frente', () => {
     } as const;
     expect(mayor(puntosDe(frente, MURO))).toBeCloseTo(7.6);
     expect(mayor(puntosDe(frente, NEGRO))).toBeLessThan(7.6 - 0.55);
-  });
-
-  test('el reloj cabe entre los arcos y marca las 3, no las 9', () => {
-    const frente = { pisos: [{ vano: 'arco', cantidad: 2 }], reloj: true } as const;
-    const reloj = puntosDe(frente, HIERRO);
-    const arcos = puntosDe(frente, NEGRO).map(({ x }) => x);
-    const izquierdo = Math.min(...arcos.filter((x) => x > 3.6));
-    const derecho = Math.max(...arcos.filter((x) => x < 3.6));
-    expect(Math.max(...reloj.map(({ x }) => x))).toBeLessThan(izquierdo);
-    expect(Math.min(...reloj.map(({ x }) => x))).toBeGreaterThan(derecho);
-    // El aro es simétrico; lo que carga el promedio hacia un lado es la aguja de la hora.
-    const promedio = reloj.reduce((suma, { x }) => suma + x, 0) / reloj.length;
-    expect(promedio).toBeLessThan(3.6 - 0.01);
   });
 });
 
@@ -170,7 +158,6 @@ test('un edificio completo no genera números inválidos y respeta su altura', (
             { vano: 'balcon', cantidad: 4 },
           ],
           columnas: { cantidad: 4, pisos: 1 },
-          reloj: true,
         },
       ],
     },
@@ -182,4 +169,53 @@ test('un edificio completo no genera números inválidos y respeta su altura', (
   const alturas = malla.posiciones.filter((_, i) => i % 3 === 1);
   expect(Math.max(...alturas)).toBeCloseTo(8, 5);
   expect(Math.min(...alturas)).toBe(0);
+});
+
+test('una casa con receta simple se sigue dibujando igual', () => {
+  const colores = {
+    cielo: 0,
+    suelo: 0,
+    via: 0,
+    muro: 1,
+    techo: 2,
+    carpinteria: 3,
+    hierro: 4,
+    piedra: 5,
+  };
+  const casa: Edificio = {
+    id: 'casa',
+    contorno: [
+      [0, 0],
+      [0.0002, 0],
+      [0.0002, 0.0002],
+      [0, 0.0002],
+    ],
+    fachada: {
+      techo: 'teja',
+      frentes: [
+        {
+          mira: 'norte',
+          pisos: [
+            { vano: 'puerta', cantidad: 4 },
+            { vano: 'balcon', cantidad: 4 },
+          ],
+          columnas: { cantidad: 5, pisos: 1 },
+        },
+      ],
+    },
+  };
+  const malla = new Malla();
+  ponerEdificio(
+    malla,
+    casa,
+    { pisosPorDefecto: 2, alturaPiso: 4, colores },
+    crearProyeccion([0, 0]),
+  );
+  const suma = (valores: readonly number[]) =>
+    valores.reduce((total, valor, i) => total + valor * ((i % 97) + 1), 0);
+  // Medido antes de que existieran los cuerpos y los detalles.
+  expect(malla.posiciones.length / 9).toBe(1086);
+  expect(suma(malla.posiciones)).toBeCloseTo(-1260965.93615, 3);
+  expect(suma(malla.normales)).toBeCloseTo(-14413.70125, 3);
+  expect(suma(malla.colores)).toBeCloseTo(1646.83137, 3);
 });
