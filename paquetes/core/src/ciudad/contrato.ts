@@ -116,6 +116,35 @@ export type Detalle =
       readonly color: number;
     }
   | {
+      /** De balcón, de ventana, de galería o de antepecho. */
+      readonly tipo: 'baranda';
+      readonly en: Puestos;
+      readonly ancho: number;
+      /** El piso del balcón o el alféizar. */
+      readonly base: number;
+      /** Con el pasamanos. */
+      readonly alto: number;
+      readonly material: 'hierro' | 'balaustres';
+      /** Si es mayor que cero es un balcón: lleva losa y cierra a los lados. */
+      readonly vuelo: number;
+      /** Balaustres o espacios entre barrotes, si se contaron. Si falta, salen del ancho. */
+      readonly cantidad?: number;
+      /** Apoya la losa en molduras escalonadas. */
+      readonly mensula?: boolean;
+      /** Para un antepecho que ya trae el suyo corrido. */
+      readonly sinPasamanos?: boolean;
+    }
+  | {
+      /** Estatua o farol. */
+      readonly tipo: 'adorno';
+      readonly en: Puestos;
+      readonly base: number;
+      /** Metros del muro al pie. Si falta, va contra el muro. */
+      readonly separacion?: number;
+      /** Con el pie en el origen y el frente hacia +z. */
+      readonly piezas: readonly Pieza[];
+    }
+  | {
       /** Esfera con marcas y dos agujas. */
       readonly tipo: 'reloj';
       readonly en: Puestos;

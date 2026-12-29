@@ -63,7 +63,13 @@ export function ponerCaja(
     arriba = true,
     abajo = true,
     puntas = true,
-  }: { readonly arriba?: boolean; readonly abajo?: boolean; readonly puntas?: boolean } = {},
+    atras = false,
+  }: {
+    readonly arriba?: boolean;
+    readonly abajo?: boolean;
+    readonly puntas?: boolean;
+    readonly atras?: boolean;
+  } = {},
 ): void {
   const p = (s: number, y: number, d: number) => ubicar(tramo, s, y, d);
   const { u, n } = tramo;
@@ -79,6 +85,15 @@ export function ponerCaja(
     );
     malla.cuadro(p(s1, y0, d0), p(s1, y1, d0), p(s1, y1, d1), p(s1, y0, d1), [u.x, 0, u.z], color);
   }
+  if (atras)
+    malla.cuadro(
+      p(s0, y0, d0),
+      p(s0, y1, d0),
+      p(s1, y1, d0),
+      p(s1, y0, d0),
+      [-n.x, 0, -n.z],
+      color,
+    );
   if (arriba)
     malla.cuadro(p(s0, y1, d0), p(s0, y1, d1), p(s1, y1, d1), p(s1, y1, d0), [0, 1, 0], color);
   if (abajo)

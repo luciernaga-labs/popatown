@@ -166,3 +166,55 @@ describe('vanos hondos', () => {
     expect(Math.max(...alturas(puntos))).toBeCloseTo(4);
   });
 });
+
+describe('barandas', () => {
+  const baranda = {
+    tipo: 'baranda',
+    en: [0],
+    ancho: 2,
+    base: 4,
+    alto: 1,
+    material: 'balaustres',
+    vuelo: 0,
+  } as const;
+  /** La cara norte está en z = -5, y hacia la calle z baja. */
+  const salidas = (detalle: Detalle) => dibujar('norte', [detalle]).map(({ z }) => -5 - z);
+
+  test.each(['balaustres', 'hierro'] as const)('a ras no sale del muro: %s', (material) => {
+    expect(Math.max(...salidas({ ...baranda, material }))).toBeCloseTo(0);
+  });
+
+  test.each(['balaustres', 'hierro'] as const)('un balcón cierra hasta el muro: %s', (material) => {
+    const puntos = dibujar('norte', [{ ...baranda, material, vuelo: 0.8 }]);
+    const arriba = puntos.filter(({ y }) => y > 4.99);
+    for (const lado of [-1, 1]) {
+      const deEseLado = arriba.filter(({ x }) => Math.abs(x - lado) < 0.01);
+      expect(Math.max(...deEseLado.map(({ z }) => z))).toBeCloseTo(-5);
+      expect(Math.min(...deEseLado.map(({ z }) => z))).toBeCloseTo(-5.8);
+    }
+    expect(Math.min(...alturas(puntos))).toBeLessThan(4);
+  });
+
+  test('sin pasamanos deja cielo entre los balaustres', () => {
+    const contar = (cantidad: number) =>
+      dibujar('norte', [{ ...baranda, sinPasamanos: true, cantidad }]).length;
+    expect(contar(17)).toBe(17 * contar(1));
+  });
+
+  test('contra un vano no dibuja la cara de atrás', () => {
+    const ventana = { ...vano, en: [0], ancho: 2, base: 4, fondo: 0.3 } as const;
+    const sola = dibujar('norte', [baranda]).length;
+    const conVentana = dibujar('norte', [ventana, baranda]).length;
+    expect(conVentana - dibujar('norte', [ventana]).length).toBeLessThan(sola);
+  });
+});
+
+test('un adorno mira a la calle y su derecha es la de quien lo mira', () => {
+  const caja = { forma: 'caja', centro: [1, 0.5, 2], medidas: [0.2, 1, 0.2], color: 7 } as const;
+  const puntos = dibujar('norte', [
+    { tipo: 'adorno', en: [0], base: 3, separacion: 0.5, piezas: [caja] },
+  ]);
+  expect(promedio(puntos.map(({ x }) => x))).toBeCloseTo(-1);
+  expect(promedio(puntos.map(({ z }) => z))).toBeCloseTo(-7.5);
+  expect(Math.min(...alturas(puntos))).toBeCloseTo(3);
+});

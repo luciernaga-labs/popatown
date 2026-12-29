@@ -94,6 +94,7 @@ test('ningún detalle se sale de su muro', () => {
 /** Metros del centro del frente a la orilla más lejana. Las siluetas sí pueden salirse, por las volutas. */
 function alcance(detalle: Detalle): number {
   if (detalle.tipo === 'silueta' || detalle.tipo === 'torneado') return 0;
+  if (detalle.tipo === 'adorno') return Math.max(...detalle.en.map(Math.abs));
   const mitad = detalle.tipo === 'reloj' ? detalle.radio : (detalle.ancho ?? 0) / 2;
   const marco = detalle.tipo === 'vano' ? (detalle.marco?.ancho ?? 0) : 0;
   return Math.max(0, ...(detalle.en ?? []).map((en) => Math.abs(en) + mitad + marco));
@@ -109,9 +110,9 @@ test('los balcones del costado occidental son 5, 2, 5 y 4, de sur a norte', () =
 test.each([
   ['edificio-197016003', 4500],
   ['conjunto-9900472', 3000],
-  ['edificio-197016016', 1500],
-  ['conjunto-9820285', 1500],
-  ['conjunto-7969079', 1500],
+  ['edificio-197016016', 2000],
+  ['conjunto-9820285', 3000],
+  ['conjunto-7969079', 3000],
   ['conjunto-9820279', 1500],
   ['edificio-558076636', 1500],
   ['edificio-558076637', 1500],

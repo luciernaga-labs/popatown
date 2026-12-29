@@ -132,6 +132,23 @@ describe('revisión de la ciudad', () => {
         ['casa, frente norte: los vanos en 0 y 0.9 se enciman.'],
       ],
       [
+        'un adorno sin piezas',
+        conDetalles({ tipo: 'adorno', en: [0], base: 0, piezas: [] }),
+        ['casa, frente norte: el adorno no tiene piezas.'],
+      ],
+      [
+        'una baranda hacia adentro',
+        conDetalles({
+          ...relieve,
+          tipo: 'baranda',
+          en: [0],
+          ancho: 1,
+          material: 'hierro',
+          vuelo: -1,
+        }),
+        ['casa, frente norte: el vuelo de la baranda es negativo.'],
+      ],
+      [
         'un relieve con puestos y sin ancho',
         conDetalles({ ...relieve, en: [0] }),
         ['casa, frente norte: un relieve lleva puestos y ancho, o ninguno de los dos.'],
