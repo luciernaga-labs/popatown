@@ -1,0 +1,176 @@
+import type { Detalle } from '@popatown/core';
+import type { Receta } from './receta.ts';
+
+// Medidas de la ficha 06, escaladas con el largo de los frentes. Los pilares salen de sus coordenadas;
+// lo que dice «estimado» no se pudo medir. Barandas, escudo y faroles están pendientes.
+
+const MURO = 0xf4f3ef;
+const MOLDURA = 0xfaf9f5;
+const ZOCALO = 0xe4e2db;
+const OSCURO = 0x14171b;
+const colores = { muro: MURO, techo: 0x8a5a45, piedra: MOLDURA, carpinteria: 0x2b211c } as const;
+/** Metros entre los ejes de dos pilares, en los dos bancos. */
+const PASO = 3.35;
+
+const fila = (primero: number, cantidad: number) =>
+  Array.from({ length: cantidad }, (_, i) => primero + i * PASO);
+
+const EJES = fila(-10, 7);
+
+/** Pórtico de doble altura bajo un antepecho ciego. */
+export const bancolombia: Receta = {
+  // En OpenStreetMap 14,5 m del frente están 6,2 m atrás. En las fotos el pórtico es recto y corrido.
+  contorno: [
+    [-76.6057936, 2.4418364],
+    [-76.6057728, 2.441828],
+    [-76.6057411, 2.4418175],
+    [-76.6056417, 2.4417844],
+    [-76.6056974, 2.4416172],
+    [-76.6057101, 2.4415791],
+    [-76.6057715, 2.4415995],
+    [-76.6058625, 2.4416298],
+  ],
+  altura: 7.8,
+  fachada: {
+    techo: 'plano',
+    antepecho: 1.4,
+    colores,
+    frentes: [
+      {
+        mira: 'occidente',
+        pisos: [],
+        detalles: [
+          {
+            tipo: 'vano',
+            en: [0],
+            ancho: 24.1,
+            base: 0,
+            alto: 7,
+            fondo: 2.5,
+            color: MURO,
+            dentro: [
+              // El ancho de abajo es estimado.
+              { tipo: 'vano', en: EJES, ancho: 1.6, base: 0, alto: 2.85, color: OSCURO },
+              { tipo: 'vano', en: EJES, ancho: 0.8, base: 3.75, alto: 2.75 },
+              // Pilastras planas entre los ejes. Ancho y vuelo estimados.
+              {
+                tipo: 'relieve',
+                en: fila(-11.67, 7),
+                ancho: 0.5,
+                base: 0,
+                alto: 7,
+                vuelo: 0.08,
+              },
+            ],
+          },
+          pilares(fila(-11.67, 7), 0.7, 0, 7, 1.2),
+          { tipo: 'relieve', base: 7, alto: 0.8, vuelo: 0.25, color: MOLDURA },
+          { tipo: 'relieve', base: 9.05, alto: 0.15, vuelo: 0.12, color: MOLDURA },
+        ],
+      },
+    ],
+  },
+};
+
+/** Los ocho pilares del portal, desde la esquina norte. */
+const PORTAL = fila(-16.89, 8);
+const CENTRO_PORTAL = -5.16;
+/** Los vanos 1, 2, 6 y 7 del piso alto y el balcón solo del tramo sur. */
+const BALCONES = [-15.21, -11.86, 1.54, 4.89, 12.7];
+
+/** Casa de teja con portal en el primer piso y una galería hundida encima. */
+export const bancoDeOccidente: Receta = {
+  altura: 7,
+  fachada: {
+    techo: 'teja',
+    colores,
+    frentes: [
+      {
+        mira: 'occidente',
+        pisos: [],
+        detalles: [
+          {
+            tipo: 'vano',
+            en: [CENTRO_PORTAL],
+            ancho: 24.2,
+            base: 0,
+            alto: 3.5,
+            fondo: 3,
+            color: MURO,
+            dentro: [
+              // El tamaño de la puerta y de las ventanas es estimado.
+              { tipo: 'vano', en: [0], ancho: 1.8, base: 0, alto: 3, forma: 'arco' },
+              {
+                tipo: 'vano',
+                en: [-3, -2, -1, 1, 2, 3].map((vano) => vano * PASO),
+                ancho: 1.2,
+                base: 0.8,
+                alto: 1.8,
+              },
+            ],
+          },
+          pilares(PORTAL, 0.73, 0, 3.5, 0.5),
+          // Cornisa gruesa, que se adelanta bajo cada balcón.
+          { tipo: 'relieve', base: 3.55, alto: 0.5, vuelo: 0.2, color: MOLDURA },
+          {
+            tipo: 'relieve',
+            en: BALCONES,
+            ancho: 1.7,
+            base: 3.8,
+            alto: 0.25,
+            vuelo: 0.5,
+            color: MOLDURA,
+          },
+          // Galería abierta sobre los vanos 3, 4 y 5. El fondo es estimado.
+          {
+            tipo: 'vano',
+            en: [CENTRO_PORTAL],
+            ancho: 9.5,
+            base: 4.1,
+            alto: 2.1,
+            fondo: 2,
+            color: MURO,
+          },
+          pilares([-6.84, -3.49], 0.5, 4.1, 2.1),
+          { tipo: 'vano', en: BALCONES, ancho: 1.1, base: 4.1, alto: 2.1, fondo: 0.3 },
+          // Tramo sur, sin portal. El lugar de la puerta es estimado.
+          { tipo: 'vano', en: [12.7], ancho: 0.9, base: 0, alto: 2.3, fondo: 0.3 },
+          zocalo(6.96, 12.25),
+          zocalo(13.15, 17.36),
+        ],
+      },
+    ],
+  },
+};
+
+/** Pilares cuadrados con la cara a ras del muro, dentro del portal. */
+function pilares(
+  en: readonly number[],
+  ancho: number,
+  base: number,
+  alto: number,
+  pedestal?: number,
+): Detalle {
+  return {
+    tipo: 'columna',
+    forma: 'cuadrada',
+    en,
+    ancho,
+    base,
+    alto,
+    ...(pedestal && { pedestal }),
+    separacion: -ancho / 2,
+  };
+}
+
+function zocalo(desde: number, hasta: number): Detalle {
+  return {
+    tipo: 'relieve',
+    en: [(desde + hasta) / 2],
+    ancho: hasta - desde,
+    base: 0,
+    alto: 1.2,
+    vuelo: 0.05,
+    color: ZOCALO,
+  };
+}

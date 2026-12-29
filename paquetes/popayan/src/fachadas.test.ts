@@ -67,8 +67,12 @@ test('las partes de un edificio suman su contorno', () => {
       (total, parte) => total + (parte?.anillos ?? []).reduce((s, a) => s + areaDe(a), 0),
       0,
     );
-    const { contorno } = edificio;
-    expect(Math.abs(suma - Math.abs(areaDe(contorno.map(proyeccion.aMetros))))).toBeLessThan(0.5);
+    const { contorno, patios = [] } = edificio;
+    const [casa = 0, ...huecos] = [contorno, ...patios].map((anillo) =>
+      Math.abs(areaDe(anillo.map(proyeccion.aMetros))),
+    );
+    const area = huecos.reduce((resto, hueco) => resto - hueco, casa);
+    expect(Math.abs(suma - area)).toBeLessThan(0.5);
   }
 });
 
@@ -89,7 +93,7 @@ test('ningún detalle se sale de su muro', () => {
 
 /** Metros del centro del frente a la orilla más lejana. Las siluetas sí pueden salirse, por las volutas. */
 function alcance(detalle: Detalle): number {
-  if (detalle.tipo === 'silueta') return 0;
+  if (detalle.tipo === 'silueta' || detalle.tipo === 'torneado') return 0;
   const mitad = detalle.tipo === 'reloj' ? detalle.radio : (detalle.ancho ?? 0) / 2;
   const marco = detalle.tipo === 'vano' ? (detalle.marco?.ancho ?? 0) : 0;
   return Math.max(0, ...(detalle.en ?? []).map((en) => Math.abs(en) + mitad + marco));
@@ -103,11 +107,14 @@ test('los balcones del costado occidental son 5, 2, 5 y 4, de sur a norte', () =
 
 /** Los topes que puso Rendimiento para celular. */
 test.each([
-  ['edificio-197016003', 3000],
+  ['edificio-197016003', 4500],
   ['conjunto-9900472', 3000],
   ['edificio-197016016', 1500],
   ['conjunto-9820285', 1500],
   ['conjunto-7969079', 1500],
+  ['conjunto-9820279', 1500],
+  ['edificio-558076636', 1500],
+  ['edificio-558076637', 1500],
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);

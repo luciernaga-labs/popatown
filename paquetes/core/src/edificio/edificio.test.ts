@@ -4,7 +4,7 @@ import { Malla } from '../malla/malla.ts';
 import { type Anillo, desplazar, orientar, triangular } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { ponerEdificio } from './edificio.ts';
-import { ponerPisos, repartir, repartirColumnas } from './fachada.ts';
+import { ponerPisos, repartir } from './fachada.ts';
 import { buscarTramos } from './tramo.ts';
 
 const cuadrado = (lado: number, desde = 0): Anillo => [
@@ -56,27 +56,11 @@ describe('frentes', () => {
     const quebrado = [{ x: 0, z: 0 }, { x: 4, z: 0.5 }, ...cuadrado(10).slice(1)];
     expect(buscarTramos(quebrado, 'norte')).toHaveLength(2);
   });
-
-  test.each([
-    [9, 8],
-    [6, 3],
-    [10, 5],
-  ])('%i columnas no tapan ninguna de %i puertas', (columnas, puertas) => {
-    const largo = 35;
-    const tramos = buscarTramos(orientar([cuadrado(largo)])[0] ?? [], 'norte');
-    const centros = repartirColumnas(tramos, columnas, puertas, 1).map(({ centro }) => centro);
-    expect(centros).toHaveLength(columnas);
-    for (const puerta of repartir(tramos, puertas, 1.7)) {
-      const cerca = Math.min(...centros.map((centro) => Math.abs(centro - puerta.centro)));
-      expect(cerca).toBeGreaterThan(1.7 / 2 + 0.5);
-    }
-  });
 });
 
 describe('detalles del frente', () => {
   const [contorno = []] = orientar([cuadrado(7.2)]);
   const NEGRO = 0x000001;
-  const MURO = 0x000003;
   const estilo: Estilo = {
     pisosPorDefecto: 2,
     alturaPiso: 4,
@@ -84,7 +68,7 @@ describe('detalles del frente', () => {
       cielo: 0,
       suelo: 0,
       via: 0,
-      muro: MURO,
+      muro: 0,
       techo: 0,
       carpinteria: NEGRO,
       hierro: 0,
@@ -109,18 +93,6 @@ describe('detalles del frente', () => {
       const lista = Array.from({ length: pisos }, () => ({ vano, cantidad: 2 }));
       expect(mayor(puntosDe({ pisos: lista }, NEGRO))).toBeLessThanOrEqual(7.45 + 1e-9);
     }
-  });
-
-  test('la viga queda bajo el alero y los arcos bajo la viga', () => {
-    const frente = {
-      pisos: [
-        { vano: 'puerta', cantidad: 2 },
-        { vano: 'arco', cantidad: 2 },
-      ],
-      columnas: { cantidad: 3, pisos: 2 },
-    } as const;
-    expect(mayor(puntosDe(frente, MURO))).toBeCloseTo(7.6);
-    expect(mayor(puntosDe(frente, NEGRO))).toBeLessThan(7.6 - 0.55);
   });
 });
 
@@ -157,7 +129,6 @@ test('un edificio completo no genera números inválidos y respeta su altura', (
             { vano: 'puerta', cantidad: 3 },
             { vano: 'balcon', cantidad: 4 },
           ],
-          columnas: { cantidad: 4, pisos: 1 },
         },
       ],
     },
@@ -199,7 +170,6 @@ test('una casa con receta simple se sigue dibujando igual', () => {
             { vano: 'puerta', cantidad: 4 },
             { vano: 'balcon', cantidad: 4 },
           ],
-          columnas: { cantidad: 5, pisos: 1 },
         },
       ],
     },
@@ -214,8 +184,74 @@ test('una casa con receta simple se sigue dibujando igual', () => {
   const suma = (valores: readonly number[]) =>
     valores.reduce((total, valor, i) => total + valor * ((i % 97) + 1), 0);
   // Medido antes de que existieran los cuerpos y los detalles.
-  expect(malla.posiciones.length / 9).toBe(1086);
-  expect(suma(malla.posiciones)).toBeCloseTo(-1260965.93615, 3);
-  expect(suma(malla.normales)).toBeCloseTo(-14413.70125, 3);
-  expect(suma(malla.colores)).toBeCloseTo(1646.83137, 3);
+  expect(malla.posiciones.length / 9).toBe(676);
+  expect(suma(malla.posiciones)).toBeCloseTo(-633520.70924, 3);
+  expect(suma(malla.normales)).toBeCloseTo(-16769.39017, 3);
+  expect(suma(malla.colores)).toBeCloseTo(1410.22353, 3);
+});
+
+describe('un muro con huecos', () => {
+  const colores = {
+    cielo: 0,
+    suelo: 0,
+    via: 0,
+    muro: 1,
+    techo: 2,
+    carpinteria: 3,
+    hierro: 4,
+    piedra: 5,
+  };
+  /** Cuántas caras cruza una línea recta de norte a sur por el centro de una torre, a esa altura. */
+  const cruces = (caras: readonly { mira: 'norte' | 'sur'; vano: object }[], y: number) => {
+    const malla = new Malla();
+    const torre: Edificio = {
+      id: 'torre',
+      contorno: [
+        [0, 0],
+        [0.0001, 0],
+        [0.0001, 0.0001],
+        [0, 0.0001],
+      ],
+      altura: 10,
+      fachada: {
+        techo: 'plano',
+        frentes: caras.map(({ mira, vano }) => ({
+          mira,
+          pisos: [],
+          detalles: [{ tipo: 'vano', en: [0], ancho: 2, base: 5, alto: 3, ...vano }],
+        })),
+      },
+    };
+    ponerEdificio(
+      malla,
+      torre,
+      { pisosPorDefecto: 2, alturaPiso: 4, colores },
+      crearProyeccion([0, 0]),
+    );
+    const { posiciones: p } = malla;
+    const x = 5.5659745 + 0.01;
+    return Array.from({ length: p.length / 9 }, (_, i) => p.slice(i * 9, i * 9 + 9)).filter((t) => {
+      const lado = (a: number, b: number) => {
+        const [ax = 0, ay = 0, bx = 0, by = 0] = [t[a * 3], t[a * 3 + 1], t[b * 3], t[b * 3 + 1]];
+        return (bx - ax) * (y - ay) - (x - ax) * (by - ay);
+      };
+      const signos = [lado(0, 1), lado(1, 2), lado(2, 0)].map(Math.sign);
+      return signos[0] !== 0 && signos.every((signo) => signo === signos[0]);
+    }).length;
+  };
+  const abierto = { abierto: true };
+
+  test('por dos vanos abiertos frente a frente se ve el cielo', () => {
+    const caras = [
+      { mira: 'norte', vano: abierto },
+      { mira: 'sur', vano: abierto },
+    ] as const;
+    expect(cruces(caras, 6.3)).toBe(0);
+    // Más abajo siguen los dos muros.
+    expect(cruces(caras, 3.3)).toBe(2);
+  });
+
+  test('un vano hondo solo deja ver su fondo', () => {
+    expect(cruces([{ mira: 'norte', vano: { fondo: 0.3 } }], 6.3)).toBe(2);
+  });
 });

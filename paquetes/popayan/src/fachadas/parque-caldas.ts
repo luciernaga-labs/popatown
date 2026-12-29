@@ -1,8 +1,10 @@
 import { alcaldia } from './alcaldia.ts';
+import { bancoDeOccidente, bancolombia } from './bancos.ts';
 import { catedral } from './catedral.ts';
 import { palacio } from './palacio.ts';
 import type { Receta } from './receta.ts';
 import { torre } from './torre.ts';
+import { torreon } from './torreon.ts';
 
 /**
  * Edificios alrededor del Parque Caldas, vistos en fotos de Mapillary de alejo1595 (2016) y kaxtillo (2015).
@@ -30,43 +32,11 @@ export const parqueCaldas: Readonly<Record<string, Receta>> = {
   },
   // Casa de la esquina de la carrera 6. El costado occidental da a otra casa.
   'conjunto-9820280': casa('norte', 4, 4),
-  'conjunto-9820279': casa('norte', 6, 6),
+  'conjunto-9820279': torreon,
 
   // --- Costado oriental ---
-  // Portal con columnas bajo el balcón.
-  'edificio-558076636': {
-    altura: 8,
-    fachada: {
-      techo: 'teja',
-      frentes: [
-        {
-          mira: 'occidente',
-          pisos: [
-            { vano: 'puerta', cantidad: 8 },
-            { vano: 'balcon', cantidad: 8 },
-          ],
-          columnas: { cantidad: 9, pisos: 1 },
-        },
-      ],
-    },
-  },
-  // Columnas de dos pisos y cubierta plana.
-  'edificio-558076637': {
-    altura: 9.5,
-    fachada: {
-      techo: 'plano',
-      frentes: [
-        {
-          mira: 'occidente',
-          pisos: [
-            { vano: 'puerta', cantidad: 5 },
-            { vano: 'balcon', cantidad: 5 },
-          ],
-          columnas: { cantidad: 10, pisos: 2 },
-        },
-      ],
-    },
-  },
+  'edificio-558076636': bancoDeOccidente,
+  'edificio-558076637': bancolombia,
   'conjunto-7969079': alcaldia,
 
   // --- Costado occidental ---

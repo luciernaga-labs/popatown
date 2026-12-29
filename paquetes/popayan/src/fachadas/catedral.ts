@@ -60,6 +60,8 @@ const LATERALES = [-9.7, -6.3, 6.3, 9.7];
 /** Medias columnas a los lados de cada columna central. */
 const MEDIAS = [-4, -2, 2, 4];
 const PUERTAS = [-7.8, 7.8];
+/** Lo que se hunden las puertas y el vitral. Estimado: la foto es de frente. */
+const FONDO_PUERTA = 0.5;
 
 const primerCuerpo: readonly Detalle[] = [
   // Columnas, cada una con el recuadro de su pedestal.
@@ -84,8 +86,17 @@ const primerCuerpo: readonly Detalle[] = [
     alto: 4.5,
     forma: 'arco',
     marco: { ancho: 0.35 },
+    fondo: FONDO_PUERTA,
   },
-  { tipo: 'vano', en: PUERTAS, ancho: 1.5, base: 0, alto: 3, forma: 'rebajado' },
+  {
+    tipo: 'vano',
+    en: PUERTAS,
+    ancho: 1.5,
+    base: 0,
+    alto: 3,
+    forma: 'rebajado',
+    fondo: FONDO_PUERTA,
+  },
   {
     tipo: 'relieve',
     en: PUERTAS,
@@ -108,6 +119,7 @@ const segundoCuerpo: readonly Detalle[] = [
     alto: 2.6,
     forma: 'arco',
     marco: { ancho: 0.3 },
+    fondo: 0.3,
     color: 0x2a2b30,
   },
   // Pilastras dobles.

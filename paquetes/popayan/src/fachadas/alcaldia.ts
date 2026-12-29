@@ -7,6 +7,8 @@ import type { Receta } from './receta.ts';
 /** Metros desde el centro. La portada es el eje 0 y el ritmo se abre a sus lados. */
 const VENTANAS = [-15.1, -10.22, -5.34, 5.34, 10.22, 15.1];
 const MARCO = { ancho: 0.28 };
+/** Lo que se hunde el vidrio del primer piso. Estimado en la ficha. Arriba, desde el parque no se nota. */
+const FONDO = 0.35;
 /** Centro y ancho de los pilares lisos que separan los siete paños calados del antepecho. */
 const MACHONES = [
   [-17.95, 1.5],
@@ -39,6 +41,7 @@ export const alcaldia: Receta = {
             alto: 2.39,
             forma: 'rebajado',
             marco: MARCO,
+            fondo: FONDO,
           },
           {
             tipo: 'vano',
@@ -50,7 +53,7 @@ export const alcaldia: Receta = {
             marco: MARCO,
           },
           // Portada: arco de medio punto entre dos pilastras.
-          { tipo: 'vano', en: [0], ancho: 1.9, base: 0, alto: 3.95, forma: 'arco' },
+          { tipo: 'vano', en: [0], ancho: 1.9, base: 0, alto: 3.95, forma: 'arco', fondo: FONDO },
           {
             tipo: 'relieve',
             en: [-1.18, 1.18],

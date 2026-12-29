@@ -1,6 +1,6 @@
 import type { Estilo, Frente, Vano } from '../ciudad/contrato.ts';
 import type { Malla } from '../malla/malla.ts';
-import { ponerAbanico, ponerCaja, type Rango, type Tramo, ubicar } from './tramo.ts';
+import { ponerAbanico, ponerCaja, type Rango, type Tramo } from './tramo.ts';
 
 /** Medidas en metros; la altura es la parte del piso que ocupa el vano, con la curva del arco incluida. */
 const VANOS: Readonly<Record<Vano, { ancho: number; desde: number; hasta: number }>> = {
@@ -9,8 +9,7 @@ const VANOS: Readonly<Record<Vano, { ancho: number; desde: number; hasta: number
   balcon: { ancho: 1.3, desde: 0.06, hasta: 0.74 },
   arco: { ancho: 1.7, desde: 0.1, hasta: 0.84 },
 };
-const ALTO_VIGA = 0.55;
-/** Muro que queda entre un vano y el alero o la viga. */
+/** Muro que queda entre un vano y el alero. */
 const DINTEL = 0.15;
 
 /** Reparte elementos a la misma distancia por todo el frente y dice en qué tramo cae cada uno. */
@@ -18,21 +17,6 @@ export function repartir(tramos: readonly Tramo[], cantidad: number, ancho: numb
   return colocar(
     tramos,
     Array.from({ length: cantidad }, (_, i) => (i + 0.5) / cantidad),
-    ancho,
-  );
-}
-
-/** Con una columna más que vanos, van en los extremos y entre vano y vano para no tapar las puertas. */
-export function repartirColumnas(
-  tramos: readonly Tramo[],
-  columnas: number,
-  vanos: number,
-  ancho: number,
-): Lugar[] {
-  if (columnas !== vanos + 1) return repartir(tramos, columnas, ancho);
-  return colocar(
-    tramos,
-    Array.from({ length: columnas }, (_, i) => i / vanos),
     ancho,
   );
 }
@@ -67,15 +51,13 @@ export function ponerPisos(
   { colores }: Estilo,
 ): void {
   const alturaPiso = altura / frente.pisos.length;
-  const topeViga = Math.min((frente.columnas?.pisos ?? 0) * alturaPiso, libre);
 
   for (const [nivel, { vano, cantidad }] of frente.pisos.entries()) {
     const { ancho, desde, hasta } = VANOS[vano];
     const base = nivel * alturaPiso;
     for (const { tramo, centro } of repartir(tramos, cantidad, ancho)) {
       const lado = [centro - ancho / 2, centro + ancho / 2] as const;
-      const techo = base < topeViga ? topeViga - ALTO_VIGA : libre;
-      const tope = Math.min(base + hasta * alturaPiso, techo - DINTEL);
+      const tope = Math.min(base + hasta * alturaPiso, libre - DINTEL);
       const y = [base + desde * alturaPiso, vano === 'arco' ? tope - ancho / 2 : tope] as const;
       ponerCaja(malla, tramo, lado, y, [0, 0.05], colores.carpinteria);
       if (vano === 'arco')
@@ -93,33 +75,6 @@ export function ponerPisos(
           colores.piedra,
         );
       }
-    }
-  }
-
-  if (frente.columnas) {
-    const { cantidad, pisos } = frente.columnas;
-    const radio = 0.32 + pisos * alturaPiso * 0.02;
-    const capitel = radio * 1.3;
-    const bajoViga = topeViga - ALTO_VIGA;
-    const vuelo = 0.4 + radio + capitel + 0.08;
-    const vanos = frente.pisos[0]?.cantidad ?? 0;
-    for (const { tramo, centro } of repartirColumnas(tramos, cantidad, vanos, radio * 2.7)) {
-      const [x, , z] = ubicar(tramo, centro, 0, radio + 0.4);
-      malla.revolucion(
-        [x, 0, z],
-        [
-          [radio * 1.35, 0],
-          [radio * 1.35, 0.4],
-          [radio, 0.5],
-          [radio * 0.88, bajoViga - 0.2],
-          [capitel, bajoViga],
-        ],
-        10,
-        colores.muro,
-      );
-    }
-    for (const tramo of tramos) {
-      ponerCaja(malla, tramo, [0, tramo.largo], [bajoViga, topeViga], [0, vuelo], colores.muro);
     }
   }
 }

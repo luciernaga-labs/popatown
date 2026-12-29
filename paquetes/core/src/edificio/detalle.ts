@@ -1,25 +1,19 @@
 import type { Detalle, Estilo, Rumbo } from '../ciudad/contrato.ts';
 import type { Malla, Vector } from '../malla/malla.ts';
 import { ladosDe } from '../malla/planos.ts';
-import { type Anillo, orientar, triangular } from '../malla/poligonos.ts';
-import type { Punto } from '../mapa/proyeccion.ts';
+import { esHondo, GROSOR_MURO, type Hueco, huecoEn, huecosDe, ponerPared } from './pared.ts';
 import { HACIA, ponerAbanico, ponerCaja, type Rango, type Tramo, ubicar } from './tramo.ts';
+import { type De, ladosDelArco, ponerAro, ponerTrazo, trazarVano } from './trazo.ts';
 
-type De<T extends Detalle['tipo']> = Extract<Detalle, { readonly tipo: T }>;
 type Colores = Estilo['colores'];
-/** Un punto de una forma vista de frente: metros a la derecha de su centro y metros desde su base. */
-type Trazo = readonly (readonly [lado: number, alto: number])[];
 
 /** Metros que sobresalen del muro. El marco tapa el borde del vano. */
 const VUELO_VANO = 0.05;
 const VUELO_MARCO = 0.1;
 /** Metros que una silueta se mete detrás del muro. Sin ellos, un remate visto desde el aire sería una lámina. */
 const FONDO_SILUETA = 0.3;
+const LADOS_TORNEADO = 8;
 const DIENTE = { ancho: 0.35, alto: 0.2, cada: 1 };
-/** Lados de un arco. Desde este ancho en metros lleva más, o se le notan. */
-const ARCO = { lados: 6, ladosAncho: 8, desde: 1.5 };
-/** Un arco rebajado sube esta parte de su ancho. */
-const FLECHA = 1 / 6;
 
 /** `miras` son todos los rumbos con receta: hacia ellos dobla lo que recorre el frente completo. */
 export function ponerDetalles(
@@ -27,20 +21,24 @@ export function ponerDetalles(
   tramo: Tramo,
   detalles: readonly Detalle[],
   miras: readonly Rumbo[],
-  { colores }: Estilo,
+  estilo: Estilo,
 ): void {
+  const { colores } = estilo;
   for (const detalle of detalles) {
     if (detalle.tipo === 'relieve') {
-      for (const lados of ladosDelRelieve(tramo, detalle, miras)) {
-        ponerRelieve(malla, tramo, lados, detalle, colores);
+      for (const pedazo of pedazosDelRelieve(tramo, detalle, miras, detalles)) {
+        ponerRelieve(malla, tramo, pedazo, detalle, colores);
       }
       continue;
     }
     for (const en of detalle.en) {
       const centro = centroDe(tramo, en);
-      if (detalle.tipo === 'vano') ponerVano(malla, tramo, centro, detalle, colores);
-      else if (detalle.tipo === 'silueta') ponerRemate(malla, tramo, centro, detalle, colores);
+      if (detalle.tipo === 'vano') {
+        if (esHondo(detalle)) ponerHueco(malla, tramo, huecoEn(centro, detalle), estilo);
+        else ponerVano(malla, tramo, centro, detalle, colores);
+      } else if (detalle.tipo === 'silueta') ponerRemate(malla, tramo, centro, detalle, colores);
       else if (detalle.tipo === 'columna') ponerColumna(malla, tramo, centro, detalle, colores);
+      else if (detalle.tipo === 'torneado') ponerTorneado(malla, tramo, centro, detalle);
       else ponerReloj(malla, tramo, centro, detalle, colores);
     }
   }
@@ -49,15 +47,40 @@ export function ponerDetalles(
 /** `u` va hacia la izquierda de quien mira, y los puestos hacia la derecha. */
 const centroDe = ({ largo }: Tramo, en: number) => largo / 2 - en;
 
-function ladosDelRelieve(
+/** Un pedazo de relieve. Sin `puntas` no se dibujan sus dos extremos, porque los tapa un marco. */
+interface Pedazo {
+  readonly lados: Rango;
+  readonly puntas: boolean;
+}
+
+function pedazosDelRelieve(
   tramo: Tramo,
-  { en, ancho = 0, vuelo }: De<'relieve'>,
+  { en, ancho = 0, base, alto, vuelo }: De<'relieve'>,
   miras: readonly Rumbo[],
-): Rango[] {
-  if (!en) return [deLadoALado(tramo, vuelo, miras)];
-  return en.map((puesto) => {
-    const centro = centroDe(tramo, puesto);
-    return [centro - ancho / 2, centro + ancho / 2];
+  detalles: readonly Detalle[],
+): Pedazo[] {
+  if (en) {
+    return en.map((puesto) => {
+      const centro = centroDe(tramo, puesto);
+      return { lados: [centro - ancho / 2, centro + ancho / 2], puntas: true };
+    });
+  }
+  // Una moldura corrida se interrumpe en los vanos hondos, o cruzaría la puerta por el aire.
+  const [s0, s1] = deLadoALado(tramo, vuelo, miras);
+  const estorbos = huecosDe(tramo, detalles)
+    .filter(({ vano }) => vano.base < base + alto && vano.base + vano.alto > base)
+    .toSorted((a, b) => a.centro - b.centro);
+  const tapada = vuelo <= VUELO_MARCO && estorbos.every(({ vano }) => vano.marco);
+  const cortes = estorbos.flatMap(({ centro, vano: { ancho: hueco, marco } }) => {
+    const mitad = hueco / 2 + (marco?.ancho ?? 0);
+    return [centro - mitad, centro + mitad];
+  });
+  const bordes = [s0, ...cortes, s1];
+  return bordes.flatMap((desde, i): Pedazo[] => {
+    const hasta = bordes[i + 1];
+    if (i % 2 === 1 || hasta === undefined || hasta <= desde) return [];
+    const enMedio = i > 0 && i + 2 < bordes.length;
+    return [{ lados: [desde, hasta], puntas: !(tapada && enMedio) }];
   });
 }
 
@@ -76,7 +99,7 @@ export function ponerVano(
   { carpinteria, piedra }: Colores,
 ): void {
   const hoja = color ?? carpinteria;
-  const lados = ancho < ARCO.desde ? ARCO.lados : ARCO.ladosAncho;
+  const lados = ladosDelArco(forma, ancho);
   const hueco = trazarVano(forma, ancho, alto, lados);
   if (!marco) {
     ponerTrazo(malla, tramo, [centro, base], hueco, [0, VUELO_VANO], hoja);
@@ -89,97 +112,63 @@ export function ponerVano(
   ponerAro(malla, tramo, [centro, base], hueco, borde, grosor, VUELO_MARCO, tono);
 }
 
-/** El borde de un vano, de abajo a la izquierda a abajo a la derecha. */
-export function trazarVano(
-  forma: De<'vano'>['forma'],
-  ancho: number,
-  alto: number,
-  lados: number = ARCO.lados,
-): Trazo {
-  const mitad = ancho / 2;
-  if (forma === 'recto') {
-    return [
-      [-mitad, 0],
-      [-mitad, alto],
-      [mitad, alto],
-      [mitad, 0],
-    ];
-  }
-  const flecha = forma === 'arco' ? mitad : ancho * FLECHA;
-  const radio = (mitad * mitad + flecha * flecha) / (2 * flecha);
-  const apertura = Math.asin(Math.min(mitad / radio, 1));
-  const curva = Array.from({ length: lados + 1 }, (_, i) => {
-    const angulo = ((i / lados) * 2 - 1) * apertura;
-    return [Math.sin(angulo) * radio, alto - radio + Math.cos(angulo) * radio] as const;
-  });
-  return [[-mitad, 0], ...curva, [mitad, 0]];
-}
-
-/**
- * Un marco: la cara y el canto exterior de lo que queda entre dos trazos con los mismos puntos.
- * Si nace del piso queda abierto por debajo, como una puerta; si no, se cierra con el mismo grosor.
- */
-function ponerAro(
+/** Un vano hundido o abierto: el marco, los costados y lo que haya al fondo. El muro ya trae el hueco. */
+function ponerHueco(
   malla: Malla,
   tramo: Tramo,
-  [centro, base]: readonly [number, number],
-  adentro: Trazo,
-  afuera: Trazo,
-  grosor: number,
-  vuelo: number,
-  color: number,
+  { vano, centro, borde }: Hueco,
+  estilo: Estilo,
 ): void {
-  const { u, n } = tramo;
-  const cerrado = base > 0;
-  const bajar = (trazo: Trazo) =>
-    trazo.map(([x, y], i) => [x, i === 0 || i === trazo.length - 1 ? -grosor : y] as const);
-  const borde = cerrado ? bajar(afuera) : afuera;
-  const p = ([lado, alto]: Trazo[number], d: number) =>
-    ubicar(tramo, centro - lado, base + alto, d);
-  for (const [i, b] of borde.entries()) {
-    const antes = i > 0 || !cerrado ? i - 1 : borde.length - 1;
-    const [a, c, d] = [borde[antes], adentro[antes], adentro[i]];
-    if (!a || !c || !d) continue;
-    malla.cuadro(p(a, vuelo), p(b, vuelo), p(d, vuelo), p(c, vuelo), [n.x, 0, n.z], color);
-    const [lado, sube] = [a[1] - b[1], b[0] - a[0]];
-    const canto: Vector = [-u.x * lado, sube, -u.z * lado];
-    malla.cuadro(p(a, 0), p(a, vuelo), p(b, vuelo), p(b, 0), canto, color);
+  const {
+    ancho,
+    base,
+    alto,
+    forma = 'recto',
+    fondo = GROSOR_MURO,
+    marco,
+    color,
+    dentro = [],
+  } = vano;
+  const { muro, piedra, carpinteria, suelo, superficies } = estilo.colores;
+  const { u } = tramo;
+  // El andén sigue por dentro del portal.
+  const piso = superficies?.anden ?? suelo;
+  const tono = marco ? (marco.color ?? piedra) : muro;
+  if (marco) {
+    const lados = ladosDelArco(forma, ancho);
+    const hueco = trazarVano(forma, ancho, alto, lados);
+    const afuera = trazarVano(forma, ancho + marco.ancho * 2, alto + marco.ancho, lados);
+    ponerAro(malla, tramo, [centro, base], hueco, afuera, marco.ancho, VUELO_MARCO, tono);
   }
-}
+  const frente = marco ? VUELO_MARCO : 0;
+  for (const [a, b] of ladosDe(borde)) {
+    const p = ({ x, z }: typeof a, d: number) => ubicar(tramo, x, z, d);
+    const adentro: Vector = [u.x * (a.z - b.z), b.x - a.x, u.z * (a.z - b.z)];
+    const enElPiso = a.z <= 0 && b.z <= 0;
+    malla.cuadro(
+      p(a, -fondo),
+      p(a, frente),
+      p(b, frente),
+      p(b, -fondo),
+      adentro,
+      enElPiso ? piso : tono,
+    );
+  }
 
-/** Una forma con su cara y, si tiene grosor, sus cantos. Con `dorso` también se ve por detrás. */
-export function ponerTrazo(
-  malla: Malla,
-  tramo: Tramo,
-  [centro, base]: readonly [number, number],
-  trazo: Trazo,
-  [d0, d1]: Rango,
-  color: number,
-  dorso = false,
-): void {
-  const { u, n } = tramo;
-  // Prestado de la planta: `x` va a lo largo del muro y `z` es la altura.
-  const [borde = []] = orientar([trazo.map(([x, z]): Punto => ({ x, z }))]);
-  const p = ({ x, z }: Punto, d: number) => ubicar(tramo, centro - x, base + z, d);
-  for (const [a, b, c] of triangular([borde], [])) {
-    if (!a || !b || !c) continue;
-    malla.triangulo(p(a, d1), p(b, d1), p(c, d1), [n.x, 0, n.z], color);
-    if (dorso) malla.triangulo(p(a, d0), p(b, d0), p(c, d0), [-n.x, 0, -n.z], color);
+  const inicio = centro - ancho / 2;
+  const [x, , z] = ubicar(tramo, inicio, 0, -fondo);
+  const atras: Tramo = { ...tramo, origen: { x, z }, largo: ancho };
+  if (!vano.abierto) {
+    const pared = borde.map((punto) => ({ x: punto.x - inicio, z: punto.z }));
+    ponerPared(malla, atras, pared, huecosDe(atras, dentro), color ?? carpinteria);
   }
-  if (d0 === d1) return;
-  for (const [a, b] of ladosDe(borde as Anillo)) {
-    // Lo que se apoya en el piso no se ve por debajo.
-    if (base + a.z <= 0 && base + b.z <= 0) continue;
-    const lado = b.z - a.z;
-    const canto: Vector = [-u.x * lado, a.x - b.x, -u.z * lado];
-    malla.cuadro(p(a, d0), p(a, d1), p(b, d1), p(b, d0), canto, color);
-  }
+  ponerDetalles(malla, atras, dentro, [], estilo);
 }
 
 function ponerRelieve(
   malla: Malla,
   tramo: Tramo,
-  [s0, s1]: Rango,
+  { lados: [s0, s1], puntas }: Pedazo,
   { base, alto, vuelo, borde, denticulos, color }: De<'relieve'>,
   { muro }: Colores,
 ): void {
@@ -192,7 +181,7 @@ function ponerRelieve(
     ponerAro(malla, tramo, [centro, fondo], hueco, afuera, borde, vuelo, tono);
   } else {
     const alturas = [base, base + alto] as const;
-    ponerCaja(malla, tramo, [s0, s1], alturas, [0, vuelo], tono, { abajo: base > 0 });
+    ponerCaja(malla, tramo, [s0, s1], alturas, [0, vuelo], tono, { abajo: base > 0, puntas });
   }
   if (!denticulos) return;
   const cantidad = Math.floor((s1 - s0) / DIENTE.cada);
@@ -208,10 +197,46 @@ function ponerRemate(
   malla: Malla,
   tramo: Tramo,
   centro: number,
-  { base, puntos, vuelo, color }: De<'silueta'>,
+  { base, puntos, vuelo, fondo = FONDO_SILUETA, color }: De<'silueta'>,
   { muro }: Colores,
 ): void {
-  ponerTrazo(malla, tramo, [centro, base], puntos, [-FONDO_SILUETA, vuelo], color ?? muro, true);
+  ponerTrazo(malla, tramo, [centro, base], puntos, [-fondo, vuelo], color ?? muro, fondo > 0);
+}
+
+function ponerTorneado(
+  malla: Malla,
+  tramo: Tramo,
+  centro: number,
+  { base, separacion, perfil, color }: De<'torneado'>,
+): void {
+  const [x, , z] = ubicar(tramo, centro, 0, separacion);
+  const alturas = perfil.map(([radio, alto]) => [radio, base + alto] as const);
+  malla.revolucion([x, 0, z], alturas, LADOS_TORNEADO, color, { suave: true });
+}
+
+/** Base y capitel más anchos que el pilar. */
+function ponerPilar(
+  malla: Malla,
+  tramo: Tramo,
+  centro: number,
+  { ancho, base, alto, pedestal = 0, separacion }: De<'columna'>,
+  { piedra }: Colores,
+): void {
+  const { u } = tramo;
+  const [x, , z] = ubicar(tramo, centro, 0, separacion);
+  // Un giro de cuatro lados es un cuadrado: el radio llega a la esquina.
+  const esquina = ancho / Math.SQRT2;
+  const [pie, tope] = [base + pedestal, base + alto];
+  const capitel = tope - ancho * 0.4;
+  const perfil: (readonly [number, number])[] = [
+    [esquina, pie],
+    [esquina, capitel],
+    [esquina * 1.37, capitel],
+    [esquina * 1.37, tope],
+  ];
+  if (pedestal > 0) perfil.unshift([esquina * 1.3, base], [esquina * 1.3, pie]);
+  const inicio = Math.atan2(u.z, u.x) + Math.PI / 4;
+  malla.revolucion([x, 0, z], perfil, 4, piedra, { inicio });
 }
 
 /** Las proporciones son las de una columna toscana. */
@@ -219,9 +244,15 @@ function ponerColumna(
   malla: Malla,
   tramo: Tramo,
   centro: number,
-  { ancho, base, alto, pedestal = 0, separacion }: De<'columna'>,
-  { muro, piedra }: Colores,
+  columna: De<'columna'>,
+  colores: Colores,
 ): void {
+  if (columna.forma === 'cuadrada') {
+    ponerPilar(malla, tramo, centro, columna, colores);
+    return;
+  }
+  const { ancho, base, alto, pedestal = 0, separacion } = columna;
+  const { muro, piedra } = colores;
   const radio = ancho / 2;
   const cuello = radio * 0.87;
   const pie = base + pedestal;

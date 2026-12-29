@@ -28,8 +28,6 @@ export interface Frente {
   readonly mira: Rumbo;
   /** De abajo hacia arriba. Puede ir vacío si hay detalles. */
   readonly pisos: readonly Piso[];
-  /** Columnas desde el suelo que cubren uno o varios pisos. */
-  readonly columnas?: { readonly cantidad: number; readonly pisos: number };
   /** Lo que va en un sitio exacto del muro. Se mide en el tramo más largo que mira a ese rumbo. */
   readonly detalles?: readonly Detalle[];
 }
@@ -40,7 +38,7 @@ export type Puestos = readonly number[];
 /** Algo puesto en un sitio exacto del muro. `base` y `alto` son metros; `base` se mide desde el piso. */
 export type Detalle =
   | {
-      /** Puerta, ventana o arco. Por ahora va a ras del muro. */
+      /** Puerta, ventana, arco o portal. */
       readonly tipo: 'vano';
       readonly en: Puestos;
       readonly ancho: number;
@@ -51,7 +49,13 @@ export type Detalle =
       readonly forma?: 'recto' | 'arco' | 'rebajado';
       /** Si no trae color, usa el de la piedra. */
       readonly marco?: { readonly ancho: number; readonly color?: number };
-      /** Si falta, usa el de la carpintería. */
+      /** Metros hundido en el muro. Si falta, va a ras. Un portal es un vano ancho y hondo. */
+      readonly fondo?: number;
+      /** Hueco de verdad: se ve el otro lado. No lleva fondo. */
+      readonly abierto?: boolean;
+      /** Lo que hay en el muro del fondo, o en la cara de adentro si es abierto. Se mide desde el centro de este vano. */
+      readonly dentro?: readonly Detalle[];
+      /** El de la hoja o el muro del fondo. Si falta, usa el de la carpintería. */
       readonly color?: number;
     }
   | {
@@ -77,23 +81,39 @@ export type Detalle =
       readonly base: number;
       /** De izquierda a derecha, desde el centro de la silueta y desde su base. */
       readonly puntos: readonly (readonly [lado: number, alto: number])[];
+      /** Metros que sale del muro. Negativo, queda por detrás: así va un remate en medio del techo. */
       readonly vuelo: number;
+      /** Metros que se mete por detrás del muro. Si falta, 0,3. En cero va pegada y no tiene dorso. */
+      readonly fondo?: number;
       /** Si falta, usa el del muro. */
       readonly color?: number;
     }
   | {
-      /** Columna redonda con capitel. Los anillos usan el color de la piedra. */
+      /** Columna con capitel. La cuadrada y los anillos de la redonda usan el color de la piedra. */
       readonly tipo: 'columna';
       readonly en: Puestos;
-      /** Diámetro abajo. */
+      /** Si falta, es redonda. */
+      readonly forma?: 'redonda' | 'cuadrada';
+      /** Diámetro abajo, o lado del pilar. */
       readonly ancho: number;
       readonly base: number;
       /** Con pedestal y capitel. */
       readonly alto: number;
       /** Alto del pedestal. */
       readonly pedestal?: number;
-      /** Metros del muro al centro. En cero es media columna pegada al muro. */
+      /** Metros del muro al centro. La redonda en cero es media columna; la cuadrada en negativo queda dentro de un portal. */
       readonly separacion: number;
+    }
+  | {
+      /** Pieza redonda sobre un eje vertical: campana, bola de remate. */
+      readonly tipo: 'torneado';
+      readonly en: Puestos;
+      readonly base: number;
+      /** Metros del muro al eje. Negativo, hacia adentro. */
+      readonly separacion: number;
+      /** De abajo hacia arriba, con las alturas desde la base. */
+      readonly perfil: readonly (readonly [radio: number, alto: number])[];
+      readonly color: number;
     }
   | {
       /** Esfera con marcas y dos agujas. */

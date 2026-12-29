@@ -1,12 +1,13 @@
 import type { Edificio, Estilo } from '../ciudad/contrato.ts';
 import type { Malla } from '../malla/malla.ts';
 import { ponerMuros, ponerPlano } from '../malla/planos.ts';
-import { type Anillo, desplazar, giro, restar } from '../malla/poligonos.ts';
+import { type Anillo, desplazar, giro, restar, unir } from '../malla/poligonos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { ponerCupula } from './cupula.ts';
 import { ponerDetalles } from './detalle.ts';
 import { ponerPisos } from './fachada.ts';
-import { contornosDe, frentesDe, type Parte, partir, topeDelMuro } from './partes.ts';
+import { GROSOR_MURO, muradasDe, ponerCuarto, ponerMurosDeCalle } from './pared.ts';
+import { contornosDe, delanteDe, frentesDe, type Parte, partir, topeDelMuro } from './partes.ts';
 import { ALERO, BAJO_LA_TEJA, CAIDA_ALERO, ponerTeja, SUBIDA_TEJA } from './techo.ts';
 import { elMasLargo } from './tramo.ts';
 
@@ -43,16 +44,45 @@ export function ponerEdificio(
 /** Muros y techo. La teja sale de los muros, y se recorta donde topa con otra parte más alta. */
 function ponerCuerpo(
   malla: Malla,
-  { anillos, desde, altura, acabado }: Parte,
+  parte: Parte,
   masAltas: readonly Anillo[],
   estilo: Estilo,
 ): void {
+  const { anillos, desde, altura, acabado, recortada } = parte;
   const { muro } = estilo.colores;
   const plano = acabado?.techo === 'plano';
   const tope = plano ? altura : altura - BAJO_LA_TEJA;
-  for (const anillo of anillos) ponerMuros(malla, anillo, [desde, tope], muro);
-  if (plano) ponerPlano(malla, anillos, altura, muro);
-  else ponerTeja(malla, anillos, desplazar(anillos, ALERO), altura, estilo, masAltas);
+  const muradas = muradasDe(parte);
+  for (const anillo of anillos) {
+    if (giro(anillo) > 0) ponerMurosDeCalle(malla, anillo, muradas, [desde, tope], muro);
+    else ponerMuros(malla, anillo, [desde, tope], muro);
+  }
+  ponerCuarto(
+    malla,
+    desplazar(contornosDe(parte), -GROSOR_MURO),
+    muradas,
+    tope,
+    estilo.colores.carpinteria,
+  );
+  if (plano) {
+    ponerPlano(malla, anillos, altura, muro);
+    return;
+  }
+  const alero = desplazar(anillos, ALERO);
+  if (!recortada) {
+    ponerTeja(malla, anillos, alero, altura, estilo, masAltas);
+    return;
+  }
+  // El techo sigue derecho hasta la parte más alta y se corta contra ella. Si naciera del corte,
+  // bajaría hacia ese muro.
+  const entero = unir([...anillos, ...masAltas]);
+  const aleroEntero = desplazar(entero, ALERO);
+  const sinTeja = [
+    ...masAltas,
+    ...restar(aleroEntero, alero),
+    ...delanteDe(parte, masAltas, ALERO),
+  ];
+  ponerTeja(malla, entero, aleroEntero, altura, estilo, unir(sinTeja));
 }
 
 /**
@@ -75,13 +105,15 @@ function ponerCajaConAntepecho(
   const plano = acabado?.techo === 'plano';
   const techo = plano ? altura : altura - SUBIDA_TEJA;
 
-  for (const anillo of calle) ponerMuros(malla, anillo, [desde, tope], muro);
+  const muradas = muradasDe(parte);
+  for (const anillo of calle) ponerMurosDeCalle(malla, anillo, muradas, [desde, tope], muro);
   for (const anillo of adentro) {
     ponerMuros(malla, anillo.toReversed(), [plano ? techo : techo - CAIDA_ALERO, tope], muro);
   }
   ponerPlano(malla, restar(calle, adentro), tope, muro);
   for (const patio of patios) {
-    ponerMuros(malla, patio, [desde, plano ? techo : techo - BAJO_LA_TEJA], muro);
+    // Llega al cielo raso del alero. Más alto, asomaría por la teja donde el patio queda cerca del antepecho.
+    ponerMuros(malla, patio, [desde, plano ? techo : techo - CAIDA_ALERO], muro);
   }
   if (plano) {
     ponerPlano(malla, restar(adentro, huecos), techo, muro);
