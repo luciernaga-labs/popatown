@@ -219,6 +219,42 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  test('revisa los dibujos del piso y quién los usa', () => {
+    const cruzada = { cada: 0.1, ancho: 0.2 };
+    const dibujos = {
+      senda: {
+        tipo: 'losetas',
+        motivo: 'abanico',
+        lado: 0.5,
+        franjas: [0.2, 1],
+        cruzada,
+        cinta: -1,
+      },
+      prado: { tipo: 'cesped', tierra: 0, calvas: 2 },
+      ladrillo: { tipo: 'ladrillos', ancho: 0.1, largo: 0.2, junta: 0.1 },
+      borde: { tipo: 'moldura', alto: 0.3, tapa: 0.3, color: 0 },
+    } as const;
+    const contorno = [
+      [10, 45],
+      [10.1, 45],
+      [10, 45.1],
+    ] as const;
+    const suelos: Suelo[] = [
+      { id: 'patio', superficie: 'piedra', contorno, dibujo: { cual: 'losa', eje: [[10, 45]] } },
+    ];
+    expect(revisarCiudad({ ...ciudad, dibujos, suelos })).toEqual([
+      'senda: las franjas deben empezar y terminar en cinta.',
+      'senda: entre dos cintas cruzadas no caben losetas.',
+      'senda: el color debe estar entre 0 y 0xffffff.',
+      'prado: las calvas van de 0 a 1.',
+      'ladrillo: la junta no cabe en la pieza.',
+      'borde: la tapa debe caber en el alto.',
+      'patio: el dibujo losa no existe.',
+      'patio: necesita al menos 2 puntos.',
+      'patio: el eje no va a ninguna parte.',
+    ]);
+  });
+
   test('revisa los árboles y sus especies', () => {
     const especies = {
       pino: { porte: 'columnar', colores: { tronco: 0, hojas: [0, 0x1000000] } },

@@ -5,6 +5,8 @@ import type {
   Coordenada,
   Cupula,
   Detalle,
+  Dibujo,
+  DibujoPuesto,
   Foco,
   Gente,
   Horario,
@@ -48,6 +50,17 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       problemas.push('estilo: la fuerza del desgaste va de 0 a 1.');
     }
   }
+  const revisarDibujo = (id: string, { cual, eje }: DibujoPuesto) => {
+    if (!Object.hasOwn(ciudad.dibujos ?? {}, cual)) {
+      problemas.push(`${id}: el dibujo ${cual} no existe.`);
+    }
+    if (!eje) return;
+    revisarPuntos(id, eje, 2);
+    if (new Set(eje.map(String)).size < 2) problemas.push(`${id}: el eje no va a ninguna parte.`);
+  };
+  for (const [clave, dibujo] of Object.entries(ciudad.dibujos ?? {})) {
+    revisarMedidasDeDibujo(clave, dibujo, problemas);
+  }
   if (ciudad.edificios.length === 0) problemas.push('La ciudad no tiene edificios.');
   for (const { id, contorno, patios = [], altura, pisos, fachada } of ciudad.edificios) {
     revisarId(id);
@@ -78,13 +91,14 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarPuntos(id, trazado, 2);
     revisarMedida(id, 'ancho', ancho);
   }
-  for (const { id, contorno, huecos = [], nivel = 0, color = 0 } of ciudad.suelos ?? []) {
+  for (const { id, contorno, huecos = [], nivel = 0, color = 0, dibujo } of ciudad.suelos ?? []) {
     revisarId(id);
     for (const anillo of [contorno, ...huecos]) revisarPuntos(id, anillo, 3);
     if (!Number.isFinite(nivel)) problemas.push(`${id}: el nivel debe ser un número.`);
     if (colorMalo(color)) {
       problemas.push(`${id}: el color debe estar entre 0 y 0xffffff.`);
     }
+    if (dibujo) revisarDibujo(id, dibujo);
   }
   for (const [clave, { colores, musgo = 0, densidad }] of Object.entries(ciudad.especies ?? {})) {
     if ([colores.tronco, ...colores.hojas, musgo].some(colorMalo)) {
@@ -167,6 +181,56 @@ function crearRevisor(problemas: string[]) {
       problemas.push(`${id}: ${nombre} debe ser mayor que cero.`);
     }
   };
+}
+
+function revisarMedidasDeDibujo(clave: string, dibujo: Dibujo, problemas: string[]): void {
+  const revisarMedida = crearRevisor(problemas);
+  const revisarJunta = (junta: number, pieza: number) => {
+    if (!(junta >= 0 && junta < pieza)) problemas.push(`${clave}: la junta no cabe en la pieza.`);
+  };
+  switch (dibujo.tipo) {
+    case 'losas':
+      if (dibujo.hiladas.length === 0) problemas.push(`${clave}: le faltan hiladas.`);
+      for (const hilada of dibujo.hiladas) revisarMedida(clave, 'hilada', hilada);
+      revisarMedida(clave, 'largo', dibujo.largo);
+      revisarJunta(dibujo.junta, Math.min(dibujo.largo, ...dibujo.hiladas));
+      return;
+    case 'losetas': {
+      const { franjas, cruzada, lado, cinta } = dibujo;
+      if (franjas.length % 2 === 0) {
+        problemas.push(`${clave}: las franjas deben empezar y terminar en cinta.`);
+      }
+      for (const franja of franjas) revisarMedida(clave, 'franja', franja);
+      revisarMedida(clave, 'lado', lado);
+      revisarMedida(clave, 'ancho de la cinta cruzada', cruzada.ancho);
+      if (!(cruzada.cada > cruzada.ancho)) {
+        problemas.push(`${clave}: entre dos cintas cruzadas no caben losetas.`);
+      }
+      if (colorMalo(cinta)) problemas.push(`${clave}: el color debe estar entre 0 y 0xffffff.`);
+      return;
+    }
+    case 'ladrillos':
+      revisarMedida(clave, 'ancho', dibujo.ancho);
+      revisarMedida(clave, 'largo', dibujo.largo);
+      revisarJunta(dibujo.junta, Math.min(dibujo.ancho, dibujo.largo));
+      return;
+    case 'cesped':
+      if (!(dibujo.calvas >= 0 && dibujo.calvas <= 1)) {
+        problemas.push(`${clave}: las calvas van de 0 a 1.`);
+      }
+      if (colorMalo(dibujo.tierra)) {
+        problemas.push(`${clave}: el color debe estar entre 0 y 0xffffff.`);
+      }
+      return;
+    case 'moldura':
+      revisarMedida(clave, 'alto', dibujo.alto);
+      if (!(dibujo.tapa > 0 && dibujo.tapa < dibujo.alto)) {
+        problemas.push(`${clave}: la tapa debe caber en el alto.`);
+      }
+      if (colorMalo(dibujo.color)) {
+        problemas.push(`${clave}: el color debe estar entre 0 y 0xffffff.`);
+      }
+  }
 }
 
 function revisarCupula(id: string, cupula: Cupula, problemas: string[]): void {

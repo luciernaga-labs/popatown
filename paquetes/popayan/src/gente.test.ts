@@ -48,12 +48,8 @@ const calzada = suelo
   .filter(({ superficie }) => superficie === 'calzada')
   .flatMap(({ anillos }) => anillos.map(medir));
 const casas = popayan.edificios.map(({ contorno }) => medir(contorno.map(proyeccion.aMetros)));
-const niveles = [...new Set(suelo.map(({ nivel }) => nivel))].map((nivel) => ({
-  nivel,
-  anillos: suelo
-    .filter((parte) => parte.nivel === nivel)
-    .flatMap(({ anillos }) => anillos.map(medir)),
-}));
+// Parte por parte: en el borde de dos partes caben décimas de milímetro que cuentan dos veces.
+const niveles = suelo.map(({ nivel, anillos }) => ({ nivel, anillos: anillos.map(medir) }));
 
 /** Escrito aparte del core, para no revisar la cuenta con la misma cuenta. */
 function adentro({ x, z }: Punto, contornos: readonly Contorno[]): boolean {

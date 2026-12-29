@@ -241,3 +241,52 @@ test('una isla dentro de un hueco conserva su propio hueco', () => {
   }, 0);
   expect(total).toBeCloseTo(400 - 256 + 100 - 16);
 });
+
+test('cada vértice sabe qué dibujo lleva: el piso encima y la moldura en el costado', () => {
+  const dibujos = {
+    ladrillo: { tipo: 'ladrillos', ancho: 0.1, largo: 0.2, junta: 0.01 },
+    moldura: { tipo: 'moldura', alto: 0.3, tapa: 0.1, color: 0 },
+  } as const;
+  const conDibujos = {
+    ...ciudad,
+    suelos: [
+      {
+        id: 'plaza',
+        superficie: 'piedra',
+        color: 0x0000ff,
+        dibujo: { cual: 'ladrillo' },
+        contorno: cuadrado(100, 0, 110, 10),
+      },
+      { id: 'lisa', superficie: 'piedra', color: 0xff0000, contorno: cuadrado(120, 0, 130, 10) },
+      {
+        id: 'asiento',
+        superficie: 'piedra',
+        nivel: 0.3,
+        color: 0x00ff00,
+        dibujo: { cual: 'moldura' },
+        contorno: cuadrado(140, 0, 150, 10),
+      },
+    ],
+  } as const;
+  const pintada = new Malla();
+  const tendido = ponerSuelo(
+    pintada,
+    repartirSuelo(conDibujos, proyeccion),
+    conDibujos.estilo,
+    dibujos,
+  );
+  expect(tendido).toHaveLength(pintada.posiciones.length);
+  const queLleva = (cumple: (color: string, arriba: boolean) => boolean) => {
+    const vistos = new Set<number>();
+    for (let i = 0; i < tendido.length; i += 3) {
+      const color = pintada.colores.slice(i, i + 3).join();
+      if (cumple(color, pintada.normales[i + 1] === 1)) vistos.add(tendido[i + 2] ?? 0);
+    }
+    return [...vistos];
+  };
+  const [LADRILLO, MOLDURA, LISO] = [0, 1, -1];
+  expect(queLleva((color) => color === '0,0,1')).toEqual([LADRILLO]);
+  expect(queLleva((color) => color === '1,0,0')).toEqual([LISO]);
+  expect(queLleva((color, arriba) => arriba && color === '0,1,0')).toEqual([LISO]);
+  expect(queLleva((color, arriba) => !arriba && color === '0,1,0')).toEqual([MOLDURA]);
+});

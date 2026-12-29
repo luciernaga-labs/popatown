@@ -1,0 +1,232 @@
+import { crearAzar } from '../azar/azar.ts';
+import type { Dibujo } from '../ciudad/contrato.ts';
+
+/** Un pedazo de piso que se repite, visto desde arriba. */
+export interface Muestra {
+  /** Metros que cubre a lo largo y a lo ancho. */
+  readonly largo: number;
+  readonly ancho: number;
+  /** Dónde queda el eje a lo ancho, de 0 a 1: lo que sobra a los lados sigue como el borde. Si falta, se repite. */
+  readonly eje?: number;
+  /** Dos números de 0 a 255 por punto: la claridad, donde `NEUTRO` deja el color igual, y cuánto hay del segundo color. */
+  readonly datos: Uint8Array;
+}
+
+export const NEUTRO = 160;
+
+/** Lo que se ve en un punto: la claridad, donde 1 es neutra, y cuánto hay del segundo color. */
+type Punto = readonly [claridad: number, otro: number];
+type Pintor = (u: number, v: number) => Punto;
+
+const JUNTA_DE_LOSA = 0.5;
+const JUNTA_DE_LOSETA = 0.55;
+const JUNTA_DE_LADRILLO = 0.8;
+/** Antes de repetirse. Con más, cada punto de la textura sería tan grande que la junta se vería borrosa. */
+const LOSAS_POR_HILADA = 4;
+const VECES_LAS_HILADAS = 3;
+/** Metros. Las piedritas del abanico y la línea entre ellas. */
+const PIEDRITA = 0.065;
+const LINEA = 0.014;
+/** Metros entre los círculos en relieve de una loseta. */
+const ENTRE_CIRCULOS = 0.05;
+/** Metros. Las piezas de una cinta van atravesadas. */
+const PIEZA_DE_CINTA = 0.1;
+const LADO_DE_CESPED = 3;
+const HOJAS_POR_METRO = 1100;
+
+/** Pinta el dibujo en un cuadro de `lado` por `lado` puntos. */
+export function pintarDibujo(dibujo: Dibujo, lado: number): Muestra {
+  if (dibujo.tipo === 'cesped') return pintarCesped(lado);
+  const { pintor, ...muestra } = escogerPintor(dibujo, lado);
+  const datos = new Uint8Array(lado * lado * 2);
+  for (let j = 0; j < lado; j++) {
+    for (let i = 0; i < lado; i++) {
+      const [claridad, otro] = pintor(
+        ((i + 0.5) / lado) * muestra.largo,
+        ((j + 0.5) / lado) * muestra.ancho,
+      );
+      const donde = (j * lado + i) * 2;
+      datos[donde] = Math.min(claridad * NEUTRO, 255);
+      datos[donde + 1] = otro * 255;
+    }
+  }
+  return { ...muestra, datos };
+}
+
+function escogerPintor(
+  dibujo: Exclude<Dibujo, { tipo: 'cesped' }>,
+  lado: number,
+): Omit<Muestra, 'datos'> & { readonly pintor: Pintor } {
+  switch (dibujo.tipo) {
+    case 'losas':
+      return pintarLosas(dibujo, lado);
+    case 'losetas':
+      return pintarLosetas(dibujo, lado);
+    case 'ladrillos':
+      return pintarLadrillos(dibujo, lado);
+    case 'moldura':
+      return pintarMoldura(dibujo);
+  }
+}
+
+/** De 0 a 1: cuánto tapa una línea de ese grosor a un punto de tamaño `punto`, sin dientes. */
+const cubrir = (lejos: number, grosor: number, punto: number) =>
+  Math.min(Math.max((grosor / 2 - lejos) / punto + 0.5, 0), 1);
+const mezclar = (a: number, b: number, parte: number) => a + (b - a) * parte;
+const sumar = (medidas: readonly number[]) => medidas.reduce((suma, una) => suma + una, 0);
+/** Metros hasta el múltiplo más cercano. */
+const alMultiplo = (metros: number, cada: number) =>
+  Math.abs(metros - Math.round(metros / cada) * cada);
+
+function pintarLosas(
+  { hiladas, largo: deLosa, junta, variacion }: Extract<Dibujo, { tipo: 'losas' }>,
+  lado: number,
+) {
+  const azar = crearAzar(1, 'losas', `${hiladas.length}`);
+  const largo = deLosa * LOSAS_POR_HILADA;
+  const todas = Array.from({ length: VECES_LAS_HILADAS }, () => hiladas).flat();
+  const ancho = sumar(todas);
+  const punto = Math.max(largo, ancho) / lado;
+  let borde = 0;
+  const filas = todas.map((una) => {
+    const desde = borde;
+    borde += una;
+    const partes = Array.from({ length: LOSAS_POR_HILADA }, () => 0.75 + azar() * 0.5);
+    const total = sumar(partes);
+    let corte = 0;
+    const cortes = partes.map((parte) => {
+      corte += (parte / total) * largo;
+      return corte;
+    });
+    const tonos = partes.map(() => 1 + (azar() * 2 - 1) * variacion);
+    return { desde, hasta: borde, corrida: azar() * largo, cortes, tonos };
+  });
+  const pintor: Pintor = (u, v) => {
+    const fila = filas.find(({ hasta }) => v < hasta) ?? filas[0];
+    if (!fila) return [1, 0];
+    const en = (u + fila.corrida) % largo;
+    const cual = fila.cortes.findIndex((corte) => en < corte);
+    const aLoLargo = Math.min(en - (fila.cortes[cual - 1] ?? 0), (fila.cortes[cual] ?? largo) - en);
+    const lejos = Math.min(aLoLargo, v - fila.desde, fila.hasta - v);
+    return [mezclar(fila.tonos[cual] ?? 1, JUNTA_DE_LOSA, cubrir(lejos, junta, punto)), 0];
+  };
+  return { largo, ancho, pintor };
+}
+
+function pintarLosetas(
+  { motivo, lado: deLoseta, franjas, cruzada }: Extract<Dibujo, { tipo: 'losetas' }>,
+  lado: number,
+) {
+  const largo = cruzada.cada;
+  const ancho = sumar(franjas);
+  const punto = Math.max(largo, ancho) / lado;
+  let borde = 0;
+  const bandas = franjas.map((una, i) => {
+    const desde = borde;
+    borde += una;
+    return { desde, hasta: borde, ancho: una, esCinta: i % 2 === 0 };
+  });
+  /** La cinta atravesada va partida: media al comienzo y media al final. */
+  const libre = largo - cruzada.ancho;
+  const aLoLargo = libre / Math.max(1, Math.round(libre / deLoseta));
+  const figura = motivo === 'abanico' ? pintarAbanico : pintarCirculos;
+  const pintor: Pintor = (u, v) => {
+    const banda = bandas.find(({ hasta }) => v < hasta) ?? bandas[0];
+    if (!banda) return [1, 0];
+    const enCruzada = u < cruzada.ancho / 2 || u > largo - cruzada.ancho / 2;
+    if (banda.esCinta || enCruzada) {
+      const [en, total] = banda.esCinta ? [u, largo] : [v, ancho];
+      // Un número entero de piezas: si no, se vería el corte donde el dibujo se repite.
+      const lejos = alMultiplo(en, total / Math.round(total / PIEZA_DE_CINTA));
+      return [mezclar(1, JUNTA_DE_LADRILLO, cubrir(lejos, 0.008, punto)), 1];
+    }
+    const aLoAncho = banda.ancho / Math.max(1, Math.round(banda.ancho / deLoseta));
+    const [a, b] = [u - cruzada.ancho / 2, v - banda.desde];
+    const claridad = figura(a, b, aLoLargo, aLoAncho, punto);
+    const lejos = Math.min(alMultiplo(a, aLoLargo), alMultiplo(b, aLoAncho));
+    return [mezclar(claridad, JUNTA_DE_LOSETA, cubrir(lejos, 0.01, punto)), 0];
+  };
+  return { largo, ancho, eje: 0.5, pintor };
+}
+
+type Figura = (a: number, b: number, largo: number, ancho: number, punto: number) => number;
+
+/** Piedritas en arcos: cada cuatro losetas forman un círculo. */
+const pintarAbanico: Figura = (a, b, largo, ancho, punto) => {
+  const [x, z] = [
+    a - Math.round(a / (largo * 2)) * largo * 2,
+    b - Math.round(b / (ancho * 2)) * ancho * 2,
+  ];
+  const lejos = Math.hypot(x, z);
+  const arco = Math.floor(lejos / PIEDRITA);
+  const radio = (arco + 0.5) * PIEDRITA;
+  const cuantas = Math.max(4, Math.round((Math.PI * 2 * radio) / (PIEDRITA * 1.25)));
+  // Medio paso de más en un arco sí y otro no, para que queden trabadas.
+  const paso = (Math.atan2(z, x) / (Math.PI * 2) + 0.5) * cuantas + (arco % 2) / 2;
+  const alLado = (Math.abs(paso - Math.round(paso)) / cuantas) * Math.PI * 2 * radio;
+  const linea = Math.min(alMultiplo(lejos, PIEDRITA), alLado);
+  return mezclar(1.08, 0.62, cubrir(linea, LINEA, punto));
+};
+
+/** Círculos en relieve: unos desde el centro de cada loseta y otros desde sus esquinas. */
+const pintarCirculos: Figura = (a, b, largo, ancho, punto) => {
+  const alCentro = Math.hypot(alMultiplo(a - largo / 2, largo), alMultiplo(b - ancho / 2, ancho));
+  const aLaEsquina = Math.hypot(alMultiplo(a, largo), alMultiplo(b, ancho));
+  const lejos = Math.min(alCentro, aLaEsquina);
+  return mezclar(1.06, 0.7, cubrir(alMultiplo(lejos, ENTRE_CIRCULOS), LINEA, punto));
+};
+
+function pintarLadrillos(
+  { ancho: deAncho, largo: deLargo, junta }: Extract<Dibujo, { tipo: 'ladrillos' }>,
+  lado: number,
+) {
+  const [largo, ancho] = [deLargo * 8, deAncho * 16];
+  const azar = crearAzar(1, 'ladrillos', '');
+  const tonos = Array.from({ length: 8 * 16 }, () => 0.95 + azar() * 0.1);
+  const pintor: Pintor = (u, v) => {
+    const fila = Math.floor(v / deAncho);
+    const corrida = u / deLargo + (fila % 2) / 2;
+    const lejos = Math.min(
+      Math.abs(corrida - Math.round(corrida)) * deLargo,
+      alMultiplo(v, deAncho),
+    );
+    const tono = tonos[fila * 8 + (Math.floor(corrida) % 8)] ?? 1;
+    return [
+      mezclar(tono, JUNTA_DE_LADRILLO, cubrir(lejos, junta, Math.max(largo, ancho) / lado)),
+      0,
+    ];
+  };
+  return { largo, ancho, pintor };
+}
+
+/** El costado de un bordillo: una tapa que sobresale y su sombra sobre la base. */
+function pintarMoldura({ alto, tapa }: Extract<Dibujo, { tipo: 'moldura' }>) {
+  // De arriba hacia abajo. El filo queda gastado, del color de encima.
+  const pintor: Pintor = (_, v) => {
+    if (v < tapa) return [1, Math.min(v / 0.03, 1)];
+    return [mezclar(0.6, 1, Math.min((v - tapa) / 0.07, 1)), 1];
+  };
+  return { largo: 1, ancho: alto, eje: 0, pintor };
+}
+
+/** Rayas cortas en todas las direcciones, unas más claras que otras. */
+function pintarCesped(lado: number): Muestra {
+  const azar = crearAzar(1, 'cesped', '');
+  const datos = new Uint8Array(lado * lado * 2);
+  for (let i = 0; i < datos.length; i += 2) datos[i] = NEUTRO * 0.82;
+  const punto = LADO_DE_CESPED / lado;
+  // La hoja que se sale por un borde sigue por el otro.
+  const dentro = (donde: number) => (Math.floor(donde) + lado) % lado;
+  const hojas = HOJAS_POR_METRO * LADO_DE_CESPED ** 2;
+  for (let i = 0; i < hojas; i++) {
+    const [x, z, angulo] = [azar() * lado, azar() * lado, azar() * Math.PI * 2];
+    const tono = NEUTRO * (0.62 + azar() * 0.75);
+    const pasos = (0.03 + azar() * 0.05) / punto;
+    for (let paso = 0; paso < pasos; paso++) {
+      const a = dentro(x + Math.cos(angulo) * paso);
+      const b = dentro(z + Math.sin(angulo) * paso);
+      datos[(b * lado + a) * 2] = tono;
+    }
+  }
+  return { largo: LADO_DE_CESPED, ancho: LADO_DE_CESPED, datos };
+}

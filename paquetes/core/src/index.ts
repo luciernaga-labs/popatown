@@ -12,6 +12,7 @@ export {
 } from './animales/manada.ts';
 export { ARRIBA, posarPaloma } from './animales/paloma.ts';
 export { bultosDe, cuantoEchado, posarPerro } from './animales/perro.ts';
+export { type Azar, crearAzar } from './azar/azar.ts';
 export { type Choques, crearChoques } from './choques/choques.ts';
 export { reunirEstorbos, SUBIDA_MAXIMA } from './choques/reunir.ts';
 export { alturaDe } from './ciudad/altura.ts';
@@ -26,6 +27,8 @@ export type {
   Cuerpo,
   Cupula,
   Detalle,
+  Dibujo,
+  DibujoPuesto,
   Edificio,
   Especie,
   Estilo,
@@ -75,6 +78,7 @@ export { type Ocupante, ocupar, type Sitio } from './gente/sitio.ts';
 export { duracionDelDia, fuerzaDelSol, mezclarAmbientes, pasarHora } from './luz/dia.ts';
 export { ubicarSol } from './luz/sol.ts';
 export { Malla, type Vector } from './malla/malla.ts';
+export { rodea } from './malla/poligonos.ts';
 export { crearProyeccion, type Proyeccion, type Punto } from './mapa/proyeccion.ts';
 export {
   avanzar,

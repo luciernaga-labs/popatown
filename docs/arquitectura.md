@@ -13,7 +13,7 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, edificios, vías, suelos, árboles, modelos y objetos, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene dos entradas:
 
@@ -50,6 +50,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Al perro no se le puede tocar.** Para el jugador es un estorbo más, de tres círculos, que cambia de sitio. El perro mira dónde va a estar en un momento: si ahí hay alguien, se detiene y espera. Nadie empuja a nadie.
 - **Las hojas se encogen cerca de la cara.** Lo hace el sombreador de `core/src/escena/arboles.ts` a menos de un metro. Los árboles bajitos se rodean por fuera de sus ramas gruesas.
 - **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en algunos momentos del día y `core/src/luz/dia.ts` mezcla los dos más cercanos.
+- **El dibujo del piso es un dato y lo pinta el core.** La ciudad dice qué piezas lleva, de qué medida y por dónde corre el camino. El core las pinta al cargar en una sola textura, sin imágenes. Todo el suelo sigue en un material y una llamada.
 - **La hora es un dato de `Mundo`.** Avanza en `avanzar`, al ritmo que diga `Ciudad.luz.ritmo`, y puede ir más rápido en unas horas que en otras. Sol, sombras, cielo y nubes salen solo de ella: con la misma hora se ve siempre lo mismo. En Popayán el día dura 18 minutos.
 - **La hora se puede fijar.** `Escena.fijarHora` la detiene. La página la usa con `?hora=17:30`, y `?medir` se queda en la de entrada para comparar siempre lo mismo. Con «reducir movimiento» el día tampoco avanza.
 - **La sombra va por paradas y nunca salta.** Hay dos soles seguidos que se reparten la luz: mientras uno se apaga, el otro se enciende. Cada mapa se rehace solo cuando su sol no alumbra, cada 1° en celular y cada 0,5° en computador, y de noche ninguno. Mover la cámara no los rehace. La gente recibe la sombra de los edificios, pero la suya es una mancha suave en el piso.
@@ -89,7 +90,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - No se leen los edificios cuyo borde viene partido en varios pedazos en OpenStreetMap.
 - El ancho de las vías es estimado según su tipo, y todos los andenes miden lo mismo.
 - Cada casa tiene techo propio: las casas seguidas no comparten uno corrido.
-- El suelo no tiene textura: la losa y el pasto son un color liso.
+- El dibujo del piso solo está en el Parque Caldas y las cuatro calles que lo rodean; los andenes de las demás cuadras son lisos. Es plano: ni las juntas ni la moldura del bordillo tienen relieve.
 - Hay sombras hasta 95 m del origen del mapa; más allá solo cambia el tono de cada cara.
 - Quien camina va y vuelve por su tramo: no se detiene y solo esquiva al jugador. Quien está en un puesto o sentado no se levanta, y no hay filas ni cosas en las manos. Nadie tiene cara, y todos comparten el mismo cuerpo con distinta altura, grosor, pelo y ropa.
 - Las palomas pueden atravesar la copa de un árbol al volar, y solo se espantan del jugador, no de quien camina.

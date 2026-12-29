@@ -161,7 +161,7 @@ test('los puestos van a ras del piso', () => {
 
 test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
   const solidos = solidosDe(popayan, proyeccion);
-  expect(new Set(solidos.map(({ de }) => de)).size).toBe(popayan.objetos?.length);
+  expect(new Set(solidos.map(({ de }) => de)).size).toBe(objetos.length + objetosDePuestos.length);
   const rutas = trazarRutas(popayan, suelo, proyeccion);
   const personas = poblar(popayan, rutas, popayan.gente?.semilla ?? 0);
   for (const persona of personas) {
