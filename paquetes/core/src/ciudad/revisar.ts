@@ -34,6 +34,17 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   }
   revisarMedida('estilo', 'pisosPorDefecto', ciudad.estilo.pisosPorDefecto);
   revisarMedida('estilo', 'alturaPiso', ciudad.estilo.alturaPiso);
+  const { desgaste } = ciudad.estilo;
+  if (desgaste) {
+    const { color, alto, fuerza } = desgaste;
+    if (!(Number.isInteger(color) && color >= 0 && color <= 0xffffff)) {
+      problemas.push('estilo: el color del desgaste no es un color.');
+    }
+    revisarMedida('estilo', 'alto del desgaste', alto);
+    if (!(fuerza >= 0 && fuerza <= 1)) {
+      problemas.push('estilo: la fuerza del desgaste va de 0 a 1.');
+    }
+  }
   if (ciudad.edificios.length === 0) problemas.push('La ciudad no tiene edificios.');
   for (const { id, contorno, patios = [], altura, pisos, fachada } of ciudad.edificios) {
     revisarId(id);
@@ -41,7 +52,8 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarMedida(id, 'altura', altura);
     revisarMedida(id, 'pisos', pisos);
     if (!fachada) continue;
-    const { cupula, cuerpos = [] } = fachada;
+    const { cupula, cuerpos = [], desgaste: propio = 1 } = fachada;
+    if (!(propio >= 0 && propio <= 2)) problemas.push(`${id}: el desgaste va de 0 a 2.`);
     if (cupula) {
       revisarPuntos(id, [cupula.centro], 1);
       revisarCupula(id, cupula, problemas);

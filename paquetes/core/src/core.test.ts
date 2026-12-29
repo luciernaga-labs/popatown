@@ -87,6 +87,13 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  test('el desgaste de los muros trae color, alto y fuerza válidos', () => {
+    const con = (desgaste: NonNullable<Ciudad['estilo']['desgaste']>) =>
+      revisarCiudad({ ...ciudad, estilo: { ...ciudad.estilo, desgaste } });
+    expect(con({ color: 0xe0d3bf, alto: 1, fuerza: 1 })).toEqual([]);
+    expect(con({ color: -1, alto: 0, fuerza: 2 })).toHaveLength(3);
+  });
+
   describe('fachadas por cuerpos', () => {
     const contorno = ciudad.edificios[0]?.contorno ?? [];
     const conDetalles = (...detalles: Detalle[]): Fachada => ({
