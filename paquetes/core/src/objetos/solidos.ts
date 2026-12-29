@@ -11,6 +11,12 @@ export interface Solido {
 /** En radianes, para girar sobre el eje vertical un modelo cuyo frente mira hacia +z. */
 export const giroDe = (grados = 0): number => Math.PI - (grados * Math.PI) / 180;
 
+/** Lleva un punto medido desde el pie de un modelo a su sitio en la ciudad. */
+export function ponerEn(pie: Punto, giro: number | undefined, [x, z]: readonly [number, number]) {
+  const [cos, sen] = [Math.cos(giroDe(giro)), Math.sin(giroDe(giro))];
+  return { x: pie.x + x * cos + z * sen, z: pie.z - x * sen + z * cos };
+}
+
 /** Los círculos que ocupan los objetos, ya puestos en la ciudad. */
 export function solidosDe(
   { objetos = [], modelos = {} }: Pick<Ciudad, 'objetos' | 'modelos'>,
@@ -18,10 +24,9 @@ export function solidosDe(
 ): Solido[] {
   return objetos.flatMap(({ id, modelo, en, giro }) => {
     const pie = proyeccion.aMetros(en);
-    const [cos, sen] = [Math.cos(giroDe(giro)), Math.sin(giroDe(giro))];
-    return (modelos[modelo]?.solidos ?? []).map(({ en: [x, z], radio }) => ({
+    return (modelos[modelo]?.solidos ?? []).map(({ en: desdeElPie, radio }) => ({
       de: id,
-      centro: { x: pie.x + x * cos + z * sen, z: pie.z - x * sen + z * cos },
+      centro: ponerEn(pie, giro, desdeElPie),
       radio,
     }));
   });

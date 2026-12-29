@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Gente } from '../ciudad/contrato.ts';
 import { vestir } from './aspecto.ts';
-import type { Persona } from './persona.ts';
+import type { Caminante, Persona } from './persona.ts';
 
 const gente: Gente = {
   personajes: {
@@ -20,7 +20,7 @@ const gente: Gente = {
 const crear = (separacion: number) =>
   Array.from(
     { length: 9 },
-    (_, i): Persona => ({
+    (_, i): Caminante => ({
       id: `persona-${i}`,
       personaje: 'ana',
       recorrido: {

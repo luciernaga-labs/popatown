@@ -3,7 +3,7 @@ import type { Ciudad, Coordenada, Gente, Personaje } from '../ciudad/contrato.ts
 import { revisarCiudad } from '../ciudad/revisar.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
-import { dondeEsta, type Persona, poblar } from './persona.ts';
+import { type Caminante, dondeEsta, poblar } from './persona.ts';
 import { type Ruta, trazarRutas } from './rutas.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
@@ -192,7 +192,7 @@ describe('poblar', () => {
 });
 
 describe('dondeEsta', () => {
-  const persona: Persona = {
+  const persona: Caminante = {
     id: 'ana',
     personaje: 'ana',
     recorrido: {
@@ -251,7 +251,7 @@ test('la revisión avisa si la gente trae datos malos', () => {
   expect(revisarCiudad({ ...ciudad, gente: mala })).toEqual([
     'gente: densidad debe ser mayor que cero.',
     'ana: altura debe ser mayor que cero.',
-    'ana: peso debe ser mayor que cero.',
+    'ana: el peso no puede ser negativo.',
     'ana: no tiene colores de piel.',
   ]);
   expect(revisarCiudad({ ...ciudad, gente: { ...gente, personajes: {} } })).toEqual([

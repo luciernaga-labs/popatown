@@ -85,6 +85,7 @@ const bancaDePlaza: Modelo = {
     },
   ],
   solidos: repartir(5, 1.1).map((x) => ({ en: [x, 0], radio: 0.8 })),
+  asientos: [-2.2, -1.5, 0.55, 1.25].map((x) => [x, 0.45, 0.32]),
 };
 
 const TABLILLA = [0x22352f, 0x2b4038];
@@ -232,6 +233,7 @@ const bancaDeHierro: Modelo = {
     },
   ],
   solidos: [-0.5, 0.5].map((x) => ({ en: [x, 0], radio: 0.45 })),
+  asientos: [-0.42, 0.42].map((x) => [x, 0.45, -0.09]),
 };
 
 type Perfil = readonly (readonly [radio: number, y: number])[];

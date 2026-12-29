@@ -7,7 +7,9 @@ type Perfil = readonly (readonly [radio: number, y: number])[];
 const BORDE_FALDA = { radio: 0.13, y: -0.225, fondo: 0.86 };
 
 /** Cuánto se abre la falda hacia adelante y atrás para que la pierna no la atraviese. */
-export function abrirFalda({ tronco, muslos }: Postura): number {
+export function abrirFalda({ sentada, tronco, muslos }: Postura): number {
+  // Sentada, la tela descansa sobre las piernas.
+  if (sentada) return 0.55;
   const { radio, y, fondo } = BORDE_FALDA;
   const [x, , z] = tronco.frente;
   const inclinaciones = muslos.map(({ arriba }) => Math.abs(arriba[0] * x + arriba[2] * z));
@@ -81,6 +83,8 @@ export function crearPartes() {
         [0.026, -pierna * 0.8],
         [0.037, -pierna * 0.3],
         [0.035, 0.012],
+        // La rodilla cierra el hueco cuando la pierna se dobla.
+        [0, 0.034],
       ],
       6,
     ),
@@ -107,9 +111,10 @@ export function crearPartes() {
     ),
     sombrero: tornear(
       [
-        [0.1, 0.1],
-        [0.056, 0.115],
-        [0, 0.175],
+        [0.115, 0.112],
+        [0.066, 0.12],
+        [0.06, 0.178],
+        [0, 0.19],
       ],
       6,
       1.1,
@@ -119,11 +124,20 @@ export function crearPartes() {
 
 export type Parte = keyof ReturnType<typeof crearPartes>;
 
-const tornear = (perfil: Perfil, lados: number, fondo = 1): BufferGeometry =>
-  new LatheGeometry(
-    perfil.map(([radio, y]) => new Vector2(radio, y)),
-    lados,
-  ).scale(1, 1, fondo);
+function tornear(perfil: Perfil, lados: number, fondo = 1): BufferGeometry {
+  const puntos = perfil.map(([radio, y]) => new Vector2(radio, y));
+  const malla = new LatheGeometry(puntos, lados).scale(1, 1, fondo);
+  // En una punta cerrada, la mitad de los triángulos no tiene área y solo gasta.
+  const enPunta = (vertice: number) => perfil[vertice % perfil.length]?.[0] === 0;
+  const indices = Array.from(malla.getIndex()?.array ?? []);
+  const llenos: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const trio = indices.slice(i, i + 3);
+    if (trio.filter(enPunta).length < 2) llenos.push(...trio);
+  }
+  malla.setIndex(llenos);
+  return malla;
+}
 
 /** Cubre la cabeza por encima y por detrás, y deja la cara libre. */
 const casquete = () =>

@@ -1,4 +1,5 @@
 import type { Gente } from '@popatown/core';
+import { puestos } from './puestos.ts';
 
 /** Todos los personajes comparten tonos: ninguno queda asociado a un solo grupo. */
 const piel = [0xf0c9a4, 0xd9a47a, 0xb97f56, 0x8f5a3a, 0x5f3b28];
@@ -60,8 +61,28 @@ export const gente: Gente = {
       },
       peso: 1.5,
     },
+    // Quienes siguen solo salen en su puesto.
+    raspadero: {
+      altura: 1.69,
+      colores: { piel, pelo, arriba: [0xe3d36b, 0xf0efea], abajo: jean },
+      peso: 0,
+    },
+    lustrabotas: {
+      altura: 1.66,
+      colores: { piel, pelo, arriba: [0x5b7aa6, 0x7d9170], abajo: [0x2b3442, 0x4a4038] },
+      peso: 0,
+    },
+    vendedora: {
+      altura: 1.57,
+      peloLargo: true,
+      sombrero: 0xd8c79a,
+      colores: { piel, pelo, arriba: [0xe07a86, 0x3f9aa0], abajo: [0x4a4d54, 0x2b3442] },
+      peso: 0,
+    },
   },
   densidad: 2,
   alcance: 75,
   semilla: 14,
+  puestos,
+  ocupacion: 0.09,
 };

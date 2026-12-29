@@ -4,6 +4,7 @@ import type {
   Coordenada,
   Cupula,
   Detalle,
+  Gente,
   Luz,
   Modelo,
   Pieza,
@@ -104,16 +105,10 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   }
   if (ciudad.luz) revisarLuz(ciudad.luz, problemas);
   if (ciudad.gente) {
-    const { personajes, densidad, alcance } = ciudad.gente;
-    revisarMedida('gente', 'densidad', densidad);
-    revisarMedida('gente', 'alcance', alcance);
-    if (Object.keys(personajes).length === 0) problemas.push('gente: no hay personajes.');
-    for (const [clave, { altura, peso, colores }] of Object.entries(personajes)) {
-      revisarMedida(clave, 'altura', altura);
-      revisarMedida(clave, 'peso', peso);
-      for (const [prenda, opciones] of Object.entries(colores)) {
-        if (opciones.length === 0) problemas.push(`${clave}: no tiene colores de ${prenda}.`);
-      }
+    revisarGente(ciudad.gente, problemas);
+    for (const { id, en } of ciudad.gente.puestos ?? []) {
+      revisarId(id);
+      revisarPuntos(id, [en], 1);
     }
   }
   if (ciudad.creditos.length === 0) problemas.push('Faltan los créditos de los datos.');
@@ -256,8 +251,43 @@ function vanosEncimados(detalles: readonly Detalle[]): (readonly [number, number
   );
 }
 
+function revisarGente(gente: Gente, problemas: string[]): void {
+  const { personajes, densidad, alcance, puestos = [], ocupacion = 0 } = gente;
+  const revisarMedida = crearRevisor(problemas);
+  revisarMedida('gente', 'densidad', densidad);
+  revisarMedida('gente', 'alcance', alcance);
+  if (!(ocupacion >= 0 && ocupacion <= 1)) {
+    problemas.push('gente: la ocupación debe estar entre 0 y 1.');
+  }
+  const todos = Object.entries(personajes);
+  if (todos.length === 0) problemas.push('gente: no hay personajes.');
+  else if (todos.every(([, { peso }]) => peso === 0)) {
+    problemas.push('gente: algún personaje debe tener un peso mayor que cero.');
+  }
+  for (const [clave, { altura, peso, colores }] of todos) {
+    revisarMedida(clave, 'altura', altura);
+    if (!(Number.isFinite(peso) && peso >= 0)) {
+      problemas.push(`${clave}: el peso no puede ser negativo.`);
+    }
+    for (const [prenda, opciones] of Object.entries(colores)) {
+      if (opciones.length === 0) problemas.push(`${clave}: no tiene colores de ${prenda}.`);
+    }
+  }
+  for (const { id, personaje, giro, asiento, rutina } of puestos) {
+    if (!Object.hasOwn(personajes, personaje)) {
+      problemas.push(`${id}: el personaje ${personaje} no existe.`);
+    }
+    if (!Number.isFinite(giro)) problemas.push(`${id}: el giro debe ser un número.`);
+    revisarMedida(id, 'asiento', asiento);
+    if (rutina?.length === 0) problemas.push(`${id}: la rutina no tiene pasos.`);
+    for (const { movimiento, segundos } of rutina ?? []) {
+      revisarMedida(id, `el tiempo de ${movimiento}`, segundos);
+    }
+  }
+}
+
 function revisarModelo(clave: string, modelo: Modelo, problemas: string[]): void {
-  const { piezas, lejos = [], solidos = [] } = modelo;
+  const { piezas, lejos = [], solidos = [], asientos = [] } = modelo;
   const revisarMedida = crearRevisor(problemas);
   for (const [i, version] of [{ desde: 0, piezas }, ...lejos].entries()) {
     const nombre = i === 0 ? clave : `${clave}, versión ${i + 1}`;
@@ -270,6 +300,7 @@ function revisarModelo(clave: string, modelo: Modelo, problemas: string[]): void
     }
   }
   for (const { radio } of solidos) revisarMedida(clave, 'radio de un sólido', radio);
+  for (const [, alto] of asientos) revisarMedida(clave, 'altura de un asiento', alto);
 }
 
 function revisarPieza(id: string, pieza: Pieza, problemas: string[]): void {

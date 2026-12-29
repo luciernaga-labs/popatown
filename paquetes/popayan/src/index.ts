@@ -6,6 +6,9 @@ import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { gente } from './gente.ts';
 import { luz } from './luz.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
+import { modelosDePuestos } from './objetos/puestos.ts';
+import { ORIGEN } from './origen.ts';
+import { objetosDePuestos } from './puestos.ts';
 import { calles } from './suelo/calles.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 
@@ -17,8 +20,7 @@ const { edificios, vias, suelos } = centro as unknown as Required<
 export const popayan: Ciudad = {
   id: 'popayan',
   nombre: 'Popayán',
-  // Parque Caldas
-  origen: [-76.60631, 2.44187],
+  origen: ORIGEN,
   vista: {
     desde: [-76.60588, 2.44222],
     altura: 17,
@@ -48,8 +50,8 @@ export const popayan: Ciudad = {
   suelos: [...anillo, ...suelos, ...trazado],
   especies,
   arboles,
-  modelos,
-  objetos,
+  modelos: { ...modelos, ...modelosDePuestos },
+  objetos: [...objetos, ...objetosDePuestos],
   gente,
   creditos: [
     {

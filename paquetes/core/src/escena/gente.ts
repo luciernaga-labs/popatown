@@ -17,8 +17,11 @@ import {
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { caminar, type Hueso, type Postura, pararse } from '../gente/andar.ts';
 import { type Aspecto, vestir } from '../gente/aspecto.ts';
-import { type Persona, poblar } from '../gente/persona.ts';
+import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
+import { type Caminante, limitar, poblar } from '../gente/persona.ts';
+import { quedarse } from '../gente/quedarse.ts';
 import { trazarRutas } from '../gente/rutas.ts';
+import { type Ocupante, ocupar } from '../gente/sitio.ts';
 import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
@@ -26,13 +29,15 @@ import { abrirFalda, crearPartes, type Parte } from './cuerpo.ts';
 
 /** Metros. Más lejos alguien mide unos tres puntos en pantalla: no vale la pena moverlo. */
 const LEJOS = 400;
+/** Caminantes en un aparato táctil. Quienes están en un sitio salen todos. */
+const CAMINANTES_EN_CELULAR = 14;
 const ZAPATO = 0x2a2725;
 /** Metros. La separa del piso para que no parpadee. */
 const ALTO_MANCHA = 0.015;
 
 export interface GenteEnEscena {
   readonly grupo: Group;
-  /** Pone a todos donde van en ese segundo. Quietos, quedan de pie. */
+  /** Pone a todos donde van en ese segundo. Quietos, no se mueven de ahí. */
   mover(segundos: number, quietos: boolean): void;
   /** Si la cámara alcanza a ver a alguien. No sabe si un edificio lo tapa. */
   seVe(camara: PerspectiveCamera): boolean;
@@ -71,7 +76,7 @@ const PIEZAS: readonly Pieza[] = [
   },
   {
     parte: 'falda',
-    huesos: ({ tronco }) => [tronco],
+    huesos: faldaDe,
     color: ({ abajo }) => abajo,
     lleva: ({ falda }) => falda,
     fondo: abrirFalda,
@@ -96,14 +101,18 @@ export function crearGente(
   ciudad: Ciudad,
   suelo: readonly ParteDeSuelo[],
   proyeccion: Proyeccion,
+  tactil: boolean,
 ): GenteEnEscena {
   const grupo = new Group();
-  const personas = ciudad.gente
-    ? poblar(ciudad, trazarRutas(ciudad, suelo, proyeccion), ciudad.gente.semilla)
-    : [];
-  if (!ciudad.gente || personas.length === 0) {
-    return { grupo, mover() {}, seVe: () => false };
-  }
+  const vacio = { grupo, mover() {}, seVe: () => false };
+  if (!ciudad.gente) return vacio;
+  const { semilla } = ciudad.gente;
+  const caminantes = poblar(ciudad, trazarRutas(ciudad, suelo, proyeccion), semilla);
+  const personas = [
+    ...(tactil ? limitar(caminantes, CAMINANTES_EN_CELULAR, semilla) : caminantes),
+    ...ocupar(ciudad, suelo, proyeccion, semilla),
+  ];
+  if (personas.length === 0) return vacio;
   const aspectos = vestir(ciudad.gente, personas);
 
   const partes = crearPartes();
@@ -168,15 +177,35 @@ export function crearGente(
   };
 }
 
+/** De pie cuelga del tronco; sentada sigue las piernas. */
+function faldaDe({ sentada, tronco, muslos: [izquierdo, derecho] }: Postura): readonly Hueso[] {
+  if (!sentada) return [tronco];
+  const promedio = (a: Vector, b: Vector): Vector => [
+    (a[0] + b[0]) / 2,
+    (a[1] + b[1]) / 2,
+    (a[2] + b[2]) / 2,
+  ];
+  return [
+    {
+      origen: tronco.origen,
+      arriba: promedio(izquierdo.arriba, derecho.arriba),
+      frente: promedio(izquierdo.frente, derecho.frente),
+    },
+  ];
+}
+
 const PARES: ReadonlySet<Parte> = new Set(['muslo', 'pierna', 'pie', 'brazo', 'antebrazo']);
 
 function posar(
-  persona: Persona,
+  persona: Caminante | Ocupante,
   aspecto: Aspecto | undefined,
   segundos: number,
   quietos: boolean,
 ): Postura {
   if (!aspecto) throw new Error(`${persona.id} no tiene aspecto`);
+  if (!('velocidad' in persona)) {
+    return quedarse(persona, aspecto, quietos ? EN_REPOSO : gestoDe(persona, segundos));
+  }
   return quietos ? pararse(persona, aspecto, segundos) : caminar(persona, aspecto, segundos);
 }
 

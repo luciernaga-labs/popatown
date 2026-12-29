@@ -2,11 +2,17 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad, Gente } from '../ciudad/contrato.ts';
 import type { Ruta } from './rutas.ts';
+import type { Sitio } from './sitio.ts';
 
 export interface Persona {
   readonly id: string;
   /** Clave en `Gente.personajes`. */
   readonly personaje: string;
+  readonly recorrido: Ruta | Sitio;
+}
+
+/** Quien va y vuelve por una ruta. */
+export interface Caminante extends Persona {
   readonly recorrido: Ruta;
   /** En metros por segundo. */
   readonly velocidad: number;
@@ -32,7 +38,7 @@ const VELOCIDAD_MAXIMA = 1.51;
 const FRENADO = 1;
 
 /** Reparte gente por las rutas. La misma semilla da siempre las mismas personas. */
-export function poblar({ gente }: Ciudad, rutas: readonly Ruta[], semilla: number): Persona[] {
+export function poblar({ gente }: Ciudad, rutas: readonly Ruta[], semilla: number): Caminante[] {
   if (!gente) return [];
   return rutas.flatMap((ruta) => {
     // El id sale del sitio y no del orden: una ruta nueva no cambia a la gente de las demás.
@@ -40,7 +46,7 @@ export function poblar({ gente }: Ciudad, rutas: readonly Ruta[], semilla: numbe
     const sitio = [desde.x, desde.z, hasta.x, hasta.z].map((valor) => valor.toFixed(1)).join(',');
     const esperadas = (largo * gente.densidad) / 100;
     const cantidad = Math.floor(esperadas + crearAzar(semilla, 'cantidad', sitio)());
-    return Array.from({ length: cantidad }, (_, i): Persona => {
+    return Array.from({ length: cantidad }, (_, i): Caminante => {
       const id = `persona-${sitio}-${i}`;
       const rapidez = crearAzar(semilla, 'velocidad', id)();
       return {
@@ -54,11 +60,23 @@ export function poblar({ gente }: Ciudad, rutas: readonly Ruta[], semilla: numbe
   });
 }
 
+/** Deja a lo sumo `tope` personas, siempre las mismas para cada semilla. */
+export function limitar<Alguien extends Persona>(
+  personas: readonly Alguien[],
+  tope: number,
+  semilla: number,
+): Alguien[] {
+  const turnos = new Map(personas.map(({ id }) => [id, crearAzar(semilla, 'turno', id)()]));
+  const turnoDe = ({ id }: Persona) => turnos.get(id) ?? 1;
+  const elegidas = new Set([...personas].sort((a, b) => turnoDe(a) - turnoDe(b)).slice(0, tope));
+  return personas.filter((persona) => elegidas.has(persona));
+}
+
 /**
  * Sorteo por peso en el que cada personaje saca su propio número y gana el menor. Así, uno nuevo solo
  * toma a los que le gana: los demás se quedan como estaban.
  */
-function escoger(personajes: Gente['personajes'], semilla: number, id: string): string {
+export function escoger(personajes: Gente['personajes'], semilla: number, id: string): string {
   let ganador = '';
   let menor = Number.POSITIVE_INFINITY;
   for (const [clave, { peso }] of Object.entries(personajes)) {
@@ -72,7 +90,7 @@ function escoger(personajes: Gente['personajes'], semilla: number, id: string): 
 }
 
 /** Dónde va alguien en ese segundo. No guarda nada: se puede preguntar por cualquier momento. */
-export function dondeEsta({ recorrido, velocidad, fase }: Persona, segundos: number): Lugar {
+export function dondeEsta({ recorrido, velocidad, fase }: Caminante, segundos: number): Lugar {
   const { desde, hasta, largo, nivel } = recorrido;
   const total = fase + (segundos * velocidad) / largo;
   // También sirve para segundos negativos: el paso pregunta un poco antes y un poco después.

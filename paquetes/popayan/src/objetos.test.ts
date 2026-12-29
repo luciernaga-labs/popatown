@@ -1,8 +1,10 @@
 import {
+  armar,
   crearProyeccion,
   dondeEsta,
   escogerNivel,
   poblar,
+  ponerEn,
   repartirSuelo,
   solidosDe,
   trazarRutas,
@@ -12,6 +14,8 @@ import { describe, expect, test } from 'vitest';
 import { arboles } from './arboles/parque-caldas.ts';
 import { popayan } from './index.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
+import { modelosDePuestos } from './objetos/puestos.ts';
+import { objetosDePuestos } from './puestos.ts';
 import { PISOS, trazado } from './suelo/parque-caldas.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
@@ -117,9 +121,38 @@ test('nada queda en un tronco ni encima de otra cosa', () => {
   }
 });
 
-test('nadie atraviesa el monumento, las bancas ni los faroles', () => {
+test('los puestos van a ras del piso', () => {
+  const troncos = arboles.map(({ en, radioTronco }) => ({
+    ...proyeccion.aMetros(en),
+    radio: radioTronco * 1.45,
+  }));
+  for (const { id, modelo, en, giro } of objetosDePuestos) {
+    const { posiciones } = armar(modelosDePuestos[modelo as keyof typeof modelosDePuestos].piezas);
+    const pie = proyeccion.aMetros(en);
+    for (let i = 0; i < posiciones.length; i += 3) {
+      const [x = 0, y = 0, z = 0] = posiciones.slice(i, i + 3);
+      // La sombrilla queda por encima de todos.
+      if (y > 1.8) continue;
+      const punto = ponerEn(pie, giro, [x, z]);
+      const piso = pisoEn(punto);
+      expect(piso?.nivel, id).toBe(0);
+      expect(['calzada', 'bordillo'], id).not.toContain(piso?.superficie);
+      for (const tronco of troncos) {
+        expect(Math.hypot(tronco.x - punto.x, tronco.z - punto.z), id).toBeGreaterThan(
+          tronco.radio,
+        );
+      }
+      for (const { id: mueble, huella } of muebles) {
+        const aire = Math.min(...huella.map((b) => Math.hypot(b.x - punto.x, b.z - punto.z)));
+        expect(aire, `${id} y ${mueble}`).toBeGreaterThan(0.3);
+      }
+    }
+  }
+});
+
+test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
   const solidos = solidosDe(popayan, proyeccion);
-  expect(new Set(solidos.map(({ de }) => de)).size).toBe(objetos.length);
+  expect(new Set(solidos.map(({ de }) => de)).size).toBe(popayan.objetos?.length);
   const rutas = trazarRutas(popayan, suelo, proyeccion);
   const personas = poblar(popayan, rutas, popayan.gente?.semilla ?? 0);
   for (const persona of personas) {
@@ -135,7 +168,10 @@ test('nadie atraviesa el monumento, las bancas ni los faroles', () => {
 
 describe('triángulos', () => {
   const porModelo = new Map(
-    Object.entries(modelos).map(([clave, modelo]) => [clave, triangulosPorNivel(modelo)]),
+    Object.entries({ ...modelos, ...modelosDePuestos }).map(([clave, modelo]) => [
+      clave,
+      triangulosPorNivel(modelo),
+    ]),
   );
 
   test('el monumento cumple los topes de su ficha', () => {
@@ -148,19 +184,26 @@ describe('triángulos', () => {
   test.each([
     ['computador', false, 25_000],
     ['celular', true, 13_000],
-  ])('el mobiliario cabe en %s desde cualquier punto del parque', (_, tactil, tope) => {
-    let peor = 0;
-    for (let x = -60; x <= 60; x += 3) {
-      for (let z = -60; z <= 60; z += 3) {
-        const suma = muebles.reduce((total, { modelo: clave, pie }) => {
-          const modelo = modelos[clave];
-          if (!modelo) return total;
-          const nivel = escogerNivel(modelo, Math.hypot(pie.x - x, pie.z - z), tactil);
-          return total + (porModelo.get(clave)?.[nivel] ?? 0);
-        }, 0);
-        peor = Math.max(peor, suma);
+  ])(
+    'el mobiliario y los puestos caben en %s desde cualquier punto del parque',
+    (_, tactil, tope) => {
+      const todos = [
+        ...muebles,
+        ...objetosDePuestos.map(({ modelo, en }) => ({ modelo, pie: proyeccion.aMetros(en) })),
+      ];
+      let peor = 0;
+      for (let x = -60; x <= 60; x += 3) {
+        for (let z = -60; z <= 60; z += 3) {
+          const suma = todos.reduce((total, { modelo: clave, pie }) => {
+            const modelo = popayan.modelos?.[clave];
+            if (!modelo) return total;
+            const nivel = escogerNivel(modelo, Math.hypot(pie.x - x, pie.z - z), tactil);
+            return total + (porModelo.get(clave)?.[nivel] ?? 0);
+          }, 0);
+          peor = Math.max(peor, suma);
+        }
       }
-    }
-    expect(peor).toBeLessThanOrEqual(tope);
-  });
+      expect(peor).toBeLessThanOrEqual(tope);
+    },
+  );
 });
