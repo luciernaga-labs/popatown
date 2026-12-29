@@ -1,4 +1,4 @@
-import type { Ciudad } from '@popatown/core';
+import { abrirCalles, type Ciudad } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
 import { alumbrado, conFocos } from './alumbrado.ts';
 import { animales } from './animales.ts';
@@ -15,7 +15,7 @@ import { modelosDePuestos } from './objetos/puestos.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
 import { objetosDePuestos } from './puestos.ts';
-import { calles } from './suelo/calles.ts';
+import { andenesDe, calles, franjasDe } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { viento } from './viento.ts';
@@ -24,6 +24,10 @@ import { viento } from './viento.ts';
 const { edificios, vias, suelos } = centro as unknown as Required<
   Pick<Ciudad, 'edificios' | 'vias' | 'suelos'>
 >;
+
+const viasDeCarros = aplicarRecetas(vias, calles);
+/** Tienen detalles medidos sobre su muro. */
+const casasFijas = new Set(Object.keys(parqueCaldas));
 
 export const popayan: Ciudad = {
   id: 'popayan',
@@ -50,10 +54,15 @@ export const popayan: Ciudad = {
   },
   luz: { ...luz, alumbrado },
   viento,
-  edificios: aplicarRecetas(edificios, conFocos(conDesgaste(parqueCaldas))),
-  vias: [...aplicarRecetas(vias, calles), ...caminos],
+  edificios: abrirCalles(
+    aplicarRecetas(edificios, conFocos(conDesgaste(parqueCaldas))),
+    franjasDe(viasDeCarros),
+    ORIGEN,
+    casasFijas,
+  ),
+  vias: [...viasDeCarros, ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
-  suelos: [...anillo, ...suelos, ...trazado],
+  suelos: [...andenesDe(viasDeCarros), ...anillo, ...suelos, ...trazado],
   dibujos,
   especies,
   arboles,

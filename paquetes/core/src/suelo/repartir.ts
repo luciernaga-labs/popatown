@@ -86,7 +86,9 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   const hundidas = () => partes.filter(({ nivel }) => nivel < 0).flatMap(({ anillos }) => anillos);
 
   for (const zona of zonas.filter(({ nivel }) => nivel !== 0)) poner(zona);
-  const reservado = unir([...cercaDeMuros, ...zonas.flatMap(({ anillos }) => anillos)]);
+  // Un andén puede cubrir la calle entera: la calzada se abre paso por él.
+  const cerradas = zonas.filter(({ superficie }) => superficie !== 'anden');
+  const reservado = unir([...cercaDeMuros, ...cerradas.flatMap(({ anillos }) => anillos)]);
   const calzada = restar(franjas('calzada'), reservado).map((anillo) =>
     alinear(anillo, DETALLE_CALZADA),
   );

@@ -225,7 +225,10 @@ export interface Fachada extends Acabado {
 
 export type Superficie = 'calzada' | 'anden' | 'piedra' | 'pasto' | 'tierra';
 
-/** Una zona del piso con borde propio: un parque, una plaza, un prado. */
+/**
+ * Una zona del piso con borde propio: un parque, una plaza, un prado. Las calles no pasan por ella,
+ * salvo que sea de andén.
+ */
 export interface Suelo {
   readonly id: string;
   readonly superficie: Superficie;

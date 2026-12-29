@@ -1,0 +1,202 @@
+import {
+  type Coordenada,
+  crearProyeccion,
+  type Edificio,
+  type Punto,
+  repartirSuelo,
+  rodea,
+} from '@popatown/core';
+import { expect, test } from 'vitest';
+import centro from '../../datos/centro.json' with { type: 'json' };
+import { popayan } from '../index.ts';
+import { calles, cuadras, franjasDe } from './calles.ts';
+
+const { aMetros } = crearProyeccion(popayan.origen);
+const delMapa = centro.edificios as unknown as readonly Edificio[];
+const originales = new Map(delMapa.map((edificio) => [edificio.id, edificio]));
+const enMetros = (puntos: readonly Coordenada[]) => puntos.map(aMetros);
+const franjas = franjasDe(popayan.vias).map((franja) => ({
+  ...franja,
+  eje: enMetros(franja.trazado),
+}));
+const casas = popayan.edificios.map(({ id, contorno, patios = [], fachada }) => ({
+  id,
+  fachada,
+  contorno: enMetros(contorno),
+  patios: patios.map(enMetros),
+}));
+/** Las que dan a esas cuadras: revisar toda la ciudad en cada metro sería muy lento. */
+const vecinas = casas.filter(({ contorno }) =>
+  franjas.some(({ eje }) => contorno.some((punto) => lejania(eje, punto) < 25)),
+);
+const cambiadas = casas.filter(({ contorno, id, fachada }) => {
+  if (fachada) return false;
+  const antes = enMetros(originales.get(id)?.contorno ?? []);
+  return Math.abs(areaDe(antes) - areaDe(contorno)) > 0.01;
+});
+
+/** Metros de cada punta que ya son del cruce o de la esquina de la otra calle. */
+const CRUCE = 9;
+
+test('las cuadras del parque tienen el ancho anotado, menos frente a las casas con receta', () => {
+  const angostas = franjas.flatMap(({ id, eje, ancho }) =>
+    recorrer(eje).flatMap(({ punto, u }) => {
+      const muros = [1, -1].map((lado) => masCercano(punto, { x: -u.z * lado, z: u.x * lado }));
+      // Cada lado por aparte: una casa con receta no disculpa a la del frente.
+      return muros.flatMap(({ metros, casa }) =>
+        metros < ancho / 2 - 0.02 && !casa?.fachada
+          ? [`${id}: ${casa?.id} a ${metros.toFixed(2)} m del eje`]
+          : [],
+      );
+    }),
+  );
+  expect(angostas).toEqual([]);
+});
+
+test('la calzada dibujada mide lo que pide la cuadra donde ningún muro la estrecha', () => {
+  const calzada = repartirSuelo(popayan, crearProyeccion(popayan.origen))
+    .filter(({ superficie }) => superficie === 'calzada')
+    .flatMap(({ anillos }) => anillos);
+  const pisa = (punto: Punto) => calzada.filter((anillo) => rodea(anillo, punto)).length % 2 === 1;
+  const otras = popayan.vias
+    .filter(({ id, superficie = 'calzada' }) => superficie === 'calzada' && !cuadras[id])
+    .map(({ trazado, ancho }) => ({ eje: enMetros(trazado), ancho }));
+  const cortas = franjas.flatMap(({ id, eje }) => {
+    const { ancho = 0 } = calles[id] ?? {};
+    return recorrer(eje).flatMap(({ punto, u }) =>
+      [1, -1].flatMap((lado) => {
+        const alLado = (metros: number) =>
+          avanzar(punto, { x: -u.z * lado, z: u.x * lado }, metros);
+        // La calzada se aleja 0,8 m de cualquier muro.
+        const borde = alLado(ancho / 2);
+        const estorba = vecinas.some(
+          ({ contorno }) => rodea(contorno, borde) || lejania(cerrar(contorno), borde) < 0.9,
+        );
+        const afuera = alLado(ancho / 2 + 0.1);
+        // Allí solo puede haber calzada de otra calle que llega.
+        const llega = otras.some((via) => lejania(via.eje, afuera) < via.ancho / 2 + 0.2);
+        const sobra = pisa(afuera) && !llega;
+        const falta = !pisa(alLado(ancho / 2 - 0.1)) && !estorba;
+        return sobra || falta
+          ? [
+              `${id}: ${sobra ? 'sobra' : 'falta'} calzada en ${punto.x.toFixed(0)}, ${punto.z.toFixed(0)}`,
+            ]
+          : [];
+      }),
+    );
+  });
+  expect(cortas).toEqual([]);
+});
+
+test('ensanchar solo quita lo que estorba: ninguna casa se parte ni desaparece', () => {
+  const PASO = 0.5;
+  expect(casas).toHaveLength(delMapa.length);
+  expect(cambiadas.length).toBeGreaterThan(20);
+  const perdidos = cambiadas.map(({ id, contorno }) => {
+    const antes = enMetros(originales.get(id)?.contorno ?? []);
+    const [xs, zs] = [antes.map(({ x }) => x), antes.map(({ z }) => z)];
+    let puntos = 0;
+    for (let x = Math.min(...xs); x < Math.max(...xs); x += PASO) {
+      for (let z = Math.min(...zs); z < Math.max(...zs); z += PASO) {
+        const enCalle = franjas.some(
+          ({ eje, ancho }) => lejania(eje, { x, z }) < ancho / 2 + 0.1 && !pasado(eje, { x, z }),
+        );
+        // Un punto justo sobre el muro puede caer a cualquier lado.
+        const enElMuro = lejania(cerrar(antes), { x, z }) < 0.05;
+        if (enCalle || enElMuro) continue;
+        if (rodea(antes, { x, z }) && !rodea(contorno, { x, z })) puntos++;
+      }
+    }
+    return { id, puntos };
+  });
+  expect(perdidos.filter(({ puntos }) => puntos > 0)).toEqual([]);
+});
+
+test('ningún patio queda abierto a la calle', () => {
+  const abiertos = cambiadas.filter(({ contorno, patios }) =>
+    patios.some((patio) =>
+      patio.some((punto) => !rodea(contorno, punto) || lejania(cerrar(contorno), punto) < 0.3),
+    ),
+  );
+  expect(abiertos.map(({ id }) => id)).toEqual([]);
+});
+
+test('cada cuadra ensanchada existe y deja sitio para los carros', () => {
+  expect(franjas).toHaveLength(Object.keys(cuadras).length);
+  for (const { entreMuros, anden } of Object.values(cuadras)) {
+    expect(entreMuros - anden * 2).toBeGreaterThan(5.5);
+  }
+});
+
+/** Un punto cada metro, sin los cruces de las puntas. */
+function recorrer(eje: readonly Punto[]) {
+  const tramos = eje.slice(1).map((b, i) => {
+    const a = eje[i] ?? b;
+    const largo = Math.hypot(b.x - a.x, b.z - a.z);
+    return { a, largo, u: { x: (b.x - a.x) / largo, z: (b.z - a.z) / largo } };
+  });
+  const total = tramos.reduce((suma, { largo }) => suma + largo, 0);
+  let antes = 0;
+  return tramos.flatMap(({ a, largo, u }) => {
+    const desde = antes;
+    antes += largo;
+    return Array.from({ length: Math.floor(largo) }, (_, i) => i)
+      .filter((i) => desde + i > CRUCE && desde + i < total - CRUCE)
+      .map((i) => ({ punto: avanzar(a, u, i), u }));
+  });
+}
+
+const avanzar = ({ x, z }: Punto, u: Punto, metros: number): Punto => ({
+  x: x + u.x * metros,
+  z: z + u.z * metros,
+});
+
+/** El primer muro que toca una línea desde ese punto. */
+function masCercano(desde: Punto, u: Punto) {
+  let cerca: { metros: number; casa?: (typeof casas)[number] } = { metros: 30 };
+  for (const casa of vecinas) {
+    for (const [i, a] of casa.contorno.entries()) {
+      const b = casa.contorno[(i + 1) % casa.contorno.length] ?? a;
+      const [ex, ez] = [b.x - a.x, b.z - a.z];
+      const cruz = u.x * ez - u.z * ex;
+      if (cruz === 0) continue;
+      const [dx, dz] = [a.x - desde.x, a.z - desde.z];
+      const metros = (dx * ez - dz * ex) / cruz;
+      const t = (dx * u.z - dz * u.x) / cruz;
+      if (metros > 0 && metros < cerca.metros && t >= 0 && t <= 1) cerca = { metros, casa };
+    }
+  }
+  return cerca;
+}
+
+const cerrar = (anillo: readonly Punto[]) => [...anillo, ...anillo.slice(0, 1)];
+
+/** Si el punto queda más allá de alguna punta de la calle. */
+function pasado(eje: readonly Punto[], { x, z }: Punto): boolean {
+  return [eje, eje.toReversed()].some(([a, b]) => {
+    if (!a || !b) return false;
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    return ((x - a.x) * dx + (z - a.z) * dz) / Math.hypot(dx, dz) < -0.1;
+  });
+}
+
+function lejania(linea: readonly Punto[], { x, z }: Punto): number {
+  return Math.min(
+    ...linea.slice(1).map((b, i) => {
+      const a = linea[i] ?? b;
+      const [dx, dz] = [b.x - a.x, b.z - a.z];
+      const avance = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
+      const t = Math.max(0, Math.min(1, avance));
+      return Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
+    }),
+  );
+}
+
+function areaDe(anillo: readonly Punto[]): number {
+  return Math.abs(
+    anillo.reduce((suma, a, i) => {
+      const b = anillo[(i + 1) % anillo.length] ?? a;
+      return suma + a.x * b.z - b.x * a.z;
+    }, 0) / 2,
+  );
+}

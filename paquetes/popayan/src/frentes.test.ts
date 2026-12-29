@@ -1,0 +1,85 @@
+import { crearProyeccion, elMasLargo, frentesDe, partir, type Rumbo } from '@popatown/core';
+import { expect, test } from 'vitest';
+import { popayan } from './index.ts';
+
+/** Metros. Más que eso ya se nota en los detalles, que se miden desde el centro del frente. */
+const HOLGURA = 0.02;
+
+type Medida = readonly [edificio: string, parte: number, mira: Rumbo, ...extremos: number[]];
+
+/**
+ * Los dos extremos de cada frente con receta, en metros al oriente y al sur del origen. Si un cambio
+ * mueve uno a propósito, hay que volver a centrar sus detalles y corregirlo aquí.
+ */
+const FRENTES: readonly Medida[] = [
+  ['conjunto-7969079', 0, 'occidente', 57.43, 3.74, 69.31, -31.92],
+  ['conjunto-9820279', 0, 'norte', 44.48, 68.04, 64.41, 75.22],
+  ['conjunto-9820279', 0, 'occidente', 25.4, 95.08, 33.99, 71.22],
+  ['conjunto-9820279', 1, 'norte', 36.37, 64.63, 44.63, 67.6],
+  ['conjunto-9820279', 1, 'occidente', 33.99, 71.22, 36.37, 64.63],
+  ['conjunto-9820280', 0, 'norte', 4.97, 61.15, 24.9, 67.97],
+  ['conjunto-9820281', 0, 'norte', -4.23, 58, 4.97, 61.15],
+  ['conjunto-9820285', 0, 'norte', -55.73, 42.29, -32.22, 50.24],
+  ['conjunto-9820285', 0, 'oriente', -32.22, 50.24, -41.88, 78.45],
+  ['conjunto-9900472', 0, 'occidente', -23.46, -68.16, -11.74, -105.09],
+  ['conjunto-9900472', 0, 'sur', 19.52, -54.47, -23.46, -68.16],
+  ['conjunto-9900473', 0, 'sur', 65.3, -40.02, 35.4, -49.4],
+  ['conjunto-9900487', 0, 'oriente', -59.06, -7.44, -71.84, 26.37],
+  ['conjunto-9900487', 0, 'sur', -71.84, 26.37, -98.75, 16.2],
+  ['conjunto-9900488', 0, 'oriente', -53.87, -21.15, -59.06, -7.44],
+  ['conjunto-9900489', 0, 'oriente', -46.98, -39.38, -53.87, -21.15],
+  ['conjunto-9900490', 0, 'norte', -65.7, -73.48, -38.05, -63.03],
+  ['conjunto-9900490', 0, 'oriente', -38.05, -63.03, -46.98, -39.38],
+  ['edificio-197016003', 0, 'norte', -33.68, 54.5, -8.29, 62.82],
+  ['edificio-197016003', 3, 'norte', -27.74, 56.97, -14.54, 61.29],
+  ['edificio-197016016', 0, 'norte', -63.29, 38.76, -55.45, 41.48],
+  ['edificio-197016016', 0, 'occidente', -66.03, 46.75, -63.29, 38.76],
+  ['edificio-197016016', 0, 'oriente', -55.45, 41.48, -58.18, 49.47],
+  ['edificio-197016016', 0, 'sur', -58.18, 49.47, -66.03, 46.75],
+  ['edificio-558076636', 0, 'occidente', 44.91, 50.84, 52.62, 27.69],
+  ['edificio-558076636', 1, 'occidente', 38.78, 59.73, 49.77, 26.74],
+  ['edificio-558076637', 0, 'occidente', 52.08, 27.51, 59.75, 4.68],
+  ['edificio-558076637', 1, 'occidente', 49.77, 26.74, 57.43, 3.74],
+  ['edificio-712154931', 0, 'oriente', -29.77, -78.67, -32.5, -71.15],
+  ['edificio-712154931', 0, 'sur', -32.5, -71.15, -49.4, -77.29],
+  ['edificio-712154931', 1, 'oriente', -21.57, -101.3, -29.77, -78.67],
+  ['edificio-712155047', 0, 'norte', -84.21, 28.76, -73.45, 32.89],
+  ['edificio-712155047', 0, 'oriente', -72.59, 34.82, -77.75, 48.01],
+  ['edificio-767338827', 0, 'sur', 35.4, -49.4, 19.52, -54.47],
+];
+
+const { edificios, estilo } = popayan;
+const proyeccion = crearProyeccion(popayan.origen);
+
+test('cada frente medido sigue teniendo receta', () => {
+  const sobran = FRENTES.filter(([id, numero, mira]) => {
+    const edificio = edificios.find((uno) => uno.id === id);
+    const parte = edificio && partir(edificio, estilo, proyeccion)[numero];
+    return !parte?.acabado?.frentes.some((frente) => frente.mira === mira);
+  });
+  expect(sobran).toEqual([]);
+});
+
+test('ningún frente con receta se mueve', () => {
+  const corridos = edificios.flatMap((edificio) =>
+    partir(edificio, estilo, proyeccion).flatMap((parte, numero) =>
+      (parte.acabado?.frentes ?? []).flatMap(({ mira }) => {
+        const nombre = `${edificio.id}, parte ${numero}, al ${mira}`;
+        const antes = FRENTES.find(
+          ([id, otra, rumbo]) => id === edificio.id && otra === numero && rumbo === mira,
+        );
+        if (!antes) return [`${nombre}: falta medirlo`];
+        const tramo = elMasLargo(frentesDe(parte, mira));
+        if (!tramo) return [`${nombre}: ya no existe`];
+        const { origen, u, largo } = tramo;
+        const [, , , x0 = 0, z0 = 0, x1 = 0, z1 = 0] = antes;
+        const metros = Math.max(
+          Math.hypot(origen.x - x0, origen.z - z0),
+          Math.hypot(origen.x + u.x * largo - x1, origen.z + u.z * largo - z1),
+        );
+        return metros > HOLGURA ? [`${nombre}: ${metros.toFixed(2)} m`] : [];
+      }),
+    ),
+  );
+  expect(corridos).toEqual([]);
+});
