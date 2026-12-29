@@ -3,6 +3,8 @@ import type { Cuadro } from './bucle.ts';
 export interface Calidad {
   /** Lado del mapa de sombra, en puntos. */
   readonly ladoSombra: number;
+  /** Veces que se calcula la sombra en un día. Debe ser par. */
+  readonly paradasDelSol: number;
   /** Máximo de puntos dibujados por cada punto de la página. */
   readonly densidad: number;
   /** Cuadros por segundo cuando la cámara está quieta y solo se mueve la gente. */
@@ -11,18 +13,33 @@ export interface Calidad {
   readonly cuadrosAlAndar: number;
   /** Tope al mover la mirada. */
   readonly cuadrosAlMirar: number;
+  /** Cuando no hay nadie a la vista y solo pasan las nubes y las sombras. */
+  readonly cuadrosDelCielo: number;
 }
+
+/** Bastan para que nada se vea a saltos. Con menos de 12, `repartirTiempo` perdería pasos. */
+const CUADROS_DEL_CIELO = 15;
 
 /** Un aparato que se maneja con el dedo se trata como celular: menos memoria y menos calor. */
 export const elegirCalidad = (tactil: boolean): Calidad =>
   tactil
-    ? { ladoSombra: 1024, densidad: 1.5, cuadros: 30, cuadrosAlAndar: 60, cuadrosAlMirar: 60 }
+    ? {
+        ladoSombra: 1024,
+        paradasDelSol: 360,
+        densidad: 1.5,
+        cuadros: 30,
+        cuadrosAlAndar: 60,
+        cuadrosAlMirar: 60,
+        cuadrosDelCielo: CUADROS_DEL_CIELO,
+      }
     : {
         ladoSombra: 2048,
+        paradasDelSol: 720,
         densidad: 2,
         cuadros: 60,
         cuadrosAlAndar: 60,
         cuadrosAlMirar: Number.POSITIVE_INFINITY,
+        cuadrosDelCielo: CUADROS_DEL_CIELO,
       };
 
 /** Cuadros por segundo. */
@@ -37,6 +54,8 @@ const ANTES_DE_BAJAR = 1.5;
 const ANTES_DE_SUBIR = 4;
 /** Un solo cuadro muy largo, como al volver a la pestaña, no debe pesar más que esto. */
 const CUADRO_MAXIMO = 0.25;
+/** Rehacer una sombra alarga un cuadro cada tanto: suelto no debe contar como lentitud. */
+const VECES_EL_PROMEDIO = 1.5;
 const PASO = 0.85;
 /** Cuánto pesa cada cuadro en el promedio. */
 const PESO = 0.1;
@@ -74,8 +93,8 @@ export function ajustarResolucion(
   /** Cuadros por segundo que se buscaban. */
   objetivo: number,
 ): Resolucion {
-  const segundos = Math.min(duracion, CUADRO_MAXIMO);
-  const promedio = antes.promedio ?? segundos;
+  const promedio = antes.promedio ?? Math.min(duracion, CUADRO_MAXIMO);
+  const segundos = Math.min(duracion, CUADRO_MAXIMO, promedio * VECES_EL_PROMEDIO);
   const rapido = promedio < 1 / rapidoPara(objetivo) ? antes.rapido + segundos : 0;
   const aguanto = antes.subio && rapido >= ANTES_DE_SUBIR;
   const ahora: Resolucion = {
@@ -111,7 +130,8 @@ export function crearDensidad(maxima: number, alCambiar: (densidad: number) => v
   return {
     actual: () => tope() * resolucion.escala,
     medir({ pasaron, objetivo }: Cuadro): void {
-      if (pasaron === undefined) return;
+      // Quien pinta despacio a propósito no va lento.
+      if (pasaron === undefined || objetivo < LENTO) return;
       const { escala } = resolucion;
       const minima = Math.min(1 / tope(), 1);
       resolucion = ajustarResolucion(resolucion, pasaron, minima, objetivo);

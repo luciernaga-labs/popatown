@@ -1,4 +1,4 @@
-import { type Ciudad, crearMundo, crearProyeccion } from '@popatown/core';
+import { type Ciudad, crearMundo, crearProyeccion, pasarHora } from '@popatown/core';
 import type { Escena, Toma } from '@popatown/core/escena';
 import { explicar, type Medicion, type Muestra, redactar } from './resumen.ts';
 
@@ -12,6 +12,8 @@ interface Vista {
   readonly nombre: string;
   /** `giro` va de 0 a una vuelta completa, en radianes. */
   readonly toma: (giro: number) => Toma;
+  /** Si falta, es siempre la de entrada: así se compara con medidas viejas. Recibe los segundos que van. */
+  readonly hora?: (segundos: number) => number;
 }
 
 /** Tres vueltas alrededor del origen del mapa: así sirve para cualquier ciudad. */
@@ -68,9 +70,21 @@ function crearArranque(ciudad: Ciudad): Vista {
   };
 }
 
+/** Lo mismo que el arranque, pero con el día andando: muestra lo que cuesta rehacer las sombras. */
+function crearDia(ciudad: Ciudad): Vista {
+  const { ritmo } = ciudad.luz ?? {};
+  const { hora } = crearMundo(ciudad);
+  return {
+    ...crearArranque(ciudad),
+    nombre: 'El paso del día',
+    ...(ritmo ? { hora: (segundos) => pasarHora(hora, segundos, ritmo) } : {}),
+  };
+}
+
 /** Modo escondido para medir en un equipo real. Nada sale del navegador. */
 export function medir(escena: Escena, ciudad: Ciudad, lienzo: HTMLCanvasElement): void {
   const carga = observarCarga();
+  escena.fijarHora();
   const panel = document.createElement('section');
   panel.id = 'medidor';
   panel.setAttribute('aria-live', 'polite');
@@ -121,7 +135,7 @@ export function medir(escena: Escena, ciudad: Ciudad, lienzo: HTMLCanvasElement)
   ofrecer(
     titulo('Prueba de fluidez'),
     parrafo(
-      'La cámara recorre la ciudad sola durante casi dos minutos y al final verás el resultado. Nada se envía.',
+      'La cámara recorre la ciudad sola durante poco más de dos minutos y al final verás el resultado. Nada se envía.',
     ),
     parrafo(
       'Antes de empezar, quita el ahorro de batería, cierra las otras aplicaciones y no toques la pantalla.',
@@ -139,8 +153,10 @@ async function recorrer(
   avisar: (faltan: number) => void,
 ): Promise<Pick<Medicion, 'vistas' | 'calor'>> {
   const recorrido = crearRecorrido(ciudad);
-  let faltan = (recorrido.length + 1) * SEGUNDOS_POR_VISTA + SEGUNDOS_DE_CALOR;
+  let faltan = (recorrido.length + 2) * SEGUNDOS_POR_VISTA + SEGUNDOS_DE_CALOR;
+  const { hora } = crearMundo(ciudad);
   const pasar = async (vista: Vista, segundos: number) => {
+    escena.fijarHora(hora);
     const alEmpezar = faltan;
     const muestra = await mostrarVista(escena, vista, segundos, signal, (pasaron) => {
       const quedan = alEmpezar - pasaron;
@@ -157,8 +173,9 @@ async function recorrer(
   const final = await pasar(recorrido[0], SEGUNDOS_DE_CALOR);
   // Va después del calor: así lo demás se compara con las medidas de antes.
   const arranque = await pasar(crearArranque(ciudad), SEGUNDOS_POR_VISTA);
+  const dia = await pasar(crearDia(ciudad), SEGUNDOS_POR_VISTA);
   return {
-    vistas: [...vistas, arranque],
+    vistas: [...vistas, arranque, dia],
     calor: {
       antes: primeros(vistas[0]?.intervalos ?? [], SEGUNDOS_DE_CALOR * 1000 - ESPERA),
       despues: final.intervalos,
@@ -169,7 +186,7 @@ async function recorrer(
 /** Pinta sin parar. La cámara va según el reloj, para que todos los equipos vean lo mismo. */
 function mostrarVista(
   escena: Escena,
-  { nombre, toma }: Vista,
+  { nombre, toma, hora }: Vista,
   segundos: number,
   signal: AbortSignal,
   avanzar: (pasaron: number) => void,
@@ -189,6 +206,7 @@ function mostrarVista(
         return listo({ nombre, intervalos, trabajo, contadores: escena.contar() });
       }
       const antes = performance.now();
+      if (hora) escena.fijarHora(hora(paso / 1000));
       escena.mover(toma((paso / (SEGUNDOS_POR_VISTA * 1000)) * Math.PI * 2));
       if (paso > ESPERA) trabajo.push(performance.now() - antes);
       avanzar(Math.floor(paso / 1000));

@@ -34,6 +34,14 @@ describe('resolución adaptable', () => {
     expect(correr(tiron, 60, 3).escala).toBe(1);
   });
 
+  test('un cuadro largo cada tres segundos no le impide subir', () => {
+    let resolucion = correr(RESOLUCION_INICIAL, 20, 1.6);
+    for (let i = 0; i < 60 * 9; i++) {
+      resolucion = ajustarResolucion(resolucion, i % 180 === 179 ? 0.08 : 1 / 60, 0.5, 60);
+    }
+    expect(resolucion.escala).toBe(1);
+  });
+
   test('sube cuando sobra tiempo', () => {
     const baja = correr(RESOLUCION_INICIAL, 20, 1.6);
     expect(correr(baja, 60, 3).escala).toBeCloseTo(0.85);
@@ -42,7 +50,7 @@ describe('resolución adaptable', () => {
 
   test('si la subida no aguanta, espera el doble', () => {
     const baja = correr(RESOLUCION_INICIAL, 20, 1.6);
-    const fallida = correr(correr(baja, 60, 5), 20, 2);
+    const fallida = correr(correr(baja, 60, 5), 20, 2.5);
     expect(fallida.escala).toBeCloseTo(0.85);
     expect(correr(fallida, 60, 7).escala).toBeCloseTo(0.85);
     expect(correr(fallida, 60, 9).escala).toBe(1);
@@ -50,7 +58,7 @@ describe('resolución adaptable', () => {
 
   test('una subida que aguantó no cuenta como fallida después', () => {
     const firme = correr(correr(RESOLUCION_INICIAL, 20, 1.6), 60, 15);
-    expect(correr(correr(firme, 20, 2), 60, 5).escala).toBe(1);
+    expect(correr(correr(firme, 20, 2.5), 60, 5).escala).toBe(1);
   });
 
   test('entre 28 y 48 cuadros no se mueve', () => {

@@ -2,7 +2,7 @@
 
 Popayán, la Ciudad Blanca, reconstruida casa por casa con código y datos abiertos.
 
-> En construcción. Hoy muestra el centro con sus patios y techos de teja, el Parque Caldas con el monumento, sus bancas, faroles, árboles y fachadas, y gente que camina, conversa y atiende sus puestos. Se recorre caminando en primera persona. Vienen las palomas, un perro y los carros.
+> En construcción. Hoy muestra el centro con sus patios y techos de teja, el Parque Caldas con el monumento, sus bancas, faroles, árboles y fachadas, y gente que camina, conversa y atiende sus puestos. El día pasa: se entra a las 9 de la mañana y en 18 minutos reales vuelven a ser las 9. Se recorre caminando en primera persona. Vienen las palomas, un perro y los carros.
 
 ## Correrlo
 
@@ -29,6 +29,10 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Clic en la ciudad y mover el ratón | Mirar |
 | `Shift` | Correr |
 | `Esc` | Soltar el ratón |
+
+## Ver una hora
+
+El día pasa solo. Para dejarlo quieto en una hora se agrega a la dirección, por ejemplo `?hora=17:30`. Si el aparato pide menos movimiento, se queda a las 9:00.
 
 ## Comandos
 

@@ -28,6 +28,7 @@ export type {
   Piso,
   Porte,
   Puesto,
+  Ritmo,
   Rumbo,
   Suelo,
   Superficie,
@@ -53,6 +54,8 @@ export {
 export { quedarse } from './gente/quedarse.ts';
 export { type Ruta, trazarRutas } from './gente/rutas.ts';
 export { type Ocupante, ocupar, type Sitio } from './gente/sitio.ts';
+export { duracionDelDia, fuerzaDelSol, mezclarAmbientes, pasarHora } from './luz/dia.ts';
+export { ubicarSol } from './luz/sol.ts';
 export { Malla, type Vector } from './malla/malla.ts';
 export { crearProyeccion, type Proyeccion, type Punto } from './mapa/proyeccion.ts';
 export {

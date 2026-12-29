@@ -347,20 +347,40 @@ function tieneForma(pieza: Pieza): boolean {
   }
 }
 
-function revisarLuz({ utc, diaDelAno, ambientes }: Luz, problemas: string[]): void {
+function revisarLuz(luz: Luz, problemas: string[]): void {
+  const { utc, diaDelAno, entrada, ritmo, nubes: viaje, ambientes } = luz;
   const entre = (valor: number, minimo: number, maximo: number) =>
     valor >= minimo && valor <= maximo;
+  const esHora = (valor: number) => valor >= 0 && valor < 24;
+  const vanEnOrden = (horas: readonly number[]) =>
+    horas.every((hora, i) => i === 0 || hora > (horas[i - 1] ?? 0));
   if (!entre(utc, -12, 14)) problemas.push('luz: utc debe estar entre -12 y 14.');
   if (!entre(diaDelAno, 1, 366)) problemas.push('luz: el día del año debe estar entre 1 y 366.');
-  for (const { hora, sol, relleno, rebote, exposicion } of ambientes) {
+  if (!esHora(entrada)) problemas.push('luz: la hora de entrada debe estar entre 0 y 24.');
+  if (!ritmo.every(({ desde }) => esHora(desde)) || !vanEnOrden(ritmo.map(({ desde }) => desde))) {
+    problemas.push('luz: el ritmo debe ir en orden, con horas entre 0 y 24.');
+  }
+  if (!ritmo.every(({ segundosPorHora }) => segundosPorHora > 0)) {
+    problemas.push('luz: una hora debe durar más de cero segundos.');
+  }
+  if (!viaje.vueltas.every(Number.isInteger)) {
+    problemas.push('luz: las nubes deben dar vueltas enteras.');
+  }
+  if (!vanEnOrden(ambientes.map(({ hora }) => hora))) {
+    problemas.push('luz: los ambientes deben ir en orden de hora.');
+  }
+  for (const { hora, sol, relleno, rebote, nubes, exposicion } of ambientes) {
     const id = `luz de las ${hora}`;
-    if (!entre(hora, 0, 24)) problemas.push(`${id}: la hora debe estar entre 0 y 24.`);
+    if (!esHora(hora)) problemas.push(`${id}: la hora debe estar entre 0 y 24.`);
     const intensidades = [sol.intensidad, relleno.intensidad, rebote?.intensidad ?? 0];
     if (!intensidades.every((valor) => valor >= 0)) {
       problemas.push(`${id}: una intensidad es negativa.`);
     }
     if (rebote && !(Math.hypot(...rebote.desde) > 0)) {
       problemas.push(`${id}: el rebote no tiene dirección.`);
+    }
+    if (!entre(nubes.cantidad, 0, 1)) {
+      problemas.push(`${id}: la cantidad de nubes debe estar entre 0 y 1.`);
     }
     if (!(exposicion > 0)) {
       problemas.push(`${id}: la exposición debe ser mayor que cero.`);

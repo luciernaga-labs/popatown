@@ -60,11 +60,13 @@ export interface Escena {
   /** Quita la toma y devuelve la cámara a quien camina. */
   soltar(): void;
   contar(): Contadores;
+  /** Lleva la ciudad a esa hora y la deja ahí. Sin hora, la detiene donde va. */
+  fijarHora(hora?: number): void;
 }
 
 /**
  * Dibuja la ciudad en el lienzo y deja caminar por ella, desde donde diga `Ciudad.paseo`. Pinta
- * seguido solo si alguien se mueve; si no, cuando algo cambia, para no gastar batería.
+ * seguido solo si alguien se mueve, y despacio mientras solo pasa el día, para no gastar batería.
  */
 export function crearEscena(
   lienzo: HTMLCanvasElement,
@@ -87,7 +89,15 @@ export function crearEscena(
   const generar = performance.now() - antes;
   mundo.add(suelo, edificios, arboles, gente.grupo);
   if (objetos) mundo.add(objetos);
-  iluminar(ciudad, { mundo, pintor, suelo, edificios, ladoSombra: calidad.ladoSombra });
+  const { ladoSombra, paradasDelSol } = calidad;
+  const ponerLuz = iluminar(ciudad, {
+    mundo,
+    pintor,
+    suelo,
+    edificios,
+    ladoSombra,
+    paradasDelSol,
+  });
 
   const camara = new PerspectiveCamera();
   camara.far = 4000;
@@ -106,13 +116,16 @@ export function crearEscena(
 
   const menosMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
   let segundos = 0;
+  let horaFija = false;
   gente.mover(segundos, menosMovimiento.matches);
   /** Pinta y dice a cuántos cuadros por segundo seguir. */
   const pintar = (pasaron = 0): number => {
     const avance = Math.min(pasaron, AVANCE_MAXIMO);
-    const anda = !toma && paseo.seguir(avance);
-    ponerCamara();
     const quietos = menosMovimiento.matches;
+    const ritmo = quietos || horaFija ? undefined : ciudad.luz?.ritmo;
+    const anda = !toma && paseo.seguir(avance, ritmo);
+    ponerCamara();
+    ponerLuz(paseo.hora);
     const hayGente = gente.seVe(camara);
     if (!quietos && hayGente) segundos += avance;
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
@@ -120,7 +133,8 @@ export function crearEscena(
       gente.mover(segundos, quietos, toma ? undefined : paseo.en);
     pintor.render(mundo, camara);
     if (anda) return calidad.cuadrosAlAndar;
-    return hayGente && !quietos ? calidad.cuadros : 0;
+    if (hayGente && !quietos) return calidad.cuadros;
+    return ritmo ? calidad.cuadrosDelCielo : 0;
   };
 
   const densidad = crearDensidad(calidad.densidad, (valor) => pintor.setPixelRatio(valor));
@@ -178,6 +192,11 @@ export function crearEscena(
     soltar() {
       toma = undefined;
       ajustarLente();
+      bucle.pedir();
+    },
+    fijarHora(hora = paseo.hora) {
+      horaFija = true;
+      paseo.ponerHora(hora);
       bucle.pedir();
     },
     contar: () => ({

@@ -35,6 +35,7 @@ export interface Ritmo {
   readonly porSegundo: number;
   readonly mediana: number;
   readonly p95: number;
+  readonly mayor: number;
   readonly saltos: number;
 }
 
@@ -50,6 +51,7 @@ export function medirRitmo(intervalos: readonly number[]): Ritmo {
     porSegundo: total ? (intervalos.length * 1000) / total : 0,
     mediana: percentil(intervalos, 0.5),
     p95: percentil(intervalos, 0.95),
+    mayor: percentil(intervalos, 1),
     saltos: intervalos.filter((ms) => ms > SALTO).length,
   };
 }
@@ -81,10 +83,10 @@ export function redactar(medicion: Medicion): string {
     ...explicar(medicion),
     '',
     ...vistas.flatMap(({ nombre, intervalos, trabajo, contadores }) => {
-      const { porSegundo, mediana, p95, saltos } = medirRitmo(intervalos);
+      const { porSegundo, mediana, p95, mayor, saltos } = medirRitmo(intervalos);
       return [
         `${nombre}: ${decimal(porSegundo)} cuadros por segundo`,
-        `  tiempo por cuadro: ${decimal(mediana)} ms; p95: ${decimal(p95)} ms; saltos de más de ${SALTO} ms: ${saltos}`,
+        `  tiempo por cuadro: ${decimal(mediana)} ms; p95: ${decimal(p95)} ms; mayor: ${decimal(mayor)} ms; saltos de más de ${SALTO} ms: ${saltos}`,
         `  procesador: ${decimal(percentil(trabajo, 0.5))} ms; p95: ${decimal(percentil(trabajo, 0.95))} ms`,
         `  ${contadores.llamadas} llamadas y ${decimal(contadores.triangulos)} triángulos`,
       ];

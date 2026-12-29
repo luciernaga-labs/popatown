@@ -1,7 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import { crearOjos } from '../camara/ojos.ts';
 import type { Choques } from '../choques/choques.ts';
-import type { Ciudad } from '../ciudad/contrato.ts';
+import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { avanzar, crearMundo, PASO, repartirTiempo } from '../mundo/mundo.ts';
 import { nivelEn } from '../suelo/nivel.ts';
@@ -14,8 +14,11 @@ export const CERCA_A_PIE = 0.1;
 export interface Paseo {
   /** Dónde se dibuja al jugador en este cuadro. */
   readonly en: Punto;
-  /** Pasa el tiempo y dice si algo sigue moviéndose. */
-  seguir(segundos: number): boolean;
+  /** Qué hora es en la ciudad. */
+  readonly hora: number;
+  ponerHora(hora: number): void;
+  /** Pasa el tiempo y dice si quien camina sigue moviéndose. Sin `ritmo`, la hora no cambia. */
+  seguir(segundos: number, ritmo?: readonly Ritmo[]): boolean;
   ponerCamara(camara: PerspectiveCamera): void;
 }
 
@@ -40,14 +43,20 @@ export function crearPaseo(
     get en() {
       return en;
     },
-    seguir(segundos) {
+    get hora() {
+      return mundo.hora;
+    },
+    ponerHora(hora) {
+      mundo = { ...mundo, hora };
+    },
+    seguir(segundos, ritmo) {
       const gira = entrada.girar(segundos);
       const orden = entrada.orden();
       const reparto = repartirTiempo(guardado, segundos);
       guardado = reparto.guardado;
       for (let i = 0; i < reparto.pasos; i++) {
         antes = mundo;
-        mundo = avanzar(mundo, orden, choques);
+        mundo = avanzar(mundo, orden, choques, ritmo);
       }
       const parado = orden.adelante === 0 && orden.lado === 0;
       // Al parar se dibuja donde quedó de verdad: entre dos pasos se vería un temblor al volver a arrancar.
@@ -62,9 +71,7 @@ export function crearPaseo(
       }
       en = nueva;
       altura = ojos.mover(nivelEn(suelo, en), andado, segundos);
-      const sigue = gira || !parado || !ojos.quietos();
-      if (!sigue) guardado = 0;
-      return sigue;
+      return gira || !parado || !ojos.quietos();
     },
     ponerCamara(camara) {
       camara.position.set(en.x, altura, en.z);

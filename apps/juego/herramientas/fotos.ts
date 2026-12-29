@@ -20,6 +20,8 @@ const PREPARAR = `(async () => {
   lienzo.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:99';
   document.body.append(lienzo);
   window.escena = crearEscena(lienzo, popayan);
+  // Sin esto el día avanza y dos capturas no se podrían comparar.
+  window.escena.fijarHora();
   await new Promise((listo) => setTimeout(listo, 500));
 })()`;
 

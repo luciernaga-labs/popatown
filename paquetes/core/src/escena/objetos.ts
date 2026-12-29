@@ -11,7 +11,7 @@ import { aGeometria, crearMaterial } from './geometria.ts';
 
 /** Cuánto puede aclararse u oscurecerse una copia, para que no parezcan calcadas. */
 const VARIACION = 0.04;
-/** La sombra siempre sale de esta versión: se calcula una vez y no depende de la cámara. */
+/** La sombra siempre sale de esta versión: así no depende de la cámara. */
 const NIVEL_DE_SOMBRA = 1;
 
 /**
