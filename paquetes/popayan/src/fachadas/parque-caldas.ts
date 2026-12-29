@@ -1,6 +1,7 @@
 import { alcaldia } from './alcaldia.ts';
 import { bancoDeOccidente, bancolombia } from './bancos.ts';
 import { catedral } from './catedral.ts';
+import { letreroDeDavivienda } from './letreros.ts';
 import { bancoDeBogota, esquinaNoroccidental, gobernacion, secretaria } from './norte.ts';
 import {
   balconDeMadera,
@@ -50,6 +51,8 @@ export const parqueCaldas: Readonly<Record<string, Receta>> = {
             { vano: 'puerta', cantidad: 4 },
             { vano: 'balcon', cantidad: 4 },
           ],
+          // Entre la segunda puerta y la tercera.
+          detalles: [letreroDeDavivienda(0)],
         },
       ],
     },

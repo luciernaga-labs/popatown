@@ -146,6 +146,21 @@ export type Detalle =
       readonly piezas: readonly Pieza[];
     }
   | {
+      /** El nombre de un local, en letras sobre el muro. Se escribe con una letra corriente, sin logos. */
+      readonly tipo: 'letrero';
+      readonly en: Puestos;
+      /** Al pie de las letras. */
+      readonly base: number;
+      /** El de una mayúscula. */
+      readonly alto: number;
+      /** Lo más que ocupa. Si el texto no cabe, se achica sin deformarse. */
+      readonly ancho: number;
+      readonly texto: string;
+      readonly color: number;
+      /** Metros del muro a lo que lleva detrás, como una placa. Si falta, va sobre el muro. */
+      readonly separacion?: number;
+    }
+  | {
       /** Esfera con marcas y dos agujas. */
       readonly tipo: 'reloj';
       readonly en: Puestos;

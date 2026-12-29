@@ -1,9 +1,9 @@
 import { alturaDe } from '../ciudad/altura.ts';
-import type { Acabado, Edificio, Estilo, Rumbo } from '../ciudad/contrato.ts';
+import type { Acabado, Detalle, Edificio, Estilo, Rumbo } from '../ciudad/contrato.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
 import { type Anillo, giro, orientar, restar } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
-import { buscarTramos, type Tramo } from './tramo.ts';
+import { buscarTramos, elMasLargo, type Tramo } from './tramo.ts';
 
 /** Un volumen con altura y acabado propios: el edificio, o lo que queda de él, y cada uno de sus cuerpos. */
 export interface Parte {
@@ -60,6 +60,15 @@ export function frentesDe(parte: Parte, mira: Rumbo): Tramo[] {
     return muros.some((muro) => distancia(mitad, muro) < MISMO_MURO);
   });
 }
+
+/** Cada frente con receta: sus detalles y el tramo donde se miden. */
+export const conDetalles = (
+  parte: Parte,
+): { readonly tramo: Tramo; readonly detalles: readonly Detalle[] }[] =>
+  (parte.acabado?.frentes ?? []).flatMap(({ mira, detalles = [] }) => {
+    const tramo = elMasLargo(frentesDe(parte, mira));
+    return tramo ? [{ tramo, detalles }] : [];
+  });
 
 /** La franja de ese ancho que pasa por la calle, por delante de unos cuerpos que le quitaron sitio a la parte. */
 export function delanteDe(

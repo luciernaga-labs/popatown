@@ -1,0 +1,67 @@
+import type { Edificio, Estilo } from '../ciudad/contrato.ts';
+import { Malla, type Vector } from '../malla/malla.ts';
+import type { Proyeccion } from '../mapa/proyeccion.ts';
+import { conDetalles, partir } from './partes.ts';
+import { type Tramo, ubicar } from './tramo.ts';
+import type { De } from './trazo.ts';
+
+/** Metros de las letras a lo que tienen detrás. Más cerca, de lejos se confundirían con él. */
+const DELANTE = 0.02;
+/** Alto del rectángulo de un letrero, en altos de una mayúscula: también caben tildes y colas. */
+export const RENGLON = 1.7;
+
+/** Un letrero ya puesto en su muro. */
+export interface Letrero extends Omit<De<'letrero'>, 'tipo' | 'en'> {
+  readonly tramo: Tramo;
+  /** Metros a lo largo del tramo. */
+  readonly centro: number;
+}
+
+export const letrerosDe = (edificio: Edificio, estilo: Estilo, proyeccion: Proyeccion): Letrero[] =>
+  partir(edificio, estilo, proyeccion)
+    .flatMap(conDetalles)
+    .flatMap(({ tramo, detalles }) =>
+      detalles.flatMap((detalle) => {
+        if (detalle.tipo !== 'letrero') return [];
+        const { en, tipo: _, ...resto } = detalle;
+        return en.map((puesto) => ({ ...resto, tramo, centro: tramo.largo / 2 - puesto }));
+      }),
+    );
+
+/** Lo que ocupa un letrero en la imagen de los textos, en altos de una mayúscula. */
+export const largoDe = ({ ancho, alto }: Letrero): number => ancho / alto;
+
+/**
+ * Un rectángulo por letrero y dónde lee cada punta en la imagen de los textos, que lleva un renglón
+ * por letrero, de arriba abajo, y mide de ancho lo que el más largo.
+ */
+export function armarLetreros(letreros: readonly Letrero[]): {
+  readonly malla: Malla;
+  readonly uv: readonly number[];
+} {
+  const malla = new Malla();
+  const uv: number[] = [];
+  const largo = Math.max(...letreros.map(largoDe));
+  for (const [i, letrero] of letreros.entries()) {
+    const { tramo, centro, base, alto, ancho, color, separacion = 0 } = letrero;
+    const y0 = base - ((RENGLON - 1) / 2) * alto;
+    const y1 = y0 + RENGLON * alto;
+    // El tramo avanza hacia la izquierda de quien mira: el texto empieza en su punta más lejana.
+    const inicio = centro + ancho / 2;
+    const fin = centro - ancho / 2;
+    const punta = (largo: number, y: number): Vector =>
+      ubicar(tramo, largo, y, separacion + DELANTE);
+    malla.cuadro(
+      punta(inicio, y0),
+      punta(fin, y0),
+      punta(fin, y1),
+      punta(inicio, y1),
+      [tramo.n.x, 0, tramo.n.z],
+      color,
+    );
+    const u = largoDe(letrero) / largo;
+    const [v0, v1] = [1 - (i + 1) / letreros.length, 1 - i / letreros.length];
+    uv.push(0, v0, u, v0, u, v1, 0, v0, u, v1, 0, v1);
+  }
+  return { malla, uv };
+}

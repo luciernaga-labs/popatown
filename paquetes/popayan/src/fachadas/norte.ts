@@ -15,6 +15,7 @@ import {
   puertas,
   ventanas,
 } from './casona.ts';
+import { letreroDelBancoDeBogota } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
 // Costado norte, de la ficha 07: fotos de DavidSMSilva (18-01-2022), Bernard Gagnon
@@ -151,6 +152,7 @@ export const bancoDeBogota: Receta = casona(
       },
       faroles(desdeLaIzquierda(16.7, [3.2]), 2.7),
       faroles([-2, 2], 2.7, 0.75),
+      letreroDelBancoDeBogota(-3.6),
       // Tablero oscuro sobre el muro.
       {
         tipo: 'relieve',

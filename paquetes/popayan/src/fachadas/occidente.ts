@@ -14,6 +14,7 @@ import {
   rejas,
   ventanas,
 } from './casona.ts';
+import { juanValdez } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
 // Costado occidental, de la ficha 07: fotos de alejo1595 (2016), kaxtillo (2015) y MariacamilaT (2011).
@@ -114,6 +115,7 @@ export const casaDeLasFlores: Receta = casona(
       ventanas([EJE_4], 0.5, 2.2),
       rejas([EJE_4], 0.5, 2.2),
       faroles([EJE_1 - 1.2, (EJE_4 + EJE_5) / 2], 2.9),
+      ...juanValdez((EJE_1 + EJE_2) / 2),
     ],
   },
 );

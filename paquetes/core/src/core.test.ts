@@ -131,6 +131,35 @@ describe('revisión de la ciudad', () => {
         ['casa, frente norte: los vanos en 0 y 0.9 se enciman.'],
       ],
       [
+        'un letrero sin texto y con un color imposible',
+        conDetalles({
+          tipo: 'letrero',
+          en: [0],
+          base: 3,
+          alto: 0.3,
+          ancho: 2,
+          texto: ' ',
+          color: 0x1ffffff,
+          separacion: -1,
+        }),
+        [
+          'casa, frente norte: el letrero no dice nada.',
+          'casa, frente norte: la separación del letrero no puede ser negativa.',
+          'casa, frente norte: el color del letrero no está entre 0 y 0xffffff.',
+        ],
+      ],
+      [
+        'un letrero dentro de un vano',
+        conDetalles({
+          ...vano,
+          fondo: 1,
+          dentro: [
+            { tipo: 'letrero', en: [0], base: 1, alto: 0.3, ancho: 1, texto: 'Café', color: 0 },
+          ],
+        }),
+        ['casa, frente norte: un letrero va en el muro de la calle, no dentro de un vano.'],
+      ],
+      [
         'un adorno sin piezas',
         conDetalles({ tipo: 'adorno', en: [0], base: 0, piezas: [] }),
         ['casa, frente norte: el adorno no tiene piezas.'],

@@ -91,6 +91,42 @@ test('ningún detalle se sale de su muro', () => {
   expect(salidos).toEqual([]);
 });
 
+test('ningún letrero tapa un vano ni una moldura', () => {
+  const frentes = edificios.flatMap(({ id, fachada }) =>
+    [fachada, ...(fachada?.cuerpos ?? [])].flatMap((acabado) =>
+      (acabado?.frentes ?? []).map(({ detalles = [] }) => ({ id, detalles })),
+    ),
+  );
+  const letreros = frentes.flatMap(({ id, detalles }) =>
+    detalles.flatMap((detalle) => (detalle.tipo === 'letrero' ? [{ id, detalle, detalles }] : [])),
+  );
+  expect(letreros.map(({ detalle }) => detalle.texto).sort()).toEqual([
+    'BANCO GNB',
+    'Banco de Bogotá',
+    'Bancolombia',
+    'Café',
+    'Davivienda',
+    'Juan Valdez',
+    'SUDAMERIS',
+  ]);
+  const tapados = letreros.flatMap(({ id, detalle, detalles }) =>
+    detalles
+      .filter((otro) => otro.tipo === 'vano' || otro.tipo === 'relieve')
+      // La placa que lleva detrás no cuenta.
+      .filter((otro) => otro.tipo === 'vano' || otro.vuelo > (detalle.separacion ?? 0))
+      .filter(
+        ({ base, alto, ancho = Number.POSITIVE_INFINITY, en = [0] }) =>
+          base < detalle.base + detalle.alto &&
+          base + alto > detalle.base &&
+          en.some((uno) =>
+            detalle.en.some((otro) => Math.abs(uno - otro) < (ancho + detalle.ancho) / 2),
+          ),
+      )
+      .map(({ tipo, base }) => `${id}: ${detalle.texto} tapa ${tipo} a ${base} m`),
+  );
+  expect(tapados).toEqual([]);
+});
+
 /** Metros del centro del frente a la orilla más lejana. Las siluetas sí pueden salirse, por las volutas. */
 function alcance(detalle: Detalle): number {
   if (detalle.tipo === 'silueta' || detalle.tipo === 'torneado') return 0;

@@ -29,6 +29,8 @@ export function ponerDetalles(
 ): void {
   const { colores } = estilo;
   for (const detalle of detalles) {
+    // Las letras no son muro: van en su propia malla, con su imagen.
+    if (detalle.tipo === 'letrero') continue;
     if (detalle.tipo === 'relieve') {
       for (const pedazo of pedazosDelRelieve(tramo, detalle, miras, detalles)) {
         ponerRelieve(malla, tramo, pedazo, detalle, colores);

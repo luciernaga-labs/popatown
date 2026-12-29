@@ -1,6 +1,7 @@
 import type { Detalle } from '@popatown/core';
 import { escudos } from './adornos.ts';
 import { barandas } from './casona.ts';
+import { letreroDeBancolombia } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 06, escaladas con el largo de los frentes. Los pilares salen de sus coordenadas;
@@ -68,6 +69,7 @@ export const bancolombia: Receta = {
           },
           pilares(fila(-11.67, 7), 0.7, 0, 7, 1.2),
           { tipo: 'relieve', base: 7, alto: 0.8, vuelo: 0.25, color: MOLDURA },
+          letreroDeBancolombia(0),
           { tipo: 'relieve', base: 9.05, alto: 0.15, vuelo: 0.12, color: MOLDURA },
         ],
       },

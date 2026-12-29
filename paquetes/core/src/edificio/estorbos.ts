@@ -3,8 +3,8 @@ import { type Lado, ladosDe } from '../malla/planos.ts';
 import { alinear } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { type Hueco, muradasDe } from './pared.ts';
-import { frentesDe, type Parte, partir } from './partes.ts';
-import { elMasLargo, type Tramo, ubicar } from './tramo.ts';
+import { conDetalles, type Parte, partir } from './partes.ts';
+import { type Tramo, ubicar } from './tramo.ts';
 
 /** Un círculo que no deja pasar. */
 export interface Poste {
@@ -33,7 +33,7 @@ export function estorbosDe(edificio: Edificio, estilo: Estilo, proyeccion: Proye
   const partes = partir(edificio, estilo, proyeccion).filter(
     ({ desde }) => desde < SOBRE_LA_CABEZA,
   );
-  const deFrentes = partes.flatMap(frentes);
+  const deFrentes = partes.flatMap(conDetalles);
   return {
     muros: [
       ...partes.flatMap(murosDe),
@@ -42,12 +42,6 @@ export function estorbosDe(edificio: Edificio, estilo: Estilo, proyeccion: Proye
     postes: deFrentes.flatMap(({ tramo, detalles }) => columnas(tramo, detalles)),
   };
 }
-
-const frentes = (parte: Parte) =>
-  (parte.acabado?.frentes ?? []).flatMap(({ mira, detalles = [] }) => {
-    const tramo = elMasLargo(frentesDe(parte, mira));
-    return tramo ? [{ tramo, detalles }] : [];
-  });
 
 /** Los muros de la calle y los patios. Donde hay un portal, el muro se corta y sigue por dentro. */
 function murosDe(parte: Parte): Lado[] {

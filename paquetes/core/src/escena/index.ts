@@ -14,6 +14,7 @@ import { crearDensidad, elegirCalidad } from './calidad.ts';
 import { crearEdificios } from './edificios.ts';
 import { crearEntrada } from './entrada.ts';
 import { crearGente } from './gente.ts';
+import { crearLetreros } from './letreros.ts';
 import { iluminar } from './luz.ts';
 import { crearObjetos } from './objetos.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
@@ -85,6 +86,7 @@ export function crearEscena(
   const partes = repartirSuelo(ciudad, proyeccion);
   const suelo = crearSuelo(partes, ciudad.estilo);
   const edificios = crearEdificios(ciudad, proyeccion);
+  const letreros = crearLetreros(ciudad, proyeccion);
   const arboles = crearArboles(ciudad, proyeccion, tactil);
   const objetos = crearObjetos(ciudad, partes, proyeccion, tactil);
   const gente = crearGente(ciudad, partes, proyeccion, tactil);
@@ -92,6 +94,7 @@ export function crearEscena(
   const animales = crearAnimales(fauna);
   const generar = performance.now() - antes;
   mundo.add(suelo, edificios, arboles, gente.grupo, animales.grupo);
+  if (letreros) mundo.add(letreros);
   if (objetos) mundo.add(objetos);
   const { ladoSombra, paradasDelSol } = calidad;
   const ponerLuz = iluminar(ciudad, {

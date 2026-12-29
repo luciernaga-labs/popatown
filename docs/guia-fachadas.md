@@ -148,6 +148,7 @@ edificios: aplicarRecetas(edificios, { ...parqueCaldas, ...calleNueva }),
 | `banderas(en, piso, bandera, asta)` | Bandera caída en un asta de balcón. Solo donde una foto la muestre. `COLOMBIA` y `CAUCA` ya traen sus franjas y sus cortes. |
 | `balconEsquinero({ ... })` | Balcón que dobla la esquina. Solo por la **derecha** del frente donde se pone: si dobla por la izquierda, se escribe en el otro frente. Con `tejadillo` lleva pies derechos y calado. |
 | `escudos`, `estatuas` | Escudo sin talla y figura genérica. |
+| Un letrero | El nombre de un local, en letras sobre el muro. Ver «Letreros». |
 
 De `casona` a `portada` están en `casona.ts`; `balconEsquinero`, en `balcon-esquinero.ts`; las demás, en `adornos.ts`.
 
@@ -155,6 +156,18 @@ De `casona` a `portada` están en `casona.ts`; `balconEsquinero`, en `balcon-esq
 - Lo que no cubra una pieza se escribe con un detalle suelto. Solo se crea una pieza nueva cuando dos casas la necesitan.
 - Un edificio con torre, alas o varias alturas usa `cuerpos`. Ejemplos: `torreon.ts` y `torre.ts`.
 - Los pisos repartidos con `pisos` sirven para una casa sin fotos buenas. Con fotos, cada vano lleva su puesto.
+
+### Letreros
+
+Cada local tiene su función en `fachadas/letreros.ts` y la casa solo dice dónde va. `en` es el centro del texto, `base` el pie de las letras, `alto` el de una mayúscula y `ancho` lo más que ocupa. Si el texto no cabe, se achica sin deformarse. Dos renglones son dos letreros. Si el local tiene placa, es un `relieve` y las letras llevan en `separacion` lo que ella sale: así está `placaDeSudameris`.
+
+- Van los locales de hoy, confirmados. Las fotos viejas dan una pista del diseño, no del nombre. Sin confirmar, el muro queda liso.
+- Solo el nombre y su color, con la misma letra corriente para todos. Sin logo, emblema, promociones ni una letra que imite la de la marca.
+- Tamaño, puesto y color salen de la foto. Sin foto, letras de 0,25 a 0,35 m, y se marca como estimado.
+- No tapa vanos ni molduras: la prueba lo revisa en los vanos con puesto propio. Los de `pisos` se miran a ojo.
+- La marca se agrega en `CREDITOS.md`.
+
+No suman triángulos al edificio: todos los de la ciudad van en una sola llamada de dibujo, con dos triángulos cada uno.
 
 ## 6. Colores
 
@@ -208,7 +221,7 @@ Al final, `pnpm revisar`. Falla si dos edificios se cruzan, si se pasa un tope o
 // Se ven ocho balcones y una puerta color ladrillo; los puestos y las otras puertas son estimados.
 ```
 
-Si algo no se ve, se deja el muro liso o se marca como estimado. No se inventan adornos, nombres ni letreros. Un letrero solo va si una foto lo muestra, y sin copiar logos.
+Si algo no se ve, se deja el muro liso o se marca como estimado. No se inventan adornos, nombres ni letreros. Un letrero solo va si el local está confirmado, y sin copiar logos.
 
 ## 10. Errores que ya cometimos
 
