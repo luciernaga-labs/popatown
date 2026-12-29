@@ -1,15 +1,53 @@
-import type { Detalle } from '@popatown/core';
-import { escudos, faroles } from './adornos.ts';
+import type { Detalle, Medida, Pieza } from '@popatown/core';
+import { COLOMBIA, escudos, faroles } from './adornos.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 05: fotos de Hernan Vanegas (29-07-2022) y Bernard Gagnon (01-2020), escaladas
-// con el ancho. Error esperado: 7 %. Las rejas de las ventanas y las astas están pendientes.
+// con el ancho. Error esperado: 7 %. Las rejas de las ventanas están pendientes.
 
 /** Los siete ejes, de occidente a oriente. */
 const [EJE_1, EJE_2, EJE_3, EJE_4, EJE_5, EJE_6, EJE_7] = [10.9, 7.6, 4.2, 0.3, -3.7, -7, -10.3];
 const BALCONES = [EJE_2, EJE_6];
 /** Lo que se hunden puertas y ventanas. Estimado: es el de las casas del costado occidental. */
 const FONDO = 0.3;
+
+/** Metros desde el asta y lo que la tela se mueve con el viento. */
+const ONDAS = [
+  [0, 0],
+  [0.7, 0.16],
+  [1.4, -0.1],
+  [2.1, 0.12],
+] as const;
+
+/** Asta detrás del antepecho, con la bandera extendida hacia el oriente. Lo que se mete en el techo es estimado. */
+const BANDERA: Detalle = {
+  tipo: 'adorno',
+  en: [1.2],
+  base: 9.5,
+  piezas: [
+    {
+      forma: 'tubo',
+      puntos: [
+        [[0, 0, -1.2], 0.05],
+        [[0, 7.1, -1.2], 0.03],
+      ],
+      lados: 3,
+      color: 0x8a8d90,
+    },
+    // La franja amarilla ocupa la mitad.
+    ...COLOMBIA.franjas.map((color, i): Pieza => {
+      const orilla = (alto: number) =>
+        ONDAS.map(([lejos, fuera]): Medida => [-lejos, 6.6 - alto - lejos * 0.22, fuera - 1.2]);
+      const [arriba = 0, abajo = 0] =
+        [
+          [0, 0.8],
+          [0.8, 1.2],
+          [1.2, 1.6],
+        ][i] ?? [];
+      return { forma: 'lamina', filas: [orilla(arriba), orilla(abajo)], color };
+    }),
+  ],
+};
 
 const cornisas: readonly Detalle[] = [
   { tipo: 'relieve', base: 0, alto: 0.6, vuelo: 0.06 },
@@ -79,6 +117,7 @@ const frente: readonly Detalle[] = [
   // Remates sobre el antepecho. El alto del central es estimado.
   remate(BALCONES, 2.3, 0.6, 0.9),
   remate([EJE_4], 1.6, 0.8, 1.2),
+  BANDERA,
 ];
 
 /** Lo que asoma hacia el atrio, 4,5 m, está en la punta norte de un muro que sigue pegado a la Catedral. */

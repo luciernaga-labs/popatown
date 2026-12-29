@@ -37,22 +37,12 @@ interface Balcon {
   readonly barrotes?: number;
   /** Ancho del marco blanco con orejas. */
   readonly marco?: number;
-  /** Con la puerta a ras del muro: ahorra triángulos donde se ve de lejos. */
-  readonly plana?: boolean;
 }
 
 /** Puerta hundida y balcón de hierro sobre ménsula de yeso escalonada. */
 export function balcones(
   en: readonly number[],
-  {
-    piso = PISO_DE_BALCON,
-    ancho = 1.7,
-    color,
-    mensula = true,
-    barrotes,
-    marco,
-    plana = false,
-  }: Balcon = {},
+  { piso = PISO_DE_BALCON, ancho = 1.7, color, mensula = true, barrotes, marco }: Balcon = {},
 ): readonly Detalle[] {
   return [
     {
@@ -61,7 +51,7 @@ export function balcones(
       ancho: 1.05,
       base: piso,
       alto: 2.4,
-      ...(!plana && { fondo: FONDO }),
+      fondo: FONDO,
       ...(marco !== undefined && { marco: { ancho: marco } }),
       ...(color !== undefined && { color }),
     },

@@ -18,6 +18,38 @@ interface Esquinero {
   readonly puerta?: number;
 }
 
+/**
+ * Escuadra calada, tabla por tabla: metros desde el pie derecho, metros bajo el tejadillo y ancho.
+ * Dos tablas rectas, el arco que las une y dos nervios: lo de en medio queda abierto. Copiada a ojo de la foto.
+ */
+const CALADO = [
+  [
+    [0, 0, 0.07],
+    [0, 0.85, 0.05],
+  ],
+  [
+    [0, 0, 0.07],
+    [0.85, 0, 0.05],
+  ],
+  [
+    [0, 0.82, 0.06],
+    [0.12, 0.5, 0.09],
+    [0.27, 0.27, 0.1],
+    [0.5, 0.12, 0.09],
+    [0.82, 0, 0.06],
+  ],
+  [
+    [0.02, 0.44, 0.05],
+    [0.15, 0.36, 0.05],
+    [0.17, 0.16, 0.06],
+  ],
+  [
+    [0.44, 0.02, 0.05],
+    [0.36, 0.15, 0.05],
+    [0.16, 0.17, 0.06],
+  ],
+] as const;
+
 const ALTO = 1;
 const LOSA = 0.2;
 
@@ -62,6 +94,21 @@ export function balconEsquinero({
       (_, i) => desde + ((i + 0.5) / cuantas) * (hasta - desde),
     );
   };
+  /** Una escuadra entre un pie derecho y el tejadillo. */
+  const calado = ([cx, cy, cz]: Medida, [dx, dz]: readonly [number, number]): Pieza[] => {
+    const punto = (lejos: number, baja: number): Medida => [
+      cx + dx * lejos,
+      cy - baja,
+      cz + dz * lejos,
+    ];
+    return CALADO.map((trazo) => ({
+      forma: 'lamina',
+      filas: [0, 1].map((orilla) =>
+        trazo.map(([lejos, baja, ancho]) => punto(lejos + orilla * ancho, baja + orilla * ancho)),
+      ),
+      color,
+    }));
+  };
   const borde = grosor * 2;
   const riel = [ALTO - 0.07, ALTO] as const;
   const [x, z] = [afuera - grosor, vuelo - grosor];
@@ -97,6 +144,10 @@ export function balconEsquinero({
       barra(-frente + grosor, z, alto, grosor),
       barra(x, z, alto, grosor),
       barra(x, -lado + grosor, alto, grosor),
+      ...calado([-frente + grosor, alto, z], [1, 0]),
+      ...calado([x, alto, z], [-1, 0]),
+      ...calado([x, alto, z], [0, -1]),
+      ...calado([x, alto, -lado + grosor], [0, 1]),
       {
         forma: 'lamina',
         filas: [

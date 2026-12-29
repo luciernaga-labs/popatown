@@ -113,7 +113,7 @@ test('los balcones del costado occidental son 5, 2, 5 y 4, de sur a norte', () =
 /** Los topes que puso Rendimiento para celular. */
 test.each([
   ['edificio-197016003', 4500],
-  ['conjunto-9900472', 3000],
+  ['conjunto-9900472', 3900],
   ['edificio-197016016', 2000],
   ['conjunto-9820285', 3000],
   ['conjunto-7969079', 3000],

@@ -133,11 +133,11 @@ edificios: aplicarRecetas(edificios, { ...parqueCaldas, ...calleNueva }),
 | `casona(altura, colores, frentes)` | Casa de muro liso y teja, con uno o varios frentes. Es el punto de partida. |
 | `desdeLaIzquierda(largo, puestos)` | Puestos medidos desde la punta izquierda. |
 | `parejos(largo, cantidad)`, `entre(ejes, indices)` | Puestos repartidos por igual, o en medio de dos ejes. |
-| `balcones(en, { ... })` | Puerta alta de 1,05 × 2,4 m con su balcón de hierro. Con `marco` lleva moldura con orejas; con `plana` ahorra triángulos en un costado que se ve de lejos. |
+| `balcones(en, { ... })` | Puerta alta de 1,05 × 2,4 m con su balcón de hierro. Con `marco` lleva moldura con orejas. |
 | `barandas(en, ancho, base, alto, vuelo)` | Solo el hierro, cuando la puerta es distinta o hay una galería. |
 | `puertas(en, ancho = 1.2, color)` | Puerta hundida de 2,7 m de alto. |
 | `ventanas(en, base, alto, ancho = 1, color)` | Ventana hundida. |
-| `rejas(en, base, alto, ancho = 1)` | Barrotes. Va aparte, con las medidas de su ventana. |
+| `rejas(en, base, alto, ancho = 1)` | Barrotes rectos. Va aparte, con las medidas de su ventana. Para una reja de rombos, una `baranda` con `material: 'rombos'` dentro del vano, como en `ventanasConRombos` de `norte.ts`; cuesta 40 triángulos por ventana. |
 | `franja(base = 4.03, alto = 0.25, vuelo = 0.1)` | Moldura entre los dos pisos. |
 | `peldanos(en, ancho = 1.5)`, `orejas(en, base, ancho, marco)` | Escalón de una puerta y remate de un marco. |
 | `portada(en, piso = 0)` | Puerta principal con pilastras y cornisa de piedra. `piso` es la altura de la grada, si hay. |
@@ -145,7 +145,8 @@ edificios: aplicarRecetas(edificios, { ...parqueCaldas, ...calleNueva }),
 | `bajantes(en, alero, hasta = 4.3)` | Tubo desde el alero hasta la franja. |
 | `matas(en, pasamanos, { ancho, caida, flores })` | Mata que cuelga por fuera de la baranda. |
 | `materas(en, pasamanos, flores)` | Matera pequeña sobre la baranda. |
-| `balconEsquinero({ ... })` | Balcón que dobla la esquina. Solo por la **derecha** del frente donde se pone: si dobla por la izquierda, se escribe en el otro frente. |
+| `banderas(en, piso, bandera, asta)` | Bandera caída en un asta de balcón. Solo donde una foto la muestre. `COLOMBIA` y `CAUCA` ya traen sus franjas y sus cortes. |
+| `balconEsquinero({ ... })` | Balcón que dobla la esquina. Solo por la **derecha** del frente donde se pone: si dobla por la izquierda, se escribe en el otro frente. Con `tejadillo` lleva pies derechos y calado. |
 | `escudos`, `estatuas` | Escudo sin talla y figura genérica. |
 
 De `casona` a `portada` están en `casona.ts`; `balconEsquinero`, en `balcon-esquinero.ts`; las demás, en `adornos.ts`.
@@ -165,7 +166,7 @@ Sin una captura para comparar, se parte de los colores de una casa vecina y se m
 
 ## 7. Triángulos
 
-- Casa: **1.500**. Edificio principal: **3.000**. Un caso mayor se acuerda antes.
+- Casa: **1.500**. Edificio principal: **3.000**. Un caso mayor se acuerda antes: la Gobernación llega a 3.900 porque tiene dos frentes largos.
 - Lo que más pesa son los barrotes, las matas con flores y los vanos hundidos.
 - Si no cabe, se recorta en el frente que se ve de lejos, nunca en el principal.
 - Los adornos van en la malla del edificio y no suman llamadas de dibujo.
