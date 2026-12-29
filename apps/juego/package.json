@@ -12,5 +12,8 @@
   "dependencies": {
     "@popatown/core": "workspace:*",
     "@popatown/popayan": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
   }
 }

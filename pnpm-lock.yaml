@@ -227,6 +227,10 @@ importers:
       '@popatown/popayan':
         specifier: workspace:*
         version: link:../../paquetes/popayan
+    devDependencies:
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@22.20.8)(jiti@2.7.0)
 
   paquetes/core:
     dependencies:

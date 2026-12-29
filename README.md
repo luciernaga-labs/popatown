@@ -1,8 +1,12 @@
 # Popatown
 
-Popayán, la Ciudad Blanca, reconstruida casa por casa con código y datos abiertos.
+Una representación digital de Popayán, la Ciudad Blanca de Colombia, hecha con código y datos abiertos. Su centro histórico se recorre a pie, en 3D y desde el navegador.
 
-> En construcción. Hoy muestra el centro con sus patios y techos de teja, el Parque Caldas con el monumento, sus bancas, faroles, farolas de calle, árboles y fachadas, gente que camina, conversa y atiende sus puestos, palomas que se espantan y un perro. El día pasa: se entra a las 9 de la mañana y en 18 minutos reales vuelven a ser las 9; de noche alumbran los faroles, la Catedral y algunas ventanas. Se recorre caminando en primera persona. Vienen los carros.
+**[Caminar por Popatown](https://popatown.com)**, en computador o celular, sin instalar nada.
+
+[![Representación digital de la Catedral de Popayán y el Parque Caldas, en Popatown](apps/juego/public/compartir.jpg)](https://popatown.com)
+
+Está en construcción. Hoy lo más detallado es el Parque Caldas: sus fachadas, árboles, puestos, palomas y la gente que lo llena. El día pasa: se entra a las 9 de la mañana y en 18 minutos vuelven a ser las 9; de noche alumbran los faroles, la Catedral y algunas ventanas. Vienen los carros.
 
 ## Correrlo
 
@@ -41,6 +45,7 @@ El día pasa solo. Para dejarlo quieto en una hora se agrega a la dirección, po
 | `pnpm dev` | Abre el juego en local |
 | `pnpm revisar` | Linter, tipos, pruebas y compilación |
 | `pnpm formato` | Arregla el formato |
+| `pnpm portada` | Con el juego abierto, repite la imagen de arriba, que también sale al compartir el enlace |
 | `pnpm fachadas` | Mide edificios, compara mallas y toma capturas de las fachadas |
 | `pnpm --filter @popatown/popayan datos` | Baja de nuevo los datos de OpenStreetMap |
 
@@ -54,11 +59,19 @@ Cloudflare publica `main` y crea un link de prueba para las demás ramas del rep
 | Deploy command | `pnpm publicar` |
 | Preview command | `pnpm publicar-prueba` |
 
-## Más
+La dirección pública se cambia en `apps/juego/sitio/sitio.ts`. De ahí la toman la página y los archivos para buscadores.
 
-- [Arquitectura](docs/arquitectura.md)
-- [Cómo contribuir](CONTRIBUIR.md)
-- [Guía de fachadas](docs/guia-fachadas.md)
-- [Créditos](CREDITOS.md)
+## Contribuir
+
+Lo más fácil es adoptar un edificio: se describe su fachada en una receta corta. Empieza por [cómo contribuir](CONTRIBUIR.md) y sigue con la [guía de fachadas](docs/guia-fachadas.md). Para tocar el motor, lee antes la [arquitectura](docs/arquitectura.md).
+
+## Gracias
+
+- A [Bogotown](https://github.com/juliannunezbarrero/bogotown), de Julián Núñez y colaboradores, que mostró que una ciudad colombiana cabe en el navegador. De ahí se adaptó el andar de la gente.
+- A [CITYWALK](https://github.com/WanderingTofu/citywalk), de WanderingTofu, por enseñar cómo pasar de un mapa abierto a una ciudad que se camina.
+- A [Claude](https://claude.com), de Anthropic, con el que se construyó Popatown.
+- A quienes hacen [OpenStreetMap](https://www.openstreetmap.org/copyright), de donde salen las calles y los edificios.
+
+Popatown es independiente: ninguno de ellos lo patrocina ni lo respalda. Las licencias, los datos y las fotos consultadas están en los [créditos](CREDITOS.md).
 
 Creado por Alejandro Mosquera en [Luciérnaga Labs](https://luciernagalabs.io). Código con licencia [MIT](LICENSE).

@@ -7,10 +7,18 @@ import type { Toma } from '@popatown/core/escena';
 const JUEGO = process.env['JUEGO'] ?? 'http://localhost:5173';
 const CHROME =
   process.env['CHROME'] ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PANTALLAS = [
+export interface Pantalla {
+  readonly nombre: string;
+  readonly width: number;
+  readonly height: number;
+  readonly deviceScaleFactor: number;
+  readonly mobile: boolean;
+}
+
+const PANTALLAS: readonly Pantalla[] = [
   { nombre: 'computador', width: 1200, height: 800, deviceScaleFactor: 1, mobile: false },
   { nombre: 'celular', width: 375, height: 812, deviceScaleFactor: 2, mobile: true },
-] as const;
+];
 
 /** Las mismas piezas que usa el juego, en un lienzo propio: así se puede poner la cámara donde sea. */
 const PREPARAR = `(async () => {
@@ -25,17 +33,18 @@ const PREPARAR = `(async () => {
   await new Promise((listo) => setTimeout(listo, 500));
 })()`;
 
-/** Toma cada vista en computador y en celular con un Chrome sin ventana. El juego debe estar abierto. */
+/** Toma cada vista en cada pantalla (si no se dicen, computador y celular) con un Chrome sin ventana. El juego debe estar abierto. */
 export async function tomarFotos(
   vistas: Readonly<Record<string, Toma>>,
   prefijo: string,
+  pantallas = PANTALLAS,
 ): Promise<string[]> {
   const pagina = await fetch(JUEGO).then(
     (respuesta) => respuesta.text(),
     () => '',
   );
   // En ese puerto puede estar abierto otro proyecto.
-  if (!pagina.includes('<title>Popatown</title>')) {
+  if (!pagina.includes('<title>Popatown')) {
     throw new Error(
       `Popatown no está en ${JUEGO}. Ábrelo con «pnpm dev» y pasa su dirección en JUEGO.`,
     );
@@ -64,7 +73,7 @@ export async function tomarFotos(
       setTimeout(() => falla(new Error('Chrome no abrió en 20 segundos.')), 20_000).unref();
     });
     const rutas: string[] = [];
-    for (const { nombre, ...pantalla } of PANTALLAS) {
+    for (const { nombre, ...pantalla } of pantallas) {
       const { pedir, cerrar } = await abrirHoja(puerto);
       await pedir('Emulation.setDeviceMetricsOverride', pantalla);
       await pedir('Emulation.setTouchEmulationEnabled', { enabled: pantalla.mobile });

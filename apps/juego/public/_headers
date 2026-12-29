@@ -1,0 +1,10 @@
+# El nombre de estos archivos cambia con su contenido.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*
+  X-Content-Type-Options: nosniff
+
+# Las copias de prueba no deben competir en los buscadores con la dirección pública.
+https://:version.:cuenta.workers.dev/*
+  X-Robots-Tag: noindex

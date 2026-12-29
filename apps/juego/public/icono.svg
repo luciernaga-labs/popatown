@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Popatown</title>
+  <path fill="#7ea9dc" d="M0 0h512v512H0z"/>
+  <path fill="#f8f6f1" d="M156 200h200v312H156z"/>
+  <path fill="#8c3f26" d="M256 84 382 200H130z"/>
+  <path fill="#cfc6b6" d="M156 200h200v16H156z"/>
+  <circle cx="256" cy="276" r="38" fill="#5a4034"/>
+  <circle cx="256" cy="276" r="27" fill="#f8f6f1"/>
+  <path d="M256 258v18l13 9" fill="none" stroke="#5a4034" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path fill="#5a4034" d="M210 512V400a46 46 0 0 1 92 0v112z"/>
+</svg>
