@@ -57,6 +57,17 @@ describe.each(Object.keys(PORTES) as Porte[])('porte %s', (porte) => {
   });
 });
 
+test('las ramas que cuelgan del domo dejan ver y pasar por debajo', () => {
+  const arbol = { ...mediano, altura: 26, radioCopa: 6, alturaLibre: 5 };
+  const { posiciones } = levantarArbol(arbol, especieDe('domo'));
+  const alturas: number[] = [];
+  for (let i = 0; i < posiciones.length; i += 3) {
+    const [x = 0, y = 0, z = 0] = posiciones.slice(i, i + 3);
+    if (Math.hypot(x, z) > arbol.radioTronco * 2) alturas.push(y);
+  }
+  expect(Math.min(...alturas)).toBeGreaterThan(arbol.alturaLibre / 2);
+});
+
 describe('repartirDetalle', () => {
   const tamanos = Array.from({ length: 40 }, (_, i) => ({
     triangulosDeMadera: 100,

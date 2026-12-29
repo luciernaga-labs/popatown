@@ -101,7 +101,7 @@ function pluma(
   }
 }
 
-/** Copa cerrada en forma de domo, con cintas que cuelgan de cada rama. */
+/** Copa cerrada en forma de domo, con penachos de hojas angostas que cuelgan de cada rama. */
 function domo({ taller, medidas, especie, azar }: Pedido): void {
   const { altura, radioCopa, alturaLibre, radioTronco } = medidas;
   const { tronco, oscuro, claro } = coloresDe(especie);
@@ -116,7 +116,7 @@ function domo({ taller, medidas, especie, azar }: Pedido): void {
     tronco,
   );
   const RAMAS = 150;
-  const CINTAS = 8;
+  const HOJAS = 17;
   for (let i = 0; i < RAMAS; i++) {
     const f = (i + 0.5) / RAMAS;
     const y = alturaLibre + (altura - alturaLibre) * f;
@@ -127,31 +127,33 @@ function domo({ taller, medidas, especie, azar }: Pedido): void {
     const largo = radioCopa * perfil * 0.85;
     const { afuera, lado } = rumbos(i * ANGULO_AUREO);
     const codo = sumar([0, y, 0], afuera, largo * 0.75);
-    const punta = sumar([0, y - (1.5 - 1.6 * f) * (1 - f) * 2.2, 0], afuera, largo);
+    // Las ramas de abajo cuelgan, pero dejan ver y pasar por debajo.
+    const punta = sumar([0, y - 1.3 * (1 - f) ** 2, 0], afuera, largo);
     taller.hoja(
       mitad([0, y, 0], codo),
       [0, 1, 0],
       [sumar([0, y + 0.3, 0], lado, 0.12), sumar([0, y + 0.3, 0], lado, -0.12), codo, oscuro],
     );
     const normal = unitario([afuera[0], 0.7 + f, afuera[2]]);
-    for (let k = 0; k < CINTAS; k++) {
-      const angulo = (k / CINTAS) * VUELTA + azar();
-      const ancho = 0.19 * radioCopa * (0.8 + 0.5 * azar());
-      const extremo = sumar(
+    for (let k = 0; k < HOJAS; k++) {
+      // Nacen a lo largo de la rama y se abren hacia los lados, más cortas hacia la punta del árbol.
+      const t = 0.1 + (0.9 * (k + azar())) / HOJAS;
+      const nace = sumar(codo, sumar(punta, codo, -1), t);
+      const abre = (azar() - 0.5) * 2;
+      const hacia = unitario(
         sumar(
-          sumar(punta, lado, cos(angulo) * ancho),
-          [0, 1, 0],
-          -ancho * (0.6 + 0.7 * azar()) * (1 - f * 0.9),
+          sumar([0, -(0.35 + 0.75 * azar()) * (1 - f * 0.8), 0], afuera, 0.25 + 0.55 * t),
+          lado,
+          abre,
         ),
-        afuera,
-        sin(angulo) * ancho * 0.8,
       );
+      const extremo = sumar(nace, hacia, 0.2 * radioCopa * (0.7 + 0.5 * azar()));
+      const grueso = unitario(cruz(hacia, [afuera[0], 0.4, afuera[2]]));
       const color = mezclar(oscuro, claro, 0.2 + 0.8 * azar() * (0.4 + 0.6 * f));
-      const nace = sumar(codo, [0, 1, 0], 0.35);
       taller.hoja(mitad(nace, extremo), normal, [
-        nace,
-        sumar(sumar(extremo, lado, 0.17 * ancho), afuera, 0.1),
-        sumar(sumar(extremo, lado, -0.17 * ancho), afuera, -0.1),
+        sumar(nace, grueso, 0.13),
+        sumar(nace, grueso, -0.13),
+        extremo,
         color,
       ]);
     }
