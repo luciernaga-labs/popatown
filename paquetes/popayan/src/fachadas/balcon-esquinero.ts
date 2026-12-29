@@ -11,7 +11,11 @@ interface Esquinero {
   /** Lo que se le cortó a la esquina en cada lado. */
   readonly chaflan?: number;
   readonly losa: number;
+  /** Alto de la losa. */
+  readonly grueso?: number;
   readonly baranda: { readonly color: number; readonly grosor: number; readonly cada: number };
+  /** Ancho de cada equis de la franja que corre bajo el pasamanos. */
+  readonly equis?: number;
   /** Techo propio sobre pies derechos, con su altura desde el piso del balcón. */
   readonly tejadillo?: { readonly alto: number; readonly color: number };
   /** Color de la puerta que abre en el chaflán. */
@@ -52,6 +56,37 @@ const CALADO = [
 
 const ALTO = 1;
 const LOSA = 0.2;
+/** Entre qué alturas va la franja de equis. */
+const FRANJA = [0.62, 0.84] as const;
+
+/** Dos rieles delgados y, entre ellos, dos tiras en zigzag que se cruzan. */
+function franjaDeEquis(
+  [desde, hasta]: readonly [number, number],
+  ancho: number,
+  barra: number,
+  punto: (s: number, y: number) => Medida,
+  color: number,
+): Pieza[] {
+  const [abajo, arriba] = FRANJA;
+  const cuantas = Math.round((hasta - desde) / ancho);
+  const tira = (alturas: readonly number[]): Pieza => ({
+    forma: 'lamina',
+    filas: [-barra, barra].map((orilla) =>
+      alturas.map((y, i) =>
+        punto(desde + (i / (alturas.length - 1)) * (hasta - desde), y + orilla),
+      ),
+    ),
+    color,
+  });
+  const zigzag = (primera: number, segunda: number) =>
+    tira(Array.from({ length: cuantas + 1 }, (_, i) => (i % 2 === 0 ? primera : segunda)));
+  return [
+    tira([abajo, abajo]),
+    tira([arriba, arriba]),
+    zigzag(abajo, arriba),
+    zigzag(arriba, abajo),
+  ];
+}
 
 /** Balcón que da la vuelta por la esquina derecha. Va en una sola pieza: dos barandas sueltas no se tocan. */
 export function balconEsquinero({
@@ -62,7 +97,9 @@ export function balconEsquinero({
   vuelo,
   chaflan = 0,
   losa,
+  grueso = LOSA,
   baranda: { color, grosor, cada },
+  equis,
   tejadillo,
   puerta,
 }: Esquinero): Detalle {
@@ -114,8 +151,8 @@ export function balconEsquinero({
   const [x, z] = [afuera - grosor, vuelo - grosor];
 
   const piezas: Pieza[] = [
-    bloque([-frente, afuera], [-LOSA, 0], [0, vuelo], losa),
-    bloque([chaflan, afuera], [-LOSA, 0], [-lado, 0], losa),
+    bloque([-frente, afuera], [-grueso, 0], [0, vuelo], losa),
+    bloque([chaflan, afuera], [-grueso, 0], [-lado, 0], losa),
     bloque([-frente, afuera], riel, [vuelo - borde, vuelo], color),
     bloque([afuera - borde, afuera], riel, [-lado, vuelo - borde], color),
     bloque([-frente, -frente + borde], riel, [0, vuelo - borde], color),
@@ -123,7 +160,15 @@ export function balconEsquinero({
     ...repartir(-frente, afuera).map((puesto) => barra(puesto, z, ALTO, grosor / 2)),
     ...repartir(-lado, vuelo).map((puesto) => barra(x, puesto, ALTO, grosor / 2)),
   ];
-  if (chaflan > 0) piezas.push(bloque([0, chaflan], [-LOSA, 0], [-chaflan, 0], losa));
+  if (equis !== undefined) {
+    const recorrido = (desde: number, hasta: number, punto: (s: number, y: number) => Medida) =>
+      franjaDeEquis([desde, hasta], equis, grosor / 2, punto, color);
+    piezas.push(
+      ...recorrido(-frente, afuera, (s, y) => [s, y, z]),
+      ...recorrido(-lado, vuelo, (s, y) => [x, y, s]),
+    );
+  }
+  if (chaflan > 0) piezas.push(bloque([0, chaflan], [-grueso, 0], [-chaflan, 0], losa));
   if (puerta !== undefined) {
     // Sobre la diagonal del chaflán, un dedo por delante del muro.
     const punto = (corrido: number, y: number): Medida => {

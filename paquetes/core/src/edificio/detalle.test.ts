@@ -180,20 +180,26 @@ describe('barandas', () => {
   /** La cara norte está en z = -5, y hacia la calle z baja. */
   const salidas = (detalle: Detalle) => dibujar('norte', [detalle]).map(({ z }) => -5 - z);
 
-  test.each(['balaustres', 'hierro'] as const)('a ras no sale del muro: %s', (material) => {
-    expect(Math.max(...salidas({ ...baranda, material }))).toBeCloseTo(0);
-  });
+  test.each(['balaustres', 'hierro', 'ovalos'] as const)(
+    'a ras no sale del muro: %s',
+    (material) => {
+      expect(Math.max(...salidas({ ...baranda, material }))).toBeCloseTo(0);
+    },
+  );
 
-  test.each(['balaustres', 'hierro'] as const)('un balcón cierra hasta el muro: %s', (material) => {
-    const puntos = dibujar('norte', [{ ...baranda, material, vuelo: 0.8 }]);
-    const arriba = puntos.filter(({ y }) => y > 4.99);
-    for (const lado of [-1, 1]) {
-      const deEseLado = arriba.filter(({ x }) => Math.abs(x - lado) < 0.01);
-      expect(Math.max(...deEseLado.map(({ z }) => z))).toBeCloseTo(-5);
-      expect(Math.min(...deEseLado.map(({ z }) => z))).toBeCloseTo(-5.8);
-    }
-    expect(Math.min(...alturas(puntos))).toBeLessThan(4);
-  });
+  test.each(['balaustres', 'hierro', 'ovalos'] as const)(
+    'un balcón cierra hasta el muro: %s',
+    (material) => {
+      const puntos = dibujar('norte', [{ ...baranda, material, vuelo: 0.8 }]);
+      const arriba = puntos.filter(({ y }) => y > 4.99);
+      for (const lado of [-1, 1]) {
+        const deEseLado = arriba.filter(({ x }) => Math.abs(x - lado) < 0.01);
+        expect(Math.max(...deEseLado.map(({ z }) => z))).toBeCloseTo(-5);
+        expect(Math.min(...deEseLado.map(({ z }) => z))).toBeCloseTo(-5.8);
+      }
+      expect(Math.min(...alturas(puntos))).toBeLessThan(4);
+    },
+  );
 
   test('sin pasamanos deja cielo entre los balaustres', () => {
     const contar = (cantidad: number) =>
@@ -213,6 +219,17 @@ describe('barandas', () => {
     expect(Math.max(...altos)).toBeLessThanOrEqual(reja.base + reja.alto + 1e-6);
     // Queda apenas delante de la hoja, lejos de los 30 cm que se hunde una ventana.
     expect(Math.max(...salidas(reja))).toBeLessThan(0.1);
+  });
+
+  test('los óvalos quedan entre el piso y el pasamanos, sin salirse a los lados', () => {
+    const reja = { ...baranda, material: 'ovalos', vuelo: 0.5 } as const;
+    const contar = (cantidad: number) => dibujar('norte', [{ ...reja, cantidad }]).length;
+    const unOvalo = contar(2) - contar(1);
+    expect(unOvalo).toBeGreaterThan(0);
+    expect(contar(6) - contar(1)).toBe(5 * unOvalo);
+    const frente = dibujar('norte', [reja]).filter(({ y, z }) => y > 4.001 && z < -5.49);
+    expect(Math.max(...alturas(frente))).toBeCloseTo(5);
+    expect(Math.max(...frente.map(({ x }) => Math.abs(x)))).toBeLessThanOrEqual(1.001);
   });
 
   test('contra un vano no dibuja la cara de atrás', () => {

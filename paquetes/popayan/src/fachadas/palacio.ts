@@ -4,7 +4,7 @@ import { placaDeSudameris } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 05: fotos de Hernan Vanegas (29-07-2022) y Bernard Gagnon (01-2020), escaladas
-// con el ancho. Error esperado: 7 %. Las rejas de las ventanas están pendientes.
+// con el ancho. Frontones, escudos y remates, de la foto de Alejandro (29-12-2026), con ±0,3 m. Error esperado: 7 %. Las rejas de las ventanas están pendientes.
 
 /** Los siete ejes, de occidente a oriente. */
 const [EJE_1, EJE_2, EJE_3, EJE_4, EJE_5, EJE_6, EJE_7] = [10.9, 7.6, 4.2, 0.3, -3.7, -7, -10.3];
@@ -52,6 +52,23 @@ const BANDERA: Detalle = {
   ],
 };
 
+const ESCUDO = 0x8c9096;
+
+/** Cinco dados unidos por curvas hundidas, el del medio más alto. */
+const ONDAS_DEL_REMATE: Detalle = {
+  tipo: 'silueta',
+  en: [EJE_2 - 0.6],
+  base: 11,
+  puntos: [
+    [-3.1, 0],
+    [-3.1, 0.5],
+    ...[-2.6, -1.3, 0, 1.3, 2.6].flatMap(dado),
+    [3.1, 0.5],
+    [3.1, 0],
+  ],
+  vuelo: 0.1,
+};
+
 const cornisas: readonly Detalle[] = [
   { tipo: 'relieve', base: 0, alto: 0.6, vuelo: 0.06 },
   // Franja de tres molduras entre los dos pisos.
@@ -82,19 +99,27 @@ const frente: readonly Detalle[] = [
   {
     tipo: 'silueta',
     en: BALCONES,
-    base: 8.3,
+    // Nacen en la cornisa y suben sobre el antepecho. Solo el arco: el fondo es el muro.
+    base: 9.3,
     puntos: [
-      [-2, 0],
-      [-2, 0.15],
-      [-1.4, 0.56],
-      [-0.7, 0.82],
+      [-2.2, 0],
+      [-2.2, 0.3],
+      [-1.5, 0.78],
+      [-0.75, 1.06],
+      [0, 1.15],
+      [0.75, 1.06],
+      [1.5, 0.78],
+      [2.2, 0.3],
+      [2.2, 0],
+      [1.8, 0.24],
+      [1.25, 0.6],
+      [0.65, 0.82],
       [0, 0.9],
-      [0.7, 0.82],
-      [1.4, 0.56],
-      [2, 0.15],
-      [2, 0],
+      [-0.65, 0.82],
+      [-1.25, 0.6],
+      [-1.8, 0.24],
     ],
-    vuelo: 0.25,
+    vuelo: 0.42,
     fondo: 0,
   },
   // Balcón central: un arco entre dos huecos rectos.
@@ -109,17 +134,19 @@ const frente: readonly Detalle[] = [
   balcon(BALCONES, 2.4, 8),
   // Ancho estimado; la cantidad de balaustres sigue a los laterales.
   balcon([EJE_4], 2.8, 9),
-  // Tres escudos, el del medio más alto. Tamaño y altura estimados.
-  escudos([EJE_4 - 1.05, EJE_4 + 1.05], 8.05, 0.5, 0.65, 0xf0ece5),
-  escudos([EJE_4], 8.38, 0.6, 0.6, 0xf0ece5),
+  // Tres escudos grises en el antepecho, el del medio más grande. Van por delante de su moldura.
+  escudos([EJE_4 - 1.55, EJE_4 + 1.55], 10.35, 0.55, 0.7, ESCUDO, 0.16),
+  escudos([EJE_4], 10.3, 0.8, 1.15, ESCUDO, 0.16),
   // Un farol a la izquierda de cada eje. Cantidad, lugar y tamaño estimados.
   faroles(
     [EJE_1, EJE_2, EJE_3, EJE_4, EJE_5, EJE_6, EJE_7].map((eje) => eje - 1.65),
     2.7,
   ),
-  // Remates sobre el antepecho. El alto del central es estimado.
-  remate(BALCONES, 2.3, 0.6, 0.9),
-  remate([EJE_4], 1.6, 0.8, 1.2),
+  // Remates sobre el antepecho: uno bajo, el del centro con un escalón a cada lado y uno de ondas.
+  remate([EJE_6], 2.4, 0.6, 0.9),
+  remate([EJE_4], 2.95, 0.45, 0.5),
+  remate([EJE_4], 2.3, 1.15, 1.5, 0.14),
+  ONDAS_DEL_REMATE,
   BANDERA,
   ...placaDeSudameris(EJE_7),
 ];
@@ -207,7 +234,13 @@ function ventana(en: readonly number[]): Detalle[] {
 }
 
 /** Sube sobre el antepecho con el borde en un pico muy bajo. */
-function remate(en: readonly number[], mitad: number, orilla: number, centro: number): Detalle {
+function remate(
+  en: readonly number[],
+  mitad: number,
+  orilla: number,
+  centro: number,
+  vuelo = 0.1,
+): Detalle {
   return {
     tipo: 'silueta',
     en,
@@ -219,6 +252,20 @@ function remate(en: readonly number[], mitad: number, orilla: number, centro: nu
       [mitad, orilla],
       [mitad, 0],
     ],
-    vuelo: 0.1,
+    vuelo,
   };
+}
+
+/** Un dado y, si no es el último, el fondo de la curva que baja al siguiente. */
+function dado(en: number): readonly (readonly [number, number])[] {
+  const alto = 1.15 - Math.abs(en) * 0.14;
+  const fondo = 0.72 - Math.abs(en + 0.65) * 0.1;
+  const puntos = [
+    [en - 0.17, alto - 0.2],
+    [en - 0.17, alto],
+    [en + 0.17, alto],
+    [en + 0.17, alto - 0.2],
+  ] as const;
+  if (en > 2) return puntos;
+  return [...puntos, [en + 0.42, fondo], [en + 0.88, fondo]];
 }

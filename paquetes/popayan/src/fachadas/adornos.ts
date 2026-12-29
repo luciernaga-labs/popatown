@@ -106,6 +106,7 @@ export function escudos(
   ancho: number,
   alto: number,
   color: number,
+  vuelo = 0.12,
 ): Detalle {
   const mitad = ancho / 2;
   return {
@@ -121,7 +122,7 @@ export function escudos(
       [mitad, alto * 0.5],
       [mitad * 0.7, alto * 0.2],
     ],
-    vuelo: 0.12,
+    vuelo,
     fondo: 0,
     color,
   };
@@ -223,8 +224,81 @@ function flor(x: number, y: number, z: number, color: number): Pieza {
   };
 }
 
-/** Bajante negra del canal: cruza bajo el alero, llega al muro y baja hasta la franja. */
-export function bajantes(en: readonly number[], alero: number, hasta = 4.3): Detalle {
+/** Macetero de barro en el piso del balcón, detrás de la reja, con una mata baja y pocas flores. */
+export function maceteros(en: readonly number[], piso: number, flores: number): Detalle {
+  return {
+    tipo: 'adorno',
+    en,
+    base: piso,
+    separacion: 0.3,
+    piezas: [
+      // Solo la tapa y el frente, que es lo que se ve entre la reja.
+      {
+        forma: 'lamina',
+        filas: [
+          [
+            [-0.38, 0.22, -0.1],
+            [0.38, 0.22, -0.1],
+          ],
+          [
+            [-0.38, 0.22, 0.1],
+            [0.38, 0.22, 0.1],
+          ],
+          [
+            [-0.34, 0.02, 0.08],
+            [0.34, 0.02, 0.08],
+          ],
+        ],
+        color: 0x8f4f3a,
+      },
+      {
+        forma: 'lamina',
+        filas: [
+          [
+            [-0.4, 0.2, 0.08],
+            [0.4, 0.2, 0.08],
+          ],
+          [
+            [-0.32, 0.42, 0],
+            [0.36, 0.36, 0],
+          ],
+        ],
+        color: HOJAS,
+      },
+      flor(-0.2, 0.4, 0.12, flores),
+      flor(0.22, 0.37, 0.12, flores),
+    ],
+  };
+}
+
+/** Desagüe corto: sale del canal, cruza bajo el alero y se mete en el muro. */
+export function desagues(en: readonly number[], alero: number): Detalle {
+  return {
+    tipo: 'adorno',
+    en,
+    base: alero - 0.75,
+    piezas: [
+      {
+        forma: 'tubo',
+        puntos: [
+          [[0, 0, 0], 0.06],
+          [[0, 0.1, 0.7], 0.06],
+          [[0, 0.35, 0.8], 0.06],
+        ],
+        lados: 3,
+        color: 0x1e1c1c,
+      },
+    ],
+  };
+}
+
+/** Bajante del canal: cruza bajo el alero, llega al muro y baja hasta la franja. */
+export function bajantes(
+  en: readonly number[],
+  alero: number,
+  hasta = 4.3,
+  color = 0x1e1c1c,
+): Detalle {
   const alto = alero - hasta;
   const radio = 0.05;
   return {
@@ -240,7 +314,7 @@ export function bajantes(en: readonly number[], alero: number, hasta = 4.3): Det
           [[0, alto - 0.5, 0.75], radio],
         ],
         lados: 3,
-        color: 0x1e1c1c,
+        color,
       },
     ],
   };

@@ -55,6 +55,9 @@ const SEGUNDO_CUERPO: readonly Coordenada[] = [
   [-76.6065689, 2.4413292],
 ];
 
+/** Hasta la bola. Medido en la foto de Alejandro (29-12-2026) a partir del radio de la cúpula: ±1 m. */
+const ALTO_LINTERNA = 39.7;
+
 /** Las seis columnas exentas, de a tres por lado. Las dos del centro avanzan más. */
 const CENTRALES = [-3.1, 3.1];
 const LATERALES = [-9.7, -6.3, 6.3, 9.7];
@@ -63,8 +66,25 @@ const MEDIAS = [-4, -2, 2, 4];
 const PUERTAS = [-7.8, 7.8];
 /** Lo que se hunden las puertas y el vitral. Estimado: la foto es de frente. */
 const FONDO_PUERTA = 0.5;
+const PORTON = 0x47251e;
+
+/** La bola y la aguja de la linterna, sobre el centro de la cúpula. */
+const PUNTA_DE_LA_CUPULA: Detalle = {
+  tipo: 'torneado',
+  en: [1.917],
+  base: ALTO_LINTERNA - 0.1,
+  separacion: -38.867,
+  perfil: [
+    [0, 0],
+    [0.3, 0.3],
+    [0.06, 0.6],
+    [0.03, 2.6],
+  ],
+  color: 0x4b4c4e,
+};
 
 const primerCuerpo: readonly Detalle[] = [
+  PUNTA_DE_LA_CUPULA,
   // De pie sobre la cornisa de las columnas centrales.
   estatuas(CENTRALES, 11.45, 1.6),
   // Cuelgan a unos 6,9 m. El tamaño es estimado.
@@ -92,6 +112,7 @@ const primerCuerpo: readonly Detalle[] = [
     forma: 'arco',
     marco: { ancho: 0.35 },
     fondo: FONDO_PUERTA,
+    color: PORTON,
   },
   {
     tipo: 'vano',
@@ -101,6 +122,7 @@ const primerCuerpo: readonly Detalle[] = [
     alto: 3,
     forma: 'rebajado',
     fondo: FONDO_PUERTA,
+    color: PORTON,
   },
   {
     tipo: 'relieve',
@@ -200,7 +222,7 @@ export const catedral: Receta = {
   fachada: {
     techo: 'plano',
     antepecho: 0.45,
-    colores: { muro: 0xf2f1f0, carpinteria: 0x47251e, piedra: GRIS },
+    colores: { muro: 0xf2f1f0, carpinteria: 0x24221f, piedra: GRIS },
     frentes: [{ mira: 'norte', pisos: [], detalles: primerCuerpo }],
     cuerpos: [
       // Naves laterales y crucero, de ladrillo sin revoque.
@@ -235,9 +257,9 @@ export const catedral: Receta = {
       arranque: 24,
       tope: 31.8,
       tambor: { radio: 7.5, desde: 20, ventanas: 8 },
-      costillas: { cantidad: 16, color: GRIS },
-      // Radio estimado con la foto de la cúpula de MariacamilaT (2010).
-      linterna: { radio: 1.2, lados: 8, hasta: 38 },
+      // Contadas y medidas en la foto de Alejandro (29-12-2026), a partir del radio.
+      costillas: { cantidad: 16, par: 0.76, color: 0x7f8085 },
+      linterna: { radio: 1.4, lados: 8, hasta: ALTO_LINTERNA },
     },
   },
 };

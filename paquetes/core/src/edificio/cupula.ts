@@ -66,14 +66,17 @@ export function ponerCupula(
   girar(curva);
 
   if (costillas) {
+    const { cantidad, par = 0 } = costillas;
     const vuelta = COSTILLA.ancho / radio / (Math.PI * 2);
-    for (let i = 0; i < costillas.cantidad; i++) {
+    const corrido = par / 2 / radio / (Math.PI * 2);
+    const puestos = Array.from({ length: cantidad }, (_, i) => i / cantidad);
+    for (const puesto of par ? puestos.flatMap((p) => [p - corrido, p + corrido]) : puestos) {
       malla.revolucion(
         [eje.x, 0, eje.z],
         curva.map(([r, y]) => [r + COSTILLA.vuelo, y + COSTILLA.vuelo]),
         1,
         costillas.color,
-        { suave: true, inicio: (i / costillas.cantidad - vuelta / 2) * Math.PI * 2, vuelta },
+        { suave: true, inicio: (puesto - vuelta / 2) * Math.PI * 2, vuelta },
       );
     }
   }

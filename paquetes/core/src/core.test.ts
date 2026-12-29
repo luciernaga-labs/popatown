@@ -177,6 +177,20 @@ describe('revisión de la ciudad', () => {
         ['casa, frente norte: el vuelo de la baranda es negativo.'],
       ],
       [
+        'una baranda con más óvalos de los que caben',
+        conDetalles({
+          tipo: 'baranda',
+          en: [0],
+          ancho: 1,
+          base: 4,
+          alto: 1,
+          material: 'ovalos',
+          vuelo: 0.5,
+          cantidad: 8,
+        }),
+        ['casa, frente norte: los óvalos de la baranda no caben.'],
+      ],
+      [
         'un relieve con puestos y sin ancho',
         conDetalles({ ...relieve, en: [0] }),
         ['casa, frente norte: un relieve lleva puestos y ancho, o ninguno de los dos.'],
