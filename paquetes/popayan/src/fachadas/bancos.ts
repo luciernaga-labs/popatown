@@ -32,8 +32,8 @@ const ATRAS = [
 ] as const;
 
 /**
- * Pórtico de doble altura bajo un antepecho ciego. El piso alto vuela sobre el andén y el corredor queda
- * abierto en la punta norte: quien viene de la Alcaldía sigue derecho, lo confirma Alejandro.
+ * Pórtico de doble altura bajo un antepecho ciego. El piso alto vuela sobre el corredor, que empieza
+ * contra el costado de la Alcaldía y sigue derecho hasta el portal del Banco de Occidente.
  */
 export const bancolombia: Receta = {
   // En OpenStreetMap 14,5 m del frente están 6,2 m atrás. En las fotos el pórtico es recto y corrido.
