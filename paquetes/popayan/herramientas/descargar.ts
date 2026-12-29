@@ -1,5 +1,8 @@
-/** Baja de OpenStreetMap los edificios y las vías del centro. Uso: pnpm --filter @popatown/popayan datos */
-import { writeFile } from 'node:fs/promises';
+/**
+ * Baja de OpenStreetMap los edificios y las vías de una zona. Uso:
+ * pnpm --filter @popatown/popayan datos oriente
+ */
+import { readFile, writeFile } from 'node:fs/promises';
 import {
   type Coordenada,
   crearProyeccion,
@@ -8,13 +11,22 @@ import {
   type Via,
 } from '@popatown/core';
 
-// Sur, oeste, norte, este: unas seis cuadras alrededor del Parque Caldas.
-const CAJA = '2.4389,-76.6093,2.4449,-76.6033';
+/** Sur, oeste, norte, este. Cada zona va en su archivo y no repite lo de las anteriores. */
+const ZONAS = {
+  /** Unas seis cuadras alrededor del Parque Caldas. */
+  centro: '2.4389,-76.6093,2.4449,-76.6033',
+  /** Las calles 4 y 5 hasta la Licorera del Cauca. */
+  oriente: '2.4390,-76.6033,2.4426,-76.5984',
+};
+const nombres = Object.keys(ZONAS) as (keyof typeof ZONAS)[];
+const zona = nombres.find((nombre) => nombre === process.argv[2]);
+if (!zona) throw new Error(`Falta la zona: ${nombres.join(' u ')}.`);
+const CAJA = ZONAS[zona];
 const SERVIDORES = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
 ];
-const DESTINO = new URL('../datos/centro.json', import.meta.url);
+const archivoDe = (nombre: string) => new URL(`../datos/${nombre}.json`, import.meta.url);
 
 /** Ancho en metros de cada tipo de vía, estimado: OpenStreetMap casi nunca lo trae. */
 const ANCHOS: Readonly<Record<string, number>> = {
@@ -43,8 +55,17 @@ interface Elemento {
 
 type Geometria = readonly { lat: number; lon: number }[];
 
-const consulta = `[out:json][timeout:60];(way["building"](${CAJA});relation["building"](${CAJA});way["highway"~"^(${Object.keys(ANCHOS).join('|')}|footway)$"]["area"!="yes"](${CAJA});way["leisure"="park"](${CAJA}););out geom;`;
+const consulta = `[out:json][timeout:60];(way["building"](${CAJA});relation["building"](${CAJA});way["man_made"="works"](${CAJA});way["highway"~"^(${Object.keys(ANCHOS).join('|')}|footway)$"]["area"!="yes"](${CAJA});way["leisure"="park"](${CAJA}););out geom;`;
 const elementos = await consultar(consulta);
+
+/** Lo que ya bajaron las zonas anteriores. */
+const conocidos = new Set<string>();
+for (const anterior of nombres.slice(0, nombres.indexOf(zona))) {
+  const { edificios, vias, suelos } = JSON.parse(await readFile(archivoDe(anterior), 'utf8')) as {
+    [lista in 'edificios' | 'vias' | 'suelos']: readonly { id: string }[];
+  };
+  for (const { id } of [...edificios, ...vias, ...suelos]) conocidos.add(id);
+}
 
 const edificios: Edificio[] = [];
 const vias: Via[] = [];
@@ -55,7 +76,7 @@ for (const elemento of elementos.toSorted((a, b) => a.id - b.id)) {
   const { id, tags = {}, geometry = [] } = elemento;
   const nombre = tags['name'];
   const ancho = ANCHOS[tags['highway'] ?? ''];
-  if (tags['building']) {
+  if (tags['building'] || tags['man_made'] === 'works') {
     const [contorno, ...patios] = leerAnillos(elemento);
     if (!contorno) {
       omitidos++;
@@ -92,18 +113,20 @@ for (const elemento of elementos.toSorted((a, b) => a.id - b.id)) {
 }
 
 vias.push(...senderos.filter(({ trazado }) => suelos.some((parque) => estaEn(parque, trazado))));
+const nuevos = <Fila extends { readonly id: string }>(filas: readonly Fila[]) =>
+  filas.filter(({ id }) => !conocidos.has(id));
 
 // Una línea por elemento: así un cambio a una casa se lee fácil en un PR.
 const lista = (filas: readonly unknown[]) =>
   `[\n${filas.map((fila) => `    ${JSON.stringify(fila)}`).join(',\n')}\n  ]`;
 await writeFile(
-  DESTINO,
-  `{\n  "edificios": ${lista(edificios)},\n  "vias": ${lista(vias)},\n  "suelos": ${lista(suelos)}\n}\n`,
+  archivoDe(zona),
+  `{\n  "edificios": ${lista(nuevos(edificios))},\n  "vias": ${lista(nuevos(vias))},\n  "suelos": ${lista(nuevos(suelos))}\n}\n`,
 );
 
-const conAltura = edificios.filter(({ altura, pisos }) => altura || pisos).length;
+const conAltura = nuevos(edificios).filter(({ altura, pisos }) => altura || pisos).length;
 console.log(
-  `${edificios.length} edificios (${conAltura} con altura o pisos), ${vias.length} vías y ${suelos.length} parques.`,
+  `${nuevos(edificios).length} edificios (${conAltura} con altura o pisos), ${nuevos(vias).length} vías y ${nuevos(suelos).length} parques.`,
 );
 
 /** Prueba los servidores en orden hasta que uno responda. */
