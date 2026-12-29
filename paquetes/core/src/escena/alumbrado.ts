@@ -13,13 +13,14 @@ import {
   type Object3D,
   PlaneGeometry,
   ShaderMaterial,
-  Vector3,
+  Vector4,
 } from 'three';
 import { type FocoPuesto, reunirFocos } from '../alumbrado/focos.ts';
 import { encendido } from '../alumbrado/horario.ts';
 import { crearMapa, METROS, PUNTOS } from '../alumbrado/mapa.ts';
 import { crearVentanas } from '../alumbrado/ventanas.ts';
 import type { Alumbrado, Ciudad } from '../ciudad/contrato.ts';
+import { MAXIMO_DE_GRUPOS as CANALES } from '../ciudad/limites.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { aGeometria } from './geometria.ts';
@@ -30,7 +31,6 @@ import { agregar } from './programa.ts';
  * para que cada bombilla caliente poco a poco sin subir el mapa en cada cuadro.
  */
 const VECES_POR_HORA = 600;
-const CANALES = 3;
 
 export interface LucesDeNoche {
   /** Los halos de los faroles y las ventanas encendidas. */
@@ -58,7 +58,8 @@ export function crearLucesDeNoche(
   textura.needsUpdate = true;
   const uniformes = {
     mapaDeLuz: { value: textura },
-    hayLuz: { value: 0 },
+    /** Qué parte de los focos está prendida. */
+    nivelDeLuz: { value: 0 },
     ...uniformesDe(alumbrado),
   };
   const halos = crearHalos(focos, alumbrado);
@@ -108,8 +109,11 @@ export function crearLucesDeNoche(
         textura.needsUpdate = true;
         halos.poner(niveles);
       }
-      const hayFocos = niveles.some((nivel) => nivel > 0);
-      uniformes.hayLuz.value = hayFocos ? 1 : 0;
+      uniformes.nivelDeLuz.value = niveles.reduce(
+        (suma, nivel) => suma + nivel / niveles.length,
+        0,
+      );
+      const hayFocos = uniformes.nivelDeLuz.value > 0;
       const prendidas = ventanas.poner(horaDeLuz);
       halos.malla.visible = hayFocos || !lista;
       ventanas.malla.visible = prendidas || !lista;
@@ -136,7 +140,7 @@ function uniformesDe({ grupos }: Alumbrado) {
   const todos = Object.values(grupos);
   const canales = Array.from({ length: CANALES }, (_, i) => todos[i]);
   const alturas = (cual: 0 | 1 | 2 | 3) =>
-    new Vector3(...canales.map((grupo) => grupo?.alturas[cual] ?? cual));
+    new Vector4(...canales.map((grupo) => grupo?.alturas[cual] ?? cual));
   return {
     coloresDeLuz: {
       value: canales.map((grupo) =>
@@ -174,16 +178,19 @@ const PIXELES = {
   common: `
     varying vec4 vLuz;
     uniform sampler2D mapaDeLuz;
-    uniform float hayLuz;
+    uniform float nivelDeLuz;
     uniform vec3 coloresDeLuz[${CANALES}];
-    uniform vec3 desdeLuz, llenoLuz, bajaLuz, hastaLuz;`,
+    uniform vec4 desdeLuz, llenoLuz, bajaLuz, hastaLuz;`,
   emissivemap_fragment: `
-    if (hayLuz > 0.0) {
-      vec3 luz = texture2D(mapaDeLuz, vLuz.xy).rgb;
-      vec3 altura = vec3(vLuz.z);
+    if (nivelDeLuz > 0.0) {
+      vec4 luz = texture2D(mapaDeLuz, vLuz.xy);
+      vec4 altura = vec4(vLuz.z);
       luz *= luz * smoothstep(desdeLuz, llenoLuz, altura) * (1.0 - smoothstep(bajaLuz, hastaLuz, altura));
       totalEmissiveRadiance += diffuseColor.rgb * vLuz.w
-        * (coloresDeLuz[0] * luz.r + coloresDeLuz[1] * luz.g + coloresDeLuz[2] * luz.b);
+        * (coloresDeLuz[0] * luz.r + coloresDeLuz[1] * luz.g + coloresDeLuz[2] * luz.b + coloresDeLuz[3] * luz.a);
+      #ifdef USE_COLOR
+        totalEmissiveRadiance += diffuseColor.rgb * (1.0 - vColor.a) * nivelDeLuz;
+      #endif
     }`,
 };
 

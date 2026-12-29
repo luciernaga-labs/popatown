@@ -37,12 +37,12 @@ describe('la noche', () => {
   });
 
   test('los faroles no prenden todos al tiempo', () => {
-    const { horario } = alumbrado.grupos['faroles'] ?? {};
-    if (!horario) throw new Error('Falta el grupo de los faroles.');
+    const { horario } = alumbrado.grupos['parque'] ?? {};
+    if (!horario) throw new Error('Falta el grupo del parque.');
     const prendidos = [18, 18.1, 18.25, 18.4].map(
       (hora) =>
         focos.filter(
-          ({ grupo, turno }) => grupo === 'faroles' && encendido(horario, turno, hora) > 0,
+          ({ grupo, turno }) => grupo === 'parque' && encendido(horario, turno, hora) > 0,
         ).length,
     );
     expect(prendidos[0]).toBe(0);

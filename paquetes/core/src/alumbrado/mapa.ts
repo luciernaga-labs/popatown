@@ -1,3 +1,4 @@
+import { MAXIMO_DE_GRUPOS as CANALES } from '../ciudad/limites.ts';
 import type { FocoPuesto } from './focos.ts';
 
 /** Puntos por lado. */
@@ -12,8 +13,8 @@ const ABERTURA = 0.3;
  * oscuro tiene más tonos y el borde del círculo no se ve por escalones.
  */
 export function crearMapa() {
-  const suma = new Float32Array(PUNTOS * PUNTOS * 3);
-  const datos = new Uint8Array(PUNTOS * PUNTOS * 4);
+  const suma = new Float32Array(PUNTOS * PUNTOS * CANALES);
+  const datos = new Uint8Array(PUNTOS * PUNTOS * CANALES);
   return {
     datos,
     /** Suma esa parte de la luz del foco, o la quita si es negativa. Solo toca su recuadro. */
@@ -29,9 +30,11 @@ export function crearMapa() {
           if (distancia >= 1) continue;
           const luz = (1 + (distancia / ABERTURA) ** 2) ** -1.5 * (1 - distancia) * fuerza * parte;
           const punto = j * PUNTOS + i;
-          const total = (suma[punto * 3 + canal] ?? 0) + luz;
-          suma[punto * 3 + canal] = total;
-          datos[punto * 4 + canal] = Math.round(Math.sqrt(Math.min(Math.max(total, 0), 1)) * 255);
+          const total = (suma[punto * CANALES + canal] ?? 0) + luz;
+          suma[punto * CANALES + canal] = total;
+          datos[punto * CANALES + canal] = Math.round(
+            Math.sqrt(Math.min(Math.max(total, 0), 1)) * 255,
+          );
         }
       }
     },

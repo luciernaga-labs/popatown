@@ -82,7 +82,7 @@ test('se suma a otro cambio del material sin compartir su programa', () => {
   );
   expect(programa.fragmentShader).toContain('mapaDeLuz');
   expect(programa.fragmentShader).toContain('lo de antes');
-  expect(programa.uniforms).toHaveProperty('hayLuz');
+  expect(programa.uniforms).toHaveProperty('nivelDeLuz');
 });
 
 test('reúne una sola vez cada material que recibe luz', () => {

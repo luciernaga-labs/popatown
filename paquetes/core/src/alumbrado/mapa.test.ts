@@ -24,6 +24,13 @@ test('alumbra bajo el foco, baja con la distancia y no pasa de su radio ni de su
   expect(leer(mapa.datos, 10, -20, 0)).toBe(0);
 });
 
+test('el último canal no mancha a los demás ni a los puntos vecinos', () => {
+  const mapa = crearMapa();
+  mapa.sumar(foco(10, -20), 3, 1);
+  expect(leer(mapa.datos, 10, -20, 3)).toBeGreaterThan(200);
+  expect(mapa.datos.some((valor, i) => i % 4 !== 3 && valor > 0)).toBe(false);
+});
+
 test('al apagar todos por partes no queda ninguna mancha', () => {
   const mapa = crearMapa();
   const focos = [foco(0, 0), foco(5, 3), foco(METROS / 2, 0)];

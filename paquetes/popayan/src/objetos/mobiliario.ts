@@ -307,7 +307,7 @@ const farol = (globo: Perfil, centroDelGlobo: number): Modelo => {
     ],
     solidos: [{ en: [0, 0], radio: 0.24 }],
     foco: {
-      grupo: 'faroles',
+      grupo: 'parque',
       radio: 22,
       fuerza: 0.8,
       lampara: { altura: centroDelGlobo, radio: 0.22 },
@@ -377,8 +377,7 @@ const farolaDeCalle = (lados: number, curva: readonly Medida[], vidrio: boolean)
 
 /**
  * Diez luces redondas entre las losas. Hay una fila en el andén y otra en la calzada, corridas medio
- * paso. Medidas en fotos del 29-dic-2026: 10 cm de ancho y una cada 0,9 m, con un margen de 10 %. Solo se vieron de día: si prenden, y de qué color, no
- * se sabe, así que de noche apenas se aclaran con la luz de las farolas.
+ * paso. Medidas en fotos del 29-dic-2026: 10 cm de ancho y una cada 0,9 m, con un margen de 10 %.
  */
 const PASO_DE_LUZ = 0.9;
 const LUCES_POR_FILA = 10;
@@ -463,7 +462,7 @@ export const mobiliario = {
     solidos: [{ en: [0, 0], radio: 0.15 }],
     // La fuerza y el alcance son estimados.
     foco: {
-      grupo: 'faroles',
+      grupo: 'calle',
       en: [0, BRAZO],
       radio: 26,
       fuerza: 0.85,
@@ -488,5 +487,7 @@ export const mobiliario = {
   'luces-de-piso': {
     piezas: filaDeLuces(10),
     lejos: [{ desde: 12, piezas: filaDeLuces(4) }],
+    // Estimado: una foto nocturna sin fecha muestra una prendida, en blanco frío. No se sabe si prenden todas.
+    brillo: 0.35,
   },
 } satisfies Record<string, Modelo>;
