@@ -382,6 +382,14 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  test('revisa el brillo de un modelo', () => {
+    const pieza = { forma: 'caja', centro: [0, 0, 0], medidas: [1, 1, 1], color: 0 } as const;
+    const con = (brillo: number) =>
+      revisarCiudad({ ...ciudad, modelos: { luz: { piezas: [pieza], brillo } } });
+    expect(con(0.5)).toEqual([]);
+    expect(con(1.5)).toEqual(['luz: el brillo va de 0 a 1.']);
+  });
+
   test('revisa el viento', () => {
     const tela = {
       forma: 'lamina',

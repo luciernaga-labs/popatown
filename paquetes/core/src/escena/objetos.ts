@@ -1,4 +1,4 @@
-import { BatchedMesh, Color, Matrix4, Vector3 } from 'three';
+import { BatchedMesh, Matrix4, Vector3, Vector4 } from 'three';
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad } from '../ciudad/contrato.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
@@ -45,7 +45,7 @@ export function crearObjetos(
   for (const una of todas) una.dispose();
 
   const matriz = new Matrix4();
-  const tono = new Color();
+  const tono = new Vector4();
   const copias = objetos.flatMap(({ id, modelo: clave, en, giro }) => {
     const guardado = porClave.get(clave);
     if (!guardado) return [];
@@ -55,6 +55,8 @@ export function crearObjetos(
     const copia = grupo.addInstance(geometrias[0] ?? 0);
     grupo.setMatrixAt(copia, matriz.makeRotationY(giroDe(giro)).setPosition(sitio));
     tono.setScalar(1 + (crearAzar(0, 'tono', id)() * 2 - 1) * VARIACION);
+    // En un material opaco la transparencia no se usa: lo que le falte para 1 es el brillo de noche.
+    tono.w = 1 - (modelo.brillo ?? 0);
     grupo.setColorAt(copia, tono);
     return [{ copia, modelo, geometrias, sitio }];
   });

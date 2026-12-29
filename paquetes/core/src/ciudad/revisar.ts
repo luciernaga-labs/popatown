@@ -15,6 +15,7 @@ import type {
   Pieza,
   Viento,
 } from './contrato.ts';
+import { MAXIMO_DE_GRUPOS } from './limites.ts';
 import { cabenOvalos } from './ovalos.ts';
 import { esTela } from './tela.ts';
 
@@ -440,7 +441,7 @@ function revisarGente(gente: Gente, problemas: string[]): void {
 }
 
 function revisarModelo(clave: string, modelo: Modelo, problemas: string[]): void {
-  const { piezas, lejos = [], solidos = [], asientos = [] } = modelo;
+  const { piezas, lejos = [], solidos = [], asientos = [], brillo = 0 } = modelo;
   const revisarMedida = crearRevisor(problemas);
   for (const [i, version] of [{ desde: 0, piezas }, ...lejos].entries()) {
     const nombre = i === 0 ? clave : `${clave}, versión ${i + 1}`;
@@ -454,6 +455,7 @@ function revisarModelo(clave: string, modelo: Modelo, problemas: string[]): void
       if (esTela(pieza)) problemas.push(`${id}: al viento solo va en un adorno de fachada.`);
     }
   }
+  if (!(brillo >= 0 && brillo <= 1)) problemas.push(`${clave}: el brillo va de 0 a 1.`);
   for (const { radio } of solidos) revisarMedida(clave, 'radio de un sólido', radio);
   for (const [, alto] of asientos) revisarMedida(clave, 'altura de un asiento', alto);
 }
@@ -558,7 +560,9 @@ function revisarAlumbrado(ciudad: Ciudad, problemas: string[]): void {
 
 function revisarGrupos({ grupos, ventanas }: Alumbrado, ciudad: Ciudad, problemas: string[]): void {
   const revisarMedida = crearRevisor(problemas);
-  if (Object.keys(grupos).length > 3) problemas.push('alumbrado: caben máximo tres grupos.');
+  if (Object.keys(grupos).length > MAXIMO_DE_GRUPOS) {
+    problemas.push(`alumbrado: caben máximo ${MAXIMO_DE_GRUPOS} grupos.`);
+  }
   for (const [clave, { color, intensidad, horario, alturas }] of Object.entries(grupos)) {
     if (colorMalo(color)) problemas.push(`${clave}: el color debe estar entre 0 y 0xffffff.`);
     revisarMedida(clave, 'intensidad', intensidad);

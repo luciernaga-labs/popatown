@@ -20,14 +20,21 @@ function enFila(
 }
 
 /**
- * Todos los colores, las horas y las fuerzas son estimados. Del parque no hay una foto nocturna
+ * Todos los tonos, las horas y las fuerzas son estimados. Del parque no hay una foto nocturna
  * reciente: las de la ficha 09 son de 2009 a 2011.
  */
 export const alumbrado: Alumbrado = {
   grupos: {
-    faroles: {
-      // LED blanco, como en fotos de 2025 de otra calle del centro y de un farol de Santo Domingo.
-      // En la época del sodio era 0xffb25e.
+    // Los globos del parque. Alejandro confirmó el 29-dic-2026 que dan luz amarilla.
+    parque: {
+      color: 0xffb25e,
+      intensidad: 2.2,
+      horario: { prende: 18, apaga: 5.7, demora: 0.35 },
+      alturas: [-2, -1, 4, 12],
+    },
+    // Las farolas altas, los faroles de pared y los portales. LED blanco, como en fotos de 2025 de
+    // otra calle del centro y de un farol de Santo Domingo.
+    calle: {
       color: 0xeef2ff,
       intensidad: 1.6,
       horario: { prende: 18, apaga: 5.7, demora: 0.35 },
@@ -40,12 +47,12 @@ export const alumbrado: Alumbrado = {
       horario: { prende: 18.4, apaga: 23, demora: 0.05 },
       alturas: [0.5, 10.5, 13, 22],
     },
-    // Azul en la foto de 2011. Falta confirmar.
+    // Alejandro confirmó el 29-dic-2026 que es «como morada».
     cupula: {
-      color: 0x7f86ff,
-      intensidad: 1,
+      color: 0x6a6ee0,
+      intensidad: 1.3,
       horario: { prende: 18.4, apaga: 23, demora: 0.05 },
-      alturas: [14, 18, 26, 42],
+      alturas: [14, 18, 22, 42],
     },
   },
   focos: [
@@ -68,7 +75,7 @@ export const alumbrado: Alumbrado = {
         [-76.6059127, 2.4414364],
       ],
       4,
-      { grupo: 'faroles', radio: 7, fuerza: 0.7 },
+      { grupo: 'calle', radio: 7, fuerza: 0.7 },
     ),
     ...enFila(
       'portal-bancolombia',
@@ -77,7 +84,7 @@ export const alumbrado: Alumbrado = {
         [-76.6058479, 2.441645],
       ],
       4,
-      { grupo: 'faroles', radio: 7, fuerza: 0.7 },
+      { grupo: 'calle', radio: 7, fuerza: 0.7 },
     ),
   ],
   // Qué ventanas se prenden no sale de ninguna foto.
@@ -139,5 +146,5 @@ function prender(detalle: Detalle): Detalle {
   const lampara = { altura: (abajo + arriba) / 2, radio: (arriba - abajo) / 2 };
   // El mapa de luz es visto desde arriba: uno alto, como el de la Torre, alumbraría el andén.
   const fuerza = detalle.base < 8 ? 0.7 : 0;
-  return { ...detalle, foco: { grupo: 'faroles', radio: 6, fuerza, lampara } };
+  return { ...detalle, foco: { grupo: 'calle', radio: 6, fuerza, lampara } };
 }

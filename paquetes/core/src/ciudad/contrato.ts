@@ -405,6 +405,8 @@ export interface Modelo {
   readonly asientos?: readonly Medida[];
   /** La luz que da de noche. */
   readonly foco?: FocoDeModelo;
+  /** Cuánto brilla todo el modelo mientras haya focos prendidos, de 0 a 1. No alumbra lo que tiene cerca. */
+  readonly brillo?: number;
 }
 
 /** Un modelo puesto en un sitio. Queda a la altura del piso que tenga debajo. */
@@ -604,7 +606,7 @@ export interface Luz {
 
 /** Solo alumbra a menos de 110 m del origen de la ciudad. */
 export interface Alumbrado {
-  /** Máximo tres. */
+  /** Máximo cuatro. */
   readonly grupos: Readonly<Record<string, GrupoDeFocos>>;
   /** Los que no son de un modelo ni de una fachada: reflectores, la luz de un portal. */
   readonly focos?: readonly FocoSuelto[];
