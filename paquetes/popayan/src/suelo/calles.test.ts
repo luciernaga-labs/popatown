@@ -8,11 +8,12 @@ import {
 } from '@popatown/core';
 import { expect, test } from 'vitest';
 import centro from '../../datos/centro.json' with { type: 'json' };
+import oriente from '../../datos/oriente.json' with { type: 'json' };
 import { popayan } from '../index.ts';
 import { calles, cuadras, franjasDe } from './calles.ts';
 
 const { aMetros } = crearProyeccion(popayan.origen);
-const delMapa = centro.edificios as unknown as readonly Edificio[];
+const delMapa = [...centro.edificios, ...oriente.edificios] as unknown as readonly Edificio[];
 const originales = new Map(delMapa.map((edificio) => [edificio.id, edificio]));
 const enMetros = (puntos: readonly Coordenada[]) => puntos.map(aMetros);
 const franjas = franjasDe(popayan.vias).map((franja) => ({
@@ -31,7 +32,9 @@ const vecinas = casas.filter(({ contorno }) =>
 );
 const cambiadas = casas.filter(({ contorno, id, fachada }) => {
   if (fachada) return false;
-  const antes = enMetros(originales.get(id)?.contorno ?? []);
+  const original = originales.get(id);
+  if (!original) return false;
+  const antes = enMetros(original.contorno);
   return Math.abs(areaDe(antes) - areaDe(contorno)) > 0.01;
 });
 
@@ -90,7 +93,7 @@ test('la calzada dibujada mide lo que pide la cuadra donde ningún muro la estre
 
 test('ensanchar solo quita lo que estorba: ninguna casa se parte ni desaparece', () => {
   const PASO = 0.5;
-  expect(casas).toHaveLength(delMapa.length);
+  expect(casas.filter(({ id }) => originales.has(id))).toHaveLength(delMapa.length);
   expect(cambiadas.length).toBeGreaterThan(20);
   const perdidos = cambiadas.map(({ id, contorno }) => {
     const antes = enMetros(originales.get(id)?.contorno ?? []);

@@ -11,7 +11,7 @@ interface Cuadra {
 }
 
 /**
- * Las cuadras que llegan al Parque Caldas. Los ejes van centrados entre los contornos de
+ * Las cuadras que llegan al Parque Caldas y las de la calle 4 hacia el oriente. Los ejes van centrados entre los contornos de
  * OpenStreetMap, que dejan las calles más angostas de lo que son. Solo la calle 4 occidental tiene
  * medida de foto; las demás son supuestos.
  */
@@ -25,6 +25,8 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
       [-76.6074631, 2.4427619],
     ],
   },
+  // Calle 4, de la carrera 3 a la 1. Supone que sigue igual de ancha.
+  'via-350309002': { entreMuros: 9.8, anden: 1.3 },
   // Calle 4, de la carrera 6 a la 5
   'via-1598003913': {
     entreMuros: 10,

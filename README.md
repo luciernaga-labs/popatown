@@ -47,7 +47,7 @@ El día pasa solo. Para dejarlo quieto en una hora se agrega a la dirección, po
 | `pnpm formato` | Arregla el formato |
 | `pnpm portada` | Con el juego abierto, repite la imagen de arriba, que también sale al compartir el enlace |
 | `pnpm fachadas` | Mide edificios, compara mallas y toma capturas de las fachadas |
-| `pnpm --filter @popatown/popayan datos` | Baja de nuevo los datos de OpenStreetMap |
+| `pnpm --filter @popatown/popayan datos centro` | Baja de nuevo una zona de OpenStreetMap: `centro` u `oriente` |
 
 ## Publicación
 

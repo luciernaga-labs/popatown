@@ -12,6 +12,7 @@ import { luz } from './luz.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
+import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
 import { objetosDePuestos } from './puestos.ts';
@@ -25,7 +26,7 @@ const { edificios, vias, suelos } = centro as unknown as Required<
   Pick<Ciudad, 'edificios' | 'vias' | 'suelos'>
 >;
 
-const viasDeCarros = aplicarRecetas(vias, calles);
+const viasDeCarros = aplicarRecetas([...vias, ...oriente.vias], calles);
 /** Tienen detalles medidos sobre su muro. */
 const casasFijas = new Set(Object.keys(parqueCaldas));
 
@@ -55,14 +56,14 @@ export const popayan: Ciudad = {
   luz: { ...luz, alumbrado },
   viento,
   edificios: abrirCalles(
-    aplicarRecetas(edificios, conFocos(conDesgaste(parqueCaldas))),
+    aplicarRecetas([...edificios, ...oriente.edificios], conFocos(conDesgaste(parqueCaldas))),
     franjasDe(viasDeCarros),
     ORIGEN,
     casasFijas,
   ),
   vias: [...viasDeCarros, ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
-  suelos: [...andenesDe(viasDeCarros), ...anillo, ...suelos, ...trazado],
+  suelos: [...andenesDe(viasDeCarros), ...anillo, ...suelos, ...oriente.suelos, ...trazado],
   dibujos,
   especies,
   arboles,
