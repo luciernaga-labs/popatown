@@ -307,6 +307,8 @@ export interface Modelo {
     readonly en: readonly [x: number, z: number];
     readonly radio: number;
   }[];
+  /** Dónde se sienta alguien, a la altura del asiento y mirando hacia el frente del modelo. */
+  readonly asientos?: readonly Medida[];
 }
 
 /** Un modelo puesto en un sitio. Queda a la altura del piso que tenga debajo. */
@@ -333,8 +335,29 @@ export interface Personaje {
   readonly peloLargo?: boolean;
   /** Color del sombrero, si lleva. */
   readonly sombrero?: number;
-  /** Qué tan seguido aparece frente a los demás. */
+  /** Qué tan seguido aparece frente a los demás. Con 0 solo sale en los puestos que lo pidan. */
   readonly peso: number;
+}
+
+/** Alguien que se queda en un sitio: vende, trabaja, espera o descansa. Su carrito o su silla es un `Objeto`. */
+export interface Puesto {
+  readonly id: string;
+  readonly en: Coordenada;
+  /** Hacia dónde mira, en grados: 0 es el norte y 90 el oriente. */
+  readonly giro: number;
+  /** Clave en `Gente.personajes`. */
+  readonly personaje: string;
+  /** Metros del piso al asiento. Si falta, está de pie. */
+  readonly asiento?: number;
+  /** Lo que hace con las manos, en orden y sin parar. Si falta, está tranquilo. */
+  readonly rutina?: readonly Paso[];
+  /** Quienes tienen el mismo grupo conversan: se miran y hablan por turnos. */
+  readonly grupo?: string;
+}
+
+export interface Paso {
+  readonly movimiento: 'esperar' | 'preparar' | 'girar' | 'frotar' | 'entregar';
+  readonly segundos: number;
 }
 
 export interface Gente {
@@ -345,6 +368,9 @@ export interface Gente {
   readonly alcance: number;
   /** Decide cuánta gente sale, por dónde va y cómo se viste. */
   readonly semilla: number;
+  readonly puestos?: readonly Puesto[];
+  /** Parte de los asientos de los objetos que tienen a alguien, de 0 a 1. Si falta, es 0. */
+  readonly ocupacion?: number;
 }
 
 /** Lo que se usa cuando un edificio no trae su propio dato. */

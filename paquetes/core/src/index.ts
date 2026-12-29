@@ -19,10 +19,12 @@ export type {
   Medida,
   Modelo,
   Objeto,
+  Paso,
   Personaje,
   Pieza,
   Piso,
   Porte,
+  Puesto,
   Rumbo,
   Suelo,
   Superficie,
@@ -35,12 +37,22 @@ export { ponerEdificio } from './edificio/edificio.ts';
 export { frentesDe, type Parte, partir } from './edificio/partes.ts';
 export { elMasLargo, type Tramo } from './edificio/tramo.ts';
 export { type Aspecto, vestir } from './gente/aspecto.ts';
-export { dondeEsta, type Lugar, type Persona, poblar } from './gente/persona.ts';
+export { type Gesto, gestoDe } from './gente/gesto.ts';
+export {
+  type Caminante,
+  dondeEsta,
+  type Lugar,
+  limitar,
+  type Persona,
+  poblar,
+} from './gente/persona.ts';
+export { quedarse } from './gente/quedarse.ts';
 export { type Ruta, trazarRutas } from './gente/rutas.ts';
+export { type Ocupante, ocupar, type Sitio } from './gente/sitio.ts';
 export { Malla, type Vector } from './malla/malla.ts';
 export { crearProyeccion, type Proyeccion, type Punto } from './mapa/proyeccion.ts';
 export { armar } from './objetos/modelo.ts';
 export { escogerNivel, triangulosPorNivel } from './objetos/niveles.ts';
-export { solidosDe } from './objetos/solidos.ts';
+export { ponerEn, solidosDe } from './objetos/solidos.ts';
 export { nivelEn } from './suelo/nivel.ts';
 export { type ParteDeSuelo, repartirSuelo } from './suelo/repartir.ts';

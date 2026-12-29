@@ -1,0 +1,88 @@
+import { crearAzar } from '../azar/azar.ts';
+import type { Ciudad, Paso } from '../ciudad/contrato.ts';
+import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { ponerEn } from '../objetos/solidos.ts';
+import { nivelEn } from '../suelo/nivel.ts';
+import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import { escoger, type Persona } from './persona.ts';
+
+/** Un lugar donde alguien se queda. */
+export interface Sitio extends Punto {
+  readonly tipo: 'sitio';
+  /** Altura del piso, en metros. */
+  readonly nivel: number;
+  /** En radianes: 0 es el norte y crece hacia el oriente. */
+  readonly rumbo: number;
+  /** Metros del piso al asiento. Si falta, está de pie. */
+  readonly asiento?: number;
+}
+
+/** Quien se queda en un sitio. */
+export interface Ocupante extends Persona {
+  readonly recorrido: Sitio;
+  readonly rutina?: readonly Paso[];
+  readonly charla?: Charla;
+}
+
+/** Una conversación vista por uno de los que están en ella. */
+export interface Charla {
+  readonly grupo: string;
+  /** Dónde está cada uno, en el mismo orden para todos. */
+  readonly lugares: readonly Punto[];
+  /** Cuál de los lugares es el suyo. */
+  readonly propio: number;
+}
+
+/** Metros. Un asiento más cerca que esto de un puesto ya está ocupado. */
+const JUNTO = 0.4;
+
+/** Pone a quienes atienden los puestos y sienta gente en parte de los asientos libres. */
+export function ocupar(
+  ciudad: Ciudad,
+  suelo: readonly ParteDeSuelo[],
+  proyeccion: Proyeccion,
+  semilla: number,
+): Ocupante[] {
+  const { gente } = ciudad;
+  if (!gente) return [];
+  const { puestos = [], ocupacion = 0, personajes, alcance } = gente;
+  const fijos = puestos.map(({ id, en, giro, personaje, asiento, rutina, grupo }) => {
+    const punto = proyeccion.aMetros(en);
+    const recorrido: Sitio = {
+      tipo: 'sitio',
+      ...punto,
+      nivel: nivelEn(suelo, punto),
+      rumbo: (giro * Math.PI) / 180,
+      ...(asiento === undefined ? {} : { asiento }),
+    };
+    return { id, personaje, recorrido, grupo, ...(rutina ? { rutina } : {}) };
+  });
+  const sentados = (ciudad.objetos ?? []).flatMap((objeto) => {
+    const pie = proyeccion.aMetros(objeto.en);
+    if (Math.hypot(pie.x, pie.z) > alcance) return [];
+    // La suerte del objeto pesa más que la de cada asiento: así la gente se sienta junta.
+    if (crearAzar(semilla, 'objeto ocupado', objeto.id)() >= ocupacion ** 0.75) return [];
+    const nivel = nivelEn(suelo, pie);
+    return (ciudad.modelos?.[objeto.modelo]?.asientos ?? []).flatMap(([x, asiento, z], i) => {
+      const id = `asiento-${objeto.id}-${i}`;
+      if (crearAzar(semilla, 'asiento ocupado', id)() >= ocupacion ** 0.25) return [];
+      const punto = ponerEn(pie, objeto.giro, [x, z]);
+      const tomado = fijos.some(
+        ({ recorrido: otro }) => Math.hypot(otro.x - punto.x, otro.z - punto.z) < JUNTO,
+      );
+      if (tomado) return [];
+      const rumbo = ((objeto.giro ?? 0) * Math.PI) / 180;
+      const recorrido: Sitio = { tipo: 'sitio', ...punto, nivel, rumbo, asiento };
+      return [{ id, personaje: escoger(personajes, semilla, id), recorrido, grupo: objeto.id }];
+    });
+  });
+
+  const todos = [...fijos, ...sentados];
+  return todos.map(({ grupo, ...persona }): Ocupante => {
+    const grupos = grupo === undefined ? [] : todos.filter((otro) => otro.grupo === grupo);
+    if (grupo === undefined || grupos.length < 2) return persona;
+    const lugares = grupos.map(({ recorrido: { x, z } }) => ({ x, z }));
+    const propio = grupos.findIndex(({ id }) => id === persona.id);
+    return { ...persona, charla: { grupo, lugares, propio } };
+  });
+}

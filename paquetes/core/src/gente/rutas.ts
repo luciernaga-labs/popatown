@@ -141,7 +141,7 @@ function buscarLibre(
   return { tipo: 'ruta', desde: ubicar(a), hasta: ubicar(b), largo: b - a, nivel };
 }
 
-/** Por nivel, el piso que no es calzada menos los muros, los objetos y el paso de los carros. */
+/** Por nivel, el piso que no es calzada menos los muros, los objetos, los puestos y el paso de los carros. */
 function buscarZonas(
   ciudad: Ciudad,
   suelo: readonly ParteDeSuelo[],
@@ -165,8 +165,14 @@ function buscarZonas(
     ),
     PASO_DE_CARRO * 2,
   );
+  const puestos = (ciudad.gente?.puestos ?? []).map(({ en }) => ({
+    centro: proyeccion.aMetros(en),
+    radio: CUERPO,
+  }));
   const objetos = cercanos(
-    solidosDe(ciudad, proyeccion).map(({ centro, radio }) => circulo(centro, radio + CUERPO)),
+    [...solidosDe(ciudad, proyeccion), ...puestos].map(({ centro, radio }) =>
+      circulo(centro, radio + CUERPO),
+    ),
   );
   const estorbos = unir([...muros, ...carros, ...objetos]);
 

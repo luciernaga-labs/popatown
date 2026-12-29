@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import type { Vector } from '../malla/malla.ts';
 import { CUERPO, type Cuerpo, caminar, type Hueso, medirZancada, pararse } from './andar.ts';
-import type { Persona } from './persona.ts';
+import type { Caminante } from './persona.ts';
 
 const NIVEL = -0.15;
 const PASO = 1 / 120;
-const persona = (velocidad: number): Persona => ({
+const persona = (velocidad: number): Caminante => ({
   id: 'ana',
   personaje: 'ana',
   recorrido: {

@@ -66,9 +66,14 @@ export function vestir({ personajes, semilla }: Gente, personas: readonly Person
 
 const mismaRopa = (a: Aspecto, b: Aspecto) => a.arriba === b.arriba && a.abajo === b.abajo;
 
-/** Mira solo el centro y el largo de cada ruta: a veces dice que sí de más, nunca de menos. */
+/** Mira solo el centro y el alcance de cada quien: a veces dice que sí de más, nunca de menos. */
 function puedenCruzarse({ recorrido: a }: Persona, { recorrido: b }: Persona): boolean {
-  const dx = (a.desde.x + a.hasta.x - b.desde.x - b.hasta.x) / 2;
-  const dz = (a.desde.z + a.hasta.z - b.desde.z - b.hasta.z) / 2;
-  return Math.hypot(dx, dz) < (a.largo + b.largo) / 2 + CERCA;
+  const [una, otra] = [abarcar(a), abarcar(b)];
+  return Math.hypot(una.x - otra.x, una.z - otra.z) < una.radio + otra.radio + CERCA;
+}
+
+function abarcar(recorrido: Persona['recorrido']) {
+  if (recorrido.tipo === 'sitio') return { x: recorrido.x, z: recorrido.z, radio: 0 };
+  const { desde, hasta, largo } = recorrido;
+  return { x: (desde.x + hasta.x) / 2, z: (desde.z + hasta.z) / 2, radio: largo / 2 };
 }

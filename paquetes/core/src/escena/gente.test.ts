@@ -38,7 +38,8 @@ const ciudad: Ciudad = {
   },
   creditos: [],
 };
-const crear = (otra: Ciudad) => crearGente(otra, repartirSuelo(otra, proyeccion), proyeccion);
+const crear = (otra: Ciudad, tactil = false) =>
+  crearGente(otra, repartirSuelo(otra, proyeccion), proyeccion, tactil);
 const mirar = (desde: Vector3, hacia: Vector3) => {
   const camara = new PerspectiveCamera(50, 1.5, 1, 4000);
   camara.position.copy(desde);
@@ -60,6 +61,26 @@ test('gasta como mucho 12 llamadas y no da sombra al sol', () => {
   expect(grupo.children.length).toBeGreaterThan(5);
   expect(grupo.children.length).toBeLessThanOrEqual(12);
   expect(grupo.children.some(({ castShadow }) => castShadow)).toBe(false);
+});
+
+test('en celular salen menos caminantes, pero todos los de los puestos', () => {
+  if (!ciudad.gente) throw new Error('Falta la gente');
+  const puestos = [-3, -1, 1].map((x, i) => ({
+    id: `puesto-${i}`,
+    en: en(x, 8),
+    giro: 0,
+    personaje: 'ana',
+    ...(i === 0 ? {} : { asiento: 0.45 }),
+  }));
+  const llena = { ...ciudad, gente: { ...ciudad.gente, densidad: 60, puestos } };
+  const cuantas = (tactil: boolean) => {
+    const [tronco, ...resto] = crear(llena, tactil).grupo.children;
+    expect(resto.length).toBeLessThan(12);
+    if (!(tronco instanceof InstancedMesh)) throw new Error('Falta la malla del tronco');
+    return tronco.count;
+  };
+  expect(cuantas(true)).toBe(17);
+  expect(cuantas(false)).toBeGreaterThan(25);
 });
 
 test('quietos quedan de pie y al seguir caminan', () => {

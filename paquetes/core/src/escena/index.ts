@@ -69,7 +69,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
   const edificios = crearEdificios(ciudad, proyeccion);
   const arboles = crearArboles(ciudad, proyeccion, tactil);
   const objetos = crearObjetos(ciudad, partes, proyeccion, tactil);
-  const gente = crearGente(ciudad, partes, proyeccion);
+  const gente = crearGente(ciudad, partes, proyeccion, tactil);
   const generar = performance.now() - antes;
   mundo.add(suelo, edificios, arboles, gente.grupo);
   if (objetos) mundo.add(objetos);

@@ -1,6 +1,6 @@
 // Adaptado de Bogotown (dist/vida.js), © 2026 Julián Núñez y colaboradores. MIT: apps/juego/public/licencias/bogotown.txt
 import type { Vector } from '../malla/malla.ts';
-import { dondeEsta, type Lugar, type Persona, suavizar } from './persona.ts';
+import { type Caminante, dondeEsta, type Lugar, suavizar } from './persona.ts';
 
 /** Lo que cambia de un cuerpo a otro y se nota al caminar. */
 export interface Cuerpo {
@@ -23,6 +23,7 @@ export interface Hueso {
 export type Par = readonly [izquierdo: Hueso, derecho: Hueso];
 
 export interface Postura {
+  readonly sentada: boolean;
   readonly tronco: Hueso;
   readonly cabeza: Hueso;
   readonly muslos: Par;
@@ -46,6 +47,8 @@ export const CUERPO = {
   hombro: 0.302,
   ladoHombro: 0.112,
   brazo: 0.165,
+  /** Del codo a la palma. */
+  antebrazo: 0.2,
   cuello: 0.345,
 } as const;
 
@@ -68,7 +71,7 @@ export function medirZancada({ altura, soltura }: Cuerpo, velocidad: number): nu
 }
 
 /** Cómo se ve alguien en ese segundo. Igual que `dondeEsta`, no guarda nada. */
-export function caminar(persona: Persona, cuerpo: Cuerpo, segundos: number): Postura {
+export function caminar(persona: Caminante, cuerpo: Cuerpo, segundos: number): Postura {
   const { velocidad, recorrido, fase } = persona;
   const zancada = medirZancada(cuerpo, velocidad);
   const ciclo = (segundos * velocidad + fase * recorrido.largo) / zancada;
@@ -92,23 +95,28 @@ export function caminar(persona: Persona, cuerpo: Cuerpo, segundos: number): Pos
   // Entre un pie y el otro las piernas están más abiertas y el cuerpo baja.
   const bajada = (caida * (1 - Math.cos(4 * Math.PI * ciclo))) / 2;
   const fuerza = (0.19 + velocidad * 0.09) * cuerpo.braceo * (0.55 + 0.45 * lugar.ritmo);
-  return armar(cuerpo.altura, lugar, bajada, [pie(0), pie(0.5)], (lado) => {
-    const angulo = 2 * Math.PI * ciclo - 0.11;
-    return {
-      hombro: -lado * Math.sin(angulo) * fuerza + 0.05,
-      codo: 0.33 - 0.2 * lado * Math.sin(angulo - 0.48),
-    };
+  return armar(cuerpo.altura, lugar, {
+    bajada,
+    pies: [pie(0), pie(0.5)],
+    bracear: colgar((lado) => {
+      const angulo = 2 * Math.PI * ciclo - 0.11;
+      return {
+        hombro: -lado * Math.sin(angulo) * fuerza + 0.05,
+        codo: 0.33 - 0.2 * lado * Math.sin(angulo - 0.48),
+      };
+    }),
   });
 }
 
 /** De pie y quieto donde está en ese segundo. */
-export function pararse(persona: Persona, { altura }: Cuerpo, segundos: number): Postura {
+export function pararse(persona: Caminante, { altura }: Cuerpo, segundos: number): Postura {
   const lugar = dondeEsta(persona, segundos);
   const pie: Pie = { ...lugar, alzada: 0, cabeceo: 0 };
-  return armar(altura, lugar, 0, [pie, pie], () => ({ hombro: 0.03, codo: 0.2 }));
+  const bracear = colgar(() => ({ hombro: 0.03, codo: 0.2 }));
+  return armar(altura, lugar, { bajada: 0, pies: [pie, pie], bracear });
 }
 
-interface Pie extends Lugar {
+export interface Pie extends Lugar {
   /** De 0 a 1. */
   readonly alzada: number;
   /** En radianes: positivo levanta el talón y negativo la punta. */
@@ -137,17 +145,52 @@ function volar(desde: Lugar, hasta: Lugar, parte: number): Pie {
   };
 }
 
-function armar(
-  altura: number,
-  { x, y, z, rumbo }: Lugar,
-  bajada: number,
-  pies: readonly [Pie, Pie],
-  bracear: (lado: number) => { readonly hombro: number; readonly codo: number },
-): Postura {
+/** Hacia dónde sube cada hueso del brazo que nace en `hombro`. El lado es -1 a la izquierda y 1 a la derecha. */
+export type Bracear = (
+  lado: number,
+  hombro: Vector,
+  ejes: { readonly cadera: Vector; readonly frente: Vector; readonly derecha: Vector },
+) => { readonly brazo: Vector; readonly antebrazo: Vector };
+
+interface Pose {
+  /** Cuánto baja la cadera frente a quien está de pie, en metros. */
+  readonly bajada: number;
+  readonly pies: readonly [Pie, Pie];
+  readonly bracear: Bracear;
+  readonly sentada?: boolean;
+  /** Del centro a cada pie, en partes de la altura. */
+  readonly ladoPie?: number;
+  /** Cuánto se echa hacia adelante: la tangente del ángulo. */
+  readonly inclinacion?: number;
+  /** Hacia dónde gira la cabeza frente al cuerpo, en radianes. */
+  readonly mirada?: number;
+}
+
+/** Brazos que cuelgan y se mecen, según el ángulo del hombro y el del codo. */
+function colgar(
+  angulos: (lado: number) => { readonly hombro: number; readonly codo: number },
+): Bracear {
+  return (lado, _, { frente, derecha }) => {
+    const { hombro, codo } = angulos(lado);
+    // Cuelga un poco abierto para no atravesar la cadera.
+    const hacia = (angulo: number, abierto: number) =>
+      normalizar(
+        sumar(
+          sumar(por(ARRIBA, Math.cos(angulo)), frente, -Math.sin(angulo)),
+          derecha,
+          -lado * abierto,
+        ),
+      );
+    return { brazo: hacia(hombro, 0.13), antebrazo: hacia(hombro + codo, 0.03) };
+  };
+}
+
+export function armar(altura: number, { x, y, z, rumbo }: Lugar, pose: Pose): Postura {
+  const { bajada, pies, bracear, sentada = false, ladoPie = LADO_PIE } = pose;
   const frente = mirar(rumbo);
   const derecha = aLaDerecha(rumbo);
   const cadera: Vector = [x, y + CUERPO.cadera * altura - bajada, z];
-  const tronco = normalizar(sumar(ARRIBA, frente, 0.035));
+  const tronco = normalizar(sumar(ARRIBA, frente, pose.inclinacion ?? 0.035));
 
   const pierna = (pie: Pie, lado: number) => {
     const inicio = sumar(cadera, derecha, lado * CUERPO.ladoCadera * altura);
@@ -155,15 +198,23 @@ function armar(
     const { avance, alto } = apoyar(pie.cabeceo * pie.ritmo);
     const planta: Vector = [pie.x, pie.y + (alto + ALZADA * pie.alzada) * altura, pie.z];
     const tobillo = sumar(
-      sumar(planta, aLaDerecha(pie.rumbo), lado * LADO_PIE * altura),
+      sumar(planta, aLaDerecha(pie.rumbo), lado * ladoPie * altura),
       punta,
       avance * altura,
     );
     const hacia = normalizar(sumar(frente, punta, 1));
-    const { rodilla, fin } = doblar(inicio, tobillo, hacia, altura);
+    const { medio: rodilla, fin } = doblar(
+      inicio,
+      tobillo,
+      hacia,
+      CUERPO.muslo * altura,
+      CUERPO.pierna * altura,
+    );
+    const muslo = unir(rodilla, inicio);
     const inclinado = pie.cabeceo * pie.ritmo;
     return {
-      muslo: { origen: inicio, arriba: unir(rodilla, inicio), frente: hacia },
+      // Sentado, el muslo va acostado: su frente no puede ser el mismo del cuerpo.
+      muslo: { origen: inicio, arriba: muslo, frente: cruz(muslo, derecha) },
       pierna: { origen: rodilla, arriba: unir(fin, rodilla), frente: hacia },
       pie: {
         origen: fin,
@@ -173,28 +224,18 @@ function armar(
     };
   };
   const brazo = (lado: number) => {
-    const { hombro, codo } = bracear(lado);
     const origen = sumar(
       sumar(cadera, tronco, CUERPO.hombro * altura),
       derecha,
       lado * CUERPO.ladoHombro * altura,
     );
-    // Cuelga un poco abierto para no atravesar la cadera.
-    const colgar = (angulo: number, abierto: number) =>
-      normalizar(
-        sumar(
-          sumar(por(ARRIBA, Math.cos(angulo)), frente, -Math.sin(angulo)),
-          derecha,
-          -lado * abierto,
-        ),
-      );
-    const arriba = colgar(hombro, 0.13);
+    const { brazo: arriba, antebrazo } = bracear(lado, origen, { cadera, frente, derecha });
     return {
-      brazo: { origen, arriba, frente },
+      brazo: { origen, arriba, frente: cruz(arriba, derecha) },
       antebrazo: {
         origen: sumar(origen, arriba, -CUERPO.brazo * altura),
-        arriba: colgar(hombro + codo, 0.03),
-        frente,
+        arriba: antebrazo,
+        frente: cruz(antebrazo, derecha),
       },
     };
   };
@@ -202,8 +243,13 @@ function armar(
   const [izquierda, derechaP] = [pierna(pies[0], -1), pierna(pies[1], 1)];
   const [brazoI, brazoD] = [brazo(-1), brazo(1)];
   return {
+    sentada,
     tronco: { origen: cadera, arriba: tronco, frente },
-    cabeza: { origen: sumar(cadera, tronco, CUERPO.cuello * altura), arriba: ARRIBA, frente },
+    cabeza: {
+      origen: sumar(cadera, tronco, CUERPO.cuello * altura),
+      arriba: ARRIBA,
+      frente: mirar(rumbo + (pose.mirada ?? 0)),
+    },
     muslos: [izquierda.muslo, derechaP.muslo],
     piernas: [izquierda.pierna, derechaP.pierna],
     pies: [izquierda.pie, derechaP.pie],
@@ -222,31 +268,35 @@ function apoyar(cabeceo: number): { readonly avance: number; readonly alto: numb
   };
 }
 
-/** Dobla la rodilla hacia el frente para que el tobillo llegue a su sitio. */
-function doblar(cadera: Vector, tobillo: Vector, frente: Vector, altura: number) {
-  const [a, b] = [CUERPO.muslo * altura, CUERPO.pierna * altura];
-  const abajo = unir(cadera, tobillo);
-  const largo = Math.min(distancia(cadera, tobillo), (a + b) * 0.9999);
+/** Dobla la rodilla o el codo hacia `hacia` para que la punta llegue a su sitio. `a` y `b` son los largos de cada hueso. */
+export function doblar(desde: Vector, hasta: Vector, hacia: Vector, a: number, b: number) {
+  const abajo = unir(desde, hasta);
+  const largo = Math.min(distancia(desde, hasta), (a + b) * 0.9999);
   const hastaElDoblez = (a * a - b * b + largo * largo) / (2 * largo);
   const salida = Math.sqrt(Math.max(a * a - hastaElDoblez ** 2, 0));
-  const afuera = normalizar(sumar(frente, abajo, -punto(frente, abajo)));
+  const afuera = normalizar(sumar(hacia, abajo, -punto(hacia, abajo)));
   return {
-    rodilla: sumar(sumar(cadera, abajo, hastaElDoblez), afuera, salida),
-    fin: sumar(cadera, abajo, largo),
+    medio: sumar(sumar(desde, abajo, hastaElDoblez), afuera, salida),
+    fin: sumar(desde, abajo, largo),
   };
 }
 
 const ARRIBA: Vector = [0, 1, 0];
-const mirar = (rumbo: number): Vector => [Math.sin(rumbo), 0, -Math.cos(rumbo)];
+export const mirar = (rumbo: number): Vector => [Math.sin(rumbo), 0, -Math.cos(rumbo)];
 const aLaDerecha = (rumbo: number): Vector => [Math.cos(rumbo), 0, Math.sin(rumbo)];
 const por = ([x, y, z]: Vector, k: number): Vector => [x * k, y * k, z * k];
 /** `a` más `k` veces `b`. */
-const sumar = (a: Vector, b: Vector, k: number): Vector => [
+export const sumar = (a: Vector, b: Vector, k: number): Vector => [
   a[0] + b[0] * k,
   a[1] + b[1] * k,
   a[2] + b[2] * k,
 ];
+const cruz = (a: Vector, b: Vector): Vector => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 const punto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const distancia = (a: Vector, b: Vector) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 const normalizar = (v: Vector): Vector => por(v, 1 / Math.hypot(...v));
-const unir = (desde: Vector, hasta: Vector): Vector => normalizar(sumar(hasta, desde, -1));
+export const unir = (desde: Vector, hasta: Vector): Vector => normalizar(sumar(hasta, desde, -1));

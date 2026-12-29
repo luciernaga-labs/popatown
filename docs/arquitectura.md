@@ -50,8 +50,12 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
 - **El lugar de cada persona sale del tiempo.** `core/src/gente` traza rutas por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente.
 - **Los pies no resbalan.** `core/src/gente/andar.ts` fija cada pisada donde el cuerpo pasa por encima de ella y dobla la pierna para alcanzarla, también al devolverse. `core/src/escena/gente.ts` dibuja a todos con una malla por parte del cuerpo.
+- **Quien se queda en un sitio usa un solo mecanismo.** Vender, esperar, descansar o conversar es lo mismo para el core: alguien en un sitio, de pie o sentado. Sale de `Gente.puestos` o de los `asientos` de un modelo, que la semilla llena según `ocupacion`. El carrito o la silla es un objeto común. El oficio lo pone la ciudad con la ropa, el objeto y la `rutina`.
+- **Conversar no necesita que nadie coordine.** El turno sale del segundo y del nombre del grupo (`core/src/gente/gesto.ts`): habla uno a la vez y los demás lo miran. Las manos siguen la rutina y la cabeza, la conversación.
+- **Las manos y los pies van a un punto.** `core/src/gente/quedarse.ts` dobla brazos y piernas para llegar a él. Por eso alguien alto y alguien bajito quedan bien en la misma silla. Si el asiento es alto, los pies van a un apoyo que trae el modelo.
+- **En celular salen 14 caminantes.** Siempre los mismos para cada semilla. Quienes están en un puesto o sentados salen todos.
 - **Cada decisión al azar tiene su propia secuencia.** `crearAzar(semilla, uso, id)`: agregar una no cambia las demás.
-- **Se pinta seguido solo si hay gente a la vista.** `core/src/escena/bucle.ts` va hasta 60 cuadros por segundo en computador y 30 en celular; si la cámara se mueve, no hay tope. Se detiene con la pestaña oculta, sin gente a la vista o a más de 400 m. Si el equipo pide menos movimiento, la gente queda de pie y se pinta solo cuando algo cambia.
+- **Se pinta seguido solo si hay gente a la vista.** `core/src/escena/bucle.ts` va hasta 60 cuadros por segundo en computador y 30 en celular; si la cámara se mueve, no hay tope. Se detiene con la pestaña oculta, sin gente a la vista o a más de 400 m. Si el equipo pide menos movimiento, la gente queda quieta y se pinta solo cuando algo cambia.
 - **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `volver`, `mover` y `contar`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` hace un recorrido de 90 segundos y muestra un resumen para copiar. Nada se envía.
 
 ## Límites de hoy
@@ -65,8 +69,9 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Cada casa tiene techo propio: las casas seguidas no comparten uno corrido.
 - El suelo no tiene textura: la losa y el pasto son un color liso.
 - Hay sombras hasta 95 m del origen del mapa; más allá solo cambia el tono de cada cara.
-- La gente va y vuelve por su tramo: no se detiene, no conversa y no esquiva a otros. No tiene cara, y todos comparten el mismo cuerpo con distinta altura, grosor, pelo y ropa.
+- Quien camina va y vuelve por su tramo: no se detiene y no esquiva a otros. Quien está en un puesto o sentado no se levanta, y no hay filas ni cosas en las manos. Nadie tiene cara, y todos comparten el mismo cuerpo con distinta altura, grosor, pelo y ropa.
 - El bucle no sabe si un edificio tapa a la gente: si está dentro del campo de la cámara, sigue pintando.
+- Las piezas de un objeto no se mueven: en el carro de raspados gira la mano, no la rueda.
 - El monumento no tiene letras, fechas ni firma, y sus relieves están simplificados.
 - Los faroles no alumbran: todavía no hay noche.
 - Los árboles están quietos y no reciben sombra; la cámara puede pasar entre sus hojas.

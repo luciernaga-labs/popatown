@@ -1,9 +1,15 @@
 import {
+  type Caminante,
   crearProyeccion,
   dondeEsta,
+  gestoDe,
   type Lugar,
+  limitar,
+  type Ocupante,
+  ocupar,
   type Punto,
   poblar,
+  quedarse,
   repartirSuelo,
   trazarRutas,
   vestir,
@@ -18,6 +24,9 @@ const rutas = trazarRutas(popayan, suelo, proyeccion);
 const CUERPO = 0.15;
 const CADA = 0.5;
 const DIEZ_MINUTOS = 600;
+/** Metros del tobillo a la punta. */
+const LARGO_PIE = 0.18;
+const CUERPO_MEDIO = { altura: 1.68, soltura: 1, braceo: 1 };
 
 interface Contorno {
   readonly puntos: readonly Punto[];
@@ -59,6 +68,8 @@ function adentro({ x, z }: Punto, contornos: readonly Contorno[]): boolean {
   return cruces % 2 === 1;
 }
 
+const pisoEn = (punto: Punto) => niveles.find(({ anillos }) => adentro(punto, anillos))?.nivel;
+
 const alrededor = ({ x, z }: Punto): Punto[] => [
   { x, z },
   { x: x + CUERPO, z },
@@ -75,16 +86,80 @@ test('hay rutas y gente en el parque', () => {
 describe('con la semilla de la ciudad', () => {
   const { gente } = popayan;
   if (!gente) throw new Error('Popayán no tiene gente');
-  const personas = poblar(popayan, rutas, gente.semilla);
+  const caminantes = poblar(popayan, rutas, gente.semilla);
+  const quietos = ocupar(popayan, suelo, proyeccion, gente.semilla);
+  const enCelular = limitar(caminantes, 14, gente.semilla);
 
   test('la gente cabe en el celular', () => {
-    // El tope es 20.000 triángulos, y cada persona gasta hasta 600. Si una ruta nueva lo pasa, toca
-    // cambiar la semilla o bajar la densidad.
-    expect(personas.length).toBeGreaterThanOrEqual(15);
-    expect(personas.length * 600).toBeLessThanOrEqual(20_000);
+    // El tope es 20.000 triángulos, y cada persona gasta hasta 600.
+    expect(enCelular).toHaveLength(14);
+    expect((enCelular.length + quietos.length) * 600).toBeLessThanOrEqual(20_000);
   });
 
-  test('en diez minutos no se ven dos iguales a menos de 6 metros', () => {
+  test('hay un puesto de cada oficio, y además gente sentada', () => {
+    const { puestos = [] } = gente;
+    expect(quietos.slice(0, puestos.length).map(({ id }) => id)).toEqual(
+      puestos.map(({ id }) => id),
+    );
+    const sentados = quietos.slice(puestos.length);
+    expect(sentados.length).toBeGreaterThanOrEqual(4);
+    expect(sentados.some(({ charla }) => charla)).toBe(true);
+    // Los oficios solo salen en su puesto.
+    const oficios = ['raspadero', 'lustrabotas', 'vendedora'];
+    const sueltos = [...caminantes, ...sentados].map(({ personaje }) => personaje);
+    expect(sueltos.filter((personaje) => oficios.includes(personaje))).toEqual([]);
+  });
+
+  test('nadie flota ni queda en la calzada, en un edificio o encima de otro', () => {
+    const pisos = new Map(quietos.map(({ id, recorrido }) => [id, recorrido.nivel]));
+    for (const quien of quietos) {
+      const { id, recorrido } = quien;
+      const { muslos, pies } = quedarse(quien, CUERPO_MEDIO, gestoDe(quien, 0));
+      // Con el pie en un apoyo el piso queda más abajo: lo que importa es que haya piso ahí.
+      const puntas = pies.map(({ origen: [x, , z], frente }) => ({
+        x: x + frente[0] * LARGO_PIE,
+        z: z + frente[2] * LARGO_PIE,
+      }));
+      const partes = [...muslos, ...pies].map(({ origen: [x, , z] }) => ({ x, z }));
+      for (const punto of [...partes, ...puntas]) {
+        expect(pisoEn(punto), id).toBe(recorrido.nivel);
+        expect(adentro(punto, calzada), id).toBe(false);
+        expect(
+          casas.some((casa) => adentro(punto, [casa])),
+          id,
+        ).toBe(false);
+      }
+      for (const otro of quietos) {
+        if (otro === quien) continue;
+        const { x, z } = otro.recorrido;
+        expect(Math.hypot(x - recorrido.x, z - recorrido.z), id).toBeGreaterThan(0.5);
+      }
+    }
+    expect(pisos.get('vende-raspados')).toBe(0);
+    expect(pisos.get('lustra')).toBe(0);
+    expect(pisos.get('vende-maiz')).toBe(0);
+  });
+
+  test('en diez minutos nadie que camina toca a quien está en su sitio', () => {
+    const tocan = caminantes.flatMap((persona) =>
+      quietos.filter((quien) => {
+        const { muslos, pies } = quedarse(quien, CUERPO_MEDIO, gestoDe(quien, 0));
+        for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
+          const { x, z } = dondeEsta(persona, t);
+          for (const { origen } of [...muslos, ...pies]) {
+            if (Math.hypot(origen[0] - x, origen[2] - z) < 0.35) return true;
+          }
+        }
+        return false;
+      }),
+    );
+    expect(tocan).toEqual([]);
+  });
+
+  test.each([
+    ['computador', [...caminantes, ...quietos]],
+    ['celular', [...enCelular, ...quietos]],
+  ])('en %s, en diez minutos no se ven dos iguales a menos de 6 metros', (_, personas) => {
     const aspectos = vestir(gente, personas);
     const iguales = personas.flatMap((una, i) =>
       personas.slice(i + 1).flatMap((otra, j) => {
@@ -92,9 +167,11 @@ describe('con la semilla de la ciudad', () => {
         return a?.arriba === b?.arriba && a?.abajo === b?.abajo ? [[una, otra] as const] : [];
       }),
     );
+    const lugarDe = (quien: Caminante | Ocupante, t: number): Punto =>
+      'velocidad' in quien ? dondeEsta(quien, t) : quien.recorrido;
     const juntas = iguales.filter(([una, otra]) => {
       for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
-        const [a, b] = [dondeEsta(una, t), dondeEsta(otra, t)];
+        const [a, b] = [lugarDe(una, t), lugarDe(otra, t)];
         if (Math.hypot(a.x - b.x, a.z - b.z) < 6) return true;
       }
       return false;
@@ -141,9 +218,7 @@ describe.each([1, 2, 3])('con la semilla %d, durante diez minutos', (semilla) =>
   });
 
   test('los pies van a la altura del piso', () => {
-    const malos = lugares.filter(
-      (lugar) => niveles.find(({ anillos }) => adentro(lugar, anillos))?.nivel !== lugar.y,
-    );
+    const malos = lugares.filter((lugar) => pisoEn(lugar) !== lugar.y);
     expect(malos).toEqual([]);
   });
 
