@@ -38,7 +38,36 @@ body {
   cursor: pointer;
 }
 
-#volver[hidden] {
+#ayuda {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 8px 16px;
+  translate: -50% 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 80%);
+  color: #222;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+#ayuda kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+}
+
+#volver[hidden],
+#ayuda[hidden] {
   display: none;
 }
 

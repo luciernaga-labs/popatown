@@ -8,6 +8,7 @@ import { luz } from './luz.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { ORIGEN } from './origen.ts';
+import { paseo } from './paseo.ts';
 import { objetosDePuestos } from './puestos.ts';
 import { calles } from './suelo/calles.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
@@ -53,6 +54,7 @@ export const popayan: Ciudad = {
   modelos: { ...modelos, ...modelosDePuestos },
   objetos: [...objetos, ...objetosDePuestos],
   gente,
+  paseo,
   creditos: [
     {
       texto: '© Colaboradores de OpenStreetMap',

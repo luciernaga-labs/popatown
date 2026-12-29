@@ -2,7 +2,7 @@
 
 Popayán, la Ciudad Blanca, reconstruida casa por casa con código y datos abiertos.
 
-> En construcción. Hoy muestra el centro con sus patios y techos de teja, el Parque Caldas con el monumento, sus bancas, faroles, árboles y fachadas, y gente que camina, conversa y atiende sus puestos. Vienen las palomas, un perro y los carros.
+> En construcción. Hoy muestra el centro con sus patios y techos de teja, el Parque Caldas con el monumento, sus bancas, faroles, árboles y fachadas, y gente que camina, conversa y atiende sus puestos. Se recorre caminando en primera persona. Vienen las palomas, un perro y los carros.
 
 ## Correrlo
 
@@ -12,6 +12,17 @@ Necesitas [pnpm](https://pnpm.io/es/installation). Él descarga la versión corr
 pnpm install
 pnpm dev
 ```
+
+## Caminar
+
+Se empieza en el parque, frente a la Catedral. Por ahora pide teclado: en un celular la ciudad se ve desde el aire.
+
+| Tecla | Qué hace |
+|---|---|
+| `W` `A` `S` `D` o flechas | Caminar |
+| Clic en la ciudad y mover el ratón | Mirar |
+| `Shift` | Correr |
+| `Esc` | Soltar el ratón |
 
 ## Comandos
 

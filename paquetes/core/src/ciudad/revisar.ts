@@ -28,6 +28,12 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   revisarPuntos('origen', [ciudad.origen], 1);
   revisarPuntos('vista', [ciudad.vista.desde], 1);
   revisarMedida('vista', 'altura', ciudad.vista.altura);
+  if (ciudad.paseo) {
+    const { desde, giro, limite } = ciudad.paseo;
+    revisarPuntos('paseo', [desde], 1);
+    if (limite) revisarPuntos('paseo', limite, 3);
+    if (!Number.isFinite(giro)) problemas.push('paseo: el giro debe ser un número.');
+  }
   revisarMedida('estilo', 'pisosPorDefecto', ciudad.estilo.pisosPorDefecto);
   revisarMedida('estilo', 'alturaPiso', ciudad.estilo.alturaPiso);
   if (ciudad.edificios.length === 0) problemas.push('La ciudad no tiene edificios.');

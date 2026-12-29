@@ -14,7 +14,7 @@ interface Pedido {
 const ANGULO_AUREO = Math.PI * (3 - Math.sqrt(5));
 const VUELTA = Math.PI * 2;
 /** Cuánto se ensancha el tronco al llegar al piso. */
-const PIE = 1.45;
+export const PIE = 1.45;
 
 const { cos, sin, sqrt, max, min, PI } = Math;
 

@@ -14,6 +14,8 @@ const VUELO_VANO = 0.05;
 const VUELO_MARCO = 0.1;
 /** Metros que una silueta se mete detrás del muro. Sin ellos, un remate visto desde el aire sería una lámina. */
 const FONDO_SILUETA = 0.3;
+/** Metros. El suelo sigue por debajo del edificio: a la misma altura, los dos parpadearían. */
+const SOBRE_EL_SUELO = 0.02;
 const LADOS_TORNEADO = 8;
 const DIENTE = { ancho: 0.35, alto: 0.2, cada: 1 };
 
@@ -159,9 +161,10 @@ function ponerHueco(
   }
   const frente = marco ? VUELO_MARCO : 0;
   for (const [a, b] of ladosDe(borde)) {
-    const p = ({ x, z }: typeof a, d: number) => ubicar(tramo, x, z, d);
-    const adentro: Vector = [u.x * (a.z - b.z), b.x - a.x, u.z * (a.z - b.z)];
     const enElPiso = a.z <= 0 && b.z <= 0;
+    const alza = enElPiso ? SOBRE_EL_SUELO : 0;
+    const p = ({ x, z }: typeof a, d: number) => ubicar(tramo, x, z + alza, d);
+    const adentro: Vector = [u.x * (a.z - b.z), b.x - a.x, u.z * (a.z - b.z)];
     malla.cuadro(
       p(a, -fondo),
       p(a, frente),
