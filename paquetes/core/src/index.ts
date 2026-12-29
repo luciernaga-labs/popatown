@@ -20,6 +20,7 @@ export type {
   Acabado,
   Alumbrado,
   Ambiente,
+  Ambulante,
   Arbol,
   Ciudad,
   Coordenada,
@@ -67,6 +68,7 @@ export { acomodar, letrerosDe, MAYUSCULA, RENGLON } from './edificio/letreros.ts
 export { frentesDe, type Parte, partir } from './edificio/partes.ts';
 export { ponerTelas, type Telas } from './edificio/telas.ts';
 export { elMasLargo, type Tramo } from './edificio/tramo.ts';
+export { ANCHO_DE_CARRITO, GIRO_DE_CARRITO, sacarAmbulantes } from './gente/ambulantes.ts';
 export { type Aspecto, vestir } from './gente/aspecto.ts';
 export { type Gesto, gestoDe } from './gente/gesto.ts';
 export {

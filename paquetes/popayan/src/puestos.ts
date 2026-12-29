@@ -1,4 +1,5 @@
 import {
+  type Ambulante,
   type Coordenada,
   crearProyeccion,
   type Objeto,
@@ -6,24 +7,20 @@ import {
   type Puesto,
   ponerEn,
 } from '@popatown/core';
+import { ALTO_BUTACO } from './objetos/carros.ts';
 import { ALTOS } from './objetos/puestos.ts';
 import { ORIGEN } from './origen.ts';
 
 /**
- * Los puestos de un día normal a las 9 de la mañana. Los sitios parten de un plano de 2022 que marca
- * vendedores sin decir qué vende cada uno: el reparto, las horas y las rutinas son estimados.
+ * Los puestos de un día normal hacia las 4 p. m. La silla y el maíz parten de un plano de 2022; los
+ * demás, de fotos del 29 de diciembre de 2026. La zona de cada uno sale de las fotos; el punto exacto,
+ * los clientes y las rutinas son estimados. Se miden desde el parque y no desde las casas.
  */
 const { aMetros, aCoordenada } = crearProyeccion(ORIGEN);
 /** Un sitio medido desde el pie de un objeto: a la derecha de quien mira el frente, y hacia el frente. */
 const junto = ({ en, giro }: Objeto, desde: readonly [x: number, z: number]): Coordenada =>
   aCoordenada(ponerEn(aMetros(en), giro, desde));
 
-const carro: Objeto = {
-  id: 'raspados-1',
-  modelo: 'carro-raspados',
-  en: aCoordenada({ x: 22.7, z: 5.4 }),
-  giro: 19.8,
-};
 const silla: Objeto = {
   id: 'lustrabotas-1',
   modelo: 'silla-lustrabotas',
@@ -37,18 +34,9 @@ const maiz: Objeto = {
   giro: 19.8,
 };
 
-export const objetosDePuestos: readonly Objeto[] = [carro, silla, maiz];
-
 const paso = (movimiento: Paso['movimiento'], segundos: number): Paso => ({ movimiento, segundos });
 
-export const puestos: readonly Puesto[] = [
-  {
-    id: 'vende-raspados',
-    personaje: 'raspadero',
-    en: junto(carro, [0, -0.62]),
-    giro: 19.8,
-    rutina: [paso('esperar', 12), paso('girar', 10), paso('preparar', 5), paso('entregar', 4)],
-  },
+const oficios: readonly Puesto[] = [
   {
     id: 'lustra',
     personaje: 'lustrabotas',
@@ -68,10 +56,286 @@ export const puestos: readonly Puesto[] = [
   },
   {
     id: 'vende-maiz',
-    personaje: 'vendedora',
+    personaje: 'vendedora-de-maiz',
     en: junto(maiz, [0, 0]),
     giro: 19.8,
     asiento: ALTOS.maiz,
     rutina: [paso('esperar', 14), paso('preparar', 4), paso('entregar', 4)],
+  },
+];
+
+type EnElCarro = readonly [x: number, z: number];
+interface Venta {
+  readonly id: string;
+  readonly modelo: string;
+  readonly x: number;
+  readonly z: number;
+  /** Hacia dónde quedan los clientes, en grados. */
+  readonly giro: number;
+  readonly vende: {
+    readonly personaje: string;
+    /** Metros desde el centro del carro. Si falta, va detrás. */
+    readonly en?: EnElCarro;
+    /** El modelo del butaco, si está sentado. */
+    readonly butaco?: string;
+    readonly rutina?: readonly Paso[];
+  };
+  /** Quien le conversa desde otro butaco. */
+  readonly acompana?: {
+    readonly personaje: string;
+    readonly en: EnElCarro;
+    readonly butaco: string;
+  };
+  /** Miran al carro y conversan entre ellos. */
+  readonly clientes: readonly (readonly [personaje: string, en: EnElCarro])[];
+}
+
+const ATENDER = [paso('esperar', 9), paso('preparar', 7), paso('entregar', 3)];
+
+const ventas: readonly Venta[] = [
+  {
+    id: 'obleas-1',
+    modelo: 'obleas-azul',
+    x: -14.2,
+    z: -48.2,
+    giro: 330,
+    vende: { personaje: 'vendedor', rutina: ATENDER },
+    clientes: [
+      ['estudiante', [-0.6, 0.9]],
+      ['hombre-jean', [0.15, 0.95]],
+      ['nina', [0.65, 1.05]],
+      ['mujer-jean', [1.25, 1.1]],
+    ],
+  },
+  {
+    id: 'raspados-1',
+    modelo: 'triciclo-raspados',
+    x: -24.6,
+    z: -45.6,
+    giro: 345,
+    vende: {
+      personaje: 'raspadero',
+      rutina: [paso('esperar', 12), paso('girar', 10), paso('preparar', 5), paso('entregar', 4)],
+    },
+    clientes: [
+      ['mujer-falda', [0.1, 0.95]],
+      ['nino', [0.75, 0.95]],
+    ],
+  },
+  {
+    id: 'jugos-1',
+    modelo: 'carro-verde',
+    x: -19.4,
+    z: -46.6,
+    giro: 330,
+    vende: { personaje: 'vendedora', rutina: ATENDER },
+    clientes: [['estudiante', [-0.2, 0.9]]],
+  },
+  {
+    id: 'obleas-2',
+    modelo: 'obleas-acero',
+    x: -40.2,
+    z: -19.2,
+    giro: 111,
+    vende: {
+      personaje: 'vendedora',
+      en: [0.3, -0.75],
+      butaco: 'butaco-gris',
+      rutina: ATENDER,
+    },
+    acompana: { personaje: 'vendedor', en: [1.45, -0.55], butaco: 'butaco-blanco' },
+    clientes: [
+      ['hombre-jean', [-0.35, 0.9]],
+      ['mujer-jean', [0.35, 0.95]],
+    ],
+  },
+  {
+    id: 'dulces-1',
+    modelo: 'puesto-dulces',
+    x: -30.4,
+    z: -52.8,
+    giro: 160,
+    vende: { personaje: 'vendedora', rutina: ATENDER },
+    clientes: [
+      ['mujer-falda', [-0.6, 1.05]],
+      ['nina', [0, 1.05]],
+      ['mayor', [0.75, 1.1]],
+    ],
+  },
+  // Las sombrillas de colores entre el Palacio y la Torre.
+  {
+    id: 'sombrilla-1',
+    modelo: 'puesto-verde',
+    x: -56.8,
+    z: 17.2,
+    giro: 109,
+    vende: { personaje: 'vendedor', rutina: ATENDER },
+    clientes: [
+      ['mujer-jean', [-0.4, 0.95]],
+      ['hombre-jean', [0.3, 0.9]],
+    ],
+  },
+  {
+    id: 'sombrilla-2',
+    modelo: 'puesto-rojo',
+    x: -58.4,
+    z: 21.4,
+    giro: 109,
+    vende: { personaje: 'vendedora', rutina: ATENDER },
+    clientes: [
+      ['mayor', [-0.35, 0.9]],
+      ['mujer-falda', [0.35, 0.95]],
+      ['estudiante', [1.05, 0.8]],
+    ],
+  },
+  {
+    id: 'sombrilla-3',
+    modelo: 'puesto-gajos',
+    x: -54.2,
+    z: 29.4,
+    giro: 25,
+    vende: { personaje: 'vendedor', en: [0, -0.75], butaco: 'butaco-gris', rutina: ATENDER },
+    clientes: [
+      ['estudiante', [-0.35, 0.9]],
+      ['estudiante', [0.35, 0.95]],
+      ['mujer-jean', [-1.05, 0.7]],
+    ],
+  },
+  {
+    id: 'sombrilla-4',
+    modelo: 'puesto-azul',
+    x: -49.6,
+    z: 31.4,
+    giro: 19,
+    vende: { personaje: 'vendedora', rutina: ATENDER },
+    clientes: [
+      ['mujer-jean', [-0.3, 0.9]],
+      ['nino', [0.3, 0.9]],
+      ['hombre-jean', [0.95, 0.85]],
+    ],
+  },
+  {
+    id: 'sombrilla-5',
+    modelo: 'puesto-rojo',
+    x: -38.4,
+    z: 35,
+    giro: 19,
+    vende: { personaje: 'vendedor', rutina: ATENDER },
+    clientes: [
+      ['mayor', [-0.35, 0.9]],
+      ['mujer-falda', [0.35, 0.9]],
+    ],
+  },
+  {
+    id: 'sombrilla-6',
+    modelo: 'puesto-verde',
+    x: -26.6,
+    z: 39,
+    giro: 19,
+    vende: { personaje: 'vendedora', en: [0, -0.75], butaco: 'butaco-blanco', rutina: ATENDER },
+    clientes: [
+      ['hombre-jean', [-0.35, 0.95]],
+      ['mujer-jean', [0.35, 0.9]],
+    ],
+  },
+  {
+    id: 'sombrilla-7',
+    modelo: 'puesto-azul',
+    x: -60,
+    z: 25.6,
+    giro: 80,
+    vende: { personaje: 'vendedor', rutina: ATENDER },
+    clientes: [
+      ['mujer-jean', [-0.35, 0.95]],
+      ['mayor', [0.35, 0.9]],
+    ],
+  },
+  {
+    id: 'sombrilla-8',
+    modelo: 'puesto-gajos',
+    x: -32.6,
+    z: 37,
+    giro: 19,
+    vende: { personaje: 'vendedora', rutina: ATENDER },
+    clientes: [
+      ['estudiante', [-0.35, 0.9]],
+      ['mujer-jean', [0.4, 0.95]],
+    ],
+  },
+  {
+    id: 'sombrilla-9',
+    modelo: 'puesto-rojo',
+    x: -48.4,
+    z: 24.4,
+    giro: 275,
+    vende: { personaje: 'vendedora', en: [0, -0.75], butaco: 'butaco-gris', rutina: ATENDER },
+    clientes: [
+      ['hombre-jean', [-0.35, 0.95]],
+      ['mujer-falda', [0.35, 0.9]],
+      ['nina', [0.95, 0.75]],
+    ],
+  },
+];
+
+const montar = ({ id, modelo, x, z, giro, vende, acompana, clientes }: Venta) => {
+  const carro: Objeto = { id, modelo, en: aCoordenada({ x, z }), giro };
+  const sentar = (quien: string, en: EnElCarro, butaco: string | undefined) =>
+    butaco === undefined
+      ? { en: junto(carro, en), butacos: [] }
+      : {
+          en: junto(carro, en),
+          asiento: ALTO_BUTACO,
+          butacos: [{ id: `butaco-${quien}`, modelo: butaco, en: junto(carro, en), giro }],
+        };
+  const { butacos, ...sitio } = sentar(`vende-${id}`, vende.en ?? [0, -0.62], vende.butaco);
+  const vendedor: Puesto = {
+    id: `vende-${id}`,
+    personaje: vende.personaje,
+    ...sitio,
+    giro,
+    ...(vende.rutina ? { rutina: vende.rutina } : {}),
+    ...(acompana ? { grupo: `venta-${id}` } : {}),
+  };
+  const compania = acompana ? sentar(`acompana-${id}`, acompana.en, acompana.butaco) : undefined;
+  const gente: Puesto[] = clientes.map(([personaje, en], i) => ({
+    id: `cliente-${id}-${i + 1}`,
+    personaje,
+    en: junto(carro, en),
+    // Miran al centro del carro, no todos de frente.
+    giro: (giro + 180 + (Math.atan2(en[0], en[1] + 0.6) * -180) / Math.PI + 360) % 360,
+    grupo: `clientes-${id}`,
+  }));
+  if (acompana && compania) {
+    const { butacos: _, ...suyo } = compania;
+    gente.push({
+      id: `acompana-${id}`,
+      personaje: acompana.personaje,
+      ...suyo,
+      giro,
+      grupo: `venta-${id}`,
+    });
+  }
+  return {
+    objetos: [carro, ...butacos, ...(compania?.butacos ?? [])],
+    gente: [vendedor, ...gente],
+  };
+};
+
+const montadas = ventas.map(montar);
+export const objetosDePuestos: readonly Objeto[] = [
+  silla,
+  maiz,
+  ...montadas.flatMap(({ objetos }) => objetos),
+];
+export const puestos: readonly Puesto[] = [...oficios, ...montadas.flatMap(({ gente }) => gente)];
+
+/** El vendedor de tinto. La foto lo muestra frente a la Gobernación; el recorrido es estimado. */
+export const ambulantes: readonly Ambulante[] = [
+  {
+    id: 'vende-tinto',
+    personaje: 'vendedora',
+    modelo: 'carrito-tinto',
+    desde: aCoordenada({ x: -5, z: -47.2 }),
+    hasta: aCoordenada({ x: 18.5, z: -39.9 }),
   },
 ];

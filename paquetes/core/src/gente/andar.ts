@@ -102,13 +102,15 @@ export function caminar(persona: Caminante, cuerpo: Cuerpo, segundos: number): P
   return armar(cuerpo, lugar, {
     bajada,
     pies: [pie(0), pie(0.5)],
-    bracear: colgar((lado) => {
-      const angulo = 2 * Math.PI * ciclo - 0.11;
-      return {
-        hombro: -lado * Math.sin(angulo) * fuerza + 0.05,
-        codo: 0.33 - 0.2 * lado * Math.sin(angulo - 0.48),
-      };
-    }),
+    bracear: persona.empuja
+      ? empujar(lugar, cuerpo.altura)
+      : colgar((lado) => {
+          const angulo = 2 * Math.PI * ciclo - 0.11;
+          return {
+            hombro: -lado * Math.sin(angulo) * fuerza + 0.05,
+            codo: 0.33 - 0.2 * lado * Math.sin(angulo - 0.48),
+          };
+        }),
   });
 }
 
@@ -116,7 +118,9 @@ export function caminar(persona: Caminante, cuerpo: Cuerpo, segundos: number): P
 export function pararse(persona: Caminante, cuerpo: Cuerpo, segundos: number): Postura {
   const lugar = dondeEsta(persona, segundos);
   const pie: Pie = { ...lugar, alzada: 0, cabeceo: 0 };
-  const bracear = colgar(() => ({ hombro: 0.03, codo: 0.2 }));
+  const bracear = persona.empuja
+    ? empujar(lugar, cuerpo.altura)
+    : colgar(() => ({ hombro: 0.03, codo: 0.2 }));
   const bajada = -ESTIRADO * cuerpo.altura;
   return armar(cuerpo, lugar, { bajada, pies: [pie, pie], bracear });
 }
@@ -156,6 +160,31 @@ export type Bracear = (
   hombro: Vector,
   ejes: { readonly cadera: Vector; readonly frente: Vector; readonly derecha: Vector },
 ) => { readonly brazo: Vector; readonly antebrazo: Vector };
+
+/** Brazos que se doblan para que cada mano llegue a su punto. */
+export const alcanzar =
+  (altura: number, manoEn: (lado: number, ejes: Parameters<Bracear>[2]) => Vector): Bracear =>
+  (lado, hombro, ejes) => {
+    const { frente, derecha } = ejes;
+    // El codo sale hacia atrás, abajo y un poco afuera.
+    const hacia = sumar(sumar([0, -0.6, 0], frente, -0.8), derecha, lado * 0.35);
+    const { medio, fin } = doblar(
+      hombro,
+      manoEn(lado, ejes),
+      hacia,
+      CUERPO.brazo * altura,
+      CUERPO.antebrazo * altura,
+    );
+    return { brazo: unir(medio, hombro), antebrazo: unir(fin, medio) };
+  };
+
+/** Metros desde los pies de quien empuja hasta la manija de su carrito. */
+const MANIJA = { alto: 1, adelante: 0.42, lado: 0.2 };
+
+const empujar = ({ x, y, z }: Lugar, altura: number): Bracear =>
+  alcanzar(altura, (lado, { frente, derecha }) =>
+    sumar(sumar([x, y + MANIJA.alto, z], frente, MANIJA.adelante), derecha, lado * MANIJA.lado),
+  );
 
 interface Pose {
   /** Cuánto baja la cadera frente a quien está de pie, en metros. */

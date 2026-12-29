@@ -42,7 +42,7 @@ export const animales: readonly GrupoDeAnimales[] = [
     },
   },
   {
-    // Un perro criollo inventado, entre el lustrabotas y el carro de raspados.
+    // Un perro criollo inventado, junto al lustrabotas.
     especie: 'perro',
     id: 'perro-del-parque',
     color: 0xb58f66,

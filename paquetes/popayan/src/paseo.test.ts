@@ -3,6 +3,7 @@ import {
   crearChoques,
   crearMundo,
   crearProyeccion,
+  type Estorbos,
   estorbosDe,
   type Mundo,
   nivelEn,
@@ -46,15 +47,15 @@ function recorrer(puntos: readonly Punto[], correr = false, desde: Punto = inici
 }
 
 /** Metros que el jugador se mete en el estorbo más cercano; negativo si le sobra espacio. */
-const metidoEn = ({ x, z }: Punto) =>
+const metidoEn = ({ x, z }: Punto, { muros, postes }: Estorbos = estorbos) =>
   Math.max(
-    ...estorbos.muros.map(([a, b]) => {
+    ...muros.map(([a, b]) => {
       const [dx, dz] = [b.x - a.x, b.z - a.z];
       const parte = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
       const t = Math.min(Math.max(parte, 0), 1);
       return RADIO_JUGADOR - Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
     }),
-    ...estorbos.postes.map(
+    ...postes.map(
       ({ centro, radio }) => RADIO_JUGADOR + radio - Math.hypot(centro.x - x, centro.z - z),
     ),
   );
@@ -171,13 +172,22 @@ describe('caminar por el parque', () => {
     ];
     expect(redondos.length).toBeGreaterThan(150);
     for (const { centro, radio } of redondos) {
+      // Lo que queda a más de seis metros no puede tocar ninguno de los ocho puntos de salida.
+      const cerca = {
+        muros: estorbos.muros.filter(
+          (muro) => metidoEn(centro, { muros: [muro], postes: [] }) > -6,
+        ),
+        postes: estorbos.postes.filter(
+          (poste) => metidoEn(centro, { muros: [], postes: [poste] }) > -6,
+        ),
+      };
       for (let i = 0; i < 8; i++) {
         const angulo = (i * Math.PI) / 4;
         const desde = {
           x: centro.x + Math.cos(angulo) * (radio + 3),
           z: centro.z + Math.sin(angulo) * (radio + 3),
         };
-        if (metidoEn(desde) > 0) continue;
+        if (metidoEn(desde, cerca) > 0) continue;
         const llega = choques.mover(desde, centro, RADIO_JUGADOR);
         expect(Math.hypot(llega.x - centro.x, llega.z - centro.z)).toBeGreaterThan(
           radio + RADIO_JUGADOR - 0.01,

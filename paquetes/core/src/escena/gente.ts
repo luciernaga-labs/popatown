@@ -14,8 +14,9 @@ import {
   Vector3,
 } from 'three';
 import type { Ciudad } from '../ciudad/contrato.ts';
+import { GIRO_DE_CARRITO, sacarAmbulantes } from '../gente/ambulantes.ts';
 import { caminar, type Hueso, type Postura, pararse } from '../gente/andar.ts';
-import { type Aspecto, vestir } from '../gente/aspecto.ts';
+import { type Aspecto, type Carga, vestir } from '../gente/aspecto.ts';
 import { esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
 import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
@@ -24,8 +25,10 @@ import { trazarRutas } from '../gente/rutas.ts';
 import { A_LOS_PIES, type Ocupante, ocupar } from '../gente/sitio.ts';
 import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { armar } from '../objetos/modelo.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { abrirFalda, crearPartes, type Parte } from './cuerpo.ts';
+import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas } from './manchas.ts';
 
 /** Metros. Más lejos alguien mide unos tres puntos en pantalla: no vale la pena moverlo. */
@@ -33,6 +36,8 @@ const LEJOS = 400;
 /** Caminantes en un aparato táctil. Quienes están en un sitio salen todos. */
 const CAMINANTES_EN_CELULAR = 140;
 const ZAPATO = 0x2a2725;
+/** Metros de quien empuja un carrito al centro de su sombra, y cuánto crece frente a la de una persona. */
+const SOMBRA_DE_CARRITO = { adelante: 0.92, veces: 2 };
 /** Metros. Más cerca, la cámara vería a la persona por dentro. */
 const EN_LA_CARA = 0.5;
 /** Desde esos metros, alguien se mueve en uno de cada tantos cuadros: de lejos no se nota. */
@@ -86,6 +91,8 @@ const deLaCabeza = ({ cabeza }: Aspecto): Escala => [cabeza, cabeza, cabeza];
 const deLaPierna = ({ falda, pantaloneta, piel, abajo }: Aspecto) =>
   falda || pantaloneta ? piel : abajo;
 
+const CARGAS: readonly Carga[] = ['morral', 'bolso', 'delantal'];
+
 const PIEZAS: readonly Pieza[] = [
   {
     parte: 'tronco',
@@ -128,7 +135,10 @@ const PIEZAS: readonly Pieza[] = [
     color: ({ carga }) => carga?.color ?? 0,
     lleva: ({ carga }) => carga !== undefined,
     escala: delTronco,
-    formas: ({ carga, barriga }) => (carga?.tipo === 'morral' ? [0, 1, barriga] : [1, 0, barriga]),
+    formas: ({ carga, barriga }) => [
+      ...CARGAS.map((tipo) => (tipo === carga?.tipo ? 0 : 1)),
+      barriga,
+    ],
   },
   {
     parte: 'falda',
@@ -178,6 +188,7 @@ export function crearGente(
   const caminantes = poblar(ciudad, trazarRutas(ciudad, suelo, proyeccion), semilla);
   const personas = [
     ...(tactil ? limitar(caminantes, CAMINANTES_EN_CELULAR, semilla) : caminantes),
+    ...sacarAmbulantes(ciudad, suelo, proyeccion),
     ...ocupar(ciudad, suelo, proyeccion, semilla),
   ];
   if (personas.length === 0) return vacio;
@@ -197,8 +208,10 @@ export function crearGente(
     });
     return [{ ...pieza, copias }];
   });
-  const manchas = crearManchas(personas.length);
-  grupo.add(...piezas.map(({ copias }) => copias.malla), manchas);
+  const carritos = crearCarritos(ciudad, personas);
+  const manchas = crearManchas(personas.length + personas.filter(llevaCarrito).length);
+  const mallas = [...piezas.map(({ copias }) => copias), ...carritos.values()];
+  grupo.add(...mallas.map(({ malla }) => malla), manchas);
 
   const gente = personas.map((persona, i) => {
     const aspecto = aspectos[i];
@@ -206,7 +219,7 @@ export function crearGente(
     return {
       persona,
       aspecto,
-      esfera: new Sphere(new Vector3(), ALCANCE),
+      esfera: new Sphere(new Vector3(), llevaCarrito(persona) ? GIRO_DE_CARRITO + 0.5 : ALCANCE),
       piezas: piezas.flatMap(({ copias, lleva = () => true, huesos, color, escala, formas }) => {
         if (!lleva(aspecto)) return [];
         const matrices = new Float32Array(copias.porPersona * 16);
@@ -219,12 +232,14 @@ export function crearGente(
           },
         ];
       }),
+      carrito: llevaCarrito(persona) ? carritos.get(persona.empuja) : undefined,
+      carritoPuesto: { matrices: new Float32Array(16), color: BLANCO, formas: undefined },
       /** Metros que va apartado de su ruta. */
       apartado: 0,
       /** El segundo de la última vez que se calculó. */
       puesto: undefined as number | undefined,
       seDibuja: true,
-      mancha: new Matrix4(),
+      manchas: llevaCarrito(persona) ? [new Matrix4(), new Matrix4()] : [new Matrix4()],
     };
   });
   type Alguien = (typeof gente)[number];
@@ -247,7 +262,8 @@ export function crearGente(
     const pasaron = Math.max(segundos - (alguien.puesto ?? segundos), 0);
     alguien.puesto = segundos;
     const [x, y, z] = postura.tronco.origen;
-    const corrido = jugador ? correrse(alguien, jugador, pasaron) : SIN_CORRERSE;
+    const { frente } = postura.tronco;
+    const corrido = jugador ? correrse(alguien, jugador, pasaron, frente) : SIN_CORRERSE;
     if (!jugador) alguien.apartado = 0;
     alguien.seDibuja = corrido !== undefined;
     if (!corrido) return;
@@ -261,12 +277,20 @@ export function crearGente(
     // Sentado en un bordillo, bajo la cadera no se vería.
     const adelante = 'asiento' in persona.recorrido ? A_LOS_PIES : 0;
     const { nivel } = persona.recorrido;
-    const [fx, , fz] = postura.tronco.frente;
-    alguien.mancha.makeTranslation(
+    const [fx, , fz] = frente;
+    const [suya, delCarrito] = alguien.manchas;
+    suya?.makeTranslation(
       x + corrido.x + fx * adelante,
       nivel + ALTO_MANCHA,
       z + corrido.z + fz * adelante,
     );
+    if (!delCarrito) return;
+    const pie: Hueso = { origen: [x, nivel, z], arriba: [0, 1, 0], frente };
+    acomodar(matriz, pie, 1, igual(), corrido).toArray(alguien.carritoPuesto.matrices);
+    const { adelante: lejos, veces } = SOMBRA_DE_CARRITO;
+    delCarrito
+      .makeScale(veces, 1, veces)
+      .setPosition(x + corrido.x + fx * lejos, nivel + ALTO_MANCHA, z + corrido.z + fz * lejos);
   };
 
   let cuadro = 0;
@@ -299,13 +323,16 @@ export function crearGente(
       const mismos =
         vistos.length === dibujados.length && vistos.every((uno, i) => uno === dibujados[i]);
       dibujados = vistos;
-      for (const { copias } of piezas) copias.empezar();
-      for (const { piezas: suyas } of vistos) {
+      for (const malla of mallas) malla.empezar();
+      for (const { piezas: suyas, carrito, carritoPuesto } of vistos) {
         for (const { copias, copia } of suyas) copias.agregar(copia, !mismos);
+        carrito?.agregar(carritoPuesto, !mismos);
       }
-      for (const { copias } of piezas) copias.terminar(!mismos);
-      for (const [i, { mancha }] of vistos.entries()) manchas.setMatrixAt(i, mancha);
-      manchas.count = vistos.length;
+      for (const malla of mallas) malla.terminar(!mismos);
+      manchas.count = 0;
+      for (const { manchas: suyas } of vistos) {
+        for (const mancha of suyas) manchas.setMatrixAt(manchas.count++, mancha);
+      }
       manchas.instanceMatrix.needsUpdate = true;
     },
     seVe(camara) {
@@ -313,6 +340,29 @@ export function crearGente(
       return gente.some((alguien) => estaEnVista(alguien, camara));
     },
   };
+}
+
+const BLANCO = new Color(1, 1, 1);
+
+type ConCarrito = Caminante & { readonly empuja: string };
+const llevaCarrito = (persona: Caminante | Ocupante): persona is ConCarrito =>
+  'empuja' in persona && persona.empuja !== undefined;
+
+/** Una malla por cada modelo de carrito que alguien empuja. */
+function crearCarritos({ modelos = {} }: Ciudad, personas: readonly (Caminante | Ocupante)[]) {
+  const usados = personas.filter(llevaCarrito).map(({ empuja }) => empuja);
+  const material = crearMaterial();
+  return new Map(
+    [...new Set(usados)].flatMap((clave) => {
+      const modelo = modelos[clave];
+      if (!modelo) return [];
+      const cuantos = usados.filter((otro) => otro === clave).length;
+      const geometria = aGeometria(armar(modelo.piezas));
+      return [
+        [clave, crearCopias(geometria, material, { personas: cuantos, porPersona: 1 })] as const,
+      ];
+    }),
+  );
 }
 
 /** Metros. Más o menos: solo ubica la esfera de quien todavía no se ha calculado. */
@@ -377,6 +427,7 @@ function correrse(
   alguien: { readonly persona: Caminante | Ocupante; apartado: number; readonly esfera: Sphere },
   jugador: Punto,
   pasaron: number,
+  [fx, , fz]: Vector,
 ): Punto | undefined {
   const { recorrido } = alguien.persona;
   const { x, z } = alguien.esfera.center;
@@ -391,7 +442,14 @@ function correrse(
     };
   }
   const lejos = Math.hypot(x + corrido.x - jugador.x, z + corrido.z - jugador.z);
-  return lejos < EN_LA_CARA ? undefined : corrido;
+  const { adelante } = SOMBRA_DE_CARRITO;
+  const alCarrito = llevaCarrito(alguien.persona)
+    ? Math.hypot(
+        x + corrido.x + fx * adelante - jugador.x,
+        z + corrido.z + fz * adelante - jugador.z,
+      )
+    : lejos;
+  return Math.min(lejos, alCarrito) < EN_LA_CARA ? undefined : corrido;
 }
 
 /** De pie cuelga del tronco; sentada sigue las piernas. */

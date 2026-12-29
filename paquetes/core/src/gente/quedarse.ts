@@ -1,16 +1,14 @@
 import type { Vector } from '../malla/malla.ts';
 import {
+  alcanzar,
   armar,
-  type Bracear,
   CUERPO,
   type Cuerpo,
-  doblar,
   ESTIRADO,
   mirar,
   type Pie,
   type Postura,
   sumar,
-  unir,
 } from './andar.ts';
 import type { Gesto } from './gesto.ts';
 import type { Ocupante, Sitio } from './sitio.ts';
@@ -37,25 +35,15 @@ export function quedarse({ recorrido }: Ocupante, cuerpo: Cuerpo, gesto: Gesto):
   const { asiento } = recorrido;
   const { movimiento, fuerza, habla, mirada } = gesto;
   const reposo = asiento === undefined ? DE_PIE : EN_LAS_PIERNAS;
-  const bracear: Bracear = (lado, hombro, { cadera, frente, derecha }) => {
+  const bracear = alcanzar(altura, (lado, { cadera, frente, derecha }) => {
     const suelta = mezclar(reposo, alHablar(gesto, lado, reposo), habla);
     const [afuera, arriba, adelante] = mezclar(suelta, alTrabajar(gesto, lado, suelta), fuerza);
-    const mano = sumar(
+    return sumar(
       sumar(sumar(cadera, derecha, lado * afuera * altura * ancho), [0, 1, 0], arriba * altura),
       frente,
       adelante * altura,
     );
-    // El codo sale hacia atrás, abajo y un poco afuera.
-    const hacia = sumar(sumar([0, -0.6, 0], frente, -0.8), derecha, lado * 0.35);
-    const { medio, fin } = doblar(
-      hombro,
-      mano,
-      hacia,
-      CUERPO.brazo * altura,
-      CUERPO.antebrazo * altura,
-    );
-    return { brazo: unir(medio, hombro), antebrazo: unir(fin, medio) };
-  };
+  });
   const inclinacion = 0.035 + (movimiento === 'frotar' ? 0.42 * fuerza : 0);
   const { pies, bajada, ladoPie } = apoyarse(recorrido, altura);
   return armar(cuerpo, lugarDe(recorrido), {
