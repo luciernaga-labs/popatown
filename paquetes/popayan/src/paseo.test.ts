@@ -147,9 +147,16 @@ describe('caminar por el parque', () => {
     }
   });
 
-  test('del andén de la Alcaldía se sigue derecho por los corredores de los dos bancos', () => {
-    // En línea recta, entre el muro y los pilares, hasta el final del portal del Banco de Occidente.
-    const { llegadas, pisadas } = recorrer([{ x: 43.6, z: 48.8 }], false, { x: 60.9, z: -1.6 });
+  test('los corredores de los dos bancos se caminan derecho', () => {
+    // Desde el costado de la Alcaldía, entre el muro y los pilares, hasta el final del portal del Banco de Occidente.
+    const { llegadas, pisadas } = recorrer([{ x: 43.6, z: 48.8 }], false, { x: 58.3, z: 5.2 });
+    expect(Math.max(...llegadas)).toBeLessThan(1.1);
+    for (const pisada of pisadas) expect(metidoEn(pisada)).toBeLessThan(0.01);
+  });
+
+  test('la Alcaldía va a ras de las columnas de Bancolombia', () => {
+    // En línea recta por el andén, pegado al muro y a los pilares.
+    const { llegadas, pisadas } = recorrer([{ x: 48.6, z: 27.5 }], false, { x: 68.2, z: -31 });
     expect(Math.max(...llegadas)).toBeLessThan(1.1);
     for (const pisada of pisadas) expect(metidoEn(pisada)).toBeLessThan(0.01);
   });

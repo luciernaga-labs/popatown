@@ -63,6 +63,19 @@ const POPAYAN = {
 } as const;
 
 export const alcaldia: Receta = {
+  // En OpenStreetMap el frente queda 2,5 m atrás. En la ciudad va a ras de las columnas de Bancolombia,
+  // lo confirma Alejandro.
+  contorno: [
+    [-76.6057936, 2.4418364],
+    [-76.6056868, 2.4421567],
+    [-76.6048752, 2.4418852],
+    [-76.6050166, 2.4414609],
+    [-76.6054692, 2.4416115],
+    [-76.6054345, 2.4417155],
+    [-76.6056417, 2.4417844],
+    [-76.6057411, 2.4418175],
+    [-76.6057728, 2.441828],
+  ],
   altura: 10.2,
   fachada: {
     techo: 'teja',
