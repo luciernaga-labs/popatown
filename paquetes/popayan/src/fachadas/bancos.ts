@@ -20,57 +20,61 @@ const fila = (primero: number, cantidad: number) =>
 
 const EJES = fila(-10, 7);
 
-/** Pórtico de doble altura bajo un antepecho ciego. */
+/** Metros del filo del andén al muro. Es lo que mide el lado norte antes de su primer quiebre. */
+const CORREDOR = 2.5;
+const ATRAS = [
+  [-76.6057728, 2.441828],
+  [-76.6057411, 2.4418175],
+  [-76.6056417, 2.4417844],
+  [-76.6056974, 2.4416172],
+  [-76.6057101, 2.4415791],
+  [-76.6057715, 2.4415995],
+] as const;
+
+/**
+ * Pórtico de doble altura bajo un antepecho ciego. El piso alto vuela sobre el andén y el corredor queda
+ * abierto en la punta norte: quien viene de la Alcaldía sigue derecho, lo confirma Alejandro.
+ */
 export const bancolombia: Receta = {
   // En OpenStreetMap 14,5 m del frente están 6,2 m atrás. En las fotos el pórtico es recto y corrido.
-  contorno: [
-    [-76.6057936, 2.4418364],
-    [-76.6057728, 2.441828],
-    [-76.6057411, 2.4418175],
-    [-76.6056417, 2.4417844],
-    [-76.6056974, 2.4416172],
-    [-76.6057101, 2.4415791],
-    [-76.6057715, 2.4415995],
-    [-76.6058625, 2.4416298],
-  ],
-  altura: 7.8,
+  contorno: [...ATRAS, [-76.6058417, 2.4416229]],
+  altura: 7,
   fachada: {
     techo: 'plano',
-    antepecho: 1.4,
     colores,
     frentes: [
       {
         mira: 'occidente',
         pisos: [],
         detalles: [
+          // El ancho de abajo es estimado.
+          { tipo: 'vano', en: EJES, ancho: 1.6, base: 0, alto: 2.85, color: OSCURO },
+          { tipo: 'vano', en: EJES, ancho: 0.8, base: 3.75, alto: 2.75 },
+          barandas(EJES, 1.2, 3.75, 0.9, 0.35),
+          // Pilastras planas entre los ejes. Ancho y vuelo estimados.
+          { tipo: 'relieve', en: fila(-11.67, 7), ancho: 0.5, base: 0, alto: 7, vuelo: 0.08 },
+          pilares(fila(-11.67, 7), 0.7, 0, 7, 1.2, CORREDOR),
+        ],
+      },
+    ],
+    cuerpos: [
+      {
+        contorno: [[-76.6057936, 2.4418364], ...ATRAS, [-76.6058625, 2.4416298]],
+        desde: 7,
+        altura: 7.8,
+        techo: 'plano',
+        antepecho: 1.4,
+        colores,
+        frentes: [
           {
-            tipo: 'vano',
-            en: [0],
-            ancho: 24.1,
-            base: 0,
-            alto: 7,
-            fondo: 2.5,
-            color: MURO,
-            dentro: [
-              // El ancho de abajo es estimado.
-              { tipo: 'vano', en: EJES, ancho: 1.6, base: 0, alto: 2.85, color: OSCURO },
-              { tipo: 'vano', en: EJES, ancho: 0.8, base: 3.75, alto: 2.75 },
-              barandas(EJES, 1.2, 3.75, 0.9, 0.35),
-              // Pilastras planas entre los ejes. Ancho y vuelo estimados.
-              {
-                tipo: 'relieve',
-                en: fila(-11.67, 7),
-                ancho: 0.5,
-                base: 0,
-                alto: 7,
-                vuelo: 0.08,
-              },
+            mira: 'occidente',
+            pisos: [],
+            detalles: [
+              { tipo: 'relieve', base: 7, alto: 0.8, vuelo: 0.25, color: MOLDURA },
+              letreroDeBancolombia(0),
+              { tipo: 'relieve', base: 9.05, alto: 0.15, vuelo: 0.12, color: MOLDURA },
             ],
           },
-          pilares(fila(-11.67, 7), 0.7, 0, 7, 1.2),
-          { tipo: 'relieve', base: 7, alto: 0.8, vuelo: 0.25, color: MOLDURA },
-          letreroDeBancolombia(0),
-          { tipo: 'relieve', base: 9.05, alto: 0.15, vuelo: 0.12, color: MOLDURA },
         ],
       },
     ],
@@ -146,13 +150,14 @@ export const bancoDeOccidente: Receta = {
   },
 };
 
-/** Pilares cuadrados con la cara a ras del muro, dentro del portal. */
+/** Pilares cuadrados con la cara a ras del filo del portal, que está a esos metros del muro. */
 function pilares(
   en: readonly number[],
   ancho: number,
   base: number,
   alto: number,
   pedestal?: number,
+  filo = 0,
 ): Detalle {
   return {
     tipo: 'columna',
@@ -162,7 +167,7 @@ function pilares(
     base,
     alto,
     ...(pedestal && { pedestal }),
-    separacion: -ancho / 2,
+    separacion: filo - ancho / 2,
   };
 }
 

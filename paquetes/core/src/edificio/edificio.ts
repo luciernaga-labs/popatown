@@ -30,6 +30,7 @@ export function ponerEdificio(
     const propio = { ...estilo, colores: { ...estilo.colores, ...acabado?.colores } };
     if (acabado?.antepecho) ponerCajaConAntepecho(malla, parte, masAltas, propio);
     else ponerCuerpo(malla, parte, masAltas, propio);
+    if (parte.desde > 0) ponerCieloRaso(malla, parte, partes, propio.colores.muro);
     ponerFrentes(malla, parte, propio);
   }
 
@@ -39,6 +40,16 @@ export function ponerEdificio(
     const colores = { ...estilo.colores, ...fachada.colores };
     ponerCupula(malla, fachada.cupula, base.altura, colores, proyeccion);
   }
+}
+
+/** Lo que un cuerpo montado vuela por fuera de lo que lo sostiene: el techo de un corredor sobre el andén. */
+function ponerCieloRaso(malla: Malla, parte: Parte, partes: readonly Parte[], color: number): void {
+  const { anillos, desde } = parte;
+  const apoyos = partes
+    .filter((otra) => otra.desde < desde && topeDelMuro(otra) >= desde)
+    .flatMap((otra) => otra.anillos);
+  const volado = apoyos.length > 0 ? restar(anillos, apoyos) : anillos;
+  ponerPlano(malla, volado, desde, color, 'abajo');
 }
 
 /** Muros y techo. La teja sale de los muros, y se recorta donde topa con otra parte más alta. */
