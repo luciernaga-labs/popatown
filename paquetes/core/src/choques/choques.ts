@@ -3,8 +3,11 @@ import type { Lado } from '../malla/planos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 
 export interface Choques {
-  /** Hasta dónde llega un círculo que quiere ir a un punto: resbala por lo que toca y no lo atraviesa. */
-  mover(desde: Punto, hacia: Punto, radio: number): Punto;
+  /**
+   * Hasta dónde llega un círculo que quiere ir a un punto: resbala por lo que toca y no lo atraviesa.
+   * `otros` son los estorbos que cambian de sitio.
+   */
+  mover(desde: Punto, hacia: Punto, radio: number, otros?: readonly Poste[]): Punto;
 }
 
 /** Metros. Lado de cada cuadro en que se reparten los estorbos, para mirar solo los cercanos. */
@@ -22,6 +25,8 @@ interface Cuadro {
   readonly muros: Lado[];
   readonly postes: Poste[];
 }
+
+const NADA: Cuadro = { muros: [], postes: [] };
 
 export function crearChoques({ muros, postes }: Estorbos): Choques {
   const cuadros = new Map<string, Cuadro>();
@@ -45,9 +50,8 @@ export function crearChoques({ muros, postes }: Estorbos): Choques {
   }
 
   /** Saca el círculo de lo que esté tocando. Si no cabe, no devuelve nada. */
-  const acomodar = (centro: Punto, radio: number): Punto | undefined => {
-    const cuadro = cuadros.get(`${indice(centro.x)},${indice(centro.z)}`);
-    if (!cuadro) return centro;
+  const acomodar = (centro: Punto, radio: number, otros: readonly Poste[]): Punto | undefined => {
+    const cuadro = cuadros.get(`${indice(centro.x)},${indice(centro.z)}`) ?? NADA;
     let en = centro;
     let metido = 0;
     const alejar = (de: Punto, minimo: number) => {
@@ -61,18 +65,19 @@ export function crearChoques({ muros, postes }: Estorbos): Choques {
       metido = 0;
       for (const muro of cuadro.muros) alejar(masCerca(en, muro), radio);
       for (const poste of cuadro.postes) alejar(poste.centro, radio + poste.radio);
+      for (const poste of otros) alejar(poste.centro, radio + poste.radio);
       if (metido <= TOLERANCIA) return en;
     }
     return undefined;
   };
 
   return {
-    mover(desde, hacia, radio) {
+    mover(desde, hacia, radio, otros = []) {
       const [dx, dz] = [hacia.x - desde.x, hacia.z - desde.z];
       const veces = Math.ceil(Math.hypot(dx, dz) / AVANCE);
       let en = desde;
       for (let i = 0; i < veces; i++) {
-        en = acomodar({ x: en.x + dx / veces, z: en.z + dz / veces }, radio) ?? en;
+        en = acomodar({ x: en.x + dx / veces, z: en.z + dz / veces }, radio, otros) ?? en;
       }
       return en;
     },

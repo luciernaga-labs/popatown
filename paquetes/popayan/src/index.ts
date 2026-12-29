@@ -1,5 +1,6 @@
 import type { Ciudad } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
+import { animales } from './animales.ts';
 import { aplicarRecetas } from './aplicar-recetas.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
 import { conDesgaste } from './fachadas/desgaste.ts';
@@ -51,6 +52,7 @@ export const popayan: Ciudad = {
   modelos: { ...modelos, ...modelosDePuestos },
   objetos: [...objetos, ...objetosDePuestos],
   gente,
+  animales,
   paseo,
   creditos: [
     {

@@ -1,3 +1,13 @@
+export {
+  type Animales,
+  type EstadoAnimal,
+  entreAnimales,
+  estorbosDeAnimales,
+  moverAnimales,
+  reunirAnimales,
+} from './animales/manada.ts';
+export { ARRIBA, posarPaloma } from './animales/paloma.ts';
+export { bultosDe, cuantoEchado, posarPerro } from './animales/perro.ts';
 export { type Choques, crearChoques } from './choques/choques.ts';
 export { reunirEstorbos, SUBIDA_MAXIMA } from './choques/reunir.ts';
 export { alturaDe } from './ciudad/altura.ts';
@@ -17,6 +27,7 @@ export type {
   Fachada,
   Frente,
   Gente,
+  GrupoDeAnimales,
   Luz,
   Medida,
   Modelo,
@@ -61,6 +72,7 @@ export { crearProyeccion, type Proyeccion, type Punto } from './mapa/proyeccion.
 export {
   avanzar,
   crearMundo,
+  type Fauna,
   type Jugador,
   type Mundo,
   type Orden,

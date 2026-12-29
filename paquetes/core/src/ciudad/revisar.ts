@@ -121,6 +121,32 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       revisarPuntos(id, [en], 1);
     }
   }
+  for (const grupo of ciudad.animales ?? []) {
+    const { id } = grupo;
+    revisarId(id);
+    if (grupo.especie === 'perro') {
+      revisarPuntos(id, [grupo.en], 1);
+      revisarMedida(id, 'radio', grupo.radio);
+      continue;
+    }
+    const { cantidad, enCelular, colores, sitio, cornisa } = grupo;
+    for (const cuantas of [cantidad, enCelular]) {
+      if (!(Number.isInteger(cuantas) && cuantas >= 0)) {
+        problemas.push(`${id}: la cantidad debe ser un número entero.`);
+      }
+    }
+    if (colores.length === 0) problemas.push(`${id}: no tiene colores.`);
+    if (!sitio && !cornisa) problemas.push(`${id}: necesita un sitio o una cornisa.`);
+    if (sitio) {
+      revisarPuntos(id, [sitio.en], 1);
+      revisarMedida(id, 'radio', sitio.radio);
+    }
+    if (cornisa) {
+      revisarPuntos(id, [cornisa.desde, cornisa.hasta], 2);
+      revisarMedida(id, 'altura', cornisa.altura);
+      if (!Number.isFinite(cornisa.giro)) problemas.push(`${id}: el giro debe ser un número.`);
+    }
+  }
   if (ciudad.creditos.length === 0) problemas.push('Faltan los créditos de los datos.');
   return problemas;
 }

@@ -116,5 +116,8 @@ describe('ojos', () => {
     for (let i = 0; i < 60 / PASO; i++) mundo = avanzar(mundo, quieto, libres, ritmo);
     expect(mundo.hora).toBeCloseTo(13, 6);
     expect(seguir(mundo, { ...quieto, adelante: 1 }, 600).hora).toBe(mundo.hora);
+    const animales = { bandadas: [], perros: [], inicio: {} };
+    const fauna = { animales, quietos: false };
+    expect(avanzar(inicio, quieto, libres, ritmo, fauna).hora).toBeCloseTo(12 + PASO / 60, 6);
   });
 });

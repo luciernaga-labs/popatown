@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { reunirAnimales } from '../animales/manada.ts';
 import { campoAPie, campoDeToma } from '../camara/lente.ts';
 import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
@@ -6,6 +7,7 @@ import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import type { Palanca } from '../mandos/dedos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
+import { crearAnimales } from './animales.ts';
 import { crearArboles } from './arboles.ts';
 import { crearBucle } from './bucle.ts';
 import { crearDensidad, elegirCalidad } from './calidad.ts';
@@ -86,8 +88,10 @@ export function crearEscena(
   const arboles = crearArboles(ciudad, proyeccion, tactil);
   const objetos = crearObjetos(ciudad, partes, proyeccion, tactil);
   const gente = crearGente(ciudad, partes, proyeccion, tactil);
+  const fauna = reunirAnimales(ciudad, partes, proyeccion, tactil);
+  const animales = crearAnimales(fauna);
   const generar = performance.now() - antes;
-  mundo.add(suelo, edificios, arboles, gente.grupo);
+  mundo.add(suelo, edificios, arboles, gente.grupo, animales.grupo);
   if (objetos) mundo.add(objetos);
   const { ladoSombra, paradasDelSol } = calidad;
   const ponerLuz = iluminar(ciudad, {
@@ -123,17 +127,20 @@ export function crearEscena(
     const avance = Math.min(pasaron, AVANCE_MAXIMO);
     const quietos = menosMovimiento.matches;
     const ritmo = quietos || horaFija ? undefined : ciudad.luz?.ritmo;
-    const anda = !toma && paseo.seguir(avance, ritmo);
+    const anda = !toma && paseo.seguir(avance, quietos, ritmo);
+    if (toma) paseo.esperar(avance, quietos);
     ponerCamara();
     ponerLuz(paseo.hora);
+    animales.mover(paseo.animales, quietos ? 0 : paseo.segundos);
+    const vistos = animales.seVe(camara);
     const hayGente = gente.seVe(camara);
     if (!quietos && hayGente) segundos += avance;
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
     if (hayGente && (quietos ? anda : avance > 0))
       gente.mover(segundos, quietos, toma ? undefined : paseo.en);
     pintor.render(mundo, camara);
-    if (anda) return calidad.cuadrosAlAndar;
-    if (hayGente && !quietos) return calidad.cuadros;
+    if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
+    if ((hayGente || vistos.alguno) && !quietos) return calidad.cuadros;
     return ritmo ? calidad.cuadrosDelCielo : 0;
   };
 
@@ -148,7 +155,7 @@ export function crearEscena(
   const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
   const entrada = crearEntrada(lienzo, rumbo, bucle.pedir, avisos.alMoverPalanca);
   const conVaiven = !menosMovimiento.matches;
-  const paseo = crearPaseo(ciudad, partes, choques, entrada, conVaiven, avisos.alArrancar);
+  const paseo = crearPaseo(ciudad, partes, choques, fauna, entrada, conVaiven, avisos.alArrancar);
 
   menosMovimiento.addEventListener('change', ({ matches }) => {
     gente.mover(segundos, matches);

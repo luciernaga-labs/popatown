@@ -376,6 +376,37 @@ export interface Gente {
   readonly ocupacion?: number;
 }
 
+/** Animales que viven en la ciudad. Nadie los puede tocar: las palomas vuelan y el perro espera. */
+export type GrupoDeAnimales =
+  | {
+      readonly especie: 'palomas';
+      readonly id: string;
+      readonly cantidad: number;
+      readonly enCelular: number;
+      /** sRGB. Cada una toma uno; repetir un color lo hace más común. */
+      readonly colores: readonly number[];
+      /** Dónde picotean: un círculo de piso libre. Si falta, no bajan de la cornisa. */
+      readonly sitio?: { readonly en: Coordenada; readonly radio: number };
+      /** El borde donde se posan, y a donde vuelan si se espantan. */
+      readonly cornisa?: {
+        readonly desde: Coordenada;
+        readonly hasta: Coordenada;
+        /** Metros desde el andén. */
+        readonly altura: number;
+        /** Hacia dónde queda la calle, en grados: 0 es el norte y 90 el oriente. */
+        readonly giro: number;
+      };
+    }
+  | {
+      readonly especie: 'perro';
+      readonly id: string;
+      /** sRGB. */
+      readonly color: number;
+      /** Camina y duerme dentro de este círculo de piso libre. */
+      readonly en: Coordenada;
+      readonly radio: number;
+    };
+
 /** Lo que se usa cuando un edificio no trae su propio dato. */
 export interface Estilo {
   readonly pisosPorDefecto: number;
@@ -497,6 +528,7 @@ export interface Ciudad {
   readonly objetos?: readonly Objeto[];
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
+  readonly animales?: readonly GrupoDeAnimales[];
   /** Si falta, se empieza a caminar en el origen, mirando al norte. */
   readonly paseo?: Paseo;
   readonly creditos: readonly Credito[];

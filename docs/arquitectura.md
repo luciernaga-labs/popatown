@@ -13,7 +13,7 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, edificios, vías, suelos, árboles, modelos y objetos, gente, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, edificios, vías, suelos, árboles, modelos y objetos, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene dos entradas:
 
@@ -45,6 +45,9 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Los choques son propios y en planta.** El jugador es un círculo de 35 cm que resbala contra líneas y círculos (`core/src/choques`). Avanza de a 15 cm, así que no atraviesa un muro. Las líneas salen de los edificios, con sus portales abiertos y sus patios; los círculos, de columnas, objetos, troncos y gente quieta. No hace falta un motor de física.
 - **Se sube hasta 40 cm.** El bordillo más alto del parque mide 35. Un piso más alto se vuelve muro. Los choques no miran la altura: los ojos la siguen con suavidad (`core/src/camara/ojos.ts`).
 - **Quien camina esquiva al jugador, y no al revés.** Se aparta de su ruta solo en el dibujo, así que su paseo sigue saliendo del tiempo. Si aun así queda a menos de medio metro de la cámara, no se dibuja. El jugador no puede empujar a nadie.
+- **Los animales guardan un reloj y nada más.** `Mundo.animales` tiene por grupo cuánto llevan volando y a qué ritmo; con eso `core/src/animales` calcula dónde va cada uno. Si alguien vuelve a espantar a las palomas cuando bajan, el reloj se devuelve y no hay salto. Se guarda y se sigue después, como el resto del `Mundo`.
+- **Las palomas se van antes de que uno llegue.** Se espantan a 3 m de su círculo y, si van en el aire, a 7: así tienen tiempo de devolverse. Primero dan un salto corto lejos de la persona y después viajan a la cornisa. Las pruebas corren hacia ellas desde 16 lados, y ninguna pasa a menos de un metro de los ojos. No bajan si hay alguien cerca.
+- **Al perro no se le puede tocar.** Para el jugador es un estorbo más, de tres círculos, que cambia de sitio. El perro mira dónde va a estar en un momento: si ahí hay alguien, se detiene y espera. Nadie empuja a nadie.
 - **Las hojas se encogen cerca de la cara.** Lo hace el sombreador de `core/src/escena/arboles.ts` a menos de un metro. Los árboles bajitos se rodean por fuera de sus ramas gruesas.
 - **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en algunos momentos del día y `core/src/luz/dia.ts` mezcla los dos más cercanos.
 - **La hora es un dato de `Mundo`.** Avanza en `avanzar`, al ritmo que diga `Ciudad.luz.ritmo`, y puede ir más rápido en unas horas que en otras. Sol, sombras, cielo y nubes salen solo de ella: con la misma hora se ve siempre lo mismo. En Popayán el día dura 18 minutos.
@@ -65,9 +68,10 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Quien se queda en un sitio usa un solo mecanismo.** Vender, esperar, descansar o conversar es lo mismo para el core: alguien en un sitio, de pie o sentado. Sale de `Gente.puestos` o de los `asientos` de un modelo, que la semilla llena según `ocupacion`. El carrito o la silla es un objeto común. El oficio lo pone la ciudad con la ropa, el objeto y la `rutina`.
 - **Conversar no necesita que nadie coordine.** El turno sale del segundo y del nombre del grupo (`core/src/gente/gesto.ts`): habla uno a la vez y los demás lo miran. Las manos siguen la rutina y la cabeza, la conversación.
 - **Las manos y los pies van a un punto.** `core/src/gente/quedarse.ts` dobla brazos y piernas para llegar a él. Por eso alguien alto y alguien bajito quedan bien en la misma silla. Si el asiento es alto, los pies van a un apoyo que trae el modelo.
+- **Los animales se dibujan en dos llamadas.** Todas sus piezas van en un `BatchedMesh` y sus sombras, en manchas como las de la gente. La forma es del core (`core/src/escena/bichos.ts`); la ciudad pone cuántos, de qué color y dónde.
 - **En celular salen 14 caminantes.** Siempre los mismos para cada semilla. Quienes están en un puesto o sentados salen todos.
 - **Cada decisión al azar tiene su propia secuencia.** `crearAzar(semilla, uso, id)`: agregar una no cambia las demás.
-- **Se pinta según lo que se mueve.** `core/src/escena/bucle.ts` va a 60 cuadros por segundo al andar o girar con las flechas. Si solo se mueve la gente, va a 60 en computador y a 30 en celular, para cuidar la batería. Al mover la mirada, un celular va hasta 60 y un computador, hasta lo que dé la pantalla. Sin gente a la vista, o a más de 400 m, va a 15: basta para las nubes y las sombras. Se detiene con la pestaña oculta. Si el equipo pide menos movimiento, la gente y el día quedan quietos y se pinta solo cuando algo cambia.
+- **Se pinta según lo que se mueve.** `core/src/escena/bucle.ts` va a 60 cuadros por segundo al andar o girar con las flechas. Si solo se mueven la gente o los animales, va a 60 en computador y a 30 en celular, para cuidar la batería; con palomas en el aire sube a 60. Al mover la mirada, un celular va hasta 60 y un computador, hasta lo que dé la pantalla. Sin nadie a la vista, o a más de 400 m (130 para los animales), va a 15: basta para las nubes y las sombras. Se detiene con la pestaña oculta. Si el equipo pide menos movimiento, todos y el día quedan quietos, las palomas pasan a la cornisa sin volar y se pinta solo cuando algo cambia.
 - **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `mover`, `soltar`, `contar` y `fijarHora`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` recorre la ciudad desde el aire y desde el arranque, en poco más de dos minutos y con la hora fija, y al final deja correr el día para ver cuánto cuesta rehacer las sombras. Muestra un resumen para copiar. Nada se envía.
 
 ## Límites de hoy
@@ -84,6 +88,8 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - El suelo no tiene textura: la losa y el pasto son un color liso.
 - Hay sombras hasta 95 m del origen del mapa; más allá solo cambia el tono de cada cara.
 - Quien camina va y vuelve por su tramo: no se detiene y solo esquiva al jugador. Quien está en un puesto o sentado no se levanta, y no hay filas ni cosas en las manos. Nadie tiene cara, y todos comparten el mismo cuerpo con distinta altura, grosor, pelo y ropa.
+- Las palomas pueden atravesar la copa de un árbol al volar, y solo se espantan del jugador, no de quien camina.
+- El perro no sale de su círculo: si alguien se le para enfrente, espera ahí hasta que se quite.
 - El bucle no sabe si un edificio tapa a la gente: si está dentro del campo de la cámara, sigue pintando.
 - Las piezas de un objeto no se mueven: en el carro de raspados gira la mano, no la rueda.
 - El monumento no tiene letras, fechas ni firma, y sus relieves están simplificados.
