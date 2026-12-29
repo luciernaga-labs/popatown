@@ -1,11 +1,4 @@
-import {
-  Color,
-  DirectionalLight,
-  HemisphereLight,
-  PerspectiveCamera,
-  Scene,
-  WebGLRenderer,
-} from 'three';
+import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { apuntar, crearLente } from '../camara/encuadre.ts';
 import { crearVuelo } from '../camara/vuelo.ts';
@@ -13,11 +6,12 @@ import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { volumenesDe } from '../edificio/volumen.ts';
 import type { Vector } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearDensidad, elegirCalidad } from './calidad.ts';
 import { crearEdificios } from './edificios.ts';
+import { iluminar } from './luz.ts';
 import { crearSuelo } from './suelo.ts';
 
 const ALTURA_OBJETIVO = 5;
-const DENSIDAD_MAXIMA = 2;
 
 /** Una cámara puesta a mano, sin ajustes. */
 export interface Toma {
@@ -51,18 +45,17 @@ export interface Escena {
 
 /** Dibuja la ciudad en el lienzo. Solo pinta cuando algo cambia, para no gastar batería. */
 export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
-  const { colores } = ciudad.estilo;
   const proyeccion = crearProyeccion(ciudad.origen);
 
-  const antes = performance.now();
-  const mallas = [crearSuelo(ciudad, proyeccion), crearEdificios(ciudad, proyeccion)];
-  const generar = performance.now() - antes;
-
-  const sol = new DirectionalLight(0xffffff, 2);
-  sol.position.set(-0.9, 1.5, -1);
+  const calidad = elegirCalidad(matchMedia('(pointer: coarse)').matches);
+  const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
   const mundo = new Scene();
-  mundo.background = new Color(colores.cielo);
-  mundo.add(new HemisphereLight(0xffffff, colores.suelo, 2.1), sol, ...mallas);
+  const antes = performance.now();
+  const suelo = crearSuelo(ciudad, proyeccion);
+  const edificios = crearEdificios(ciudad, proyeccion);
+  const generar = performance.now() - antes;
+  mundo.add(suelo, edificios);
+  iluminar(ciudad, { mundo, pintor, suelo, edificios, ladoSombra: calidad.ladoSombra });
 
   const { desde, altura, encuadre } = ciudad.vista;
   const inicio = proyeccion.aMetros(desde);
@@ -103,7 +96,6 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
 
   // La toma no pasa por los controles: ellos no dejan mirar hacia arriba desde el suelo.
   let toma: Toma | undefined;
-  const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
   const pintar = () => {
     if (toma) {
       const ojo = proyeccion.aMetros(toma.desde);
@@ -120,14 +112,16 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
     pintor.render(mundo, camara);
   };
 
+  const densidad = crearDensidad(calidad.densidad, (valor) => pintor.setPixelRatio(valor));
   let pedido = false;
   const pedirCuadro = () => {
     if (pedido) return;
     pedido = true;
-    requestAnimationFrame(() => {
+    requestAnimationFrame((instante) => {
       pedido = false;
       // Mientras el giro se frena, `update` avisa otro cambio y ese cambio pide el cuadro que sigue.
       controles.update();
+      densidad.medir(instante, pedido);
       pintar();
     });
   };
@@ -163,7 +157,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
     const { clientWidth, clientHeight } = lienzo;
     if (clientWidth === 0 || clientHeight === 0) return;
     ajustarLente();
-    pintor.setPixelRatio(Math.min(devicePixelRatio, DENSIDAD_MAXIMA));
+    pintor.setPixelRatio(densidad.actual());
     pintor.setSize(clientWidth, clientHeight, false);
     pintar();
   }).observe(lienzo);

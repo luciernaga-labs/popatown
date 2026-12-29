@@ -2,6 +2,7 @@ import type { Ciudad } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
 import { aplicarRecetas } from './aplicar-recetas.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
+import { luz } from './luz.ts';
 import { calles } from './suelo/calles.ts';
 import { anillo, plazoleta } from './suelo/parque-caldas.ts';
 
@@ -25,18 +26,19 @@ export const popayan: Ciudad = {
     pisosPorDefecto: 2,
     alturaPiso: 3.6,
     colores: {
-      cielo: 0xbfd6e6,
+      cielo: 0x7ea9dc,
       suelo: 0xb9b4a4,
       via: 0x6c6b63,
-      muro: 0xf7f4ec,
-      techo: 0xa9573a,
-      carpinteria: 0x3a2a20,
-      hierro: 0x1d1d1f,
-      piedra: 0xdcd5c4,
+      muro: 0xf8f6f1,
+      techo: 0x8c6350,
+      carpinteria: 0x5a4034,
+      hierro: 0x202224,
+      piedra: 0xcfc6b6,
       bordillo: 0x5a5753,
-      superficies: { anden: 0x8f8a80, piedra: 0xb9ab9a, pasto: 0x64733f },
+      superficies: { anden: 0x8f8a80, piedra: 0xb9ab9a, pasto: 0x6d7049 },
     },
   },
+  luz,
   edificios: aplicarRecetas(edificios, parqueCaldas),
   vias: aplicarRecetas(vias, calles),
   // Gana la última: el jardín tapa la explanada y la plazoleta tapa el jardín.
