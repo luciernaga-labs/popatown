@@ -22,6 +22,16 @@ pnpm dev
 | `pnpm formato` | Arregla el formato |
 | `pnpm --filter @popatown/popayan datos` | Baja de nuevo los datos de OpenStreetMap |
 
+## Publicación
+
+Cloudflare publica `main` y crea un link de prueba para las demás ramas del repositorio. Se configura en su panel, en **Settings → Build**:
+
+| Campo | Valor |
+|---|---|
+| Build command | `pnpm revisar` |
+| Deploy command | `pnpm publicar` |
+| Preview command | `pnpm publicar-prueba` |
+
 ## Más
 
 - [Arquitectura](docs/arquitectura.md)
