@@ -70,6 +70,31 @@ export interface Via {
   readonly superficie?: Superficie;
 }
 
+/** Un tipo de persona. La semilla escoge entre sus colores. */
+export interface Personaje {
+  /** En metros. */
+  readonly altura: number;
+  readonly colores: {
+    readonly piel: readonly number[];
+    readonly pelo: readonly number[];
+    readonly arriba: readonly number[];
+    readonly abajo: readonly number[];
+  };
+  readonly falda?: boolean;
+  /** Color del sombrero, si lleva. */
+  readonly sombrero?: number;
+  /** Qué tan seguido aparece frente a los demás. */
+  readonly peso: number;
+}
+
+export interface Gente {
+  readonly personajes: Readonly<Record<string, Personaje>>;
+  /** Personas por cada 100 m de ruta. */
+  readonly densidad: number;
+  /** Metros desde el origen de la ciudad. Más allá no se pone gente. */
+  readonly alcance: number;
+}
+
 /** Lo que se usa cuando un edificio no trae su propio dato. */
 export interface Estilo {
   readonly pisosPorDefecto: number;
@@ -144,5 +169,7 @@ export interface Ciudad {
   readonly vias: readonly Via[];
   /** Si dos se cruzan, gana la que tiene nivel propio y luego la última. */
   readonly suelos?: readonly Suelo[];
+  /** Quién camina por las calles peatonales y los senderos. */
+  readonly gente?: Gente;
   readonly creditos: readonly Credito[];
 }

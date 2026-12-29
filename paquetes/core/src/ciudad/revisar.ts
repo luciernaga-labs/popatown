@@ -61,6 +61,19 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     if (!Number.isFinite(nivel)) problemas.push(`${id}: el nivel debe ser un número.`);
   }
   if (ciudad.luz) revisarLuz(ciudad.luz, problemas);
+  if (ciudad.gente) {
+    const { personajes, densidad, alcance } = ciudad.gente;
+    revisarMedida('gente', 'densidad', densidad);
+    revisarMedida('gente', 'alcance', alcance);
+    if (Object.keys(personajes).length === 0) problemas.push('gente: no hay personajes.');
+    for (const [clave, { altura, peso, colores }] of Object.entries(personajes)) {
+      revisarMedida(clave, 'altura', altura);
+      revisarMedida(clave, 'peso', peso);
+      for (const [prenda, opciones] of Object.entries(colores)) {
+        if (opciones.length === 0) problemas.push(`${clave}: no tiene colores de ${prenda}.`);
+      }
+    }
+  }
   if (ciudad.creditos.length === 0) problemas.push('Faltan los créditos de los datos.');
   return problemas;
 }

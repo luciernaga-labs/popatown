@@ -6,12 +6,13 @@
 
 - Fachadas: observadas en fotos de [Mapillary](https://www.mapillary.com) de `alejo1595` (2016) y `kaxtillo` (2015), con licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). El repositorio no incluye las fotos.
 
+## Código adaptado
+
+- [Bogotown](https://github.com/juliannunezbarrero/bogotown), © 2026 Julián Núñez y colaboradores, con [licencia MIT](apps/juego/public/licencias/bogotown.txt). De ahí se adapta el andar de la gente.
+
 ## Inspiración
 
-Popatown es un proyecto independiente, con código propio. Estos proyectos se estudiaron como referencia:
-
-- [Bogotown](https://github.com/juliannunezbarrero/bogotown), de Julián Núñez (MIT).
-- [CITYWALK](https://github.com/WanderingTofu/citywalk), de WanderingTofu (MIT).
+Popatown es un proyecto independiente. El resto del código es propio. También se estudió [CITYWALK](https://github.com/WanderingTofu/citywalk), de WanderingTofu (MIT).
 
 ## Librerías
 

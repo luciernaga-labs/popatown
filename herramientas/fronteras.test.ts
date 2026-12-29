@@ -20,6 +20,8 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   suelo: ['ciudad', 'mapa', 'malla'],
   luz: ['ciudad'],
   camara: ['ciudad', 'mapa', 'malla', 'edificio'],
+  azar: [],
+  gente: ['ciudad', 'mapa', 'malla', 'azar', 'suelo'],
 };
 
 const leerCodigo = (carpeta: string) =>

@@ -13,7 +13,7 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, edificios, vías, suelos y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, edificios, vías, suelos, gente y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene dos entradas:
 
@@ -36,6 +36,8 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en cada momento; hoy solo se usa el primero.
 - **La sombra se calcula una vez.** Ni el sol ni los edificios se mueven, así que mover la cámara no la rehace. Cuando haya gente y carros, su sombra irá aparte.
 - **La nitidez se adapta.** Si la cámara va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Los aparatos táctiles empiezan con una sombra y una densidad menores.
+- **El lugar de cada persona sale del tiempo.** `core/src/gente` traza rutas por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente. Todavía no se dibuja.
+- **Cada decisión al azar tiene su propia secuencia.** `crearAzar(semilla, uso, id)`: agregar una no cambia las demás.
 - **Se pinta solo cuando algo cambia.** Cuando haya carros y gente, habrá que cambiar a un ciclo continuo.
 - **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `volver`, `mover` y `contar`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` hace un recorrido de 90 segundos y muestra un resumen para copiar. Nada se envía.
 
