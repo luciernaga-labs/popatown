@@ -414,18 +414,31 @@ export interface Ambiente {
   readonly sol: { readonly color: number; readonly intensidad: number };
   /** Luz que llega de todas partes: del cielo y rebotada del piso. */
   readonly relleno: { readonly cielo: number; readonly piso: number; readonly intensidad: number };
-  /** Luz suave y sin sombra que devuelven las fachadas al sol. */
+  /** Luz suave y sin sombra: la que devuelven las fachadas al sol o, de noche, la de la luna. */
   readonly rebote?: {
     readonly color: number;
     readonly intensidad: number;
     /** De qué lado llega: x al oriente, y arriba, z al sur. */
     readonly desde: readonly [x: number, y: number, z: number];
   };
-  /** Por ahora el cielo es liso y solo se dibuja `medio`. */
+  /** El horizonte es una franja baja; lo que hay detrás de los edificios es casi siempre `medio`. */
   readonly cielo: { readonly alto: number; readonly medio: number; readonly horizonte: number };
-  /** Todavía no se dibuja: llega con el cielo completo. */
+  readonly nubes: {
+    /** Donde son delgadas. */
+    readonly borde: number;
+    /** Donde son gruesas y pasa menos luz. */
+    readonly centro: number;
+    /** Más o menos qué parte del cielo tapan, de 0 a 1. */
+    readonly cantidad: number;
+  };
   readonly niebla: { readonly color: number; readonly densidad: number };
   readonly exposicion: number;
+}
+
+/** Desde esa hora, cada hora de la ciudad dura estos segundos reales. */
+export interface Ritmo {
+  readonly desde: number;
+  readonly segundosPorHora: number;
 }
 
 export interface Luz {
@@ -433,7 +446,17 @@ export interface Luz {
   readonly utc: number;
   /** De 1 a 366. */
   readonly diaDelAno: number;
-  /** El primero es el de entrada. */
+  /** Hora a la que se entra. */
+  readonly entrada: number;
+  /** Qué tan rápido pasa el día, en orden. El último sigue hasta el primero del otro día. */
+  readonly ritmo: readonly [Ritmo, ...Ritmo[]];
+  readonly nubes: {
+    /** Vueltas que dan en un día, al oriente y al sur. Enteras, para que a medianoche no salten. */
+    readonly vueltas: readonly [oriente: number, sur: number];
+    /** De dónde salen a medianoche, en partes de vuelta. Escoge qué nubes se ven a cada hora. */
+    readonly inicio: readonly [oriente: number, sur: number];
+  };
+  /** En orden de hora. Entre uno y otro se pasa poco a poco, también a medianoche. */
   readonly ambientes: readonly [Ambiente, ...Ambiente[]];
 }
 

@@ -218,6 +218,12 @@ describe('revisión de la ciudad', () => {
     const luz: Luz = {
       utc: 30,
       diaDelAno: 0,
+      entrada: 24,
+      ritmo: [
+        { desde: 9, segundosPorHora: 0 },
+        { desde: 5, segundosPorHora: 60 },
+      ],
+      nubes: { vueltas: [1.5, 0], inicio: [0, 0] },
       ambientes: [
         {
           hora: 25,
@@ -225,6 +231,7 @@ describe('revisión de la ciudad', () => {
           relleno: { cielo: 0, piso: 0, intensidad: 1 },
           rebote: { color: 0, intensidad: 1, desde: [0, 0, 0] },
           cielo: { alto: 0, medio: 0, horizonte: 0 },
+          nubes: { borde: 0, centro: 0, cantidad: 2 },
           niebla: { color: 0, densidad: 0 },
           exposicion: 0,
         },
@@ -233,9 +240,14 @@ describe('revisión de la ciudad', () => {
     expect(revisarCiudad({ ...ciudad, luz })).toEqual([
       'luz: utc debe estar entre -12 y 14.',
       'luz: el día del año debe estar entre 1 y 366.',
+      'luz: la hora de entrada debe estar entre 0 y 24.',
+      'luz: el ritmo debe ir en orden, con horas entre 0 y 24.',
+      'luz: una hora debe durar más de cero segundos.',
+      'luz: las nubes deben dar vueltas enteras.',
       'luz de las 25: la hora debe estar entre 0 y 24.',
       'luz de las 25: una intensidad es negativa.',
       'luz de las 25: el rebote no tiene dirección.',
+      'luz de las 25: la cantidad de nubes debe estar entre 0 y 1.',
       'luz de las 25: la exposición debe ser mayor que cero.',
     ]);
   });

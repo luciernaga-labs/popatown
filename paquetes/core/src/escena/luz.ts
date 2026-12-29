@@ -1,15 +1,19 @@
 import {
   Color,
   DirectionalLight,
+  FogExp2,
   HemisphereLight,
   type Mesh,
   NeutralToneMapping,
   PCFShadowMap,
   type Scene,
+  Vector3,
   type WebGLRenderer,
 } from 'three';
-import type { Ambiente, Ciudad } from '../ciudad/contrato.ts';
+import type { Ciudad, Coordenada, Luz } from '../ciudad/contrato.ts';
+import { fuerzaDelSol, mezclarAmbientes, repartirSol } from '../luz/dia.ts';
 import { ubicarSol } from '../luz/sol.ts';
+import { crearCielo } from './cielo.ts';
 
 /** Metros desde el origen de la ciudad hasta donde hay sombras. */
 const ALCANCE_SOMBRA = 95;
@@ -25,46 +29,102 @@ interface Piezas {
   readonly edificios: Mesh;
   /** Lado del mapa de sombra, en puntos. */
   readonly ladoSombra: number;
+  /** Veces que se calcula la sombra en un día. */
+  readonly paradasDelSol: number;
 }
 
-/** Pone el cielo, el sol y las sombras. */
-export function iluminar(ciudad: Ciudad, piezas: Piezas): void {
+/** Pone el cielo, el sol y las sombras. Lo que devuelve los lleva a una hora. */
+export function iluminar(ciudad: Ciudad, piezas: Piezas): (hora: number) => void {
+  if (ciudad.luz) return iluminarPorHoras(ciudad.origen, ciudad.luz, piezas);
   const { mundo } = piezas;
-  if (ciudad.luz) {
-    ponerAmbiente(ciudad, ciudad.luz.ambientes[0], piezas);
-    return;
-  }
   const { cielo, suelo } = ciudad.estilo.colores;
   const sol = new DirectionalLight(0xffffff, 2);
   sol.position.set(-0.9, 1.5, -1);
   mundo.background = new Color(cielo);
   mundo.add(new HemisphereLight(0xffffff, suelo, 2.1), sol);
+  return () => {};
 }
 
-function ponerAmbiente(
-  { origen, luz }: Ciudad,
-  { hora, sol, relleno, rebote, cielo, exposicion }: Ambiente,
-  { mundo, pintor, suelo, edificios, ladoSombra }: Piezas,
-): void {
-  if (!luz) return;
+function iluminarPorHoras(
+  origen: Coordenada,
+  luz: Luz,
+  { mundo, pintor, suelo, edificios, ladoSombra, paradasDelSol }: Piezas,
+): (hora: number) => void {
   // Una ciudad blanca al sol pasa del blanco de la pantalla; este ajuste la comprime sin quemarla.
   pintor.toneMapping = NeutralToneMapping;
-  pintor.toneMappingExposure = exposicion;
-  mundo.background = new Color(cielo.medio);
-  mundo.add(new HemisphereLight(relleno.cielo, relleno.piso, relleno.intensidad));
+  const relleno = new HemisphereLight();
+  const reflejo = new DirectionalLight(0xffffff, 0);
+  const niebla = new FogExp2(0xffffff);
+  const cielo = crearCielo(luz.nubes);
+  // Dos soles seguidos se reparten la luz: mientras uno alumbra, el otro prepara la sombra que sigue.
+  const soles = [crearSol(ladoSombra), crearSol(ladoSombra)] as const;
+  mundo.fog = niebla;
+  mundo.add(cielo.malla, relleno, reflejo, ...soles.map(({ directa }) => directa));
 
-  if (rebote) {
-    const reflejo = new DirectionalLight(rebote.color, rebote.intensidad);
-    reflejo.position.set(...rebote.desde);
-    mundo.add(reflejo);
-  }
+  edificios.castShadow = true;
+  edificios.receiveShadow = true;
+  suelo.castShadow = true;
+  suelo.receiveShadow = true;
+  pintor.shadowMap.enabled = true;
+  pintor.shadowMap.type = PCFShadowMap;
+  // La ciudad no se mueve y el sol va por paradas: el mapa no se rehace en cada cuadro.
+  pintor.shadowMap.autoUpdate = false;
 
-  const { altura, hacia } = ubicarSol(origen, luz, hora);
-  if (altura <= 0) return;
-  const directa = new DirectionalLight(sol.color, sol.intensidad);
-  directa.position.set(...hacia).multiplyScalar(DISTANCIA_SOL);
+  let puesta: number | undefined;
+  let lista = false;
+  const haciaElSol = new Vector3();
+  return (hora) => {
+    if (!lista && puesta !== undefined) {
+      // Three.js arma otros programas al rehacer la sombra por primera vez: que sea al cargar y no a mitad del paseo.
+      lista = true;
+      for (const { directa } of soles) directa.shadow.needsUpdate = true;
+      pintor.shadowMap.needsUpdate = true;
+    }
+    if (hora === puesta) return;
+    puesta = hora;
+    const ambiente = mezclarAmbientes(luz, hora);
+    pintor.toneMappingExposure = ambiente.exposicion;
+    relleno.color.setHex(ambiente.relleno.cielo);
+    relleno.groundColor.setHex(ambiente.relleno.piso);
+    relleno.intensity = ambiente.relleno.intensidad;
+    reflejo.intensity = ambiente.rebote?.intensidad ?? 0;
+    if (ambiente.rebote) {
+      reflejo.color.setHex(ambiente.rebote.color);
+      reflejo.position.set(...ambiente.rebote.desde);
+    }
+    niebla.color.setHex(ambiente.niebla.color);
+    niebla.density = ambiente.niebla.densidad;
+    const sol = ubicarSol(origen, luz, hora);
+    cielo.poner(ambiente, haciaElSol.set(...sol.hacia), fuerzaDelSol(sol.altura));
+
+    for (const [i, parada] of repartirSol(hora, paradasDelSol).entries()) {
+      const uno = soles[i];
+      if (!uno) continue;
+      const { directa } = uno;
+      const { altura, hacia } = ubicarSol(origen, luz, parada.hora);
+      directa.color.setHex(ambiente.sol.color);
+      directa.intensity = ambiente.sol.intensidad * fuerzaDelSol(altura) * parada.parte;
+      // De noche no hay sombra que preparar.
+      if (altura <= 0 || uno.parada === parada.hora) continue;
+      uno.parada = parada.hora;
+      directa.position.set(...hacia).multiplyScalar(DISTANCIA_SOL);
+      directa.shadow.needsUpdate = true;
+      pintor.shadowMap.needsUpdate = true;
+    }
+  };
+}
+
+interface Sol {
+  readonly directa: DirectionalLight;
+  /** Hora de la sombra que tiene calculada. */
+  parada?: number;
+}
+
+function crearSol(ladoSombra: number): Sol {
+  const directa = new DirectionalLight(0xffffff, 0);
   directa.castShadow = true;
   const { shadow } = directa;
+  shadow.autoUpdate = false;
   shadow.mapSize.set(ladoSombra, ladoSombra);
   shadow.camera.left = shadow.camera.bottom = -ALCANCE_SOMBRA;
   shadow.camera.right = shadow.camera.top = ALCANCE_SOMBRA;
@@ -73,17 +133,7 @@ function ponerAmbiente(
   // Evitan que un muro se dé sombra a sí mismo. Mientras más grueso el punto, más margen.
   const grosor = LADO_DE_LOS_MARGENES / ladoSombra;
   shadow.bias = -0.0004 * grosor;
-  shadow.normalBias = 0.05 * grosor;
+  shadow.normalBias = 0.12 * grosor;
   shadow.radius = 1.6;
-  mundo.add(directa);
-
-  edificios.castShadow = true;
-  edificios.receiveShadow = true;
-  suelo.castShadow = true;
-  suelo.receiveShadow = true;
-  pintor.shadowMap.enabled = true;
-  pintor.shadowMap.type = PCFShadowMap;
-  // Ni el sol ni la ciudad se mueven: el mapa se calcula una vez y no en cada cuadro.
-  pintor.shadowMap.autoUpdate = false;
-  pintor.shadowMap.needsUpdate = true;
+  return { directa };
 }

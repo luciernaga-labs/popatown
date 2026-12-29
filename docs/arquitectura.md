@@ -46,15 +46,19 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Se sube hasta 40 cm.** El bordillo más alto del parque mide 35. Un piso más alto se vuelve muro. Los choques no miran la altura: los ojos la siguen con suavidad (`core/src/camara/ojos.ts`).
 - **Quien camina esquiva al jugador, y no al revés.** Se aparta de su ruta solo en el dibujo, así que su paseo sigue saliendo del tiempo. Si aun así queda a menos de medio metro de la cámara, no se dibuja. El jugador no puede empujar a nadie.
 - **Las hojas se encogen cerca de la cara.** Lo hace el sombreador de `core/src/escena/arboles.ts` a menos de un metro. Los árboles bajitos se rodean por fuera de sus ramas gruesas.
-- **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en cada momento; hoy solo se usa el primero.
-- **La sombra se calcula una vez.** Ni el sol ni los edificios se mueven, así que mover la cámara no la rehace. La gente recibe la sombra de los edificios, pero la suya es una mancha suave en el piso.
+- **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en algunos momentos del día y `core/src/luz/dia.ts` mezcla los dos más cercanos.
+- **La hora es un dato de `Mundo`.** Avanza en `avanzar`, al ritmo que diga `Ciudad.luz.ritmo`, y puede ir más rápido en unas horas que en otras. Sol, sombras, cielo y nubes salen solo de ella: con la misma hora se ve siempre lo mismo. En Popayán el día dura 18 minutos.
+- **La hora se puede fijar.** `Escena.fijarHora` la detiene. La página la usa con `?hora=17:30`, y `?medir` se queda en la de entrada para comparar siempre lo mismo. Con «reducir movimiento» el día tampoco avanza.
+- **La sombra va por paradas y nunca salta.** Hay dos soles seguidos que se reparten la luz: mientras uno se apaga, el otro se enciende. Cada mapa se rehace solo cuando su sol no alumbra, cada 1° en celular y cada 0,5° en computador, y de noche ninguno. Mover la cámara no los rehace. La gente recibe la sombra de los edificios, pero la suya es una mancha suave en el piso.
 - **Cada árbol crece de su `id`.** La ciudad entrega sitio, medidas y especie; `core/src/objetos` levanta la madera y las hojas con cinco formas generales. El mismo `id` da siempre el mismo árbol.
-- **Los árboles se ralean con la distancia.** No hay una versión de cerca y otra de lejos: al alejarse, cada uno muestra menos hojas y más grandes, sin saltos. `core/src/objetos/detalle.ts` reparte un tope de triángulos entre todos. La sombra sale siempre del árbol completo, así que no se rehace.
+- **Los árboles se ralean con la distancia.** No hay una versión de cerca y otra de lejos: al alejarse, cada uno muestra menos hojas y más grandes, sin saltos. `core/src/objetos/detalle.ts` reparte un tope de triángulos entre todos. La sombra sale siempre del árbol completo, así que no depende de la cámara.
 - **Un objeto es un modelo puesto en un sitio.** La ciudad arma cada `Modelo` con cajas, tornos, tubos y láminas de color, y lo repite con una lista de `Objeto`. `core/src/objetos/modelo.ts` lo vuelve malla sin saber si es una banca o un monumento. El objeto toma solo la altura del piso que tiene debajo.
 - **Todos los objetos se pintan en una llamada.** `core/src/escena/objetos.ts` los junta en un `BatchedMesh`, con un material y el color en los vértices. Así agregar un tipo de banca no suma llamadas. Los faroles no llevan luz propia: el globo es blanco.
 - **Los objetos tienen versiones más simples.** Cada modelo dice desde qué distancia se usa cada una, y en celular empiezan más cerca. La sombra sale siempre de la segunda versión, así que no depende de la cámara. `paquetes/popayan/src/objetos.test.ts` revisa los topes de triángulos.
 - **La gente rodea los objetos.** Cada modelo trae los círculos que ocupa y las rutas los descuentan. Son varios y no uno: un solo círculo para una banca de 5,6 m cerraría media plaza.
 - **Los adornos de fachada van en la malla del edificio.** Un farol de pared o una estatua se arma con las mismas piezas de los objetos, pero se copia en el muro y no suma llamadas. Por eso `edificio` puede usar `objetos`, y no al revés.
+- **El cielo se pinta de último.** `core/src/escena/cielo.ts` mezcla tres colores, el sol y unas nubes que salen de manchas hechas con código (`core/src/luz/nubes.ts`). Como va al fondo, no gasta en lo que tapan los edificios. Las nubes dan vueltas enteras en un día: a medianoche no saltan.
+- **La noche se ve.** Una luz pareja y otra suave y sin sombra, que hace de luna, dejan caminar aunque los faroles no alumbren.
 - **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
 - **El lugar de cada persona sale del tiempo.** `core/src/gente` traza rutas por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente.
 - **Los pies no resbalan.** `core/src/gente/andar.ts` fija cada pisada donde el cuerpo pasa por encima de ella y dobla la pierna para alcanzarla, también al devolverse. `core/src/escena/gente.ts` dibuja a todos con una malla por parte del cuerpo.
@@ -63,8 +67,8 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Las manos y los pies van a un punto.** `core/src/gente/quedarse.ts` dobla brazos y piernas para llegar a él. Por eso alguien alto y alguien bajito quedan bien en la misma silla. Si el asiento es alto, los pies van a un apoyo que trae el modelo.
 - **En celular salen 14 caminantes.** Siempre los mismos para cada semilla. Quienes están en un puesto o sentados salen todos.
 - **Cada decisión al azar tiene su propia secuencia.** `crearAzar(semilla, uso, id)`: agregar una no cambia las demás.
-- **Se pinta seguido solo si hay gente a la vista.** `core/src/escena/bucle.ts` va a 60 cuadros por segundo al andar o girar con las flechas. Si solo se mueve la gente, va a 60 en computador y a 30 en celular, para cuidar la batería. Al mover la mirada, un celular va hasta 60 y un computador, hasta lo que dé la pantalla. Se detiene con la pestaña oculta, sin gente a la vista o a más de 400 m. Si el equipo pide menos movimiento, la gente queda quieta y se pinta solo cuando algo cambia.
-- **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `mover`, `soltar` y `contar`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` recorre la ciudad desde el aire y desde el arranque, en casi dos minutos, y muestra un resumen para copiar. Nada se envía.
+- **Se pinta según lo que se mueve.** `core/src/escena/bucle.ts` va a 60 cuadros por segundo al andar o girar con las flechas. Si solo se mueve la gente, va a 60 en computador y a 30 en celular, para cuidar la batería. Al mover la mirada, un celular va hasta 60 y un computador, hasta lo que dé la pantalla. Sin gente a la vista, o a más de 400 m, va a 15: basta para las nubes y las sombras. Se detiene con la pestaña oculta. Si el equipo pide menos movimiento, la gente y el día quedan quietos y se pinta solo cuando algo cambia.
+- **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `mover`, `soltar`, `contar` y `fijarHora`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` recorre la ciudad desde el aire y desde el arranque, en poco más de dos minutos y con la hora fija, y al final deja correr el día para ver cuánto cuesta rehacer las sombras. Muestra un resumen para copiar. Nada se envía.
 
 ## Límites de hoy
 
@@ -83,6 +87,8 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - El bucle no sabe si un edificio tapa a la gente: si está dentro del campo de la cámara, sigue pintando.
 - Las piezas de un objeto no se mueven: en el carro de raspados gira la mano, no la rueda.
 - El monumento no tiene letras, fechas ni firma, y sus relieves están simplificados.
-- Los faroles no alumbran: todavía no hay noche.
+- Los faroles no alumbran, ni hay ventanas encendidas, luna o estrellas.
+- La gente y los puestos son los mismos a toda hora.
+- Todos los días son iguales: el mismo 21 de junio, con las mismas nubes y sin lluvia.
 - Los árboles están quietos y no reciben sombra; se puede pasar entre sus hojas.
-- El cielo es de un solo color y no hay niebla ni montes.
+- No hay montes en el horizonte. Las nubes no hacen sombra.

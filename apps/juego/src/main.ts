@@ -1,5 +1,6 @@
 import { crearEscena, type Palanca } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
+import { leerHora } from './hora.ts';
 import { medir } from './medir.ts';
 
 const buscar = <Elemento extends HTMLElement>(selector: string): Elemento => {
@@ -20,7 +21,9 @@ for (const { texto, enlace } of popayan.creditos) {
   creditos.append(a);
 }
 
-const mide = new URLSearchParams(location.search).has('medir');
+const pedido = new URLSearchParams(location.search);
+const mide = pedido.has('medir');
+const hora = leerHora(pedido.get('hora'));
 ayuda.hidden = mide;
 const escena = crearEscena(lienzo, popayan, {
   alArrancar: () => {
@@ -29,6 +32,7 @@ const escena = crearEscena(lienzo, popayan, {
   alMoverPalanca: dibujarPalanca,
 });
 if (mide) medir(escena, popayan, lienzo);
+else if (hora !== undefined) escena.fijarHora(hora);
 
 function dibujarPalanca(donde: Palanca | undefined): void {
   palanca.hidden = !donde;

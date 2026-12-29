@@ -28,6 +28,7 @@ describe('medirRitmo', () => {
       porSegundo: 100_000 / 1900,
       mediana: 16,
       p95: 40,
+      mayor: 60,
       saltos: 3,
     });
   });
@@ -37,7 +38,7 @@ describe('medirRitmo', () => {
   });
 
   test('sin cuadros da cero', () => {
-    expect(medirRitmo([])).toEqual({ porSegundo: 0, mediana: 0, p95: 0, saltos: 0 });
+    expect(medirRitmo([])).toEqual({ porSegundo: 0, mediana: 0, p95: 0, mayor: 0, saltos: 0 });
   });
 });
 

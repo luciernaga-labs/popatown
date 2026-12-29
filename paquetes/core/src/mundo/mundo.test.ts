@@ -107,4 +107,14 @@ describe('ojos', () => {
     for (let i = 0; i < 60; i++) ojos.mover(0.35, 0, PASO);
     expect(ojos.quietos()).toBe(true);
   });
+
+  test('la hora pasa mientras se camina o se está quieto, y sin ritmo se detiene', () => {
+    const inicio = crearMundo(ciudad);
+    expect(inicio.hora).toBe(12);
+    const ritmo = [{ desde: 0, segundosPorHora: 60 }];
+    let mundo = inicio;
+    for (let i = 0; i < 60 / PASO; i++) mundo = avanzar(mundo, quieto, libres, ritmo);
+    expect(mundo.hora).toBeCloseTo(13, 6);
+    expect(seguir(mundo, { ...quieto, adelante: 1 }, 600).hora).toBe(mundo.hora);
+  });
 });
