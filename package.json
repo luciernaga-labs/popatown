@@ -1,0 +1,39 @@
+{
+  "name": "popatown",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Popayán, la Ciudad Blanca, reconstruida casa por casa con código y datos abiertos",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^22.23.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "dev": "pnpm --filter @popatown/juego dev",
+    "build": "pnpm --filter @popatown/juego build",
+    "formato": "biome check --write .",
+    "lint": "biome check --error-on-warnings .",
+    "tipos": "tsc --noEmit -p herramientas && pnpm -r tipos",
+    "pruebas": "vitest run",
+    "revisar": "pnpm run \"/^(lint|tipos|pruebas|build)$/\"",
+    "validar-pr": "node herramientas/validar-pr.ts",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@commitlint/lint": "^21.3.0",
+    "@commitlint/load": "^21.3.0",
+    "@types/node": "^22.20.8",
+    "husky": "^9.1.7",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

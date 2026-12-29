@@ -1,0 +1,20 @@
+{
+  "name": "@popatown/core",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./escena": "./src/escena/index.ts"
+  },
+  "scripts": {
+    "tipos": "tsc -p . && tsc -p src/escena"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0"
+  }
+}
