@@ -50,7 +50,7 @@ describe.each(Object.keys(PORTES) as Porte[])('porte %s', (porte) => {
       expect(Math.hypot(x, y, z)).toBeCloseTo(1);
     }
     expect(colores.every((valor) => valor >= 0 && valor <= 1)).toBe(true);
-    const turnos = hojas.filter((_, i) => i % 4 === 3);
+    const turnos = Array.from(hojas).filter((_, i) => i % 4 === 3);
     expect(turnos).toEqual([...turnos].sort((a, b) => a - b));
     // La escena guarda la distancia al centro de la hoja en un formato que llega hasta 8 m.
     expect(Math.max(...hojas.map(Math.abs))).toBeLessThan(8);

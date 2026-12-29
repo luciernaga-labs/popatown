@@ -24,11 +24,19 @@ export function aGeometria(malla: Malla): BufferGeometry {
 export const crearMaterial = () =>
   new MeshLambertMaterial({ vertexColors: true, shadowSide: DoubleSide });
 
-/** Three.js calcula la luz en espacio lineal y no convierte los colores de los vértices. */
+/**
+ * Three.js calcula la luz en espacio lineal y no convierte los colores de los vértices. Convertir es
+ * lento y la mayoría repite el del vértice anterior, así que solo se hace cuando cambia.
+ */
 export function aLineal(colores: Float32BufferAttribute): Float32BufferAttribute {
   const color = new Color();
+  let anterior = [Number.NaN, Number.NaN, Number.NaN];
   for (let i = 0; i < colores.count; i++) {
-    color.setRGB(colores.getX(i), colores.getY(i), colores.getZ(i), SRGBColorSpace);
+    const [r, g, b] = [colores.getX(i), colores.getY(i), colores.getZ(i)];
+    if (r !== anterior[0] || g !== anterior[1] || b !== anterior[2]) {
+      color.setRGB(r, g, b, SRGBColorSpace);
+      anterior = [r, g, b];
+    }
     colores.setXYZ(i, color.r, color.g, color.b);
   }
   return colores;

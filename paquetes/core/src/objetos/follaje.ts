@@ -9,11 +9,11 @@ export type Color = Vector;
  * primeras ralea toda la copa por igual.
  */
 export interface Follaje {
-  readonly posiciones: readonly number[];
-  readonly normales: readonly number[];
-  readonly colores: readonly number[];
+  readonly posiciones: Float32Array<ArrayBuffer>;
+  readonly normales: Float32Array<ArrayBuffer>;
+  readonly colores: Float32Array<ArrayBuffer>;
   /** Por vértice: lo que falta para llegar al centro de su hoja y el turno de esa hoja, de 0 a 1. */
-  readonly hojas: readonly number[];
+  readonly hojas: Float32Array<ArrayBuffer>;
   readonly triangulosDeMadera: number;
   readonly triangulosDeHojas: number;
 }
@@ -71,37 +71,41 @@ export class Taller {
   }
 
   terminar(azar: Azar): Follaje {
-    const posiciones: number[] = [];
-    const normales: number[] = [];
-    const colores: number[] = [];
-    const hojas: number[] = [];
+    const triangulosDeMadera = this.#madera.length;
+    const triangulosDeHojas = this.#hojas.reduce((suma, hoja) => suma + hoja.triangulos.length, 0);
+    // Con el tamaño ya sabido se escribe una sola vez: crecer listas de este largo frena la carga.
+    const vertices = (triangulosDeMadera + triangulosDeHojas) * 3;
+    const posiciones = new Float32Array(vertices * 3);
+    const normales = new Float32Array(vertices * 3);
+    const colores = new Float32Array(vertices * 3);
+    const hojas = new Float32Array(vertices * 4);
+    let i = 0;
     const poner = ([a, b, c, color]: Triangulo, normal: Vector, centro?: Vector, turno = 0) => {
       for (const vertice of [a, b, c]) {
-        posiciones.push(...vertice);
-        normales.push(...normal);
-        colores.push(...color);
-        hojas.push(...(centro ? sumar(centro, vertice, -1) : [0, 0, 0]), turno);
+        for (const eje of EJES) {
+          posiciones[i * 3 + eje] = vertice[eje];
+          normales[i * 3 + eje] = normal[eje];
+          colores[i * 3 + eje] = color[eje];
+          if (centro) hojas[i * 4 + eje] = centro[eje] - vertice[eje];
+        }
+        hojas[i * 4 + 3] = turno;
+        i++;
       }
     };
     for (const { triangulo, normal } of this.#madera) poner(triangulo, normal);
     const mezcladas = this.#hojas
       .map((hoja) => ({ hoja, orden: azar() }))
       .sort((a, b) => a.orden - b.orden);
-    for (const [i, { hoja }] of mezcladas.entries()) {
+    for (const [turno, { hoja }] of mezcladas.entries()) {
       for (const triangulo of hoja.triangulos) {
-        poner(triangulo, hoja.normal, hoja.centro, i / mezcladas.length);
+        poner(triangulo, hoja.normal, hoja.centro, turno / mezcladas.length);
       }
     }
-    return {
-      posiciones,
-      normales,
-      colores,
-      hojas,
-      triangulosDeMadera: this.#madera.length,
-      triangulosDeHojas: posiciones.length / 9 - this.#madera.length,
-    };
+    return { posiciones, normales, colores, hojas, triangulosDeMadera, triangulosDeHojas };
   }
 }
+
+const EJES = [0, 1, 2] as const;
 
 export const sumar = (a: Vector, b: Vector, veces = 1): Vector => [
   a[0] + b[0] * veces,
