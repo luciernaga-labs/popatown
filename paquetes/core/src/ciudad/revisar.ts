@@ -20,7 +20,7 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   };
 
   revisarPuntos('origen', [ciudad.origen], 1);
-  revisarPuntos('vista', [ciudad.vista.desde, ciudad.vista.hacia], 2);
+  revisarPuntos('vista', [ciudad.vista.desde], 1);
   revisarMedida('vista', 'altura', ciudad.vista.altura);
   revisarMedida('estilo', 'pisosPorDefecto', ciudad.estilo.pisosPorDefecto);
   revisarMedida('estilo', 'alturaPiso', ciudad.estilo.alturaPiso);
@@ -39,6 +39,15 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       if (frente.pisos.length === 0)
         problemas.push(`${id}: el frente ${frente.mira} no tiene pisos.`);
       for (const { cantidad } of frente.pisos) revisarMedida(id, 'cantidad de vanos', cantidad);
+      if (frente.reloj && (frente.pisos.at(-1)?.cantidad ?? 0) % 2 === 1) {
+        problemas.push(`${id}: el reloj queda encima del vano del centro.`);
+      }
+    }
+  }
+  if (ciudad.vista.encuadre.length === 0) problemas.push('vista: no encuadra ningún edificio.');
+  for (const id of ciudad.vista.encuadre) {
+    if (!ciudad.edificios.some((edificio) => edificio.id === id)) {
+      problemas.push(`vista: encuadra ${id}, que no existe.`);
     }
   }
   for (const { id, trazado, ancho } of ciudad.vias) {

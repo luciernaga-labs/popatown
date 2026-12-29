@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { alturaDe, type Ciudad, crearProyeccion, revisarCiudad } from './index.ts';
+import { alturaDe, type Ciudad, crearProyeccion, type Fachada, revisarCiudad } from './index.ts';
 
 const ciudad: Ciudad = {
   id: 'prueba',
   nombre: 'Ciudad de prueba',
   origen: [10, 45],
-  vista: { desde: [10, 45], altura: 20, hacia: [10.001, 45] },
+  vista: { desde: [10, 45], altura: 20, encuadre: ['casa'] },
   estilo: {
     pisosPorDefecto: 2,
     alturaPiso: 3,
@@ -72,10 +72,28 @@ describe('revisión de la ciudad', () => {
   });
 
   test('exige edificios y un estilo con medidas válidas', () => {
-    const vacia = { ...ciudad, edificios: [], estilo: { ...ciudad.estilo, alturaPiso: 0 } };
+    const vista = { ...ciudad.vista, encuadre: [] };
+    const vacia = { ...ciudad, vista, edificios: [], estilo: { ...ciudad.estilo, alturaPiso: 0 } };
     expect(revisarCiudad(vacia)).toEqual([
       'estilo: alturaPiso debe ser mayor que cero.',
       'La ciudad no tiene edificios.',
+      'vista: no encuadra ningún edificio.',
+    ]);
+  });
+
+  test('avisa si la vista encuadra un edificio que no existe', () => {
+    const perdida = { ...ciudad, vista: { ...ciudad.vista, encuadre: ['casa', 'otra'] } };
+    expect(revisarCiudad(perdida)).toEqual(['vista: encuadra otra, que no existe.']);
+  });
+
+  test('avisa si el reloj cae encima de un vano', () => {
+    const fachada: Fachada = {
+      techo: 'teja',
+      frentes: [{ mira: 'norte', pisos: [{ vano: 'arco', cantidad: 3 }], reloj: true }],
+    };
+    const edificios = ciudad.edificios.map((edificio) => ({ ...edificio, fachada }));
+    expect(revisarCiudad({ ...ciudad, edificios })).toEqual([
+      'casa: el reloj queda encima del vano del centro.',
     ]);
   });
 

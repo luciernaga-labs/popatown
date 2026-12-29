@@ -4,7 +4,8 @@ import type { Malla } from '../malla/malla.ts';
 import { type Anillo, orientar } from '../malla/poligonos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { ponerFrente } from './fachada.ts';
-import { ponerPlano, ponerTeja } from './techo.ts';
+import { CAIDA_ALERO, ponerPlano, ponerTeja } from './techo.ts';
+import { CURVA_CUPULA, topeCupula } from './volumen.ts';
 
 export function ponerEdificio(
   malla: Malla,
@@ -20,8 +21,9 @@ export function ponerEdificio(
   if (fachada?.techo === 'plano') ponerPlano(malla, anillos, altura, estilo.colores.muro);
   else ponerTeja(malla, anillos, altura, estilo);
 
+  const libre = fachada?.techo === 'plano' ? altura : altura - CAIDA_ALERO;
   for (const frente of fachada?.frentes ?? []) {
-    ponerFrente(malla, anillos[0] ?? [], frente, altura, estilo);
+    ponerFrente(malla, anillos[0] ?? [], frente, { altura, libre }, estilo);
   }
   if (fachada?.cupula) ponerCupula(malla, fachada.cupula, altura, estilo, proyeccion);
 }
@@ -43,17 +45,18 @@ function ponerMuros(malla: Malla, anillo: Anillo, altura: number, color: number)
 
 function ponerCupula(
   malla: Malla,
-  { centro, radio, arranque }: Cupula,
+  cupula: Cupula,
   base: number,
   { colores }: Estilo,
   proyeccion: Proyeccion,
 ): void {
+  const { centro, radio, arranque } = cupula;
   const { x, z } = proyeccion.aMetros(centro);
   const curva = Array.from({ length: 9 }, (_, i) => {
     const angulo = (i / 9) * (Math.PI / 2);
-    return [Math.cos(angulo) * radio, arranque + Math.sin(angulo) * radio * 1.05] as const;
+    return [Math.cos(angulo) * radio, arranque + Math.sin(angulo) * radio * CURVA_CUPULA] as const;
   });
-  const tope = arranque + radio * 1.05;
+  const tope = arranque + radio * CURVA_CUPULA;
   malla.revolucion(
     [x, 0, z],
     [
@@ -65,7 +68,7 @@ function ponerCupula(
       [radio * 0.16, tope],
       [radio * 0.16, tope + radio * 0.3],
       [0.05, tope + radio * 0.55],
-      [0, tope + radio * 0.8],
+      [0, topeCupula(cupula)],
     ],
     28,
     colores.muro,

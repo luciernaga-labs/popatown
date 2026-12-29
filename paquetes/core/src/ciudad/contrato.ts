@@ -83,11 +83,11 @@ export interface Ciudad {
   readonly nombre: string;
   /** Punto cero del mundo. Cambiarlo mueve toda la ciudad. */
   readonly origen: Coordenada;
-  /** Desde dónde se ve la ciudad al entrar. La altura es en metros. */
+  /** Desde dónde se ve la ciudad al entrar, y los `id` de los edificios que deben caber en pantalla. La altura es en metros. */
   readonly vista: {
     readonly desde: Coordenada;
     readonly altura: number;
-    readonly hacia: Coordenada;
+    readonly encuadre: readonly string[];
   };
   readonly estilo: Estilo;
   readonly edificios: readonly Edificio[];
