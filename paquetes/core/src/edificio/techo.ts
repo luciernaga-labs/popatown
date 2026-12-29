@@ -1,16 +1,19 @@
 import type { Estilo } from '../ciudad/contrato.ts';
 import type { Malla, Vector } from '../malla/malla.ts';
-import { ponerPlano } from '../malla/planos.ts';
 import { type Anillo, desplazar, triangular } from '../malla/poligonos.ts';
+import type { Punto } from '../mapa/proyeccion.ts';
+import { alturaEn, repartirAguas } from './aguas.ts';
 
 const ALERO = 0.9;
 const PENDIENTE = 0.42;
-/** Cada cuántos metros hacia adentro sube el techo. Lo que quede en el centro es plano. */
-const PASOS = [1.6, 3.2, 4.8];
+/** Metros desde el muro hacia adentro en que el techo deja de subir y sigue plano. */
+const TOPE = 4.8;
 /** Lo máximo que sube la teja sobre los muros. */
-export const SUBIDA_TEJA = Math.max(...PASOS) * PENDIENTE;
+export const SUBIDA_TEJA = TOPE * PENDIENTE;
 /** Lo que baja el alero, con su cara de abajo, respecto al tope de los muros. */
 export const CAIDA_ALERO = ALERO * PENDIENTE + 0.02;
+/** Metros que el muro queda bajo la teja, para que sus filos no se confundan. */
+export const BAJO_LA_TEJA = 0.05;
 const ARRIBA: Vector = [0, 1, 0];
 const ABAJO: Vector = [0, -1, 0];
 
@@ -22,37 +25,17 @@ export function ponerTeja(
   { colores }: Estilo,
 ): void {
   const alero = desplazar(anillos, ALERO);
-  let nivel = { anillos: alero, y: altura - ALERO * PENDIENTE };
-  for (const paso of PASOS) {
-    const siguiente = { anillos: desplazar(anillos, -paso), y: altura + paso * PENDIENTE };
-    ponerFranja(malla, nivel, siguiente, colores.techo);
-    nivel = siguiente;
-    if (siguiente.anillos.length === 0) break;
+  const borde = altura - ALERO * PENDIENTE;
+  for (const { anillos: cara, plano } of repartirAguas(alero, PENDIENTE, ALERO + TOPE)) {
+    const subir = (p: Punto): Vector => [p.x, borde + alturaEn(plano, p), p.z];
+    for (const [a, b, c] of triangular(cara, [])) {
+      if (a && b && c) malla.triangulo(subir(a), subir(b), subir(c), ARRIBA, colores.techo);
+    }
   }
-  ponerPlano(malla, nivel.anillos, nivel.y, colores.techo);
 
   const y = altura - CAIDA_ALERO;
   for (const [a, b, c] of triangular(alero, anillos)) {
     if (a && b && c)
       malla.triangulo([a.x, y, a.z], [b.x, y, b.z], [c.x, y, c.z], ABAJO, colores.muro);
-  }
-}
-
-interface Nivel {
-  readonly anillos: readonly Anillo[];
-  readonly y: number;
-}
-
-/** Une dos niveles: los puntos que vienen del nivel de adentro quedan más altos. */
-function ponerFranja(malla: Malla, afuera: Nivel, adentro: Nivel, color: number): void {
-  const clave = ({ x, z }: { x: number; z: number }) => `${x.toFixed(2)},${z.toFixed(2)}`;
-  const altos = new Set(adentro.anillos.flat().map(clave));
-  const subir = (p: { x: number; z: number }): Vector => [
-    p.x,
-    altos.has(clave(p)) ? adentro.y : afuera.y,
-    p.z,
-  ];
-  for (const [a, b, c] of triangular(afuera.anillos, adentro.anillos)) {
-    if (a && b && c) malla.triangulo(subir(a), subir(b), subir(c), ARRIBA, color);
   }
 }

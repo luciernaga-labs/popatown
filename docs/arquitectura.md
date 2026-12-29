@@ -27,6 +27,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Las fronteras se prueban.** `herramientas/fronteras.test.ts` falla si un paquete importa lo que no debe o si el core menciona a Popayán.
 - **El dato real manda.** La altura de un edificio sale de su `altura`, luego de sus `pisos` y solo al final del estilo de la ciudad.
 - **Una receta por edificio.** Lo que se ve en las fotos va en `paquetes/popayan/src/fachadas/`, aparte de los datos de OpenStreetMap, para poder bajarlos de nuevo sin perder nada.
+- **Cada borde del techo levanta un agua.** `core/src/edificio/aguas.ts` sube un plano desde cada borde del alero y en cada punto gana el más bajo. Lo que queda a más de 4,8 m del muro es cima plana. `paquetes/popayan/src/techos.test.ts` revisa pendiente, continuidad, cobertura y muros en todos los edificios reales.
 - **El suelo se reparte, no se apila.** `core/src/suelo` recorta calles, andenes, piedra y pasto para que ninguna parte se monte sobre otra: así no parpadean. El piso queda en 0, la calzada 15 cm más abajo y el bordillo cierra la diferencia. Todo el suelo es una sola malla.
 - **En los suelos gana la última.** Si dos zonas al mismo nivel se cruzan, se ve la que va después en la lista; las que tienen `nivel` propio van antes que todas. Las zonas y correcciones vistas en fotos van en `paquetes/popayan/src/suelo/`, aparte de los datos descargados.
 - **El origen del mapa es fijo.** No depende de dónde aparece el jugador.
@@ -42,4 +43,5 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Solo tienen fachada los edificios con receta; los demás muestran muros lisos.
 - No se leen los edificios cuyo borde viene partido en varios pedazos en OpenStreetMap.
 - El ancho de las vías es estimado según su tipo, y todos los andenes miden lo mismo.
+- Cada casa tiene techo propio: las casas seguidas no comparten uno corrido.
 - El suelo no tiene textura: la losa y el pasto son un color liso.

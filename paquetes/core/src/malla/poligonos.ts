@@ -77,8 +77,12 @@ export function unir(anillos: readonly Anillo[]): Anillo[] {
 }
 
 /** La zona de `mayor` que no está en `menor`. */
-export function restar(mayor: readonly Anillo[], menor: readonly Anillo[]): Anillo[] {
-  return aAnillos(differenceD(aRutas(mayor), aRutas(menor), FillRule.NonZero, DECIMALES));
+export function restar(
+  mayor: readonly Anillo[],
+  menor: readonly Anillo[],
+  decimales = DECIMALES,
+): Anillo[] {
+  return aAnillos(differenceD(aRutas(mayor), aRutas(menor), FillRule.NonZero, decimales));
 }
 
 /** Triángulos que cubren la zona de `mayor` que no está en `menor`. */
