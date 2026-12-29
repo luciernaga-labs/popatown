@@ -255,3 +255,39 @@ describe('un muro con huecos', () => {
     expect(cruces([{ mira: 'norte', vano: { fondo: 0.3 } }], 6.3)).toBe(2);
   });
 });
+
+test('un cuerpo que vuela tiene cielo raso solo donde nada lo sostiene', () => {
+  const nada = { cielo: 0, suelo: 0, via: 0, techo: 0, carpinteria: 0, hierro: 0, piedra: 0 };
+  const estilo: Estilo = { pisosPorDefecto: 2, alturaPiso: 3, colores: { ...nada, muro: 1 } };
+  const proyeccion = crearProyeccion([0, 0]);
+  const contorno = (fondo: number) =>
+    [
+      [0, 0],
+      [0.0001, 0],
+      [0.0001, fondo],
+      [0, fondo],
+    ] as const;
+  const malla = new Malla();
+  const arriba = { contorno: contorno(0.0001), desde: 3, altura: 6, techo: 'plano' } as const;
+  ponerEdificio(
+    malla,
+    {
+      id: 'volado',
+      contorno: contorno(0.00008),
+      altura: 3,
+      fachada: { techo: 'plano', frentes: [], cuerpos: [{ ...arriba, frentes: [] }] },
+    },
+    estilo,
+    proyeccion,
+  );
+  const { posiciones, normales } = malla;
+  let abajo = 0;
+  for (let i = 0; i < posiciones.length; i += 9) {
+    if (normales[i + 1] !== -1) continue;
+    const [ax = 0, y, az = 0, bx = 0, , bz = 0, cx = 0, , cz = 0] = posiciones.slice(i, i + 9);
+    expect(y).toBe(3);
+    abajo += Math.abs((bx - ax) * (cz - az) - (cx - ax) * (bz - az)) / 2;
+  }
+  // 11,1 m de ancho por los 2,2 m que vuela.
+  expect(abajo).toBeCloseTo(24.7, 0);
+});

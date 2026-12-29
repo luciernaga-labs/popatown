@@ -25,8 +25,8 @@ const choques = crearChoques(estorbos);
 const inicio = crearMundo(popayan);
 
 /** Camina derecho a cada punto y devuelve lo que se demoró y todo lo que pisó. */
-function recorrer(puntos: readonly Punto[], correr = false) {
-  let mundo: Mundo = inicio;
+function recorrer(puntos: readonly Punto[], correr = false, desde: Punto = inicio.jugador) {
+  let mundo: Mundo = { ...inicio, jugador: { ...inicio.jugador, ...desde } };
   const pisadas: Punto[] = [mundo.jugador];
   const llegadas = puntos.map((punto) => {
     const desde = mundo.jugador;
@@ -145,6 +145,13 @@ describe('caminar por el parque', () => {
       expect(cruzar(largo / 2)).toBeLessThan(3);
       expect(cruzar(0)).toBeLessThan(0);
     }
+  });
+
+  test('del andén de la Alcaldía se sigue derecho por el corredor de Bancolombia', () => {
+    // En línea recta, entre el muro y los pilares, hasta el edificio vecino.
+    const { llegadas, pisadas } = recorrer([{ x: 52.7, z: 23 }], false, { x: 60.9, z: -1.6 });
+    expect(Math.max(...llegadas)).toBeLessThan(1.1);
+    for (const pisada of pisadas) expect(metidoEn(pisada)).toBeLessThan(0.01);
   });
 
   test('bancas, faroles, monumento, puestos y troncos no se atraviesan', () => {

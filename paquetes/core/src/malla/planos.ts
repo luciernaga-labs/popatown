@@ -3,15 +3,19 @@ import type { Malla, Vector } from './malla.ts';
 import { type Anillo, triangular } from './poligonos.ts';
 
 const ARRIBA: Vector = [0, 1, 0];
+const ABAJO: Vector = [0, -1, 0];
 
+/** Un piso o, si mira hacia abajo, un cielo raso. */
 export function ponerPlano(
   malla: Malla,
   anillos: readonly Anillo[],
   y: number,
   color: number,
+  mira: 'arriba' | 'abajo' = 'arriba',
 ): void {
+  const normal = mira === 'arriba' ? ARRIBA : ABAJO;
   for (const [a, b, c] of triangular(anillos, [])) {
-    if (a && b && c) malla.triangulo([a.x, y, a.z], [b.x, y, b.z], [c.x, y, c.z], ARRIBA, color);
+    if (a && b && c) malla.triangulo([a.x, y, a.z], [b.x, y, b.z], [c.x, y, c.z], normal, color);
   }
 }
 
