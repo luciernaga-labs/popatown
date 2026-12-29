@@ -1,8 +1,9 @@
 import type { Detalle } from '@popatown/core';
-import { bajantes, faroles, matas, materas } from './adornos.ts';
+import { bajantes, banderas, CAUCA, COLOMBIA, faroles, matas, materas } from './adornos.ts';
 import { balconEsquinero } from './balcon-esquinero.ts';
 import {
   balcones,
+  barandas,
   casona,
   desdeLaIzquierda,
   entre,
@@ -12,12 +13,12 @@ import {
   parejos,
   portada,
   puertas,
-  rejas,
   ventanas,
 } from './casona.ts';
 import type { Receta } from './receta.ts';
 
-// Costado norte, de la ficha 07: fotos de DavidSMSilva (18-01-2022), kaxtillo (2015) y alejo1595 (2016).
+// Costado norte, de la ficha 07: fotos de DavidSMSilva (18-01-2022), Bernard Gagnon
+// (carrera 7, 19-01-2020), kaxtillo (2015) y alejo1595 (2016).
 // Los puestos salen del ritmo parejo que se ve en ellas.
 
 const MIEL = 0xb59a7e;
@@ -29,6 +30,8 @@ const [PORTADA_OCCIDENTAL = 0, PORTADA_ORIENTAL = 0] = [EJES[3], EJES[7]];
 const CON_VENTANA = EJES.filter((_, i) => i !== 3 && i !== 7);
 /** Los puestos y la cantidad de este costado son estimados: solo se ve que la fila es larga. */
 const EJES_CARRERA_7 = parejos(38.5, 8);
+/** En la foto la puerta está en el extremo norte. Que ocupe el primer eje, y su medida, es estimado. */
+const [PUERTA_CARRERA_7 = 0, ...VENTANAS_CARRERA_7] = EJES_CARRERA_7;
 
 /** Zócalo alto con remate, que se corta en las portadas. Un poco más oscuro, o a la sombra no se leería. */
 const ZOCALO: readonly Detalle[] = [
@@ -36,27 +39,31 @@ const ZOCALO: readonly Detalle[] = [
   { tipo: 'relieve', base: 1.25, alto: 0.12, vuelo: 0.17, color: 0xcdc8bc },
 ];
 
+/** Postigos color miel, con la reja metida en el hueco y pegada a la hoja. */
+function ventanasConRombos(en: readonly number[]): Detalle {
+  return {
+    tipo: 'vano',
+    en,
+    ancho: 1,
+    base: 1.6,
+    alto: 2.1,
+    fondo: 0.3,
+    marco: { ancho: 0.2 },
+    color: MIEL,
+    dentro: [{ ...barandas([0], 1, 1.6, 2.1, 0), material: 'rombos' }],
+  };
+}
+
 /** Gobernación. OpenStreetMap dice 5 pisos, pero en la foto este frente tiene 2 y once ejes. */
 export const gobernacion: Receta = {
   ...casona(
     9.2,
-    { muro: 0xe6e3da, techo: 0x7a5545 },
+    { muro: 0xedebe4, techo: 0x7a5545 },
     {
       sur: [
         ...ZOCALO,
-        {
-          tipo: 'vano',
-          en: CON_VENTANA,
-          ancho: 1,
-          base: 1.6,
-          alto: 2.1,
-          fondo: 0.3,
-          marco: { ancho: 0.2 },
-          color: MIEL,
-        },
+        ventanasConRombos(CON_VENTANA),
         orejas(CON_VENTANA, 3.7, 1, 0.2),
-        // La reja de la foto es de rombos; mientras el motor no los tenga va con barrotes.
-        rejas(CON_VENTANA, 1.6, 2.1),
         // Las gradas del suelo suben 0,3 m frente a la primera portada y 0,15 m frente a la segunda.
         ...portada(PORTADA_OCCIDENTAL, 0.3),
         ...portada(PORTADA_ORIENTAL, 0.15),
@@ -68,20 +75,26 @@ export const gobernacion: Receta = {
         franja(4.2, 0.35, 0.2),
         ...balcones(EJES, { ...HOJA, ancho: 1.9, marco: 0.2 }),
         materas(EJES, 5.6, 0xa8434a),
+        // Las dos salen del balcón de la portada oriental, una de cada punta.
+        banderas([PORTADA_ORIENTAL - 0.8], 4.6, COLOMBIA),
+        banderas([PORTADA_ORIENTAL + 0.75], 4.6, CAUCA),
         bajantes(entre(EJES, [0, 2, 4, 6, 8]), 9.2, 4.55),
       ],
       occidente: [
         ...ZOCALO,
-        { tipo: 'vano', en: EJES_CARRERA_7, ancho: 1, base: 1.6, alto: 2.1, color: MIEL },
+        ventanasConRombos(VENTANAS_CARRERA_7),
+        orejas(VENTANAS_CARRERA_7, 3.7, 1, 0.2),
+        {
+          tipo: 'vano',
+          en: [PUERTA_CARRERA_7],
+          ancho: 1.3,
+          base: 0,
+          alto: 2.7,
+          fondo: 0.3,
+          marco: { ancho: 0.2 },
+        },
         franja(4.2, 0.35, 0.2),
-        // Sin hundidos, rejas, marcos ni ménsulas: este costado queda lejos del parque y así cabe en su tope.
-        ...balcones(EJES_CARRERA_7, {
-          ...HOJA,
-          ancho: 1.9,
-          mensula: false,
-          barrotes: 6,
-          plana: true,
-        }),
+        ...balcones(EJES_CARRERA_7, { ...HOJA, ancho: 1.9, mensula: false, barrotes: 6 }),
       ],
     },
   ),

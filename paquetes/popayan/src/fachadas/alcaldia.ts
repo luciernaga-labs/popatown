@@ -1,9 +1,9 @@
 import type { Detalle } from '@popatown/core';
-import { faroles } from './adornos.ts';
+import { banderas, CAUCA, COLOMBIA, faroles } from './adornos.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 06: foto de Herazzini (01-02-2013), escalada con el largo de OpenStreetMap.
-// Precisión estimada: 0,2 m. Las astas, las materas y las placas están pendientes.
+// Precisión estimada: 0,2 m. Las materas y las placas están pendientes.
 
 /** Metros desde el centro. La portada es el eje 0 y el ritmo se abre a sus lados. */
 const VENTANAS = [-15.1, -10.22, -5.34, 5.34, 10.22, 15.1];
@@ -49,6 +49,13 @@ const MACHONES_DEL_BALCON: Detalle = {
     },
   ],
 };
+
+/** Altura de la punta, medida en la foto; la salida es estimada. */
+const ASTA = { alto: 4.2, sale: 1.3, tela: [0.5, 3.2] } as const;
+
+/** La tercera bandera solo se ve plegada, en amarillo y azul: no se sabe cuál es y su orden es estimado. */
+const [AMARILLO, AZUL] = COLOMBIA.franjas;
+const SIN_IDENTIFICAR = { ...COLOMBIA, franjas: [AMARILLO, AZUL, AMARILLO] } as const;
 
 export const alcaldia: Receta = {
   altura: 10.2,
@@ -122,6 +129,9 @@ export const alcaldia: Receta = {
           escalon(3.4, 4.62, 0.14, 0.65),
           escalon(3, 4.48, 0.14, 0.35),
           MACHONES_DEL_BALCON,
+          banderas([-1.1], 5.05, CAUCA, ASTA),
+          banderas([-0.1], 5.05, COLOMBIA, ASTA),
+          banderas([0.95], 5.05, SIN_IDENTIFICAR, ASTA),
           faroles([-17.6, -1.95, 1.95, 17.6], 3.6, 0.7),
           moldura(4.65, 0.37, 0.2),
           // Une los pasamanos de las ventanas altas.

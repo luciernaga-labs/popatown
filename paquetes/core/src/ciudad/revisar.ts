@@ -217,6 +217,9 @@ function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void
   if (tipo === 'baranda') {
     revisarMedida(id, 'cantidad de la baranda', detalle.cantidad);
     if (!(detalle.vuelo >= 0)) problemas.push(`${id}: el vuelo de la baranda es negativo.`);
+    if (detalle.material === 'rombos' && detalle.vuelo > 0) {
+      problemas.push(`${id}: una reja de rombos no lleva vuelo.`);
+    }
   }
   if (tipo === 'columna') {
     revisarMedida(id, 'pedestal', detalle.pedestal);

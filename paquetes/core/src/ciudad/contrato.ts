@@ -124,10 +124,11 @@ export type Detalle =
       readonly base: number;
       /** Con el pasamanos. */
       readonly alto: number;
-      readonly material: 'hierro' | 'balaustres';
+      /** `rombos` es la reja de hierro de una ventana: barras cruzadas, sin pasamanos. */
+      readonly material: 'hierro' | 'rombos' | 'balaustres';
       /** Si es mayor que cero es un balcón: lleva losa y cierra a los lados. */
       readonly vuelo: number;
-      /** Balaustres o espacios entre barrotes, si se contaron. Si falta, salen del ancho. */
+      /** Balaustres, espacios entre barrotes o rombos a lo ancho, si se contaron. Si falta, salen del ancho. */
       readonly cantidad?: number;
       /** Apoya la losa en molduras escalonadas. */
       readonly mensula?: boolean;

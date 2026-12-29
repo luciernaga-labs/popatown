@@ -9,6 +9,8 @@ const MENSULA = { alto: 0.14, escalones: [[0.7, 0.15] as const, [0.4, 0.3] as co
 const BALAUSTRE = { lado: 0.12, cada: 0.23, pasamanos: 0.1 };
 /** Un barrote es una lámina que mira a la calle: de cerca se lee igual y cuesta la quinta parte. */
 const BARROTE = { ancho: 0.035, cada: 0.2, pasamanos: 0.06 };
+/** `delante` la separa de la hoja cuando va dentro de un vano hundido. */
+const ROMBO = { ancho: 0.2, alto: 0.33, barra: 0.025, delante: 0.04 };
 
 /** `exenta` es la que no tiene nada detrás, y por eso se ve también por ese lado. */
 export function ponerBaranda(
@@ -22,7 +24,8 @@ export function ponerBaranda(
   const { ancho, base, vuelo, material } = baranda;
   const lados = [centro - ancho / 2, centro + ancho / 2] as const;
   if (vuelo > 0) ponerLosa(malla, tramo, lados, base, baranda, piedra);
-  if (material === 'hierro') ponerHierro(malla, tramo, lados, baranda, hierro);
+  if (material === 'rombos') ponerRombos(malla, tramo, lados, baranda, hierro);
+  else if (material === 'hierro') ponerHierro(malla, tramo, lados, baranda, hierro);
   else ponerBalaustres(malla, tramo, lados, baranda, exenta, piedra);
 }
 
@@ -115,6 +118,37 @@ function ponerBalaustre(
   poner(izquierda, arista, [ds + dd, dd - ds]);
   poner(arista, derecha, [ds - dd, dd + ds]);
   if (exenta) poner(derecha, izquierda, [-ds, -dd]);
+}
+
+/** Barras en las dos diagonales, cortadas contra los cuatro lados de la reja. */
+function ponerRombos(
+  malla: Malla,
+  tramo: Tramo,
+  [s0]: Rango,
+  { ancho, base, alto, cantidad }: De<'baranda'>,
+  color: number,
+): void {
+  const { n } = tramo;
+  const columnas = cantidad ?? Math.max(1, Math.round(ancho / ROMBO.ancho));
+  const filas = Math.max(1, Math.round((alto * ROMBO.ancho * columnas) / (ROMBO.alto * ancho)));
+  // `x` y `y` se cuentan en rombos. El grosor de la barra se descuenta para que no se meta en el marco.
+  const libre = ancho - ROMBO.barra;
+  const p = (x: number, y: number, corrido: number) =>
+    ubicar(tramo, s0 + (x / columnas) * libre + corrido, base + (y / filas) * alto, ROMBO.delante);
+  for (let i = 1; i < columnas + filas; i++) {
+    const [x0, x1] = [Math.max(0, i - filas), Math.min(columnas, i)];
+    for (const enY of [(x: number) => i - x, (x: number) => filas - i + x]) {
+      const [y0, y1] = [enY(x0), enY(x1)];
+      malla.cuadro(
+        p(x0, y0, 0),
+        p(x0, y0, ROMBO.barra),
+        p(x1, y1, ROMBO.barra),
+        p(x1, y1, 0),
+        [n.x, 0, n.z],
+        color,
+      );
+    }
+  }
 }
 
 function ponerHierro(

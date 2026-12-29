@@ -245,3 +245,91 @@ export function bajantes(en: readonly number[], alero: number, hasta = 4.3): Det
     ],
   };
 }
+
+interface Bandera {
+  /** De arriba abajo. */
+  readonly franjas: readonly [number, number, number];
+  /** Dónde cambia el color, de 0 en la punta a 1 en el final: junto al asta y en la orilla suelta. A ojo, ±0,1. */
+  readonly cortes: readonly [Corte, Corte];
+}
+type Corte = readonly [asta: number, suelta: number];
+
+export const COLOMBIA: Bandera = {
+  franjas: [0xe8c034, 0x2f4a8c, 0xb9343a],
+  cortes: [
+    [0.85, 0.45],
+    [0.95, 0.7],
+  ],
+};
+export const CAUCA: Bandera = {
+  franjas: [0x2f6e4a, 0xdcbb3a, 0x2f6e4a],
+  cortes: [
+    [0.3, 0.22],
+    [0.58, 0.4],
+  ],
+};
+
+interface Asta {
+  /** Metros que sube la punta sobre el piso del balcón y que se inclina hacia la calle. */
+  readonly alto: number;
+  readonly sale: number;
+  /** Ancho y largo de la tela, ya caída. */
+  readonly tela: readonly [ancho: number, largo: number];
+}
+
+/** De la orilla del asta a la suelta: parte del ancho y metros que sale el pliegue. */
+const PLIEGUES = [
+  [0, 0],
+  [0.33, 0.14],
+  [0.66, 0],
+  [1, 0.12],
+] as const;
+
+/** Bandera caída, sin viento, en un asta inclinada que nace en el balcón. */
+export function banderas(
+  en: readonly number[],
+  piso: number,
+  { franjas, cortes }: Bandera,
+  { alto, sale, tela: [ancho, largo] }: Asta = { alto: 3.1, sale: 1, tela: [0.5, 1.95] },
+): Detalle {
+  const pie = 0.35;
+  /** `baja` va de 0, la punta del asta, a 1, el final de la tela. */
+  const punto = (lado: number, baja: number, pliegue: number): Medida => {
+    const y = alto - 0.1 - baja * largo;
+    const asta = pie + (y / alto) * (sale - pie);
+    // El borde cosido sigue el asta; lo demás cae a plomo desde la punta, por fuera de la baranda.
+    const suelta = Math.min(1, lado / 0.4);
+    const ancha = ancho * (0.25 + 0.75 * Math.min(1, baja * 1.6));
+    return [lado * ancha, y, asta + (sale - asta) * suelta + 0.05 + pliegue];
+  };
+  // Sin viento la tela cuelga del asta con pliegues, y los cambios de color la cruzan en diagonal.
+  const orillas = ([[0, 0], ...cortes, [1, 1]] as const).map(([asta, suelta]) =>
+    PLIEGUES.map(([lado, pliegue]) => {
+      const baja = asta + (suelta - asta) * lado;
+      return punto(lado, baja, pliegue * baja);
+    }),
+  );
+  return {
+    tipo: 'adorno',
+    en,
+    base: piso,
+    piezas: [
+      {
+        forma: 'tubo',
+        puntos: [
+          [[0, 0, pie], 0.025],
+          [[0, alto, sale], 0.02],
+        ],
+        lados: 3,
+        color: 0x2b2624,
+      },
+      ...franjas.map(
+        (color, i): Pieza => ({
+          forma: 'lamina',
+          filas: orillas.slice(i, i + 2),
+          color,
+        }),
+      ),
+    ],
+  };
+}

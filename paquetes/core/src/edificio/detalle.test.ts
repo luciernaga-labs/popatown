@@ -201,6 +201,20 @@ describe('barandas', () => {
     expect(contar(17)).toBe(17 * contar(1));
   });
 
+  test('la reja de rombos no se sale de su hueco y cabe dentro de un vano hundido', () => {
+    const reja = { ...baranda, material: 'rombos' } as const;
+    const puntos = dibujar('norte', [reja]);
+    const altos = puntos.map(({ y }) => y);
+    expect(Math.max(...puntos.map(({ x }) => Math.abs(x)))).toBeLessThanOrEqual(
+      reja.ancho / 2 + 1e-6,
+    );
+    expect(puntos.length).toBeGreaterThan(0);
+    expect(Math.min(...altos)).toBeGreaterThanOrEqual(reja.base - 1e-6);
+    expect(Math.max(...altos)).toBeLessThanOrEqual(reja.base + reja.alto + 1e-6);
+    // Queda apenas delante de la hoja, lejos de los 30 cm que se hunde una ventana.
+    expect(Math.max(...salidas(reja))).toBeLessThan(0.1);
+  });
+
   test('contra un vano no dibuja la cara de atrás', () => {
     const ventana = { ...vano, en: [0], ancho: 2, base: 4, fondo: 0.3 } as const;
     const sola = dibujar('norte', [baranda]).length;
