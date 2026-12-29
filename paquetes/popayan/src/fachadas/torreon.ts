@@ -1,4 +1,5 @@
 import type { Coordenada, Detalle } from '@popatown/core';
+import { barandas } from './casona.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 05, tomadas con personas en las fotos: ±0,8 m en las alturas. Lo que dice
@@ -7,6 +8,8 @@ import type { Receta } from './receta.ts';
 const MURO = 0xf0ede6;
 const OCRE = 0xa87b2e;
 const GRIS = 0x95959e;
+/** El de la casa vecina, igual que el vuelo: los dos son estimados. */
+const ANCHO_DE_BALCON = 1.7;
 
 /** La esquina de la carrera 6: 8,8 m sobre la calle 5 y 7 m de fondo, este último estimado. */
 const ESQUINA: readonly Coordenada[] = [
@@ -33,7 +36,7 @@ const cara = (
   },
   { tipo: 'relieve', base: 4.55, alto: 0.3, vuelo: 0.25 },
   { tipo: 'vano', en: [balcon], ancho: 1.1, base: 4.9, alto: 2.3, fondo: 0.3 },
-  balcones([balcon], 4.9),
+  barandas([balcon], ANCHO_DE_BALCON, 4.9, 1, 0.4),
   { tipo: 'relieve', en: [balcon], ancho: 1.7, base: 7.35, alto: 0.12, vuelo: 0.15 },
   { tipo: 'relieve', base: 7.75, alto: 0.3, vuelo: 0.25 },
   // Ventanas pequeñas al fondo de un nicho blanco.
@@ -50,18 +53,13 @@ const cara = (
   },
 ];
 
-/** Balcón de hierro. El ancho y el vuelo son los de la casa vecina, estimados. */
-function balcones(en: readonly number[], base: number): Detalle {
-  return { tipo: 'baranda', en, ancho: 1.7, base, alto: 1, material: 'hierro', vuelo: 0.4 };
-}
-
 /** Dos pisos: puertas abajo y puertas de balcón arriba. Los anchos y los vuelos son estimados. */
 function ala(cantidad: number, cada: number): readonly Detalle[] {
   const ejes = Array.from({ length: cantidad }, (_, i) => (i - (cantidad - 1) / 2) * cada);
   return [
     { tipo: 'vano', en: ejes, ancho: 1.4, base: 0, alto: 2.7 },
     { tipo: 'vano', en: ejes, ancho: 1.1, base: 3.85, alto: 2.3 },
-    balcones(ejes, 3.85),
+    barandas(ejes, ANCHO_DE_BALCON, 3.85, 1, 0.4),
   ];
 }
 

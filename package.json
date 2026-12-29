@@ -21,6 +21,7 @@
     "tipos": "tsc --noEmit -p herramientas && pnpm -r tipos",
     "pruebas": "vitest run",
     "revisar": "pnpm run \"/^(lint|tipos|pruebas|build)$/\"",
+    "fachadas": "node apps/juego/herramientas/fachadas.ts",
     "publicar": "pnpm dlx --allow-build=workerd cf@1.4.0 deploy apps/juego/dist",
     "publicar-prueba": "pnpm dlx --allow-build=workerd cf@1.4.0 previews deploy apps/juego/dist",
     "validar-pr": "node herramientas/validar-pr.ts",

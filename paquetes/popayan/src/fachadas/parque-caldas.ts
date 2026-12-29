@@ -5,9 +5,9 @@ import { bancoDeBogota, esquinaNoroccidental, gobernacion, secretaria } from './
 import {
   balconDeMadera,
   casaDeDosBalcones,
-  casaDeLaCalle4,
-  casaDeLaCalle5,
   casaDeLasFlores,
+  esquinaConLaCalle4,
+  esquinaConLaCalle5,
 } from './occidente.ts';
 import { palacio } from './palacio.ts';
 import type { Receta } from './receta.ts';
@@ -38,8 +38,22 @@ export const parqueCaldas: Readonly<Record<string, Receta>> = {
       ],
     },
   },
-  // Casa de la esquina de la carrera 6. El costado occidental da a otra casa.
-  'conjunto-9820280': casa('norte', 4, 4),
+  // Casa de la esquina de la carrera 6, donde se midió el alero. El costado occidental da a otra casa.
+  'conjunto-9820280': {
+    altura: 7.8,
+    fachada: {
+      techo: 'teja',
+      frentes: [
+        {
+          mira: 'norte',
+          pisos: [
+            { vano: 'puerta', cantidad: 4 },
+            { vano: 'balcon', cantidad: 4 },
+          ],
+        },
+      ],
+    },
+  },
   'conjunto-9820279': torreon,
 
   // --- Costado oriental ---
@@ -48,10 +62,10 @@ export const parqueCaldas: Readonly<Record<string, Receta>> = {
   'conjunto-7969079': alcaldia,
 
   // --- Costado occidental, de norte a sur ---
-  'conjunto-9900490': casaDeLaCalle4,
+  'conjunto-9900490': esquinaConLaCalle4,
   'conjunto-9900489': casaDeLasFlores,
   'conjunto-9900488': casaDeDosBalcones,
-  'conjunto-9900487': casaDeLaCalle5,
+  'conjunto-9900487': esquinaConLaCalle5,
   'edificio-712155047': balconDeMadera,
 
   // --- Costado norte, de occidente a oriente ---
@@ -60,26 +74,3 @@ export const parqueCaldas: Readonly<Record<string, Receta>> = {
   'edificio-767338827': bancoDeBogota,
   'conjunto-9900473': secretaria,
 };
-
-/** Casa típica de dos pisos: puertas abajo y balcones arriba. El alero se midió en la esquina de la carrera 6. */
-function casa(
-  mira: Receta['fachada']['frentes'][number]['mira'],
-  puertas: number,
-  balcones: number,
-): Receta {
-  return {
-    altura: 7.8,
-    fachada: {
-      techo: 'teja',
-      frentes: [
-        {
-          mira,
-          pisos: [
-            { vano: 'puerta', cantidad: puertas },
-            { vano: 'balcon', cantidad: balcones },
-          ],
-        },
-      ],
-    },
-  };
-}

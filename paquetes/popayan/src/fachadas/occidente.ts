@@ -26,8 +26,8 @@ const MATA = { ancho: 1.35, caida: 0.55, flores: 0xc23a34 } as const;
 const MADERA = 0x33251d;
 
 const enCalle5 = (puestos: readonly number[]) => desdeLaIzquierda(35.9, puestos);
-/** Casa de la calle 5: mucho muro vacío y muchos locales. */
-export const casaDeLaCalle5: Receta = casona(
+/** Esquina con la calle 5: mucho muro vacío y muchos locales. */
+export const esquinaConLaCalle5: Receta = casona(
   ALTURA,
   { muro: 0xf1eee7, techo: 0x7a5545 },
   {
@@ -120,8 +120,8 @@ export const casaDeLasFlores: Receta = casona(
 
 const enCalle4 = (puestos: readonly number[]) => desdeLaIzquierda(25.1, puestos);
 const EJES_AL_NORTE = desdeLaIzquierda(29.5, [2.5, 6.2, 9.9, 13.6, 17.3]);
-/** Esquina de la calle 4: portada de piedra, y un paño vacío antes del último balcón. */
-export const casaDeLaCalle4: Receta = casona(
+/** Esquina con la calle 4: portada de piedra, y un paño vacío antes del último balcón. */
+export const esquinaConLaCalle4: Receta = casona(
   ALTURA,
   { muro: 0xf6f5f1, techo: 0x7a5545 },
   {

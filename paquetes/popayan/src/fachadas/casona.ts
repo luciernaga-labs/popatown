@@ -1,7 +1,7 @@
 import type { Detalle, Fachada } from '@popatown/core';
 import type { Receta } from './receta.ts';
 
-// Piezas que comparten las casas de los costados norte y occidental. Medidas de la ficha 07, tomadas
+// Piezas de una casona de dos pisos. Las medidas que traen salen del costado occidental del parque, tomadas
 // sobre una foto de alejo1595 (08-08-2016): error probable de 10 %. Los vuelos y los fondos son estimados.
 
 export const PIEDRA = 0x8e8a8b;
@@ -67,18 +67,29 @@ export function balcones(
     },
     ...(marco === undefined ? [] : [orejas(en, piso + 2.4, 1.05, marco)]),
     {
-      tipo: 'baranda',
-      en,
-      ancho,
-      base: piso,
-      alto: 1,
-      material: 'hierro',
-      vuelo: 0.5,
+      ...barandas(en, ancho, piso, 1, 0.5),
       mensula,
       ...(barrotes !== undefined && { cantidad: barrotes }),
     },
   ];
 }
+
+/** Baranda de hierro. Con `vuelo` es un balcón con su losa; sin él queda a ras, como en una galería. */
+export const barandas = (
+  en: readonly number[],
+  ancho: number,
+  base: number,
+  alto: number,
+  vuelo: number,
+): Extract<Detalle, { tipo: 'baranda' }> => ({
+  tipo: 'baranda',
+  en,
+  ancho,
+  base,
+  alto,
+  material: 'hierro',
+  vuelo,
+});
 
 /** Lo que el marco sobresale a los lados, arriba del vano. */
 export const orejas = (
@@ -119,7 +130,7 @@ export function ventanas(
 
 /** Barrotes a ras del muro, del alto de la ventana. */
 export function rejas(en: readonly number[], base: number, alto: number, ancho = 1): Detalle {
-  return { tipo: 'baranda', en, ancho, base, alto, material: 'hierro', vuelo: 0, cantidad: 5 };
+  return { ...barandas(en, ancho, base, alto, 0), cantidad: 5 };
 }
 
 /** Escalón de piedra delante de una puerta. */
