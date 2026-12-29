@@ -19,6 +19,8 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     }
   };
 
+  const colorMalo = (color: number) => !Number.isInteger(color) || color < 0 || color > 0xffffff;
+
   revisarPuntos('origen', [ciudad.origen], 1);
   revisarPuntos('vista', [ciudad.vista.desde], 1);
   revisarMedida('vista', 'altura', ciudad.vista.altura);
@@ -59,9 +61,28 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarId(id);
     for (const anillo of [contorno, ...huecos]) revisarPuntos(id, anillo, 3);
     if (!Number.isFinite(nivel)) problemas.push(`${id}: el nivel debe ser un número.`);
-    if (!Number.isInteger(color) || color < 0 || color > 0xffffff) {
+    if (colorMalo(color)) {
       problemas.push(`${id}: el color debe estar entre 0 y 0xffffff.`);
     }
+  }
+  for (const [clave, { colores, musgo = 0, densidad }] of Object.entries(ciudad.especies ?? {})) {
+    if ([colores.tronco, ...colores.hojas, musgo].some(colorMalo)) {
+      problemas.push(`${clave}: un color no está entre 0 y 0xffffff.`);
+    }
+    revisarMedida(clave, 'densidad', densidad);
+  }
+  for (const arbol of ciudad.arboles ?? []) {
+    const { id, especie, en, altura, radioCopa, alturaLibre, radioTronco } = arbol;
+    revisarId(id);
+    revisarPuntos(id, [en], 1);
+    if (!Object.hasOwn(ciudad.especies ?? {}, especie)) {
+      problemas.push(`${id}: la especie ${especie} no existe.`);
+    }
+    revisarMedida(id, 'altura', altura);
+    revisarMedida(id, 'radio de la copa', radioCopa);
+    revisarMedida(id, 'altura libre', alturaLibre);
+    revisarMedida(id, 'radio del tronco', radioTronco);
+    if (alturaLibre >= altura) problemas.push(`${id}: la copa empieza más arriba que la punta.`);
   }
   if (ciudad.luz) revisarLuz(ciudad.luz, problemas);
   if (ciudad.gente) {

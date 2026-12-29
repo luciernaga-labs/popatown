@@ -7,6 +7,7 @@ import { volumenesDe } from '../edificio/volumen.ts';
 import type { Vector } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
+import { crearArboles } from './arboles.ts';
 import { crearBucle } from './bucle.ts';
 import { crearDensidad, elegirCalidad } from './calidad.ts';
 import { crearEdificios } from './edificios.ts';
@@ -57,16 +58,18 @@ export interface Escena {
 export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
   const proyeccion = crearProyeccion(ciudad.origen);
 
-  const calidad = elegirCalidad(matchMedia('(pointer: coarse)').matches);
+  const tactil = matchMedia('(pointer: coarse)').matches;
+  const calidad = elegirCalidad(tactil);
   const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
   const mundo = new Scene();
   const antes = performance.now();
   const partes = repartirSuelo(ciudad, proyeccion);
   const suelo = crearSuelo(partes, ciudad.estilo);
   const edificios = crearEdificios(ciudad, proyeccion);
+  const arboles = crearArboles(ciudad, proyeccion, tactil);
   const gente = crearGente(ciudad, partes, proyeccion);
   const generar = performance.now() - antes;
-  mundo.add(suelo, edificios, gente.grupo);
+  mundo.add(suelo, edificios, arboles, gente.grupo);
   iluminar(ciudad, { mundo, pintor, suelo, edificios, ladoSombra: calidad.ladoSombra });
 
   const { desde, altura, encuadre } = ciudad.vista;

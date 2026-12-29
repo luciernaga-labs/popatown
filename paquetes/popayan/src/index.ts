@@ -1,6 +1,7 @@
 import type { Ciudad } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
 import { aplicarRecetas } from './aplicar-recetas.ts';
+import { arboles, especies } from './arboles/parque-caldas.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { gente } from './gente.ts';
 import { luz } from './luz.ts';
@@ -44,6 +45,8 @@ export const popayan: Ciudad = {
   vias: [...aplicarRecetas(vias, calles), ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
   suelos: [...anillo, ...suelos, ...trazado],
+  especies,
+  arboles,
   gente,
   creditos: [
     {
