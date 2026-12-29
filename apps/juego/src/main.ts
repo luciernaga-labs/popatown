@@ -1,9 +1,13 @@
 import { crearEscena } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
+import { medir } from './medir.ts';
 
 const lienzo = document.querySelector<HTMLCanvasElement>('#mundo');
 const creditos = document.querySelector('#creditos');
-if (!lienzo || !creditos) throw new Error('Falta el lienzo o los créditos en index.html');
+const volver = document.querySelector<HTMLButtonElement>('#volver');
+if (!lienzo || !creditos || !volver) {
+  throw new Error('Falta el lienzo, los créditos o el botón en index.html');
+}
 
 for (const { texto, enlace } of popayan.creditos) {
   const a = document.createElement('a');
@@ -12,4 +16,10 @@ for (const { texto, enlace } of popayan.creditos) {
   creditos.append(a);
 }
 
-crearEscena(lienzo, popayan);
+const escena = crearEscena(lienzo, popayan);
+volver.addEventListener('click', escena.volver);
+
+if (new URLSearchParams(location.search).has('medir')) {
+  volver.hidden = true;
+  medir(escena, popayan, lienzo);
+}

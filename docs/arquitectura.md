@@ -34,6 +34,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **La cámara sube, no choca.** Al acercarse a un edificio pasa por encima. La altura mínima solo depende de dónde está, así que no hay saltos y al salir vuelve a bajar.
 - **La ciudad dice qué edificios encuadrar, no cómo.** El core abre y corre la lente según la forma de la pantalla; la cámara no se mueve de donde la dejó la persona.
 - **Se pinta solo cuando algo cambia.** Cuando haya carros y gente, habrá que cambiar a un ciclo continuo.
+- **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `volver`, `mover` y `contar`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` hace un recorrido de 90 segundos y muestra un resumen para copiar. Nada se envía.
 
 ## Límites de hoy
 

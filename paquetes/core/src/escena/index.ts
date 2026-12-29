@@ -9,7 +9,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { apuntar, crearLente } from '../camara/encuadre.ts';
 import { crearVuelo } from '../camara/vuelo.ts';
-import type { Ciudad } from '../ciudad/contrato.ts';
+import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { volumenesDe } from '../edificio/volumen.ts';
 import type { Vector } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
@@ -19,12 +19,44 @@ import { crearSuelo } from './suelo.ts';
 const ALTURA_OBJETIVO = 5;
 const DENSIDAD_MAXIMA = 2;
 
+/** Una cámara puesta a mano, sin ajustes. */
+export interface Toma {
+  readonly desde: Coordenada;
+  readonly altura: number;
+  readonly hacia: Coordenada;
+  readonly alturaHacia: number;
+}
+
+/** Lo que costó el último cuadro y el tamaño en que se pintó. */
+export interface Contadores {
+  readonly llamadas: number;
+  readonly triangulos: number;
+  readonly geometrias: number;
+  readonly texturas: number;
+  /** Milisegundos que tomó generar la ciudad. */
+  readonly generar: number;
+  /** Tamaño del lienzo en píxeles reales. */
+  readonly ancho: number;
+  readonly alto: number;
+  readonly densidad: number;
+}
+
+export interface Escena {
+  /** Regresa a la vista de entrada, con su encuadre. */
+  volver(): void;
+  /** Pone la cámara y pinta en ese momento. Dura hasta que alguien toque la ciudad. */
+  mover(toma: Toma): void;
+  contar(): Contadores;
+}
+
 /** Dibuja la ciudad en el lienzo. Solo pinta cuando algo cambia, para no gastar batería. */
-export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): void {
+export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): Escena {
   const { colores } = ciudad.estilo;
   const proyeccion = crearProyeccion(ciudad.origen);
 
+  const antes = performance.now();
   const mallas = [crearSuelo(ciudad, proyeccion), crearEdificios(ciudad, proyeccion)];
+  const generar = performance.now() - antes;
 
   const sol = new DirectionalLight(0xffffff, 2);
   sol.position.set(-0.9, 1.5, -1);
@@ -67,14 +99,24 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): void {
   controles.enableDamping = true;
   controles.dampingFactor = 0.12;
   controles.update();
+  controles.saveState();
 
+  // La toma no pasa por los controles: ellos no dejan mirar hacia arriba desde el suelo.
+  let toma: Toma | undefined;
   const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
   const pintar = () => {
-    const { x, y, z } = guia.position;
-    // Los controles leen esta matriz para desplazar, y Three.js solo actualiza la de la cámara que pinta.
-    guia.updateMatrix();
-    camara.position.set(x, alturaDeVuelo(guia.position, y), z);
-    camara.lookAt(controles.target);
+    if (toma) {
+      const ojo = proyeccion.aMetros(toma.desde);
+      const mira = proyeccion.aMetros(toma.hacia);
+      camara.position.set(ojo.x, toma.altura, ojo.z);
+      camara.lookAt(mira.x, toma.alturaHacia, mira.z);
+    } else {
+      const { x, y, z } = guia.position;
+      // Los controles leen esta matriz para desplazar, y Three.js solo actualiza la de la cámara que pinta.
+      guia.updateMatrix();
+      camara.position.set(x, alturaDeVuelo(guia.position, y), z);
+      camara.lookAt(controles.target);
+    }
     pintor.render(mundo, camara);
   };
 
@@ -91,7 +133,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): void {
   };
   controles.addEventListener('change', pedirCuadro);
 
-  new ResizeObserver(() => {
+  const ajustarLente = () => {
     const { clientWidth, clientHeight } = lienzo;
     if (clientWidth === 0 || clientHeight === 0) return;
     const { campo, corrimiento } = lentePara(clientWidth / clientHeight);
@@ -103,12 +145,49 @@ export function crearEscena(lienzo: HTMLCanvasElement, ciudad: Ciudad): void {
       clientWidth,
       clientHeight,
       0,
-      corrimiento * clientHeight,
+      // El corrimiento acomoda la vista de entrada; una toma ya dice a dónde mira.
+      toma ? 0 : corrimiento * clientHeight,
       clientWidth,
       clientHeight,
     );
+  };
+  const soltarToma = () => {
+    if (!toma) return;
+    toma = undefined;
+    ajustarLente();
+    pedirCuadro();
+  };
+  controles.addEventListener('start', soltarToma);
+
+  new ResizeObserver(() => {
+    const { clientWidth, clientHeight } = lienzo;
+    if (clientWidth === 0 || clientHeight === 0) return;
+    ajustarLente();
     pintor.setPixelRatio(Math.min(devicePixelRatio, DENSIDAD_MAXIMA));
     pintor.setSize(clientWidth, clientHeight, false);
     pintar();
   }).observe(lienzo);
+
+  return {
+    volver() {
+      soltarToma();
+      controles.reset();
+    },
+    mover(nueva) {
+      const primera = !toma;
+      toma = nueva;
+      if (primera) ajustarLente();
+      pintar();
+    },
+    contar: () => ({
+      llamadas: pintor.info.render.calls,
+      triangulos: pintor.info.render.triangles,
+      geometrias: pintor.info.memory.geometries,
+      texturas: pintor.info.memory.textures,
+      generar,
+      ancho: lienzo.width,
+      alto: lienzo.height,
+      densidad: pintor.getPixelRatio(),
+    }),
+  };
 }
