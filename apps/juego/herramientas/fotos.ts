@@ -68,6 +68,9 @@ export async function tomarFotos(
       const { pedir, cerrar } = await abrirHoja(puerto);
       await pedir('Emulation.setDeviceMetricsOverride', pantalla);
       await pedir('Emulation.setTouchEmulationEnabled', { enabled: pantalla.mobile });
+      // Quietos la gente y el viento, dos capturas de la misma vista se pueden comparar.
+      const features = [{ name: 'prefers-reduced-motion', value: 'reduce' }];
+      await pedir('Emulation.setEmulatedMedia', { features });
       await pedir('Page.navigate', { url: JUEGO });
       await esperar(3000);
       await pedir('Runtime.evaluate', { expression: PREPARAR, awaitPromise: true });

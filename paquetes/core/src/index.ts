@@ -57,11 +57,13 @@ export type {
   Tonos,
   Vano,
   Via,
+  Viento,
 } from './ciudad/contrato.ts';
 export { revisarCiudad } from './ciudad/revisar.ts';
 export { ponerEdificio } from './edificio/edificio.ts';
 export { type Estorbos, estorbosDe, type Poste } from './edificio/estorbos.ts';
 export { frentesDe, type Parte, partir } from './edificio/partes.ts';
+export { ponerTelas, type Telas } from './edificio/telas.ts';
 export { elMasLargo, type Tramo } from './edificio/tramo.ts';
 export { type Aspecto, vestir } from './gente/aspecto.ts';
 export { type Gesto, gestoDe } from './gente/gesto.ts';
@@ -97,3 +99,4 @@ export { escogerNivel, triangulosPorNivel } from './objetos/niveles.ts';
 export { ponerEn, solidosDe } from './objetos/solidos.ts';
 export { nivelEn } from './suelo/nivel.ts';
 export { type ParteDeSuelo, repartirSuelo } from './suelo/repartir.ts';
+export { fuerzaDelViento } from './viento/viento.ts';

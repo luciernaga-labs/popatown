@@ -1,4 +1,5 @@
 import type { Ambiente, Luz, Ritmo } from '../ciudad/contrato.ts';
+import { entreHoras } from './horas.ts';
 
 /** La hora que será después de esos segundos reales. */
 export function pasarHora(hora: number, segundos: number, ritmo: readonly Ritmo[]): number {
@@ -19,14 +20,7 @@ export const duracionDelDia = (ritmo: readonly Ritmo[]): number =>
 
 /** Cómo se ve la ciudad a cualquier hora: mezcla el momento anterior y el siguiente. */
 export function mezclarAmbientes({ ambientes }: Pick<Luz, 'ambientes'>, hora: number): Ambiente {
-  const ultimo = ambientes.at(-1) ?? ambientes[0];
-  const siguiente = ambientes.findIndex((uno) => uno.hora > hora);
-  const a = siguiente === -1 ? ultimo : (ambientes[siguiente - 1] ?? ultimo);
-  const b = ambientes[siguiente] ?? ambientes[0];
-  // La noche cruza las 24.
-  const tramo = (b.hora - a.hora + 24) % 24;
-  const parte = tramo === 0 ? 0 : ((hora - a.hora + 24) % 24) / tramo;
-
+  const { antes: a, despues: b, parte } = entreHoras(ambientes, hora);
   const numero = (uno: number, otro: number) => uno + (otro - uno) * parte;
   const color = (uno: number, otro: number) => mezclarColor(uno, otro, parte);
   const rebote = mezclarRebote(a.rebote, b.rebote, numero, color);

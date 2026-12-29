@@ -20,6 +20,7 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   suelo: ['ciudad', 'mapa', 'malla', 'azar'],
   luz: ['ciudad', 'azar'],
   alumbrado: ['ciudad', 'mapa', 'malla', 'azar', 'edificio', 'objetos', 'suelo'],
+  viento: ['ciudad', 'luz'],
   camara: [],
   mandos: [],
   azar: [],

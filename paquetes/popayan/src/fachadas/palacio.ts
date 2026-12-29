@@ -12,11 +12,13 @@ const BALCONES = [EJE_2, EJE_6];
 /** Lo que se hunden puertas y ventanas. Estimado: es el de las casas del costado occidental. */
 const FONDO = 0.3;
 
-/** Metros desde el asta y lo que la tela se mueve con el viento. */
+/** Metros desde el asta y los pliegues que ya trae sin viento. */
 const ONDAS = [
   [0, 0],
-  [0.7, 0.16],
+  [0.4, 0.12],
+  [0.8, 0.15],
   [1.4, -0.1],
+  [1.75, 0.01],
   [2.1, 0.12],
 ] as const;
 
@@ -45,7 +47,7 @@ const BANDERA: Detalle = {
           [0.8, 1.2],
           [1.2, 1.6],
         ][i] ?? [];
-      return { forma: 'lamina', filas: [orilla(arriba), orilla(abajo)], color };
+      return { forma: 'lamina', filas: [orilla(arriba), orilla(abajo)], alViento: true, color };
     }),
   ],
 };

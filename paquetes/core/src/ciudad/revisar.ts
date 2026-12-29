@@ -13,7 +13,9 @@ import type {
   Luz,
   Modelo,
   Pieza,
+  Viento,
 } from './contrato.ts';
+import { esTela } from './tela.ts';
 
 /** Busca datos que romperían el mundo. Devuelve los problemas encontrados. */
 export function revisarCiudad(ciudad: Ciudad): string[] {
@@ -136,6 +138,7 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarPuntos(id, [en], 1);
   }
   revisarAlumbrado(ciudad, problemas);
+  if (ciudad.viento) revisarViento(ciudad.viento, problemas);
   if (ciudad.gente) {
     revisarGente(ciudad.gente, problemas);
     for (const { id, en } of ciudad.gente.puestos ?? []) {
@@ -336,6 +339,9 @@ function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void
       problemas.push(`${id}: un letrero va en el muro de la calle, no dentro de un vano.`);
     }
     revisarDetalles(`${id}, dentro del vano`, dentro ?? [], problemas);
+    if (dentro?.some((uno) => uno.tipo === 'adorno' && uno.piezas.some(esTela))) {
+      problemas.push(`${id}: dentro de un vano no puede haber telas al viento.`);
+    }
   }
   if (tipo === 'baranda') {
     revisarMedida(id, 'cantidad de la baranda', detalle.cantidad);
@@ -420,7 +426,9 @@ function revisarModelo(clave: string, modelo: Modelo, problemas: string[]): void
       problemas.push(`${nombre}: debe empezar más lejos que la anterior.`);
     }
     for (const [j, pieza] of version.piezas.entries()) {
-      revisarPieza(`${nombre}, ${pieza.forma} ${j + 1}`, pieza, problemas);
+      const id = `${nombre}, ${pieza.forma} ${j + 1}`;
+      revisarPieza(id, pieza, problemas);
+      if (esTela(pieza)) problemas.push(`${id}: al viento solo va en un adorno de fachada.`);
     }
   }
   for (const { radio } of solidos) revisarMedida(clave, 'radio de un sólido', radio);
@@ -458,13 +466,24 @@ function tieneForma(pieza: Pieza): boolean {
   }
 }
 
+const entre = (valor: number, minimo: number, maximo: number) => valor >= minimo && valor <= maximo;
+const esHora = (valor: number) => valor >= 0 && valor < 24;
+const vanEnOrden = (horas: readonly number[]) =>
+  horas.every((hora, i) => i === 0 || hora > (horas[i - 1] ?? 0));
+
+function revisarViento({ hacia, fuerzas }: Viento, problemas: string[]): void {
+  if (!Number.isFinite(hacia)) problemas.push('viento: hacia debe ser un número.');
+  const horas = fuerzas.map(({ hora }) => hora);
+  if (!horas.every(esHora) || !vanEnOrden(horas)) {
+    problemas.push('viento: las fuerzas deben ir en orden, con horas entre 0 y 24.');
+  }
+  if (!fuerzas.every(({ fuerza }) => entre(fuerza, 0, 1))) {
+    problemas.push('viento: la fuerza debe estar entre 0 y 1.');
+  }
+}
+
 function revisarLuz(luz: Luz, problemas: string[]): void {
   const { utc, diaDelAno, entrada, ritmo, nubes: viaje, ambientes } = luz;
-  const entre = (valor: number, minimo: number, maximo: number) =>
-    valor >= minimo && valor <= maximo;
-  const esHora = (valor: number) => valor >= 0 && valor < 24;
-  const vanEnOrden = (horas: readonly number[]) =>
-    horas.every((hora, i) => i === 0 || hora > (horas[i - 1] ?? 0));
   if (!entre(utc, -12, 14)) problemas.push('luz: utc debe estar entre -12 y 14.');
   if (!entre(diaDelAno, 1, 366)) problemas.push('luz: el día del año debe estar entre 1 y 366.');
   if (!esHora(entrada)) problemas.push('luz: la hora de entrada debe estar entre 0 y 24.');

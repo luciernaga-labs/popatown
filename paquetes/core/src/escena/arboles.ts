@@ -15,6 +15,8 @@ import { levantarArbol } from '../objetos/arbol.ts';
 import { BORDE, repartirDetalle, triangulosVisibles } from '../objetos/detalle.ts';
 import type { Follaje } from '../objetos/follaje.ts';
 import { aLineal } from './geometria.ts';
+import { agregar } from './programa.ts';
+import { type Brisa, ONDAS } from './viento.ts';
 
 /** Máximo de triángulos entre todos los árboles. */
 const TOPE_CELULAR = 45_000;
@@ -32,6 +34,7 @@ export function crearArboles(
   { arboles = [], especies = {} }: Ciudad,
   proyeccion: Proyeccion,
   tactil: boolean,
+  brisa: Brisa,
 ): Group {
   const grupo = new Group();
   const tope = tactil ? TOPE_CELULAR : TOPE_COMPUTADOR;
@@ -41,7 +44,7 @@ export function crearArboles(
     const follaje = levantarArbol(arbol, especie);
     const { x, z } = proyeccion.aMetros(arbol.en);
     const detalle = { value: 1 };
-    const planta = new Mesh(aGeometria(follaje), crearMaterial(detalle));
+    const planta = new Mesh(aGeometria(follaje), crearMaterial(detalle, arbol.altura, brisa));
     planta.position.set(x, 0, z);
     planta.castShadow = true;
     const { triangulosDeMadera, triangulosDeHojas } = follaje;
@@ -104,24 +107,44 @@ function aGeometria({ posiciones, normales, colores, hojas }: Follaje): BufferGe
   return geometria;
 }
 
-function crearMaterial(detalle: { value: number }): MeshLambertMaterial {
+function crearMaterial(
+  detalle: { value: number },
+  altura: number,
+  { uniformes }: Brisa,
+): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   material.onBeforeCompile = (programa) => {
-    programa.uniforms.detalle = detalle;
-    programa.vertexShader = programa.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>\nattribute vec4 hoja;\nuniform float detalle;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `float asoma = clamp(1.0 + (detalle - hoja.w) / (${BORDE} * detalle), 0.0, 1.0);
+    // La altura va como dato: escrita en el código, todos los árboles usarían la del primero.
+    Object.assign(programa.uniforms, uniformes, { detalle, altura: { value: altura } });
+    programa.vertexShader = agregar(programa.vertexShader, {
+      common: `
+        attribute vec4 hoja;
+        uniform float detalle;
+        uniform float altura;
+        ${ONDAS}`,
+      // Todo el movimiento sale del centro de la hoja, así que ninguna se estira. La sombra es la del
+      // árbol quieto: moverla pediría rehacer el mapa en cada cuadro.
+      begin_vertex: `
+        float asoma = clamp(1.0 + (detalle - hoja.w) / (${BORDE} * detalle), 0.0, 1.0);
         float crece = pow(detalle, -0.45);
         vec3 alCentro = hoja.xyz * ${HOJA_MAXIMA.toFixed(1)};
-        float lejos = distance((modelMatrix * vec4(position + alCentro, 1.0)).xyz, cameraPosition);
-        float lugar = smoothstep(${EN_LA_CARA.nada}, ${EN_LA_CARA.toda}, lejos - length(alCentro));
-        vec3 transformed = position + alCentro * (1.0 - asoma * crece * lugar);`,
-      );
+        vec3 centro = position + alCentro;
+        vec3 lugar = (modelMatrix * vec4(centro, 1.0)).xyz;
+        float cabe = smoothstep(${EN_LA_CARA.nada}, ${EN_LA_CARA.toda}, distance(lugar, cameraPosition) - length(alCentro));
+        vec3 brazo = -alCentro * asoma * crece * cabe;
+
+        float fuerza = length(empuje);
+        float fase = modelMatrix[3].x * 0.13 + modelMatrix[3].z * 0.09;
+        float racha = 0.7 + 0.3 * onda(5.0, fase);
+        float sube = clamp(centro.y / altura, 0.0, 1.0);
+        vec2 tronco = empuje * altura * 0.01 * sube * sube * (0.6 + 0.4 * onda(17.0, fase * 3.0));
+        float lejos = min(length(centro.xz) * 0.25, 1.0) * sube;
+        vec3 rama = vec3(empuje.x, 0.5 * fuerza, empuje.y) * 0.2 * lejos
+          * onda(37.0, dot(lugar, vec3(0.7, 0.5, 0.6)));
+        float giro = 0.25 * onda(89.0, dot(lugar, vec3(3.1, 2.3, 2.7)));
+        vec3 aleteo = cross(vec3(-empuje.y, 0.0, empuje.x), brazo) * giro;
+        transformed = centro + brazo + (vec3(tronco.x, 0.0, tronco.y) + rama + aleteo) * racha;`,
+    });
     // Three.js voltea la normal en el revés de la hoja y la dejaría negra.
     programa.fragmentShader = programa.fragmentShader.replace(
       '#include <normal_fragment_begin>',

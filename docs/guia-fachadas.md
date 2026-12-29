@@ -145,7 +145,7 @@ edificios: aplicarRecetas(edificios, { ...parqueCaldas, ...calleNueva }),
 | `bajantes(en, alero, hasta = 4.3)` | Tubo desde el alero hasta la franja. |
 | `matas(en, pasamanos, { ancho, caida, flores })` | Mata que cuelga por fuera de la baranda. |
 | `materas(en, pasamanos, flores)` | Matera pequeña sobre la baranda. |
-| `banderas(en, piso, bandera, asta)` | Bandera caída en un asta de balcón. Solo donde una foto la muestre. `COLOMBIA` y `CAUCA` ya traen sus franjas y sus cortes. |
+| `banderas(en, piso, bandera, asta)` | Bandera caída en un asta de balcón. Solo donde una foto la muestre. `COLOMBIA` y `CAUCA` ya traen sus franjas y sus cortes. El viento la mueve sola: sus láminas llevan `alViento` y van cosidas por el primer punto de cada fila. |
 | `balconEsquinero({ ... })` | Balcón que dobla la esquina. Solo por la **derecha** del frente donde se pone: si dobla por la izquierda, se escribe en el otro frente. Con `tejadillo` lleva pies derechos y calado. |
 | `escudos`, `estatuas` | Escudo sin talla y figura genérica. |
 | Un letrero | El nombre de un local, en letras sobre el muro. Ver «Letreros». |

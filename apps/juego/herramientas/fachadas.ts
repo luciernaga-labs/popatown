@@ -11,6 +11,7 @@ import {
   type Punto,
   partir,
   ponerEdificio,
+  ponerTelas,
   type Rumbo,
   type Tramo,
 } from '@popatown/core';
@@ -46,6 +47,7 @@ function buscar(id: string | undefined): Edificio {
 function mallaDe(edificio: Edificio): Malla {
   const malla = new Malla();
   ponerEdificio(malla, edificio, estilo, proyeccion);
+  ponerTelas({ malla, suelto: [], afuera: [] }, edificio, estilo, proyeccion);
   return malla;
 }
 

@@ -20,6 +20,8 @@ import { iluminar } from './luz.ts';
 import { crearObjetos } from './objetos.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
 import { crearSuelo } from './suelo.ts';
+import { crearTelas } from './telas.ts';
+import { crearBrisa, crearCercania, esferasDe } from './viento.ts';
 
 /** Segundos. Tras una pausa la gente sigue donde iba, sin dar un salto. */
 const AVANCE_MAXIMO = 0.1;
@@ -84,11 +86,13 @@ export function crearEscena(
   const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
   const mundo = new Scene();
   const antes = performance.now();
+  const brisa = crearBrisa(ciudad.viento);
   const partes = repartirSuelo(ciudad, proyeccion);
   const suelo = crearSuelo(partes, ciudad);
   const edificios = crearEdificios(ciudad, proyeccion);
   const letreros = crearLetreros(ciudad, proyeccion);
-  const arboles = crearArboles(ciudad, proyeccion, tactil);
+  const arboles = crearArboles(ciudad, proyeccion, tactil, brisa);
+  const telas = crearTelas(ciudad, proyeccion, brisa);
   const objetos = crearObjetos(ciudad, partes, proyeccion, tactil);
   const gente = crearGente(ciudad, partes, proyeccion, tactil);
   const fauna = reunirAnimales(ciudad, partes, proyeccion, tactil);
@@ -96,7 +100,9 @@ export function crearEscena(
   const lucesDeNoche = crearLucesDeNoche(ciudad, partes, proyeccion);
   if (lucesDeNoche) {
     const alumbrados = [suelo, edificios, arboles, gente.grupo, animales.grupo];
-    for (const material of materialesConLuz(objetos ? [...alumbrados, objetos] : alumbrados)) {
+    if (objetos) alumbrados.push(objetos);
+    if (telas) alumbrados.push(telas.malla);
+    for (const material of materialesConLuz(alumbrados)) {
       lucesDeNoche.alumbrar(material);
     }
     mundo.add(lucesDeNoche.grupo);
@@ -105,6 +111,7 @@ export function crearEscena(
   mundo.add(suelo, edificios, arboles, gente.grupo, animales.grupo);
   if (letreros) mundo.add(letreros);
   if (objetos) mundo.add(objetos);
+  if (telas) mundo.add(telas.malla);
   const { ladoSombra, paradasDelSol } = calidad;
   const ponerLuz = iluminar(ciudad, {
     mundo,
@@ -114,6 +121,8 @@ export function crearEscena(
     ladoSombra,
     paradasDelSol,
   });
+
+  const alVientoCerca = crearCercania([...esferasDe(arboles), ...(telas?.esferas ?? [])]);
 
   const camara = new PerspectiveCamera();
   camara.far = 4000;
@@ -146,6 +155,7 @@ export function crearEscena(
     animales.mover(paseo.animales, quietos ? 0 : paseo.segundos);
     const vistos = animales.seVe(camara);
     lucesDeNoche?.poner(paseo.hora);
+    const sopla = brisa.soplar(avance, paseo.hora, quietos);
     const hayGente = gente.seVe(camara);
     if (!quietos && hayGente) segundos += avance;
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
@@ -154,6 +164,7 @@ export function crearEscena(
     pintor.render(mundo, camara);
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
     if ((hayGente || vistos.alguno) && !quietos) return calidad.cuadros;
+    if (sopla && alVientoCerca(camara)) return calidad.cuadrosAlViento;
     return ritmo ? calidad.cuadrosDelCielo : 0;
   };
 

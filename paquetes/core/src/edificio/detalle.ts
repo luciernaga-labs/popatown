@@ -55,7 +55,7 @@ export function ponerDetalles(
 }
 
 /** `u` va hacia la izquierda de quien mira, y los puestos hacia la derecha. */
-const centroDe = ({ largo }: Tramo, en: number) => largo / 2 - en;
+export const centroDe = ({ largo }: Tramo, en: number) => largo / 2 - en;
 
 const tieneVanoDetras = (
   tramo: Tramo,
