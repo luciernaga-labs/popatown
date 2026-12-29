@@ -181,7 +181,7 @@ test.each([
   ['conjunto-9900489', 1500],
   ['conjunto-9900490', 1500],
   ['edificio-712155047', 1500],
-  ['edificio-712154936', 1500],
+  ['edificio-712154931', 2400],
   ['edificio-767338827', 1500],
   ['conjunto-9900473', 1500],
 ])('%s no pasa de %i triángulos', (id, tope) => {

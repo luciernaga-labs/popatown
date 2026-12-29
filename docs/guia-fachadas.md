@@ -183,7 +183,7 @@ Sin una captura para comparar, se parte de los colores de una casa vecina y se m
 
 ## 7. Triángulos
 
-- Casa: **1.500**. Edificio principal: **3.000**. Un caso mayor se acuerda antes: la Gobernación llega a 4.500 porque tiene dos frentes largos.
+- Casa: **1.500**. Edificio principal: **3.000**. Un caso mayor se acuerda antes: la Gobernación llega a 4.500 porque tiene dos frentes largos, y la esquina de la carrera 7 con la calle 4, a 2.400 porque son dos casas en un contorno.
 - Lo que más pesa son los barrotes, las matas con flores y los vanos hundidos.
 - Si no cabe, se recorta en el frente que se ve de lejos, nunca en el principal.
 - Los adornos van en la malla del edificio y no suman llamadas de dibujo.

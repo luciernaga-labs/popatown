@@ -1,8 +1,9 @@
 import { alcaldia } from './alcaldia.ts';
 import { bancoDeOccidente, bancolombia } from './bancos.ts';
 import { catedral } from './catedral.ts';
+import { esquinaNoroccidental } from './esquina-noroccidental.ts';
 import { letreroDeDavivienda } from './letreros.ts';
-import { bancoDeBogota, esquinaNoroccidental, gobernacion, secretaria } from './norte.ts';
+import { bancoDeBogota, gobernacion, secretaria } from './norte.ts';
 import {
   balconDeMadera,
   casaDeDosBalcones,
@@ -72,7 +73,7 @@ export const parqueCaldas: Readonly<Record<string, Receta>> = {
   'edificio-712155047': balconDeMadera,
 
   // --- Costado norte, de occidente a oriente ---
-  'edificio-712154936': esquinaNoroccidental,
+  'edificio-712154931': esquinaNoroccidental,
   'conjunto-9900472': gobernacion,
   'edificio-767338827': bancoDeBogota,
   'conjunto-9900473': secretaria,

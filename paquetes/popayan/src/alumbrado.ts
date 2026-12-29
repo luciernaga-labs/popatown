@@ -1,4 +1,4 @@
-import type { Alumbrado, Coordenada, Detalle, FocoSuelto } from '@popatown/core';
+import type { Acabado, Alumbrado, Coordenada, Detalle, FocoSuelto } from '@popatown/core';
 import { faroles } from './fachadas/adornos.ts';
 import type { Receta } from './fachadas/receta.ts';
 
@@ -93,7 +93,7 @@ export const alumbrado: Alumbrado = {
       'conjunto-9900488', // casa de dos balcones
       'conjunto-9900487', // esquina con la calle 5
       'edificio-712155047', // balcón de madera
-      'edificio-712154936', // esquina noroccidental
+      'edificio-712154931', // esquina noroccidental
       'conjunto-9900472', // Gobernación
       'conjunto-9900473', // Secretaría
     ],
@@ -109,14 +109,25 @@ export function conFocos(recetas: Recetas): Recetas {
   return Object.fromEntries(
     Object.entries(recetas).map(([id, receta]) => {
       const { fachada } = receta;
-      const frentes = fachada.frentes.map((frente) => ({
-        ...frente,
-        ...(frente.detalles ? { detalles: frente.detalles.map(prender) } : {}),
-      }));
-      return [id, { ...receta, fachada: { ...fachada, frentes } }];
+      const cuerpos = fachada.cuerpos?.map(conFrentesPrendidos);
+      return [
+        id,
+        {
+          ...receta,
+          fachada: { ...conFrentesPrendidos(fachada), ...(cuerpos ? { cuerpos } : {}) },
+        },
+      ];
     }),
   );
 }
+
+const conFrentesPrendidos = <T extends Acabado>(acabado: T): T => ({
+  ...acabado,
+  frentes: acabado.frentes.map((frente) => ({
+    ...frente,
+    ...(frente.detalles ? { detalles: frente.detalles.map(prender) } : {}),
+  })),
+});
 
 function prender(detalle: Detalle): Detalle {
   const vidrio = vidrioDe(detalle);
