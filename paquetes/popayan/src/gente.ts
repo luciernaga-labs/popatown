@@ -1,15 +1,20 @@
 import type { Gente } from '@popatown/core';
+import { descansan } from './descansan.ts';
 import { puestos } from './puestos.ts';
 
 /** Todos los personajes comparten tonos: ninguno queda asociado a un solo grupo. */
 const piel = [0xf0c9a4, 0xd9a47a, 0xb97f56, 0x8f5a3a, 0x5f3b28];
 const pelo = [0x17120f, 0x2b1d15, 0x4a3324];
 const canas = [0x8d8a86, 0xc9c6c1, 0x2b1d15];
-const jean = [0x3e5f8a, 0x6f8fb3, 0x2b3442, 0x55585e];
+const jean = [0x3e5f8a, 0x6f8fb3, 0x2b3442, 0x55585e, 0x23272e, 0x8e8468];
+const gorras = [0xcdbb98, 0x25272b, 0xb8323a, 0x35557f, 0xd68a9b, 0xf0efea, 0x5d6b4c];
+const morrales = [0x25272b, 0x35557f, 0x8a3a42, 0x6b7a5c, 0x5a5f68];
+const bolsos = [0x3a2c24, 0x7a5638, 0x25272b, 0xa8483f, 0xcdbb98];
 
 /**
- * Transeúntes con ropa común, como la que se ve en fotos de 2016 a 2025. Las proporciones, las
- * alturas, los tonos y la cantidad son estimados.
+ * Transeúntes con ropa común, como la que se vio en el parque el 29 de diciembre de 2026, hacia las
+ * 4 p. m., y en fotos de 2016 a 2025. Nadie copia a una persona real. Entre semana el parque siempre
+ * está así de lleno (Alejandro, 29-12-2026). Las proporciones, las alturas y los tonos son estimados.
  */
 export const gente: Gente = {
   personajes: {
@@ -19,36 +24,53 @@ export const gente: Gente = {
       colores: {
         piel,
         pelo,
-        arriba: [0xf0efea, 0xe07a86, 0x3f9aa0, 0xe3d36b, 0x4a4d54],
+        arriba: [0xf0efea, 0xe07a86, 0x3f9aa0, 0xe3d36b, 0x4a4d54, 0x23252a, 0xa884b8, 0xb8323a],
         abajo: jean,
       },
-      peso: 3,
+      gorra: { parte: 0.12, colores: gorras },
+      morral: { parte: 0.15, colores: morrales },
+      bolso: { parte: 0.4, colores: bolsos },
+      pantaloneta: 0.12,
+      peso: 3.5,
     },
     'hombre-jean': {
       altura: 1.71,
       colores: {
         piel,
         pelo,
-        arriba: [0xf0efea, 0x5b7aa6, 0xb8323a, 0x7d9170, 0x4a4d54],
+        arriba: [0xf0efea, 0x5b7aa6, 0xb8323a, 0x7d9170, 0x4a4d54, 0x23252a, 0xd9a13b, 0xa9b8c4],
         abajo: jean,
       },
-      peso: 3,
+      gorra: { parte: 0.42, colores: gorras },
+      morral: { parte: 0.18, colores: morrales },
+      bolso: { parte: 0.12, colores: bolsos },
+      pantaloneta: 0.28,
+      peso: 3.5,
     },
     'mujer-falda': {
       altura: 1.59,
       colores: {
         piel,
         pelo,
-        arriba: [0xf0efea, 0xb06a8c, 0x5b7aa6],
-        abajo: [0x4a4d54, 0x8a5a50, 0x6b7a8c],
+        arriba: [0xf0efea, 0xb06a8c, 0x5b7aa6, 0x23252a, 0xe0a24a],
+        abajo: [0x4a4d54, 0x8a5a50, 0x6b7a8c, 0x3e5f8a, 0x2f5d57],
       },
+      bolso: { parte: 0.45, colores: bolsos },
       falda: true,
       peloLargo: true,
-      peso: 1,
+      peso: 1.2,
     },
     estudiante: {
       altura: 1.64,
-      colores: { piel, pelo, arriba: [0x9aa0a6, 0x5b7aa6, 0xb8323a, 0x3f9aa0], abajo: jean },
+      colores: {
+        piel,
+        pelo,
+        arriba: [0x9aa0a6, 0x5b7aa6, 0xb8323a, 0x3f9aa0, 0xf0efea, 0x5d6b4c, 0x23252a],
+        abajo: jean,
+      },
+      gorra: { parte: 0.3, colores: gorras },
+      morral: { parte: 0.55, colores: morrales },
+      pantaloneta: 0.2,
       peso: 2,
     },
     mayor: {
@@ -56,12 +78,48 @@ export const gente: Gente = {
       colores: {
         piel,
         pelo: canas,
-        arriba: [0xf0efea, 0xa9b8c4, 0xb3a387],
-        abajo: [0x4a4038, 0x6b6458, 0x8a7b62],
+        arriba: [0xf0efea, 0xa9b8c4, 0xb3a387, 0x7d9170, 0x8a5a50],
+        abajo: [0x4a4038, 0x6b6458, 0x8a7b62, 0x3a3f49],
       },
+      gorra: { parte: 0.4, colores: gorras },
       peso: 1.5,
     },
-    // Quienes siguen solo salen en su puesto.
+    'mayor-sombrero': {
+      altura: 1.64,
+      sombrero: 0xd8c79a,
+      colores: {
+        piel,
+        pelo: canas,
+        arriba: [0xf0efea, 0xa9b8c4, 0xc7b58f],
+        abajo: [0x4a4038, 0x6b6458, 0x3a3f49],
+      },
+      peso: 0.4,
+    },
+    // Quienes siguen solo salen en su puesto. Los niños siempre van junto a un adulto.
+    nino: {
+      altura: 1.17,
+      colores: {
+        piel,
+        pelo,
+        arriba: [0x3f9aa0, 0xe3d36b, 0xb8323a, 0x5b7aa6, 0xf0efea],
+        abajo: jean,
+      },
+      gorra: { parte: 0.25, colores: gorras },
+      pantaloneta: 0.4,
+      peso: 0,
+    },
+    nina: {
+      altura: 1.14,
+      peloLargo: true,
+      colores: {
+        piel,
+        pelo,
+        arriba: [0xe07a86, 0xa884b8, 0xe3d36b, 0x3f9aa0, 0xf0efea],
+        abajo: jean,
+      },
+      pantaloneta: 0.3,
+      peso: 0,
+    },
     raspadero: {
       altura: 1.69,
       colores: { piel, pelo, arriba: [0xe3d36b, 0xf0efea], abajo: jean },
@@ -80,9 +138,9 @@ export const gente: Gente = {
       peso: 0,
     },
   },
-  densidad: 2,
+  densidad: 3,
   alcance: 75,
   semilla: 14,
-  puestos,
-  ocupacion: 0.09,
+  puestos: [...puestos, ...descansan],
+  ocupacion: 0.3,
 };

@@ -1,6 +1,15 @@
-import { BoxGeometry, type BufferGeometry, LatheGeometry, SphereGeometry, Vector2 } from 'three';
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  LatheGeometry,
+  SphereGeometry,
+  Vector2,
+  Vector3,
+} from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CUERPO, type Postura } from '../gente/andar.ts';
+import type { Vector } from '../malla/malla.ts';
 
 type Perfil = readonly (readonly [radio: number, y: number])[];
 
@@ -19,24 +28,27 @@ export function abrirFalda({ sentada, tronco, muslos }: Postura): number {
 
 /**
  * Las partes del cuerpo, en partes de la altura. Cada una se apoya en el origen de su hueso y mira
- * hacia +z; las extremidades cuelgan hacia abajo.
+ * hacia +z; las extremidades cuelgan hacia abajo. Algunas traen formas que cada persona toma en parte:
+ * en el tronco, la barriga; en el tocado y la carga, cuál de los dos se esconde. La carga además se acomoda sobre la barriga.
  */
 export function crearPartes() {
   const { muslo, pierna, tobillo, talon, punta, brazo, cuello } = CUERPO;
   return {
     // Abajo queda abierto y más ancho que los muslos, como una camisa por fuera.
-    tronco: tornear(
-      [
-        [0.112, -0.035],
-        [0.102, 0.03],
-        [0.084, 0.12],
-        [0.1, 0.22],
-        [0.108, 0.285],
-        [0.084, 0.322],
-        [0.03, cuello],
-      ],
-      8,
-      0.78,
+    tronco: conBarriga(
+      tornear(
+        [
+          [0.107, -0.035],
+          [0.1, 0.035],
+          [0.087, 0.11],
+          [0.1, 0.22],
+          [0.108, 0.285],
+          [0.084, 0.322],
+          [0.03, cuello],
+        ],
+        8,
+        0.78,
+      ),
     ),
     cabeza: unir(
       tornear(
@@ -62,9 +74,9 @@ export function crearPartes() {
     falda: tornear(
       [
         [BORDE_FALDA.radio, BORDE_FALDA.y],
-        [0.105, -0.09],
-        // Se cierra debajo de la camisa.
-        [0.07, 0],
+        // Cubre los muslos y se cierra debajo de la camisa.
+        [0.115, -0.08],
+        [0.074, 0],
       ],
       8,
       BORDE_FALDA.fondo,
@@ -109,16 +121,20 @@ export function crearPartes() {
       5,
       0.85,
     ),
-    sombrero: tornear(
-      [
-        [0.115, 0.112],
-        [0.066, 0.12],
-        [0.06, 0.178],
-        [0, 0.19],
-      ],
-      6,
-      1.1,
+    tocado: conOpciones(
+      gorra(),
+      tornear(
+        [
+          [0.115, 0.112],
+          [0.066, 0.12],
+          [0.06, 0.178],
+          [0, 0.19],
+        ],
+        6,
+        1.1,
+      ),
     ),
+    carga: conOpciones(morral(), bolso(), sobreLaBarriga),
   };
 }
 
@@ -161,6 +177,177 @@ function zapato(alto: number, talon: number, punta: number): BufferGeometry {
   caja.computeVertexNormals();
   return caja;
 }
+
+/** Hasta dónde sale la barriga hacia adelante y a los lados, y a qué altura. */
+const BARRIGA = { adelante: 0.058, lado: 0.03, y: 0.075 };
+
+/** Cuánto empuja la barriga más grande a un punto del tronco, o a lo que se apoya en él. */
+function correrPorBarriga(x: number, y: number, z: number): Vector {
+  const radio = Math.hypot(x, z) || 1;
+  // Baja despacio hacia el pecho y cae casi recta hacia el borde de la camisa.
+  const altura = (y - BARRIGA.y) / (y > BARRIGA.y ? 0.1 : 0.14);
+  const cuanto = Math.exp(-altura * altura);
+  const adelante = Math.max(z / radio, 0) ** 0.8;
+  return [(x / radio) * BARRIGA.lado * cuanto, 0, adelante * BARRIGA.adelante * cuanto];
+}
+
+/** La barriga más grande va como una forma que cada quien toma en parte. */
+function conBarriga(malla: BufferGeometry): BufferGeometry {
+  const puntos = malla.getAttribute('position');
+  const corridos = Array.from({ length: puntos.count }, (_, i) =>
+    correrPorBarriga(puntos.getX(i), puntos.getY(i), puntos.getZ(i)),
+  );
+  const llena = malla.clone();
+  const lleno = llena.getAttribute('position');
+  for (const [i, [dx, dy, dz]] of corridos.entries()) {
+    lleno.setXYZ(i, lleno.getX(i) + dx, lleno.getY(i) + dy, lleno.getZ(i) + dz);
+  }
+  const [antes, despues] = [normalesDe(malla), normalesDe(llena)];
+  return conFormas(malla, [
+    {
+      posiciones: corridos.flat(),
+      normales: despues.map((valor, i) => valor - (antes[i] ?? 0)),
+    },
+  ]);
+}
+
+/** Las normales suaves. Junta los puntos repetidos: el torno cierra la vuelta con una costura. */
+function normalesDe(malla: BufferGeometry): number[] {
+  const copia = malla.clone();
+  copia.computeVertexNormals();
+  const [puntos, normales] = [copia.getAttribute('position'), copia.getAttribute('normal')];
+  const clave = (i: number) =>
+    [puntos.getX(i), puntos.getY(i), puntos.getZ(i)].map((valor) => valor.toFixed(5)).join();
+  const juntas = new Map<string, Vector3>();
+  const una = new Vector3();
+  for (let i = 0; i < puntos.count; i++) {
+    const suma = juntas.get(clave(i)) ?? new Vector3();
+    juntas.set(clave(i), suma.add(una.fromBufferAttribute(normales, i)));
+  }
+  return Array.from({ length: puntos.count }, (_, i) =>
+    una
+      .copy(juntas.get(clave(i)) ?? una)
+      .normalize()
+      .toArray(),
+  ).flat();
+}
+
+/** Dos prendas en una sola malla: cada persona esconde la que no lleva, o las dos. */
+function conOpciones(
+  una: BufferGeometry,
+  otra: BufferGeometry,
+  otras: (malla: BufferGeometry) => readonly Forma[] = () => [],
+): BufferGeometry {
+  const malla = unir(una, otra);
+  const posiciones = Array.from(malla.getAttribute('position').array);
+  const mitad = una.getAttribute('position').count * 3;
+  // Esconder es llevar todos sus puntos al origen: sin área no se pinta nada.
+  const esconder = (toca: (i: number) => boolean) => ({
+    posiciones: posiciones.map((valor, i) => (toca(i) ? -valor : 0)),
+    normales: posiciones.map(() => 0),
+  });
+  return conFormas(malla, [
+    esconder((i) => i < mitad),
+    esconder((i) => i >= mitad),
+    ...otras(malla),
+  ]);
+}
+
+/** Lo que va sobre el tronco sale con la barriga. */
+function sobreLaBarriga(malla: BufferGeometry): readonly Forma[] {
+  const puntos = malla.getAttribute('position');
+  const posiciones = Array.from({ length: puntos.count }, (_, i) =>
+    correrPorBarriga(puntos.getX(i), puntos.getY(i), puntos.getZ(i)),
+  ).flat();
+  return [{ posiciones, normales: posiciones.map(() => 0) }];
+}
+
+interface Forma {
+  readonly posiciones: readonly number[];
+  readonly normales: readonly number[];
+}
+
+/** Lo que se suma a cada punto y a su normal. */
+function conFormas(malla: BufferGeometry, formas: readonly Forma[]): BufferGeometry {
+  malla.morphTargetsRelative = true;
+  malla.morphAttributes = {
+    position: formas.map(({ posiciones }) => new Float32BufferAttribute(posiciones, 3)),
+    normal: formas.map(({ normales }) => new Float32BufferAttribute(normales, 3)),
+  };
+  return malla;
+}
+
+/** Copa redonda y visera al frente, un poco caída. */
+const gorra = () =>
+  unir(
+    new SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2)
+      .scale(0.061, 0.066, 0.071)
+      .translate(0, 0.113, -0.002),
+    new LatheGeometry([new Vector2(0.058, 0.006), new Vector2(0.104, -0.006)], 3, -0.72, 1.44)
+      .scale(0.86, 1, 1.18)
+      .translate(0, 0.113, 0),
+  );
+
+type Fila = readonly [izquierda: Vector3, derecha: Vector3];
+
+/** Una cinta que pasa por cada punto, tan ancha como `ancho`. */
+function cinta(
+  puntos: readonly (readonly [x: number, y: number, z: number])[],
+  [dx, dy]: readonly [number, number],
+): BufferGeometry {
+  const filas = puntos.map(
+    ([x, y, z]): Fila => [new Vector3(x - dx, y - dy, z), new Vector3(x + dx, y + dy, z)],
+  );
+  const malla = new BufferGeometry().setFromPoints(filas.flat());
+  malla.setIndex(
+    filas.slice(1).flatMap((_, i) => {
+      const a = i * 2;
+      return [a, a + 1, a + 2, a + 1, a + 3, a + 2];
+    }),
+  );
+  // Las demás partes la traen y para unirlas deben tener lo mismo.
+  malla.setAttribute('uv', new Float32BufferAttribute(new Array(filas.length * 4).fill(0), 2));
+  malla.computeVertexNormals();
+  return malla;
+}
+
+/** En la espalda, con una correa en cada hombro. */
+const morral = () =>
+  unir(
+    new BoxGeometry(0.15, 0.2, 0.065).translate(0, 0.19, -0.112),
+    new BoxGeometry(0.11, 0.085, 0.03).translate(0, 0.145, -0.158),
+    ...[-0.055, 0.055].map((x) =>
+      cinta(
+        [
+          [x, 0.29, -0.08],
+          [x, 0.34, 0],
+          [x, 0.324, 0.053],
+          [x, 0.285, 0.071],
+          [x * 1.1, 0.17, 0.059],
+        ],
+        [0.011, 0],
+      ),
+    ),
+  );
+
+/** Al frente de la cadera izquierda, con la correa desde el hombro derecho. */
+const bolso = () =>
+  unir(
+    new BoxGeometry(0.09, 0.07, 0.03).translate(-0.07, -0.005, 0.083),
+    cinta(
+      [
+        [-0.08, 0.03, 0.078],
+        [-0.035, 0.14, 0.065],
+        [0.03, 0.26, 0.082],
+        [0.054, 0.32, 0.064],
+        [0.062, 0.343, 0],
+        [0.05, 0.3, -0.08],
+        [-0.03, 0.15, -0.08],
+        [-0.085, 0.03, -0.058],
+      ],
+      [0.009, -0.005],
+    ),
+  );
 
 function unir(...partes: BufferGeometry[]): BufferGeometry {
   const junta = mergeGeometries(partes);

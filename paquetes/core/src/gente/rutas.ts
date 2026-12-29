@@ -10,7 +10,7 @@ import {
   unir,
 } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
-import { solidosDe } from '../objetos/solidos.ts';
+import { ponerEn, solidosDe } from '../objetos/solidos.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 
 /** Un pedazo recto por donde alguien va y vuelve. */
@@ -25,17 +25,19 @@ export interface Ruta {
 
 /** Medidas en metros. */
 const LARGO_DE_TRAMO = 31;
-const LARGO_MINIMO = 5.5;
+export const LARGO_MINIMO = 5.5;
 /** Lo que se deja libre en cada punta, para que dos rutas seguidas no se encuentren. */
 const PUNTA = 1.64;
 /** Entre una muestra y otra. La mitad debe ser menor que `CUERPO`, o una esquina pasaría sin verse. */
 const PASO = 0.5;
 /** Lo que ocupa alguien hacia los lados: muros, bordillos y desniveles quedan al menos a esa distancia. */
 const CUERPO = 0.4;
+/** De la cadera a las rodillas de alguien sentado. */
+const RODILLAS = 0.4;
 /** Medio carro y un poco de aire, a cada lado del eje de la calle. */
 const PASO_DE_CARRO = 1.6;
-/** Dónde va la ruta entre el eje de la calle (0) y su borde (1), en orden de gusto. */
-const LINEAS = [0.7, 1, 0.4];
+/** Entre una ruta y la de al lado: caben dos personas hombro a hombro. */
+const CARRIL = 0.8;
 /** Tapa las rendijas de milímetros que quedan entre dos partes del suelo. */
 const RENDIJA = 0.02;
 
@@ -45,7 +47,7 @@ interface Zona {
   readonly anillos: readonly { readonly anillo: Anillo; readonly caja: Caja }[];
 }
 
-/** Corta las calles peatonales y los senderos en tramos rectos, y se queda con la parte libre de cada uno. */
+/** Corta las calles peatonales y los senderos en tramos rectos, y se queda con la parte libre de cada carril. */
 export function trazarRutas(
   ciudad: Ciudad,
   suelo: readonly ParteDeSuelo[],
@@ -65,29 +67,14 @@ export function trazarRutas(
       const desde = puntos[i];
       return desde ? partir(desde, hasta) : [];
     });
-    // Hay una ruta a cada lado, sin salirse de la calle. Si algo estorba, se prueba más afuera o más al centro.
     const borde = Math.max(ancho / 2 - CUERPO, 0);
-    return [-1, 1].flatMap((lado) =>
-      tramos.flatMap((tramo) => {
-        const corrimientos = LINEAS.map((parte) => parte * lado * borde);
-        return buscarMejor(tramo, corrimientos, nivelEn) ?? [];
-      }),
+    const espacios = Math.floor((borde * 2) / CARRIL);
+    return Array.from({ length: espacios + 1 }, (_, i) =>
+      espacios === 0 ? 0 : ((i * 2) / espacios - 1) * borde,
+    ).flatMap((corrimiento) =>
+      tramos.flatMap((tramo) => buscarLibre(tramo, corrimiento, nivelEn) ?? []),
     );
   });
-}
-
-function buscarMejor(
-  tramo: Tramo,
-  corrimientos: readonly number[],
-  nivelEn: (punto: Punto) => number | undefined,
-): Ruta | undefined {
-  let mejor: Ruta | undefined;
-  for (const corrimiento of corrimientos) {
-    const libre = buscarLibre(tramo, corrimiento, nivelEn);
-    if (libre && libre.largo > (mejor?.largo ?? 0)) mejor = libre;
-    if (mejor && mejor.largo > tramo.fin - tramo.inicio - PASO) break;
-  }
-  return mejor && mejor.largo >= LARGO_MINIMO ? mejor : undefined;
 }
 
 const esPeatonal = ({ superficie = 'calzada' }: Via) => superficie !== 'calzada';
@@ -113,7 +100,7 @@ function partir(desde: Punto, hasta: Punto): Tramo[] {
   }));
 }
 
-/** El pedazo libre más largo, todo al mismo nivel. */
+/** El pedazo libre más largo, todo al mismo nivel, si alcanza para caminar. */
 function buscarLibre(
   { origen, u, inicio, fin }: Tramo,
   corrimiento: number,
@@ -136,7 +123,7 @@ function buscarLibre(
     if (actual?.nivel !== nivel) actual = { a: t, nivel };
     if (!mejor || t - actual.a > mejor.b - mejor.a) mejor = { a: actual.a, b: t, nivel };
   }
-  if (!mejor) return undefined;
+  if (!mejor || mejor.b - mejor.a < LARGO_MINIMO) return undefined;
   const { a, b, nivel } = mejor;
   return { tipo: 'ruta', desde: ubicar(a), hasta: ubicar(b), largo: b - a, nivel };
 }
@@ -165,10 +152,14 @@ function buscarZonas(
     ),
     PASO_DE_CARRO * 2,
   );
-  const puestos = (ciudad.gente?.puestos ?? []).map(({ en }) => ({
-    centro: proyeccion.aMetros(en),
-    radio: CUERPO,
-  }));
+  const puestos = (ciudad.gente?.puestos ?? []).flatMap(({ en, giro, asiento }) => {
+    const pie = proyeccion.aMetros(en);
+    const rodillas = ponerEn(pie, giro, [0, RODILLAS]);
+    return [pie, ...(asiento === undefined ? [] : [rodillas])].map((centro) => ({
+      centro,
+      radio: CUERPO,
+    }));
+  });
   const objetos = cercanos(
     [...solidosDe(ciudad, proyeccion), ...puestos].map(({ centro, radio }) =>
       circulo(centro, radio + CUERPO),

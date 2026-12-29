@@ -36,6 +36,9 @@ export interface Charla {
 /** Metros. Un asiento más cerca que esto de un puesto ya está ocupado. */
 const JUNTO = 0.4;
 
+/** Metros de la cadera a los pies de quien está sentado. */
+export const A_LOS_PIES = 0.4;
+
 /** Pone a quienes atienden los puestos y sienta gente en parte de los asientos libres. */
 export function ocupar(
   ciudad: Ciudad,
@@ -48,11 +51,17 @@ export function ocupar(
   const { puestos = [], ocupacion = 0, personajes, alcance } = gente;
   const fijos = puestos.map(({ id, en, giro, personaje, asiento, rutina, grupo }) => {
     const punto = proyeccion.aMetros(en);
+    const rumbo = (giro * Math.PI) / 180;
+    // Sentado en un bordillo, el piso que cuenta es el de los pies.
+    const pies = {
+      x: punto.x + Math.sin(rumbo) * A_LOS_PIES,
+      z: punto.z - Math.cos(rumbo) * A_LOS_PIES,
+    };
     const recorrido: Sitio = {
       tipo: 'sitio',
       ...punto,
-      nivel: nivelEn(suelo, punto),
-      rumbo: (giro * Math.PI) / 180,
+      nivel: nivelEn(suelo, asiento === undefined ? punto : pies),
+      rumbo,
       ...(asiento === undefined ? {} : { asiento }),
     };
     return { id, personaje, recorrido, grupo, ...(rutina ? { rutina } : {}) };

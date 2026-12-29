@@ -5,6 +5,7 @@ import {
   CUERPO,
   type Cuerpo,
   doblar,
+  ESTIRADO,
   mirar,
   type Pie,
   type Postura,
@@ -27,11 +28,12 @@ const PIES_EN_ASIENTO_BAJO = { adelante: 0.235, lado: 0.13 };
 type Mano = readonly [afuera: number, arriba: number, adelante: number];
 
 const DE_PIE: Mano = [0.135, -0.045, 0.045];
-const EN_LAS_PIERNAS: Mano = [0.06, 0.062, 0.16];
+const EN_LAS_PIERNAS: Mano = [0.06, 0.052, 0.16];
 const { sin, cos, PI } = Math;
 
 /** De pie o sentado en su sitio, con lo que estén haciendo las manos y la cabeza. */
-export function quedarse({ recorrido }: Ocupante, { altura }: Cuerpo, gesto: Gesto): Postura {
+export function quedarse({ recorrido }: Ocupante, cuerpo: Cuerpo, gesto: Gesto): Postura {
+  const { altura, ancho } = cuerpo;
   const { asiento } = recorrido;
   const { movimiento, fuerza, habla, mirada } = gesto;
   const reposo = asiento === undefined ? DE_PIE : EN_LAS_PIERNAS;
@@ -39,7 +41,7 @@ export function quedarse({ recorrido }: Ocupante, { altura }: Cuerpo, gesto: Ges
     const suelta = mezclar(reposo, alHablar(gesto, lado, reposo), habla);
     const [afuera, arriba, adelante] = mezclar(suelta, alTrabajar(gesto, lado, suelta), fuerza);
     const mano = sumar(
-      sumar(sumar(cadera, derecha, lado * afuera * altura), [0, 1, 0], arriba * altura),
+      sumar(sumar(cadera, derecha, lado * afuera * altura * ancho), [0, 1, 0], arriba * altura),
       frente,
       adelante * altura,
     );
@@ -56,7 +58,7 @@ export function quedarse({ recorrido }: Ocupante, { altura }: Cuerpo, gesto: Ges
   };
   const inclinacion = 0.035 + (movimiento === 'frotar' ? 0.42 * fuerza : 0);
   const { pies, bajada, ladoPie } = apoyarse(recorrido, altura);
-  return armar(altura, lugarDe(recorrido), {
+  return armar(cuerpo, lugarDe(recorrido), {
     bajada,
     pies: [pies, pies],
     bracear,
@@ -72,7 +74,7 @@ const lugarDe = ({ x, z, nivel, rumbo }: Sitio) => ({ x, y: nivel, z, rumbo, rit
 function apoyarse(sitio: Sitio, altura: number) {
   const { asiento, nivel, rumbo } = sitio;
   const quieto: Pie = { ...lugarDe(sitio), alzada: 0, cabeceo: 0 };
-  if (asiento === undefined) return { pies: quieto, bajada: 0 };
+  if (asiento === undefined) return { pies: quieto, bajada: -ESTIRADO * altura };
   const { adelante, lado } = asiento < ASIENTO_COMODO * 0.8 ? PIES_EN_ASIENTO_BAJO : PIES;
   const [x, , z] = sumar([sitio.x, 0, sitio.z], mirar(rumbo), adelante * altura);
   return {

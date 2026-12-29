@@ -420,10 +420,24 @@ export interface Personaje {
   };
   readonly falda?: boolean;
   readonly peloLargo?: boolean;
-  /** Color del sombrero, si lleva. */
+  /** Color del sombrero, si lleva. Quien lo lleva no usa gorra. */
   readonly sombrero?: number;
+  readonly gorra?: Prenda;
+  readonly morral?: Prenda;
+  /** Cruzado, con la correa sobre el pecho. */
+  readonly bolso?: Prenda;
+  /** Parte de ellos que va de pantaloneta, de 0 a 1. Si falta, ninguno. */
+  readonly pantaloneta?: number;
   /** Qué tan seguido aparece frente a los demás. Con 0 solo sale en los puestos que lo pidan. */
   readonly peso: number;
+}
+
+/** Algo que solo algunos llevan. */
+export interface Prenda {
+  /** Parte de ellos que la lleva, de 0 a 1. */
+  readonly parte: number;
+  /** sRGB. */
+  readonly colores: readonly number[];
 }
 
 /** Alguien que se queda en un sitio: vende, trabaja, espera o descansa. Su carrito o su silla es un `Objeto`. */
@@ -434,7 +448,7 @@ export interface Puesto {
   readonly giro: number;
   /** Clave en `Gente.personajes`. */
   readonly personaje: string;
-  /** Metros del piso al asiento. Si falta, está de pie. */
+  /** Metros del piso donde van los pies al asiento. Si falta, está de pie. */
   readonly asiento?: number;
   /** Lo que hace con las manos, en orden y sin parar. Si falta, está tranquilo. */
   readonly rutina?: readonly Paso[];
@@ -449,7 +463,7 @@ export interface Paso {
 
 export interface Gente {
   readonly personajes: Readonly<Record<string, Personaje>>;
-  /** Personas por cada 100 m de ruta. */
+  /** Personas por cada 100 m de ruta. Con más de 3 ya no sube casi: hay un grupo por carril y no usan carriles que se crucen. */
   readonly densidad: number;
   /** Metros desde el origen de la ciudad. Más allá no se pone gente. */
   readonly alcance: number;

@@ -159,8 +159,9 @@ export function crearEscena(
     const hayGente = gente.seVe(camara);
     if (!quietos && hayGente) segundos += avance;
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
-    if (hayGente && (quietos ? anda : avance > 0))
-      gente.mover(segundos, quietos, toma ? undefined : paseo.en);
+    // Sin avance también: la cámara pudo girar, y solo está puesta la gente que se veía.
+    if (hayGente && (anda || !quietos))
+      gente.mover(segundos, quietos, { camara, ...(toma ? {} : { jugador: paseo.en }) });
     pintor.render(mundo, camara);
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
     if ((hayGente || vistos.alguno) && !quietos) return calidad.cuadros;
