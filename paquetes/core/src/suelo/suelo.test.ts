@@ -68,6 +68,21 @@ describe('reparto del suelo', () => {
     }
   });
 
+  test('una calle se abre paso por un andén, pero no por un piso de piedra', () => {
+    const calzadaCon = (superficie: 'anden' | 'piedra') => {
+      const cubierta = { id: 'franja', superficie, contorno: cuadrado(-60, -6, -40, 6) };
+      const reparto = repartirSuelo({ ...ciudad, suelos: [cubierta] }, proyeccion);
+      const calzada = reparto.filter((parte) => parte.superficie === 'calzada');
+      const enLaFranja = orientar([cubierta.contorno.map(proyeccion.aMetros)]);
+      return cruce(
+        enLaFranja,
+        calzada.flatMap(({ anillos }) => anillos),
+      );
+    };
+    expect(calzadaCon('anden')).toBeCloseTo(20 * 7, 0);
+    expect(calzadaCon('piedra')).toBeCloseTo(0, 1);
+  });
+
   test('ninguna parte hundida queda debajo de un edificio, y la calzada tampoco de un parque', () => {
     const [casa = [], parque = []] = [ciudad.edificios[0], ciudad.suelos?.[0]].map((elemento) =>
       (elemento?.contorno ?? []).map(proyeccion.aMetros),

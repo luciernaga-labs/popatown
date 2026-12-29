@@ -58,13 +58,20 @@ export function alinear(anillo: Anillo, tolerancia = TOLERANCIA_RECTA): Anillo {
   return aAnillos([simplifyPathD(ruta, tolerancia, true)])[0] ?? anillo;
 }
 
-/** La zona que cubren las líneas con ese ancho en metros. Las puntas y las esquinas quedan redondas. */
-export function engrosar(lineas: readonly Anillo[], ancho: number): Anillo[] {
+/**
+ * La zona que cubren las líneas con ese ancho en metros. Las esquinas quedan redondas. Las puntas
+ * también, y se pasan medio ancho del final; las rectas terminan justo allí.
+ */
+export function engrosar(
+  lineas: readonly Anillo[],
+  ancho: number,
+  puntas: 'redondas' | 'rectas' = 'redondas',
+): Anillo[] {
   const rutas = inflatePathsD(
     aRutas(lineas),
     ancho / 2,
     JoinType.Round,
-    EndType.Round,
+    puntas === 'rectas' ? EndType.Butt : EndType.Round,
     2,
     DECIMALES,
     TOLERANCIA_ARCO,
