@@ -111,11 +111,11 @@ test('nada queda en un tronco ni encima de otra cosa', () => {
     radio: radioTronco * 1.45,
   }));
   for (const [i, { id, huella }] of muebles.entries()) {
-    for (const { x, z } of huella) {
-      for (const tronco of troncos) {
-        expect(Math.hypot(tronco.x - x, tronco.z - z), id).toBeGreaterThan(tronco.radio);
-      }
-    }
+    // Una comprobación por mueble: hacer una por cada par de puntos tarda segundos.
+    const enTronco = huella.filter(({ x, z }) =>
+      troncos.some((tronco) => !(Math.hypot(tronco.x - x, tronco.z - z) > tronco.radio)),
+    );
+    expect(enTronco, id).toEqual([]);
     for (const otro of muebles.slice(i + 1)) {
       const cerca = huella.some((a) =>
         otro.huella.some((b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.3),

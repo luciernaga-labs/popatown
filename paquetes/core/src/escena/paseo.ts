@@ -1,9 +1,10 @@
 import type { PerspectiveCamera } from 'three';
+import { type Animales, type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
 import { crearOjos } from '../camara/ojos.ts';
 import type { Choques } from '../choques/choques.ts';
 import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { avanzar, crearMundo, PASO, repartirTiempo } from '../mundo/mundo.ts';
+import { avanzar, crearMundo, type Orden, PASO, repartirTiempo } from '../mundo/mundo.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import type { Entrada } from './entrada.ts';
@@ -17,27 +18,45 @@ export interface Paseo {
   /** Qué hora es en la ciudad. */
   readonly hora: number;
   ponerHora(hora: number): void;
-  /** Pasa el tiempo y dice si quien camina sigue moviéndose. Sin `ritmo`, la hora no cambia. */
-  seguir(segundos: number, ritmo?: readonly Ritmo[]): boolean;
+  /** Cómo se dibujan los animales en este cuadro. */
+  readonly animales: EstadoDeAnimales;
+  /** Segundos de juego. */
+  readonly segundos: number;
+  /** Pasa el tiempo y dice si quien camina o su mirada siguen moviéndose. Sin `ritmo`, la hora no cambia. */
+  seguir(segundos: number, quietos: boolean, ritmo?: readonly Ritmo[]): boolean;
+  /** Pasa el tiempo sin que nadie camine ni cambie la hora, como cuando la cámara la lleva una toma. */
+  esperar(segundos: number, quietos: boolean): void;
   ponerCamara(camara: PerspectiveCamera): void;
 }
+
+const QUIETO: Orden = { adelante: 0, lado: 0, rumbo: 0, correr: false };
 
 /** Un paseo a pie: junta lo que pide la persona, las reglas del mundo y los ojos. */
 export function crearPaseo(
   ciudad: Ciudad,
   suelo: readonly ParteDeSuelo[],
   choques: Choques,
+  animales: Animales,
   entrada: Entrada,
   conVaiven: boolean,
   alArrancar?: () => void,
 ): Paseo {
-  let mundo = crearMundo(ciudad);
+  let mundo = crearMundo(ciudad, animales);
   let antes = mundo;
   let guardado = 0;
   let arranco = false;
   let en: Punto = mundo.jugador;
   const ojos = crearOjos(nivelEn(suelo, en), conVaiven);
   let altura = ojos.mover(nivelEn(suelo, en), 0, 0);
+
+  const pasar = (segundos: number, orden: Orden, quietos: boolean, ritmo?: readonly Ritmo[]) => {
+    const reparto = repartirTiempo(guardado, segundos);
+    guardado = reparto.guardado;
+    for (let i = 0; i < reparto.pasos; i++) {
+      antes = mundo;
+      mundo = avanzar(mundo, orden, choques, ritmo, { animales, quietos });
+    }
+  };
 
   return {
     get en() {
@@ -49,18 +68,22 @@ export function crearPaseo(
     ponerHora(hora) {
       mundo = { ...mundo, hora };
     },
-    seguir(segundos, ritmo) {
+    get animales() {
+      return entreAnimales(antes.animales, mundo.animales, guardado / PASO);
+    },
+    get segundos() {
+      return mundo.paso * PASO + guardado;
+    },
+    esperar(segundos, quietos) {
+      pasar(segundos, QUIETO, quietos);
+    },
+    seguir(segundos, quietos, ritmo) {
       const gira = entrada.girar(segundos);
       const orden = entrada.orden();
-      const reparto = repartirTiempo(guardado, segundos);
-      guardado = reparto.guardado;
-      for (let i = 0; i < reparto.pasos; i++) {
-        antes = mundo;
-        mundo = avanzar(mundo, orden, choques, ritmo);
-      }
+      pasar(segundos, orden, quietos, ritmo);
       const parado = orden.adelante === 0 && orden.lado === 0;
       // Al parar se dibuja donde quedó de verdad: entre dos pasos se vería un temblor al volver a arrancar.
-      if (parado) antes = mundo;
+      if (parado) antes = { ...antes, jugador: mundo.jugador };
       const parte = guardado / PASO;
       const [a, b] = [antes.jugador, mundo.jugador];
       const nueva = { x: a.x + (b.x - a.x) * parte, z: a.z + (b.z - a.z) * parte };

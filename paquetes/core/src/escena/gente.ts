@@ -1,14 +1,11 @@
 import {
   type BufferGeometry,
-  CircleGeometry,
   Color,
   DoubleSide,
-  Float32BufferAttribute,
   Frustum,
   Group,
   InstancedMesh,
   Matrix4,
-  MeshBasicMaterial,
   MeshLambertMaterial,
   type PerspectiveCamera,
   Sphere,
@@ -27,14 +24,13 @@ import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { abrirFalda, crearPartes, type Parte } from './cuerpo.ts';
+import { ALTO_MANCHA, crearManchas, SIN_DIBUJAR } from './manchas.ts';
 
 /** Metros. Más lejos alguien mide unos tres puntos en pantalla: no vale la pena moverlo. */
 const LEJOS = 400;
 /** Caminantes en un aparato táctil. Quienes están en un sitio salen todos. */
 const CAMINANTES_EN_CELULAR = 14;
 const ZAPATO = 0x2a2725;
-/** Metros. La separa del piso para que no parpadee. */
-const ALTO_MANCHA = 0.015;
 /** Metros. Más cerca, la cámara vería a la persona por dentro. */
 const EN_LA_CARA = 0.5;
 
@@ -234,8 +230,6 @@ function faldaDe({ sentada, tronco, muslos: [izquierdo, derecho] }: Postura): re
 }
 
 const SIN_CORRERSE: Punto = { x: 0, z: 0 };
-/** Todo queda en un punto, que no pinta nada. */
-const SIN_DIBUJAR = new Matrix4().makeScale(0, 0, 0);
 
 const PARES: ReadonlySet<Parte> = new Set(['muslo', 'pierna', 'pie', 'brazo', 'antebrazo']);
 
@@ -255,23 +249,6 @@ function posar(
 function repetir(geometria: BufferGeometry, material: MeshLambertMaterial, veces: number) {
   const malla = new InstancedMesh(geometria, material, veces);
   // Three.js guarda la caja del primer cuadro, y la gente se sale de ella.
-  malla.frustumCulled = false;
-  return malla;
-}
-
-/** Una mancha redonda que se desvanece hacia el borde. */
-function crearManchas(cuantas: number): InstancedMesh {
-  const circulo = new CircleGeometry(0.36, 10).rotateX(-Math.PI / 2);
-  const { count } = circulo.getAttribute('position');
-  // El primer punto es el centro; los demás van en el borde.
-  const colores = Array.from({ length: count }, (_, i) => [0, 0, 0, i === 0 ? 0.5 : 0]).flat();
-  circulo.setAttribute('color', new Float32BufferAttribute(colores, 4));
-  const material = new MeshBasicMaterial({
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-  });
-  const malla = new InstancedMesh(circulo, material, cuantas);
   malla.frustumCulled = false;
   return malla;
 }
