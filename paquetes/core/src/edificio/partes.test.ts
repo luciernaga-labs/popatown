@@ -5,7 +5,6 @@ import { type Anillo, giro } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { ponerEdificio } from './edificio.ts';
 import { frentesDe, partir } from './partes.ts';
-import { volumenesDe } from './volumen.ts';
 
 const TEJA = 0x000005;
 const estilo: Estilo = {
@@ -88,31 +87,6 @@ describe('cuerpos', () => {
       ({ x, z, color }) => color === TEJA && x < 7.9 && z > 0.1 && z < 19.9,
     );
     expect(adentro).toEqual([]);
-  });
-
-  test('la cámara conoce cada parte, su antepecho y sus remates', () => {
-    const remate = {
-      tipo: 'silueta',
-      en: [0],
-      base: 15,
-      puntos: [
-        [-1, 0],
-        [0, 2],
-        [1, 0],
-      ],
-      vuelo: 0.1,
-    } as const;
-    const alta = {
-      ...torre,
-      antepecho: 1,
-      frentes: [{ mira: 'norte', pisos: [], detalles: [remate] }],
-    } as const;
-    const topes = volumenesDe(
-      casa({ techo: 'plano', antepecho: 0.5, frentes, cuerpos: [alta] }),
-      estilo,
-      proyeccion,
-    ).map(({ tope }) => tope);
-    expect(topes).toEqual([8.5, 17]);
   });
 });
 

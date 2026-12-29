@@ -15,11 +15,17 @@ pnpm dev
 
 ## Caminar
 
-Se empieza en el parque, frente a la Catedral. Por ahora pide teclado: en un celular la ciudad se ve desde el aire.
+Se empieza en el parque, frente a la Catedral. En un aparato con teclado y pantalla táctil sirven las dos formas.
 
-| Tecla | Qué hace |
+| Con los dedos | Qué hace |
 |---|---|
-| `W` `A` `S` `D` o flechas | Caminar |
+| Pulgar en la mitad izquierda | Caminar; empujado hasta el borde, correr |
+| Pulgar en la mitad derecha | Mirar |
+
+| Con teclado y ratón | Qué hace |
+|---|---|
+| `W` `A` `S` `D` | Caminar |
+| Flechas | Mirar |
 | Clic en la ciudad y mover el ratón | Mirar |
 | `Shift` | Correr |
 | `Esc` | Soltar el ratón |

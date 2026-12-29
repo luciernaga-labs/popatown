@@ -129,11 +129,16 @@ test('los puestos van a ras del piso', () => {
   for (const { id, modelo, en, giro } of objetosDePuestos) {
     const { posiciones } = armar(modelosDePuestos[modelo as keyof typeof modelosDePuestos].piezas);
     const pie = proyeccion.aMetros(en);
+    // Los triángulos comparten esquinas: cada una se revisa una sola vez.
+    const plantas = new Map<string, readonly [x: number, z: number]>();
     for (let i = 0; i < posiciones.length; i += 3) {
       const [x = 0, y = 0, z = 0] = posiciones.slice(i, i + 3);
       // La sombrilla queda por encima de todos.
-      if (y > 1.8) continue;
-      const punto = ponerEn(pie, giro, [x, z]);
+      if (y <= 1.8) plantas.set(`${x},${z}`, [x, z]);
+    }
+    expect(plantas.size, id).toBeGreaterThan(0);
+    for (const planta of plantas.values()) {
+      const punto = ponerEn(pie, giro, planta);
       const piso = pisoEn(punto);
       expect(piso?.nivel, id).toBe(0);
       expect(['calzada', 'bordillo'], id).not.toContain(piso?.superficie);

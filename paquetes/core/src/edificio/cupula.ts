@@ -20,7 +20,7 @@ const SALIENTE = { marco: 0.05, hueco: 0.1 };
 
 const topeCurva = ({ radio, arranque, tope }: Cupula) => tope ?? arranque + radio * CURVA;
 
-export const topeCupula = (cupula: Cupula) =>
+const topeCupula = (cupula: Cupula) =>
   cupula.linterna?.hasta ?? topeCurva(cupula) + cupula.radio * REMATE;
 
 /** `base` es la altura del edificio: de ahí sale, por dentro del techo. */

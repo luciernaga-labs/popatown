@@ -75,7 +75,7 @@ export function medir(escena: Escena, ciudad: Ciudad, lienzo: HTMLCanvasElement)
   panel.id = 'medidor';
   panel.setAttribute('aria-live', 'polite');
   document.body.append(panel);
-  // Un toque movería la cámara y dañaría la medida.
+  // Sin esto, un toque o un clic contaría como caminar.
   lienzo.style.pointerEvents = 'none';
 
   const ofrecer = (...contenido: Node[]) => {
@@ -114,7 +114,7 @@ export function medir(escena: Escena, ciudad: Ciudad, lienzo: HTMLCanvasElement)
     } finally {
       fin.abort();
       await pantalla?.release();
-      escena.volver();
+      escena.soltar();
     }
   };
 

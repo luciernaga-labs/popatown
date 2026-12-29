@@ -26,8 +26,6 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   const revisarMedida = crearRevisor(problemas);
 
   revisarPuntos('origen', [ciudad.origen], 1);
-  revisarPuntos('vista', [ciudad.vista.desde], 1);
-  revisarMedida('vista', 'altura', ciudad.vista.altura);
   if (ciudad.paseo) {
     const { desde, giro, limite } = ciudad.paseo;
     revisarPuntos('paseo', [desde], 1);
@@ -58,12 +56,6 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
         problemas.push(`${nombre}: empieza más arriba de donde termina.`);
       }
       revisarAcabado(nombre, cuerpo, problemas);
-    }
-  }
-  if (ciudad.vista.encuadre.length === 0) problemas.push('vista: no encuadra ningún edificio.');
-  for (const id of ciudad.vista.encuadre) {
-    if (!ciudad.edificios.some((edificio) => edificio.id === id)) {
-      problemas.push(`vista: encuadra ${id}, que no existe.`);
     }
   }
   for (const { id, trazado, ancho } of ciudad.vias) {

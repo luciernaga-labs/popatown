@@ -11,7 +11,6 @@ const ciudad: Ciudad = {
   id: 'prueba',
   nombre: 'Prueba',
   origen: [0, 0],
-  vista: { desde: en(0, 0), altura: 10, encuadre: [] },
   estilo: {
     pisosPorDefecto: 2,
     alturaPiso: 3,

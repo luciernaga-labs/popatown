@@ -180,7 +180,6 @@ describe('revisarCiudad', () => {
       id: 'prueba',
       nombre: 'Prueba',
       origen: [0, 0],
-      vista: { desde: en(0, 0), altura: 10, encuadre: ['casa'] },
       estilo: {
         pisosPorDefecto: 2,
         alturaPiso: 3,

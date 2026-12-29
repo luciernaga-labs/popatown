@@ -8,11 +8,6 @@ import { nivelEn } from '../suelo/nivel.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import type { Entrada } from './entrada.ts';
 
-/**
- * Grados de alto que abarca la vista. En una pantalla parada se abre más: si no, sería mirar por una
- * rendija.
- */
-export const campoAPie = (aspecto: number) => (aspecto < 1 ? 75 : 62);
 /** Metros. Así ni la esquina de la imagen alcanza el muro en el que uno se recuesta. */
 export const CERCA_A_PIE = 0.1;
 
@@ -46,6 +41,7 @@ export function crearPaseo(
       return en;
     },
     seguir(segundos) {
+      const gira = entrada.girar(segundos);
       const orden = entrada.orden();
       const reparto = repartirTiempo(guardado, segundos);
       guardado = reparto.guardado;
@@ -66,7 +62,7 @@ export function crearPaseo(
       }
       en = nueva;
       altura = ojos.mover(nivelEn(suelo, en), andado, segundos);
-      const sigue = !parado || !ojos.quietos();
+      const sigue = gira || !parado || !ojos.quietos();
       if (!sigue) guardado = 0;
       return sigue;
     },
