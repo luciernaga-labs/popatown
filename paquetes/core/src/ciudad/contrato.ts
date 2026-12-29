@@ -72,6 +72,39 @@ export interface Via {
   readonly superficie?: Superficie;
 }
 
+/** La forma general de un árbol: por pisos, en domo, en candelabro, de palma o de copa ancha. */
+export type Porte = 'columnar' | 'domo' | 'candelabro' | 'palma' | 'frondoso';
+
+/** El aspecto que comparten los árboles de un tipo. */
+export interface Especie {
+  readonly porte: Porte;
+  /** sRGB. */
+  readonly colores: {
+    readonly tronco: number;
+    readonly hojas: readonly [oscuro: number, claro: number];
+  };
+  /** Solo para `frondoso`. Cuántas hojas lleva frente a lo normal, que es 1. */
+  readonly densidad?: number;
+  /** Solo para `frondoso`. Qué tan torcido va el tronco, de 0 a 1. */
+  readonly torcido?: number;
+  /** Solo para `frondoso`. Color sRGB del musgo que cuelga, si tiene. */
+  readonly musgo?: number;
+}
+
+/** Las medidas van en metros. */
+export interface Arbol {
+  readonly id: string;
+  /** Clave en `Ciudad.especies`. */
+  readonly especie: string;
+  /** Donde nace el tronco. */
+  readonly en: Coordenada;
+  readonly altura: number;
+  readonly radioCopa: number;
+  /** Desde el piso hasta donde empieza la copa. */
+  readonly alturaLibre: number;
+  readonly radioTronco: number;
+}
+
 /** Un tipo de persona. La semilla escoge entre sus colores. */
 export interface Personaje {
   /** En metros. */
@@ -177,6 +210,8 @@ export interface Ciudad {
    * de un piso duro y encima del pasto y la tierra.
    */
   readonly suelos?: readonly Suelo[];
+  readonly especies?: Readonly<Record<string, Especie>>;
+  readonly arboles?: readonly Arbol[];
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
   readonly creditos: readonly Credito[];

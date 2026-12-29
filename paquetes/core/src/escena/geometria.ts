@@ -21,7 +21,7 @@ export function aMesh(malla: Malla): Mesh {
 }
 
 /** Three.js calcula la luz en espacio lineal y no convierte los colores de los vértices. */
-function aLineal(colores: Float32BufferAttribute): Float32BufferAttribute {
+export function aLineal(colores: Float32BufferAttribute): Float32BufferAttribute {
   const color = new Color();
   for (let i = 0; i < colores.count; i++) {
     color.setRGB(colores.getX(i), colores.getY(i), colores.getZ(i), SRGBColorSpace);

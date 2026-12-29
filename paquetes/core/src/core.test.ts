@@ -117,6 +117,30 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  test('revisa los árboles y sus especies', () => {
+    const especies = {
+      pino: { porte: 'columnar', colores: { tronco: 0, hojas: [0, 0x1000000] } },
+    } as const;
+    const pino = { especie: 'pino', altura: 20, radioCopa: 4, alturaLibre: 3, radioTronco: 0.3 };
+    const problemas = revisarCiudad({
+      ...ciudad,
+      especies,
+      arboles: [
+        { ...pino, id: 'uno', en: [10, 45] },
+        { ...pino, id: 'uno', en: [10, 95], especie: 'ceiba' },
+        { ...pino, id: 'dos', en: [10, 45], alturaLibre: 20, radioTronco: 0 },
+      ],
+    });
+    expect(problemas).toEqual([
+      'pino: un color no está entre 0 y 0xffffff.',
+      'uno: el id está repetido.',
+      'uno: tiene coordenadas inválidas.',
+      'uno: la especie ceiba no existe.',
+      'dos: radio del tronco debe ser mayor que cero.',
+      'dos: la copa empieza más arriba que la punta.',
+    ]);
+  });
+
   test('revisa la luz', () => {
     const luz: Luz = {
       utc: 30,

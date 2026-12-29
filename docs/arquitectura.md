@@ -13,7 +13,7 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, edificios, vías, suelos, gente y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, edificios, vías, suelos, árboles, gente y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene dos entradas:
 
@@ -37,6 +37,8 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **La ciudad dice qué edificios encuadrar, no cómo.** El core abre y corre la lente según la forma de la pantalla; la cámara no se mueve de donde la dejó la persona.
 - **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en cada momento; hoy solo se usa el primero.
 - **La sombra se calcula una vez.** Ni el sol ni los edificios se mueven, así que mover la cámara no la rehace. La gente recibe la sombra de los edificios, pero la suya es una mancha suave en el piso.
+- **Cada árbol crece de su `id`.** La ciudad entrega sitio, medidas y especie; `core/src/objetos` levanta la madera y las hojas con cinco formas generales. El mismo `id` da siempre el mismo árbol.
+- **Los árboles se ralean con la distancia.** No hay una versión de cerca y otra de lejos: al alejarse, cada uno muestra menos hojas y más grandes, sin saltos. `core/src/objetos/detalle.ts` reparte un tope de triángulos entre todos. La sombra sale siempre del árbol completo, así que no se rehace.
 - **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
 - **El lugar de cada persona sale del tiempo.** `core/src/gente` traza rutas por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente.
 - **Los pies no resbalan.** `core/src/gente/andar.ts` fija cada pisada donde el cuerpo pasa por encima de ella y dobla la pierna para alcanzarla, también al devolverse. `core/src/escena/gente.ts` dibuja a todos con una malla por parte del cuerpo.
@@ -57,4 +59,5 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Hay sombras hasta 95 m del origen del mapa; más allá solo cambia el tono de cada cara.
 - La gente va y vuelve por su tramo: no se detiene, no conversa y no esquiva a otros. No tiene cara, y todos comparten el mismo cuerpo con distinta altura, grosor, pelo y ropa.
 - El bucle no sabe si un edificio tapa a la gente: si está dentro del campo de la cámara, sigue pintando.
+- Los árboles están quietos y no reciben sombra; la cámara puede pasar entre sus hojas.
 - El cielo es de un solo color y no hay niebla ni montes.

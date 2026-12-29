@@ -1,6 +1,7 @@
 import { crearProyeccion, revisarCiudad } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { aplicarRecetas } from './aplicar-recetas.ts';
+import { arboles } from './arboles/parque-caldas.ts';
 import { popayan } from './index.ts';
 import { PISOS, trazado } from './suelo/parque-caldas.ts';
 
@@ -63,6 +64,38 @@ test('por cada camino del parque cabe una persona', () => {
 });
 
 const cerca = ({ x, z }: { x: number; z: number }) => Math.hypot(x, z) < 90;
+
+test('los 47 árboles nacen en tierra y ninguno estorba un camino', () => {
+  const { aMetros } = crearProyeccion(popayan.origen);
+  const camas = trazado
+    .filter(({ superficie }) => superficie === 'tierra' || superficie === 'pasto')
+    .map(({ contorno, huecos = [] }) => [contorno, ...huecos].map((anillo) => anillo.map(aMetros)));
+  expect(arboles).toHaveLength(47);
+  expect(arboles.filter(({ especie }) => especie === 'araucaria-columnar')).toHaveLength(7);
+  for (const { id, en, radioTronco } of arboles) {
+    const tronco = aMetros(en);
+    // Doce puntos alrededor del pie, que es más ancho que el resto del tronco.
+    const pie = Array.from({ length: 12 }, (_, i) => ({
+      x: tronco.x + Math.cos((i / 6) * Math.PI) * radioTronco * 1.45,
+      z: tronco.z + Math.sin((i / 6) * Math.PI) * radioTronco * 1.45,
+    }));
+    expect(
+      camas.some((cama) => pie.every((punto) => dentroDe(cama, punto))),
+      id,
+    ).toBe(true);
+  }
+});
+
+type Metros = { readonly x: number; readonly z: number };
+
+/** Cuenta los bordes que cruza una línea hacia el oriente: si son impares, está adentro. */
+const dentroDe = (anillos: readonly (readonly Metros[])[], { x, z }: Metros) =>
+  anillos
+    .flatMap((anillo) => anillo.map((b, i) => [anillo.at(i - 1) ?? b, b] as const))
+    .filter(([a, b]) => a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x)
+    .length %
+    2 ===
+  1;
 
 test('avisa si una receta apunta a un edificio que no existe', () => {
   const receta = { fachada: { techo: 'teja', frentes: [] } } as const;

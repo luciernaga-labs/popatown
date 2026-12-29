@@ -1,11 +1,13 @@
 export { alturaDe } from './ciudad/altura.ts';
 export type {
   Ambiente,
+  Arbol,
   Ciudad,
   Coordenada,
   Credito,
   Cupula,
   Edificio,
+  Especie,
   Estilo,
   Fachada,
   Frente,
@@ -13,6 +15,7 @@ export type {
   Luz,
   Personaje,
   Piso,
+  Porte,
   Rumbo,
   Suelo,
   Superficie,
