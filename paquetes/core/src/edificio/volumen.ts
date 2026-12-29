@@ -1,6 +1,7 @@
 import type { Cupula, Edificio, Estilo } from '../ciudad/contrato.ts';
 import type { Anillo } from '../malla/poligonos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
+import { topeDelAdorno } from './adorno.ts';
 import { topeCupula } from './cupula.ts';
 import { contornosDe, type Parte, partir, topeDelMuro } from './partes.ts';
 import { SUBIDA_TEJA } from './techo.ts';
@@ -32,14 +33,15 @@ export function volumenesDe(edificio: Edificio, estilo: Estilo, proyeccion: Proy
 
 const radioMayor = ({ radio, tambor }: Cupula) => Math.max(radio, tambor?.radio ?? 0);
 
-/** Un frontón o un remate sube más que el muro. */
+/** Un frontón, un remate o una estatua sube más que el muro. */
 function topeDe(parte: Parte): number {
   const { altura, acabado } = parte;
   const escondido = acabado?.antepecho || acabado?.techo === 'plano';
-  const siluetas = (acabado?.frentes ?? [])
+  const remates = (acabado?.frentes ?? [])
     .flatMap(({ detalles = [] }) => detalles)
-    .flatMap((uno) =>
-      uno.tipo === 'silueta' ? uno.puntos.map(([, alto]) => uno.base + alto) : [],
-    );
-  return Math.max(escondido ? topeDelMuro(parte) : altura + SUBIDA_TEJA, ...siluetas);
+    .flatMap((uno) => {
+      if (uno.tipo === 'adorno') return [topeDelAdorno(uno)];
+      return uno.tipo === 'silueta' ? uno.puntos.map(([, alto]) => uno.base + alto) : [];
+    });
+  return Math.max(escondido ? topeDelMuro(parte) : altura + SUBIDA_TEJA, ...remates);
 }

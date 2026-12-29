@@ -1,6 +1,8 @@
 import type { Detalle, Estilo, Rumbo } from '../ciudad/contrato.ts';
 import type { Malla, Vector } from '../malla/malla.ts';
 import { ladosDe } from '../malla/planos.ts';
+import { ponerAdorno } from './adorno.ts';
+import { ponerBaranda } from './baranda.ts';
 import { esHondo, GROSOR_MURO, type Hueco, huecoEn, huecosDe, ponerPared } from './pared.ts';
 import { HACIA, ponerAbanico, ponerCaja, type Rango, type Tramo, ubicar } from './tramo.ts';
 import { type De, ladosDelArco, ponerAro, ponerTrazo, trazarVano } from './trazo.ts';
@@ -39,6 +41,10 @@ export function ponerDetalles(
       } else if (detalle.tipo === 'silueta') ponerRemate(malla, tramo, centro, detalle, colores);
       else if (detalle.tipo === 'columna') ponerColumna(malla, tramo, centro, detalle, colores);
       else if (detalle.tipo === 'torneado') ponerTorneado(malla, tramo, centro, detalle);
+      else if (detalle.tipo === 'baranda') {
+        const exenta = detalle.vuelo === 0 && !tieneVanoDetras(tramo, centro, detalle, detalles);
+        ponerBaranda(malla, tramo, centro, detalle, exenta, colores);
+      } else if (detalle.tipo === 'adorno') ponerAdorno(malla, tramo, centro, detalle);
       else ponerReloj(malla, tramo, centro, detalle, colores);
     }
   }
@@ -46,6 +52,17 @@ export function ponerDetalles(
 
 /** `u` va hacia la izquierda de quien mira, y los puestos hacia la derecha. */
 const centroDe = ({ largo }: Tramo, en: number) => largo / 2 - en;
+
+const tieneVanoDetras = (
+  tramo: Tramo,
+  centro: number,
+  { base }: De<'baranda'>,
+  detalles: readonly Detalle[],
+) =>
+  huecosDe(tramo, detalles).some(
+    ({ centro: otro, vano }) =>
+      Math.abs(otro - centro) < vano.ancho / 2 && vano.base <= base && base < vano.base + vano.alto,
+  );
 
 /** Un pedazo de relieve. Sin `puntas` no se dibujan sus dos extremos, porque los tapa un marco. */
 interface Pedazo {

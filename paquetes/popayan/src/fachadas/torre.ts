@@ -1,4 +1,5 @@
 import type { Detalle, Rumbo } from '@popatown/core';
+import { faroles } from './adornos.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 05: fotos de Bernard Gagnon (19-01-2020) y Gersonparra11 (2013), escaladas con
@@ -162,6 +163,8 @@ export const torre: Receta = {
           color: TABLERO,
         },
         { tipo: 'reloj', en: [0], base: 13.1, radio: 0.675 },
+        // Farol sobre el tablero.
+        faroles([0], 13.88, 0.45),
         ...REMATE,
         // Muro sin revoque, según la foto F6. El lado izquierdo es estimado: lo tapa una persona.
         {

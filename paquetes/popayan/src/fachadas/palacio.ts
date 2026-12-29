@@ -1,13 +1,14 @@
 import type { Detalle } from '@popatown/core';
+import { escudos, faroles } from './adornos.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 05: fotos de Hernan Vanegas (29-07-2022) y Bernard Gagnon (01-2020), escaladas
-// con el ancho. Error esperado: 7 %. Las barandas, las rejas y los escudos están pendientes.
+// con el ancho. Error esperado: 7 %. Las rejas de las ventanas y las astas están pendientes.
 
 /** Los siete ejes, de occidente a oriente. */
 const [EJE_1, EJE_2, EJE_3, EJE_4, EJE_5, EJE_6, EJE_7] = [10.9, 7.6, 4.2, 0.3, -3.7, -7, -10.3];
 const BALCONES = [EJE_2, EJE_6];
-/** Lo que se hunden las puertas. Estimado: es el de las casas del costado occidental. */
+/** Lo que se hunden puertas y ventanas. Estimado: es el de las casas del costado occidental. */
 const FONDO = 0.3;
 
 const cornisas: readonly Detalle[] = [
@@ -22,13 +23,13 @@ const cornisas: readonly Detalle[] = [
 
 const frente: readonly Detalle[] = [
   ...cornisas,
-  ...puerta([EJE_1, EJE_5, EJE_6, EJE_7], 1.3, 3.3),
+  ...arco([EJE_1, EJE_5, EJE_6, EJE_7], 1.3, 0, 3.3),
   // Estos dos arcos son ventanas. Su alféizar es estimado.
   ...arco([EJE_2, EJE_3], 1.3, 0.7, 2.6),
-  ...puerta([EJE_4], 2, 3.6),
+  ...arco([EJE_4], 2, 0, 3.6),
   ...ventana([EJE_1, EJE_3, EJE_5, EJE_7]),
   // Balcones laterales, entre pilastras y bajo un frontón curvo.
-  { tipo: 'vano', en: BALCONES, ancho: 1.1, base: 5.35, alto: 2.8, forma: 'arco' },
+  { tipo: 'vano', en: BALCONES, ancho: 1.1, base: 5.35, alto: 2.8, forma: 'arco', fondo: FONDO },
   {
     tipo: 'relieve',
     en: BALCONES.flatMap((eje) => [eje - 1.62, eje + 1.62]),
@@ -56,7 +57,7 @@ const frente: readonly Detalle[] = [
     fondo: 0,
   },
   // Balcón central: un arco entre dos huecos rectos.
-  { tipo: 'vano', en: [EJE_4], ancho: 1.1, base: 5.35, alto: 2.8, forma: 'arco' },
+  { tipo: 'vano', en: [EJE_4], ancho: 1.1, base: 5.35, alto: 2.8, forma: 'arco', fondo: FONDO },
   {
     tipo: 'vano',
     en: [EJE_4 - 1.05, EJE_4 + 1.05],
@@ -64,6 +65,17 @@ const frente: readonly Detalle[] = [
     base: 5.35,
     alto: 2.2,
   },
+  balcon(BALCONES, 2.4, 8),
+  // Ancho estimado; la cantidad de balaustres sigue a los laterales.
+  balcon([EJE_4], 2.8, 9),
+  // Tres escudos, el del medio más alto. Tamaño y altura estimados.
+  escudos([EJE_4 - 1.05, EJE_4 + 1.05], 8.05, 0.5, 0.65, 0xf0ece5),
+  escudos([EJE_4], 8.38, 0.6, 0.6, 0xf0ece5),
+  // Un farol a la izquierda de cada eje. Cantidad, lugar y tamaño estimados.
+  faroles(
+    [EJE_1, EJE_2, EJE_3, EJE_4, EJE_5, EJE_6, EJE_7].map((eje) => eje - 1.65),
+    2.7,
+  ),
   // Remates sobre el antepecho. El alto del central es estimado.
   remate(BALCONES, 2.3, 0.6, 0.9),
   remate([EJE_4], 1.6, 0.8, 1.2),
@@ -103,18 +115,31 @@ export const palacio: Receta = {
   },
 };
 
-function arco(en: readonly number[], ancho: number, base: number, alto: number): Detalle[] {
-  return [{ tipo: 'vano', en, ancho, base, alto, forma: 'arco', marco: { ancho: 0.3 } }];
+/** Balcón de mampostería sobre ménsulas. El vuelo es estimado. */
+function balcon(en: readonly number[], ancho: number, cantidad: number): Detalle {
+  return {
+    tipo: 'baranda',
+    en,
+    ancho,
+    base: 5.35,
+    alto: 0.8,
+    material: 'balaustres',
+    vuelo: 0.6,
+    cantidad,
+    mensula: true,
+  };
 }
 
-function puerta(en: readonly number[], ancho: number, alto: number): Detalle[] {
-  return arco(en, ancho, 0, alto).map((vano) => ({ ...vano, fondo: FONDO }));
+function arco(en: readonly number[], ancho: number, base: number, alto: number): Detalle[] {
+  return [
+    { tipo: 'vano', en, ancho, base, alto, forma: 'arco', marco: { ancho: 0.3 }, fondo: FONDO },
+  ];
 }
 
 /** Ventana del segundo piso, con su frontón partido y el medallón. */
 function ventana(en: readonly number[]): Detalle[] {
   return [
-    { tipo: 'vano', en, ancho: 1.08, base: 6.2, alto: 1.6, marco: { ancho: 0.2 } },
+    { tipo: 'vano', en, ancho: 1.08, base: 6.2, alto: 1.6, marco: { ancho: 0.2 }, fondo: FONDO },
     {
       tipo: 'silueta',
       en,

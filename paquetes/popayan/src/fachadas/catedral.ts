@@ -1,4 +1,5 @@
 import type { Coordenada, Detalle } from '@popatown/core';
+import { estatuas, faroles } from './adornos.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 05: foto de Bernard Gagnon (20-01-2020), escalada con el ancho de OpenStreetMap.
@@ -64,6 +65,10 @@ const PUERTAS = [-7.8, 7.8];
 const FONDO_PUERTA = 0.5;
 
 const primerCuerpo: readonly Detalle[] = [
+  // De pie sobre la cornisa de las columnas centrales.
+  estatuas(CENTRALES, 11.45, 1.6),
+  // Cuelgan a unos 6,9 m. El tamaño es estimado.
+  faroles([-8, 0, 8], 6.6, 0.7),
   // Columnas, cada una con el recuadro de su pedestal.
   ...columna(CENTRALES, 0.92, 1.3),
   ...columna(LATERALES, 0.92, 0.55),

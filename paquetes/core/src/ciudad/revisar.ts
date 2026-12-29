@@ -201,6 +201,14 @@ function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void
     if (detalle.puntos.length < 3) problemas.push(`${id}: la silueta necesita al menos 3 puntos.`);
     return;
   }
+  if (tipo === 'adorno') {
+    if (!Number.isFinite(detalle.separacion ?? 0)) {
+      problemas.push(`${id}: el adorno tiene una separación inválida.`);
+    }
+    if (detalle.piezas.length === 0) problemas.push(`${id}: el adorno no tiene piezas.`);
+    for (const pieza of detalle.piezas) revisarPieza(`${id}, adorno`, pieza, problemas);
+    return;
+  }
   revisarMedida(id, `ancho de ${tipo}`, detalle.ancho);
   revisarMedida(id, `alto de ${tipo}`, detalle.alto);
   if (tipo === 'vano') {
@@ -212,6 +220,10 @@ function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void
       problemas.push(`${id}: un vano con algo dentro necesita fondo.`);
     }
     revisarDetalles(`${id}, dentro del vano`, dentro ?? [], problemas);
+  }
+  if (tipo === 'baranda') {
+    revisarMedida(id, 'cantidad de la baranda', detalle.cantidad);
+    if (!(detalle.vuelo >= 0)) problemas.push(`${id}: el vuelo de la baranda es negativo.`);
   }
   if (tipo === 'columna') {
     revisarMedida(id, 'pedestal', detalle.pedestal);
