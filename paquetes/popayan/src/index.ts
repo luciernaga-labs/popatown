@@ -7,13 +7,16 @@ import { arboles, especies } from './arboles/parque-caldas.ts';
 import { conDesgaste } from './fachadas/desgaste.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { gente } from './gente.ts';
+import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
+import { modelosDeJardin } from './objetos/jardines.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
 import { objetosDePuestos } from './puestos.ts';
 import { calles } from './suelo/calles.ts';
+import { dibujos } from './suelo/dibujos.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 
 // TypeScript lee las coordenadas del JSON como listas sin tamaño fijo; la prueba revisa que estén bien.
@@ -37,8 +40,9 @@ export const popayan: Ciudad = {
       carpinteria: 0x5a4034,
       hierro: 0x202224,
       piedra: 0xcfc6b6,
-      bordillo: 0x5a5753,
-      superficies: { anden: 0x8f8a80, piedra: 0xb9ab9a, pasto: 0x6d7049 },
+      bordillo: 0x6b6864,
+      caraDeBordillo: 0x4a4845,
+      superficies: { anden: 0x8f8a80, piedra: 0x8b8985, pasto: 0x6d7049 },
     },
     // Beige rosado, medido por Arte al pie de la Torre. La fuerza es la de la foto.
     desgaste: { color: 0xe0d3bf, alto: 1.35, fuerza: 1 },
@@ -48,10 +52,11 @@ export const popayan: Ciudad = {
   vias: [...aplicarRecetas(vias, calles), ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
   suelos: [...anillo, ...suelos, ...trazado],
+  dibujos,
   especies,
   arboles,
-  modelos: { ...modelos, ...modelosDePuestos },
-  objetos: [...objetos, ...objetosDePuestos],
+  modelos: { ...modelos, ...modelosDePuestos, ...modelosDeJardin },
+  objetos: [...objetos, ...objetosDePuestos, ...objetosDeJardin],
   gente,
   animales,
   paseo,

@@ -1,0 +1,56 @@
+import type { Dibujo, DibujoPuesto } from '@popatown/core';
+
+/** Metros. De bordillo a bordillo, medida en el plano de 2022. */
+export const ANCHO_SENDA = 3.94;
+/** Metros a lo largo de la senda: lo que mide de ancho el paseo del borde. */
+export const LARGO_TABLERO = 3.4;
+
+/** El ladrillito que bordea y atraviesa las sendas. */
+const CREMA = 0xc0b5a9;
+/** La de las calvas y los pies de los árboles. */
+export const TIERRA = 0x776854;
+/** Lado de una loseta. */
+const LOSETA = 0.48;
+
+/** Tres carriles de dos losetas. `cinta` es el ancho de las que los separan. */
+const senda = (ancho: number, cinta: number): Dibujo => {
+  const orilla = (ancho - LOSETA * 6 - cinta * 2) / 2;
+  return {
+    tipo: 'losetas',
+    motivo: 'abanico',
+    lado: LOSETA,
+    franjas: [orilla, LOSETA * 2, cinta, LOSETA * 2, cinta, LOSETA * 2, orilla],
+    cruzada: { cada: LOSETA * 5 + 0.12, ancho: 0.12 },
+    cinta: CREMA,
+  };
+};
+
+/** Vistos en fotos de diciembre de 2026. Las medidas son estimadas, por comparación. */
+export const dibujos = {
+  losa: { tipo: 'losas', hiladas: [0.4, 0.25], largo: 0.6, junta: 0.009, variacion: 0.07 },
+  senda: senda(ANCHO_SENDA, 0.2),
+  'senda-del-borde': senda(LARGO_TABLERO, 0.1),
+  tablero: {
+    tipo: 'losetas',
+    motivo: 'circulos',
+    lado: LOSETA,
+    franjas: [(ANCHO_SENDA - LOSETA * 5) / 2, LOSETA * 5, (ANCHO_SENDA - LOSETA * 5) / 2],
+    cruzada: { cada: LARGO_TABLERO, ancho: LARGO_TABLERO - LOSETA * 4 },
+    cinta: CREMA,
+  },
+  ladrillito: { tipo: 'ladrillos', ancho: 0.1, largo: 0.2, junta: 0.008 },
+  cesped: { tipo: 'cesped', tierra: TIERRA, calvas: 0.12 },
+  moldura: { tipo: 'moldura', alto: 0.35, tapa: 0.09, color: 0x946865 },
+} as const satisfies Record<string, Dibujo>;
+
+/**
+ * La misma losa en la calle, el andén y la explanada. Las hiladas cruzan la carrera 7, como en las
+ * fotos; en los otros tres costados es estimado.
+ */
+export const LOSA: DibujoPuesto = {
+  cual: 'losa',
+  eje: [
+    [-76.6066917, 2.4417489],
+    [-76.6061738, 2.4415761],
+  ],
+};

@@ -3,15 +3,12 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
-  Mesh,
   MeshLambertMaterial,
   SRGBColorSpace,
 } from 'three';
 import type { Malla } from '../malla/malla.ts';
 
 /** Convierte una malla en algo que Three.js dibuja de una sola vez: el color va en los vértices. */
-export const aMesh = (malla: Malla): Mesh => new Mesh(aGeometria(malla), crearMaterial());
-
 export function aGeometria(malla: Malla): BufferGeometry {
   const geometria = new BufferGeometry();
   geometria.setAttribute('position', new Float32BufferAttribute(malla.posiciones, 3));

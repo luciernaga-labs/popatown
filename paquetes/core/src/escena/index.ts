@@ -85,7 +85,7 @@ export function crearEscena(
   const mundo = new Scene();
   const antes = performance.now();
   const partes = repartirSuelo(ciudad, proyeccion);
-  const suelo = crearSuelo(partes, ciudad.estilo);
+  const suelo = crearSuelo(partes, ciudad);
   const edificios = crearEdificios(ciudad, proyeccion);
   const letreros = crearLetreros(ciudad, proyeccion);
   const arboles = crearArboles(ciudad, proyeccion, tactil);

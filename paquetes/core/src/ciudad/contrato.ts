@@ -226,7 +226,70 @@ export interface Suelo {
   readonly nivel?: number;
   /** sRGB. Si falta, usa el de su superficie. Los costados de una zona elevada son del mismo color. */
   readonly color?: number;
+  /** Si falta, queda liso. */
+  readonly dibujo?: DibujoPuesto;
 }
+
+/** Un dibujo puesto en su sitio. */
+export interface DibujoPuesto {
+  /** Clave en `Ciudad.dibujos`. */
+  readonly cual: string;
+  /**
+   * El eje del camino: el dibujo empieza en el primer punto, va centrado y dobla en cada quiebre. Para
+   * dar la vuelta, termina donde empezó. Si falta, corre hacia el oriente.
+   */
+  readonly eje?: readonly Coordenada[];
+}
+
+/**
+ * Lo que se ve en un piso de cerca. Medidas en metros. El color es el del suelo; un dibujo solo lo
+ * aclara, lo oscurece o le mezcla el suyo.
+ */
+export type Dibujo =
+  | {
+      /** Losas trabadas en hiladas a lo largo. */
+      readonly tipo: 'losas';
+      /** Ancho de cada hilada, en orden. Después se repiten. */
+      readonly hiladas: readonly number[];
+      /** En promedio. */
+      readonly largo: number;
+      readonly junta: number;
+      /** De 0 a 1. Cuánto cambia el tono entre una losa y otra. */
+      readonly variacion: number;
+    }
+  | {
+      /** Losetas en relieve entre cintas de otro color. Ocupa su ancho una sola vez. */
+      readonly tipo: 'losetas';
+      readonly motivo: 'abanico' | 'circulos';
+      readonly lado: number;
+      /** De un lado al otro: cinta, losetas, cinta, losetas y así. Empieza y termina en cinta. */
+      readonly franjas: readonly number[];
+      /** La cinta que atraviesa el camino cada tantos metros. */
+      readonly cruzada: { readonly cada: number; readonly ancho: number };
+      /** sRGB. */
+      readonly cinta: number;
+    }
+  | {
+      readonly tipo: 'ladrillos';
+      readonly ancho: number;
+      readonly largo: number;
+      readonly junta: number;
+    }
+  | {
+      readonly tipo: 'cesped';
+      /** sRGB. La tierra de las calvas. */
+      readonly tierra: number;
+      /** De 0 a 1. Qué parte del césped está pelada. */
+      readonly calvas: number;
+    }
+  | {
+      /** Va en el costado de una zona elevada: una tapa que sobresale sobre la base. */
+      readonly tipo: 'moldura';
+      readonly alto: number;
+      readonly tapa: number;
+      /** sRGB. El del costado: encima queda el color del suelo. */
+      readonly color: number;
+    };
 
 export interface Via {
   readonly id: string;
@@ -441,6 +504,8 @@ export interface Estilo {
     readonly piedra: number;
     /** Si falta, usa el color de la piedra. */
     readonly bordillo?: number;
+    /** La cara del bordillo que baja a la calle. Si falta, es como el bordillo. */
+    readonly caraDeBordillo?: number;
     /** El color de cada piso. Las que falten usan el de la vía, la piedra o el suelo. */
     readonly superficies?: Readonly<Partial<Record<Superficie, number>>>;
   };
@@ -596,6 +661,8 @@ export interface Ciudad {
    * de un piso duro y encima del pasto y la tierra.
    */
   readonly suelos?: readonly Suelo[];
+  /** Los dibujos de piso. */
+  readonly dibujos?: Readonly<Record<string, Dibujo>>;
   readonly especies?: Readonly<Record<string, Especie>>;
   readonly arboles?: readonly Arbol[];
   readonly modelos?: Readonly<Record<string, Modelo>>;

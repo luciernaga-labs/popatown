@@ -1,4 +1,4 @@
-import type { Ciudad, Suelo, Superficie } from '../ciudad/contrato.ts';
+import type { Ciudad, DibujoPuesto, Suelo, Superficie } from '../ciudad/contrato.ts';
 import {
   type Anillo,
   alinear,
@@ -8,7 +8,7 @@ import {
   restar,
   unir,
 } from '../malla/poligonos.ts';
-import type { Proyeccion } from '../mapa/proyeccion.ts';
+import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 
 export interface ParteDeSuelo {
   readonly superficie: Superficie | 'bordillo' | 'base';
@@ -18,7 +18,11 @@ export interface ParteDeSuelo {
   readonly nivel: number;
   /** Si falta, es el de su superficie. */
   readonly color?: number;
+  readonly dibujo?: { readonly cual: string; readonly eje: readonly Punto[] };
 }
+
+/** Una zona de la ciudad con el dibujo como llega en los datos. */
+type Zona = Omit<ParteDeSuelo, 'dibujo'> & { readonly dibujo?: DibujoPuesto };
 
 /** Medidas en metros, todas estimadas. */
 export const NIVEL_CALZADA = -0.15;
@@ -32,6 +36,10 @@ const LEJOS_DEL_MURO = 0.8;
 const DETALLE_CALZADA = 0.05;
 const RADIO_BASE = 1500;
 const LADOS_BASE = 48;
+const HACIA_EL_ORIENTE: readonly Punto[] = [
+  { x: 0, z: 0 },
+  { x: 1, z: 0 },
+];
 
 /**
  * Reparte el piso sin que dos partes se monten: así no parpadean. Cada parte toma lo que pide
@@ -42,7 +50,17 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   const aAnillo = (puntos: Suelo['contorno']) => puntos.map(proyeccion.aMetros);
   const contornos = edificios.flatMap(({ contorno }) => orientar([aAnillo(contorno)]));
   const cercaDeMuros = desplazar(contornos, LEJOS_DEL_MURO);
-  const zonas = repartirZonas(suelos, aAnillo, cercaDeMuros);
+  const zonas = repartirZonas(suelos, aAnillo, cercaDeMuros).map(({ dibujo, ...zona }) => ({
+    ...zona,
+    ...(dibujo
+      ? {
+          dibujo: {
+            cual: dibujo.cual,
+            eje: dibujo.eje?.map(proyeccion.aMetros) ?? HACIA_EL_ORIENTE,
+          },
+        }
+      : {}),
+  }));
   /** Une por ancho y luego todo: `engrosar` recibe un solo ancho. */
   const franjas = (superficie: Superficie) => {
     const propias = vias.filter((via) => (via.superficie ?? 'calzada') === superficie);
@@ -102,20 +120,27 @@ function repartirZonas(
   suelos: readonly Suelo[],
   aAnillo: (puntos: Suelo['contorno']) => Anillo,
   cercaDeMuros: Anillo[],
-): ParteDeSuelo[] {
-  const grupos: { superficie: Superficie; nivel: number; color?: number; anillos: Anillo[] }[] = [];
-  for (const { contorno, huecos = [], nivel = 0, superficie, color } of suelos) {
+): Zona[] {
+  const grupos: (Zona & { readonly anillos: Anillo[] })[] = [];
+  for (const { contorno, huecos = [], nivel = 0, superficie, color, dibujo } of suelos) {
     const anillos = orientar([contorno, ...huecos].map(aAnillo));
     const anterior = grupos.at(-1);
     // Las seguidas que se ven igual van juntas: ahorra tiempo y las líneas entre ellas.
     if (
       anterior?.superficie === superficie &&
       anterior.nivel === nivel &&
-      anterior.color === color
+      anterior.color === color &&
+      anterior.dibujo === dibujo
     ) {
       anterior.anillos.push(...anillos);
     } else {
-      grupos.push({ superficie, nivel, anillos, ...(color === undefined ? {} : { color }) });
+      grupos.push({
+        superficie,
+        nivel,
+        anillos,
+        ...(color === undefined ? {} : { color }),
+        ...(dibujo ? { dibujo } : {}),
+      });
     }
   }
   let encima: Anillo[] = [];
