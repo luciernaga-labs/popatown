@@ -1,0 +1,17 @@
+{
+  "name": "@popatown/popayan",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "datos": "node herramientas/descargar.ts",
+    "tipos": "tsc -p . && tsc -p herramientas"
+  },
+  "dependencies": {
+    "@popatown/core": "workspace:*"
+  }
+}

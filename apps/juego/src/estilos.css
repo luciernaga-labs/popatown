@@ -1,0 +1,25 @@
+body {
+  margin: 0;
+  font:
+    12px / 1.4 system-ui,
+    sans-serif;
+}
+
+#mundo {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+}
+
+#creditos {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  padding: 4px 8px;
+  background: rgb(255 255 255 / 80%);
+}
+
+#creditos a {
+  color: #222;
+}
