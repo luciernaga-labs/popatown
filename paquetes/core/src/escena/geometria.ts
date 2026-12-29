@@ -1,6 +1,7 @@
 import {
   BufferGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   Mesh,
   MeshLambertMaterial,
@@ -14,7 +15,9 @@ export function aMesh(malla: Malla): Mesh {
   geometria.setAttribute('position', new Float32BufferAttribute(malla.posiciones, 3));
   geometria.setAttribute('normal', new Float32BufferAttribute(malla.normales, 3));
   geometria.setAttribute('color', aLineal(new Float32BufferAttribute(malla.colores, 3)));
-  return new Mesh(geometria, new MeshLambertMaterial({ vertexColors: true }));
+  // Si solo diera sombra una cara, la luz se colaría en una línea entre el alero y el muro.
+  const material = new MeshLambertMaterial({ vertexColors: true, shadowSide: DoubleSide });
+  return new Mesh(geometria, material);
 }
 
 /** Three.js calcula la luz en espacio lineal y no convierte los colores de los vértices. */

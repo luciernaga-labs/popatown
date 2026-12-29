@@ -1,4 +1,4 @@
-import type { Ciudad, Coordenada } from './contrato.ts';
+import type { Ciudad, Coordenada, Luz } from './contrato.ts';
 
 /** Busca datos que romperían el mundo. Devuelve los problemas encontrados. */
 export function revisarCiudad(ciudad: Ciudad): string[] {
@@ -60,8 +60,30 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     for (const anillo of [contorno, ...huecos]) revisarPuntos(id, anillo, 3);
     if (!Number.isFinite(nivel)) problemas.push(`${id}: el nivel debe ser un número.`);
   }
+  if (ciudad.luz) revisarLuz(ciudad.luz, problemas);
   if (ciudad.creditos.length === 0) problemas.push('Faltan los créditos de los datos.');
   return problemas;
+}
+
+function revisarLuz({ utc, diaDelAno, ambientes }: Luz, problemas: string[]): void {
+  const entre = (valor: number, minimo: number, maximo: number) =>
+    valor >= minimo && valor <= maximo;
+  if (!entre(utc, -12, 14)) problemas.push('luz: utc debe estar entre -12 y 14.');
+  if (!entre(diaDelAno, 1, 366)) problemas.push('luz: el día del año debe estar entre 1 y 366.');
+  for (const { hora, sol, relleno, rebote, exposicion } of ambientes) {
+    const id = `luz de las ${hora}`;
+    if (!entre(hora, 0, 24)) problemas.push(`${id}: la hora debe estar entre 0 y 24.`);
+    const intensidades = [sol.intensidad, relleno.intensidad, rebote?.intensidad ?? 0];
+    if (!intensidades.every((valor) => valor >= 0)) {
+      problemas.push(`${id}: una intensidad es negativa.`);
+    }
+    if (rebote && !(Math.hypot(...rebote.desde) > 0)) {
+      problemas.push(`${id}: el rebote no tiene dirección.`);
+    }
+    if (!(exposicion > 0)) {
+      problemas.push(`${id}: la exposición debe ser mayor que cero.`);
+    }
+  }
 }
 
 function esCoordenada([longitud, latitud]: Coordenada): boolean {

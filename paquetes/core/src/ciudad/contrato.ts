@@ -90,6 +90,36 @@ export interface Estilo {
   };
 }
 
+/** Cómo se ve la ciudad a una hora. Los colores son sRGB. */
+export interface Ambiente {
+  /** De 0 a 24. La posición del sol se calcula con ella. */
+  readonly hora: number;
+  readonly sol: { readonly color: number; readonly intensidad: number };
+  /** Luz que llega de todas partes: del cielo y rebotada del piso. */
+  readonly relleno: { readonly cielo: number; readonly piso: number; readonly intensidad: number };
+  /** Luz suave y sin sombra que devuelven las fachadas al sol. */
+  readonly rebote?: {
+    readonly color: number;
+    readonly intensidad: number;
+    /** De qué lado llega: x al oriente, y arriba, z al sur. */
+    readonly desde: readonly [x: number, y: number, z: number];
+  };
+  /** Por ahora el cielo es liso y solo se dibuja `medio`. */
+  readonly cielo: { readonly alto: number; readonly medio: number; readonly horizonte: number };
+  /** Todavía no se dibuja: llega con el cielo completo. */
+  readonly niebla: { readonly color: number; readonly densidad: number };
+  readonly exposicion: number;
+}
+
+export interface Luz {
+  /** Diferencia con la hora universal, en horas. */
+  readonly utc: number;
+  /** De 1 a 366. */
+  readonly diaDelAno: number;
+  /** El primero es el de entrada. */
+  readonly ambientes: readonly [Ambiente, ...Ambiente[]];
+}
+
 export interface Credito {
   readonly texto: string;
   readonly enlace: string;
@@ -108,6 +138,8 @@ export interface Ciudad {
     readonly encuadre: readonly string[];
   };
   readonly estilo: Estilo;
+  /** Si falta, hay una luz pareja y sin sombras. */
+  readonly luz?: Luz;
   readonly edificios: readonly Edificio[];
   readonly vias: readonly Via[];
   /** Si dos se cruzan, gana la que tiene nivel propio y luego la última. */

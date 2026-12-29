@@ -4,6 +4,7 @@ import {
   type Ciudad,
   crearProyeccion,
   type Fachada,
+  type Luz,
   revisarCiudad,
   type Suelo,
 } from './index.ts';
@@ -112,6 +113,32 @@ describe('revisión de la ciudad', () => {
       'casa: el id está repetido.',
       'casa: necesita al menos 3 puntos.',
       'casa: el nivel debe ser un número.',
+    ]);
+  });
+
+  test('revisa la luz', () => {
+    const luz: Luz = {
+      utc: 30,
+      diaDelAno: 0,
+      ambientes: [
+        {
+          hora: 25,
+          sol: { color: 0, intensidad: -1 },
+          relleno: { cielo: 0, piso: 0, intensidad: 1 },
+          rebote: { color: 0, intensidad: 1, desde: [0, 0, 0] },
+          cielo: { alto: 0, medio: 0, horizonte: 0 },
+          niebla: { color: 0, densidad: 0 },
+          exposicion: 0,
+        },
+      ],
+    };
+    expect(revisarCiudad({ ...ciudad, luz })).toEqual([
+      'luz: utc debe estar entre -12 y 14.',
+      'luz: el día del año debe estar entre 1 y 366.',
+      'luz de las 25: la hora debe estar entre 0 y 24.',
+      'luz de las 25: una intensidad es negativa.',
+      'luz de las 25: el rebote no tiene dirección.',
+      'luz de las 25: la exposición debe ser mayor que cero.',
     ]);
   });
 
