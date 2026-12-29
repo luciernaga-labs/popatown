@@ -16,12 +16,16 @@ export interface ParteDeSuelo {
   readonly anillos: readonly Anillo[];
   /** Altura en metros. */
   readonly nivel: number;
+  /** Si falta, es el de su superficie. */
+  readonly color?: number;
 }
 
 /** Medidas en metros, todas estimadas. */
 export const NIVEL_CALZADA = -0.15;
 const ANCHO_BORDILLO = 0.2;
 const ANCHO_ANDEN = 1.5;
+/** Una rendija más angosta entre dos calles es un descuadre del mapa, no un separador. */
+const RENDIJA = 0.6;
 /** Para que una calle hundida no deje muros flotando. */
 const LEJOS_DEL_MURO = 0.8;
 /** Quiebres más pequeños no se notan y suman un tercio de los triángulos. */
@@ -38,13 +42,7 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   const aAnillo = (puntos: Suelo['contorno']) => puntos.map(proyeccion.aMetros);
   const contornos = edificios.flatMap(({ contorno }) => orientar([aAnillo(contorno)]));
   const cercaDeMuros = desplazar(contornos, LEJOS_DEL_MURO);
-  const zonas = suelos
-    .map(({ superficie, contorno, huecos = [], nivel = 0 }) => ({
-      superficie,
-      nivel,
-      anillos: orientar([contorno, ...huecos].map(aAnillo)),
-    }))
-    .toReversed();
+  const zonas = repartirZonas(suelos, aAnillo, cercaDeMuros);
   /** Une por ancho y luego todo: `engrosar` recibe un solo ancho. */
   const franjas = (superficie: Superficie) => {
     const propias = vias.filter((via) => (via.superficie ?? 'calzada') === superficie);
@@ -61,37 +59,83 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
 
   const partes: ParteDeSuelo[] = [];
   let ocupado: Anillo[] = [];
-  const poner = (superficie: ParteDeSuelo['superficie'], nivel: number, zona: Anillo[]) => {
-    const anillos = restar(zona, ocupado);
+  const poner = (parte: ParteDeSuelo) => {
+    const anillos = restar(parte.anillos, ocupado);
     if (anillos.length === 0) return;
-    partes.push({ superficie, nivel, anillos });
+    partes.push({ ...parte, anillos });
     ocupado = unir([...ocupado, ...anillos]);
   };
   const hundidas = () => partes.filter(({ nivel }) => nivel < 0).flatMap(({ anillos }) => anillos);
 
-  for (const { superficie, nivel, anillos } of zonas.filter((zona) => zona.nivel !== 0)) {
-    poner(superficie, nivel, nivel < 0 ? restar(anillos, cercaDeMuros) : anillos);
-  }
-  const reservado = [...cercaDeMuros, ...zonas.flatMap(({ anillos }) => anillos)];
-  const calzada = restar(franjas('calzada'), unir(reservado));
-  poner(
-    'calzada',
-    NIVEL_CALZADA,
-    calzada.map((anillo) => alinear(anillo, DETALLE_CALZADA)),
+  for (const zona of zonas.filter(({ nivel }) => nivel !== 0)) poner(zona);
+  const reservado = unir([...cercaDeMuros, ...zonas.flatMap(({ anillos }) => anillos)]);
+  const calzada = restar(franjas('calzada'), reservado).map((anillo) =>
+    alinear(anillo, DETALLE_CALZADA),
   );
-  poner('bordillo', 0, desplazar(unir(hundidas()), ANCHO_BORDILLO));
+  poner({
+    superficie: 'calzada',
+    nivel: NIVEL_CALZADA,
+    anillos: cerrarRendijas(calzada, unir(hundidas()), reservado),
+  });
+  const alrededor = (metros: number) => desplazar(unir(hundidas()), metros);
+  poner({ superficie: 'bordillo', nivel: 0, anillos: alrededor(ANCHO_BORDILLO) });
+
+  const aRas = zonas.filter(({ nivel }) => nivel === 0);
+  const esBlanda = ({ superficie }: ParteDeSuelo) =>
+    superficie === 'pasto' || superficie === 'tierra';
+  for (const zona of aRas.filter((zona) => !esBlanda(zona))) poner(zona);
   for (const superficie of ['piedra', 'anden', 'tierra', 'pasto'] as const) {
-    poner(superficie, 0, franjas(superficie));
+    poner({ superficie, nivel: 0, anillos: franjas(superficie) });
   }
-  for (const { superficie, anillos } of zonas.filter((zona) => zona.nivel === 0)) {
-    poner(superficie, 0, anillos);
-  }
-  poner('anden', 0, desplazar(unir(hundidas()), ANCHO_BORDILLO + ANCHO_ANDEN));
-  poner('base', 0, [
-    Array.from({ length: LADOS_BASE }, (_, i) => {
-      const angulo = (i / LADOS_BASE) * Math.PI * 2;
-      return { x: Math.cos(angulo) * RADIO_BASE, z: Math.sin(angulo) * RADIO_BASE };
-    }),
-  ]);
+  for (const zona of aRas.filter(esBlanda)) poner(zona);
+  poner({ superficie: 'anden', nivel: 0, anillos: alrededor(ANCHO_BORDILLO + ANCHO_ANDEN) });
+  const base = Array.from({ length: LADOS_BASE }, (_, i) => {
+    const angulo = (i / LADOS_BASE) * Math.PI * 2;
+    return { x: Math.cos(angulo) * RADIO_BASE, z: Math.sin(angulo) * RADIO_BASE };
+  });
+  poner({ superficie: 'base', nivel: 0, anillos: [base] });
   return partes;
+}
+
+/** Deja a cada zona solo lo que se ve de ella. Las hundidas no llegan hasta los muros. */
+function repartirZonas(
+  suelos: readonly Suelo[],
+  aAnillo: (puntos: Suelo['contorno']) => Anillo,
+  cercaDeMuros: Anillo[],
+): ParteDeSuelo[] {
+  const grupos: { superficie: Superficie; nivel: number; color?: number; anillos: Anillo[] }[] = [];
+  for (const { contorno, huecos = [], nivel = 0, superficie, color } of suelos) {
+    const anillos = orientar([contorno, ...huecos].map(aAnillo));
+    const anterior = grupos.at(-1);
+    // Las seguidas que se ven igual van juntas: ahorra tiempo y las líneas entre ellas.
+    if (
+      anterior?.superficie === superficie &&
+      anterior.nivel === nivel &&
+      anterior.color === color
+    ) {
+      anterior.anillos.push(...anillos);
+    } else {
+      grupos.push({ superficie, nivel, anillos, ...(color === undefined ? {} : { color }) });
+    }
+  }
+  let encima: Anillo[] = [];
+  const deArribaAbajo = [
+    ...grupos.filter(({ nivel }) => nivel !== 0).toReversed(),
+    ...grupos.filter(({ nivel }) => nivel === 0).toReversed(),
+  ];
+  return deArribaAbajo.map((grupo) => {
+    const { nivel } = grupo;
+    const anillos = restar(grupo.anillos, nivel < 0 ? [...encima, ...cercaDeMuros] : encima);
+    encima = unir([...encima, ...anillos]);
+    return { ...grupo, anillos };
+  });
+}
+
+/** Suma a la calzada las rendijas que la separan de otra calle: si no, un bordillo las cruzaría. */
+function cerrarRendijas(calzada: Anillo[], otras: Anillo[], reservado: Anillo[]): Anillo[] {
+  const calles = unir([...calzada, ...otras]);
+  const cerradas = desplazar(desplazar(calles, RENDIJA / 2), -RENDIJA / 2);
+  const rendijas = restar(cerradas, [...calles, ...reservado]);
+  const lejos = restar(rendijas, desplazar(otras, RENDIJA));
+  return unir([...calzada, ...restar(rendijas, lejos)]);
 }

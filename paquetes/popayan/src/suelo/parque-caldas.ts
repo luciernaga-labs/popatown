@@ -1,4 +1,5 @@
-import type { Coordenada, Suelo } from '@popatown/core';
+import type { Coordenada, Suelo, Via } from '@popatown/core';
+import piezas from '../../datos/parque-caldas.json' with { type: 'json' };
 
 /**
  * El anillo peatonal del Parque Caldas. OpenStreetMap solo trae sus cuatro calles como líneas; estas
@@ -120,21 +121,79 @@ export const anillo: readonly Suelo[] = [
   },
 ];
 
-/**
- * Donde se juntan los ocho senderos: el contorno une sus puntas en OpenStreetMap. Es provisional,
- * porque el borde real de la isla del monumento no está en el mapa.
- */
-export const plazoleta: Suelo = {
-  id: 'plazoleta-central',
-  superficie: 'piedra',
-  contorno: [
-    [-76.6063368, 2.4418861],
-    [-76.6063146, 2.4418708],
-    [-76.6062864, 2.441873],
-    [-76.6062683, 2.4418909],
-    [-76.6062673, 2.4419255],
-    [-76.6062898, 2.4419462],
-    [-76.6063287, 2.4419406],
-    [-76.6063415, 2.4419223],
-  ],
-};
+interface Pieza {
+  readonly id: string;
+  readonly tipo: keyof typeof PISOS;
+  readonly contorno: readonly Coordenada[];
+  readonly huecos?: readonly (readonly Coordenada[])[];
+}
+
+/** Colores y alturas leídos a ojo en fotos de 2012 a 2022. */
+export const PISOS = {
+  'bordillo-isla': { superficie: 'piedra', nivel: 0.26, color: 0xa9553f },
+  isla: { superficie: 'piedra', nivel: 0.26, color: 0xd9cdbe },
+  /** Sirve de asiento. */
+  bordillo: { superficie: 'piedra', nivel: 0.35, color: 0xa9553f },
+  cinta: { superficie: 'piedra', nivel: 0.2, color: 0x8e8478 },
+  jardinera: { superficie: 'tierra', nivel: 0.3, color: 0x7a6552 },
+  'jardinera-interior': { superficie: 'pasto', nivel: 0.3, color: 0x3f5a2a },
+  adoquin: { superficie: 'piedra', color: 0xc8baa9 },
+  loseta: { superficie: 'piedra', color: 0x7c7a78 },
+} as const satisfies Record<string, Pick<Suelo, 'superficie' | 'nivel' | 'color'>>;
+
+/** Lo que hay dentro del parque: jardineras, bordillos, caminos y plazoleta. */
+export const trazado: readonly Suelo[] = (piezas as unknown as readonly Pieza[]).map(
+  ({ tipo, ...forma }) => ({ ...forma, ...PISOS[tipo] }),
+);
+
+/** Caminos que OpenStreetMap no trae como piso. Los tapa el trazado; sirven para que la gente pase. */
+export const caminos: readonly Via[] = [
+  {
+    id: 'parque-camino-circular',
+    superficie: 'piedra',
+    ancho: 4,
+    trazado: [
+      [-76.606123, 2.4418273],
+      [-76.6061129, 2.4418787],
+      [-76.6061163, 2.441931],
+      [-76.6061331, 2.4419806],
+      [-76.6061621, 2.4420242],
+      [-76.6062013, 2.4420587],
+      [-76.6062481, 2.4420819],
+      [-76.6062992, 2.442092],
+      [-76.6063512, 2.4420886],
+      [-76.6064005, 2.4420717],
+      [-76.6064438, 2.4420425],
+      [-76.6064781, 2.4420031],
+      [-76.6065011, 2.4419561],
+      [-76.6065112, 2.4419046],
+      [-76.6065078, 2.4418524],
+      [-76.606491, 2.4418027],
+      [-76.606462, 2.4417592],
+      [-76.6064228, 2.4417247],
+      [-76.6063761, 2.4417015],
+      [-76.6063249, 2.4416913],
+      [-76.6062729, 2.4416948],
+      [-76.6062236, 2.4417117],
+      [-76.6061803, 2.4417409],
+      [-76.606146, 2.4417803],
+      [-76.606123, 2.4418273],
+    ],
+  },
+  {
+    id: 'parque-paseo-del-borde',
+    superficie: 'piedra',
+    ancho: 3.4,
+    trazado: [
+      [-76.6061182, 2.4415388],
+      [-76.6059333, 2.4420405],
+      [-76.6059471, 2.4420658],
+      [-76.60645, 2.4422332],
+      [-76.606514, 2.4422005],
+      [-76.6066917, 2.4417489],
+      [-76.6066596, 2.4416773],
+      [-76.6061739, 2.4415097],
+      [-76.6061182, 2.4415388],
+    ],
+  },
+];
