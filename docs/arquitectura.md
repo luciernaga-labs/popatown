@@ -63,8 +63,8 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Los adornos de fachada van en la malla del edificio.** Un farol de pared o una estatua se arma con las mismas piezas de los objetos, pero se copia en el muro y no suma llamadas. Por eso `edificio` puede usar `objetos`, y no al revés.
 - **El cielo se pinta de último.** `core/src/escena/cielo.ts` mezcla tres colores, el sol y unas nubes que salen de manchas hechas con código (`core/src/luz/nubes.ts`). Como va al fondo, no gasta en lo que tapan los edificios. Las nubes dan vueltas enteras en un día: a medianoche no saltan.
 - **La noche se ve.** Una luz pareja y otra suave y sin sombra, que hace de luna, dejan caminar donde no llega un farol. Sin sol no se leen las sombras, así que la noche cuesta menos que el día.
-- **Los faroles alumbran con un mapa y no con luces reales.** `core/src/alumbrado/mapa.ts` pinta desde arriba el círculo de cada foco, y cada píxel lo lee una sola vez, haya diez focos o cien. El mapa tiene tres canales: uno por grupo de focos, con su color, su horario y las alturas que alumbra. `core/src/escena/alumbrado.ts` lo suma a cualquier material con `alumbrar`. De día no se lee.
-- **La luz es un dato de quien la lleva.** Un `Modelo` o un adorno de fachada trae su `foco`, y el core calcula dónde queda. Los reflectores y la luz de los portales van sueltos en `Alumbrado.focos`. Horas y colores están en `paquetes/popayan/src/alumbrado.ts`.
+- **Los faroles alumbran con un mapa y no con luces reales.** `core/src/alumbrado/mapa.ts` pinta desde arriba el círculo de cada foco, y cada píxel lo lee una sola vez, haya diez focos o cien. El mapa tiene tres canales: uno por grupo de focos, con su color, su horario y las alturas que alumbra. `core/src/escena/alumbrado.ts` lo suma a cualquier material con `alumbrar`: suelo, edificios, objetos, árboles, gente y animales. Va de último, después de cualquier otro cambio al material, para no borrarlo. De día no se lee.
+- **La luz es un dato de quien la lleva.** Un `Modelo` o un adorno de fachada trae su `foco`, y el core calcula dónde queda. Si la lámpara va al final de un brazo, como en las farolas de calle, el `foco` del modelo dice en `en` a cuántos metros del pie. Los reflectores y la luz de los portales van sueltos en `Alumbrado.focos`. Horas y colores están en `paquetes/popayan/src/alumbrado.ts`.
 - **No prende todo al tiempo.** Cada foco tiene un turno que sale de su `id`, y cuánto alumbra depende solo de la hora. El mapa se repinta únicamente donde algo cambió, unas ocho veces por segundo mientras dura.
 - **Lo que solo se ve de noche se dibuja una vez al cargar.** Los halos y las ventanas pasan por el primer cuadro sin pintar color: así la tarjeta arma sus programas ahí y no al anochecer.
 - **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
@@ -99,7 +99,9 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Las piezas de un objeto no se mueven: en el carro de raspados gira la mano, no la rueda.
 - El monumento no tiene letras, fechas ni firma, y sus relieves están simplificados.
 - La luz de los faroles atraviesa los muros, no da sombra y llega hasta 110 m del origen del mapa.
-- Los árboles y la gente todavía no reciben la luz de los faroles. No hay luna ni estrellas.
+- No hay luna ni estrellas.
+- Las luces de piso solo se vieron de día. No se sabe si prenden ni de qué color, así que no dan luz.
+- Los puestos de las 16 farolas de calle son estimados: los del costado occidental coinciden con fotos de diciembre de 2026, y los otros tres costados no se han revisado.
 - Las ventanas encendidas son estimadas y salen solo en fachadas con detalles, no en las que se describen por pisos. El color de los faroles, el de la Catedral y el de la cúpula están por confirmar.
 - La gente y los puestos son los mismos a toda hora.
 - Todos los días son iguales: el mismo 21 de junio, con las mismas nubes y sin lluvia.

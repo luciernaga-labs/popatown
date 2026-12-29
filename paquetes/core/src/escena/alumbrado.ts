@@ -9,6 +9,8 @@ import {
   type Material,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
+  type Object3D,
   PlaneGeometry,
   ShaderMaterial,
   Vector3,
@@ -113,6 +115,20 @@ export function crearLucesDeNoche(
       ventanas.malla.visible = prendidas || !lista;
     },
   };
+}
+
+/** Los materiales que reciben luz en todo lo que cuelga de unas cosas, sin repetir. */
+export function materialesConLuz(cosas: readonly Object3D[]): Set<MeshLambertMaterial> {
+  const materiales = new Set<MeshLambertMaterial>();
+  for (const cosa of cosas) {
+    cosa.traverse((parte) => {
+      if (!(parte instanceof Mesh)) return;
+      for (const material of [parte.material].flat()) {
+        if (material instanceof MeshLambertMaterial) materiales.add(material);
+      }
+    });
+  }
+  return materiales;
 }
 
 /** Cada grupo en su canal. Los que falten quedan en negro. */

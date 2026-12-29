@@ -6,7 +6,8 @@ import { monumento } from './monumento.ts';
 export const modelos: Readonly<Record<string, Modelo>> = { monumento, ...mobiliario };
 
 /**
- * El monumento, 14 bancas de plaza, 28 de hierro y 24 faroles. En el archivo, `sitio` dice si el
+ * El monumento, 14 bancas de plaza, 28 de hierro, 24 faroles, 16 farolas de calle, una caneca, un
+ * bicicletero y 72 filas de luces de piso. En el archivo, `sitio` dice si el
  * lugar sale de un plano de 2022 o es estimado.
  */
 // TypeScript lee las coordenadas del JSON como listas sin tamaño fijo; la prueba revisa que estén bien.

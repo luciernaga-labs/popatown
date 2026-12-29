@@ -2,6 +2,7 @@ import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad, Foco } from '../ciudad/contrato.ts';
 import { ubicar } from '../edificio/tramo.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { ponerEn } from '../objetos/solidos.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { recorrerDetalles } from './recorrer.ts';
@@ -28,10 +29,11 @@ export function reunirFocos(
   const { objetos = [], modelos = {}, luz } = ciudad;
   if (!luz?.alumbrado) return [];
   return [
-    ...objetos.flatMap(({ id, modelo, en }) => {
+    ...objetos.flatMap(({ id, modelo, en, giro }) => {
       const foco = modelos[modelo]?.foco;
-      const punto = proyeccion.aMetros(en);
-      return foco ? [poner(id, foco, punto, nivelEn(suelo, punto))] : [];
+      if (!foco) return [];
+      const pie = proyeccion.aMetros(en);
+      return [poner(id, foco, ponerEn(pie, giro, foco.en ?? [0, 0]), nivelEn(suelo, pie))];
     }),
     ...recorrerDetalles(ciudad, proyeccion).flatMap(({ id, detalle, tramo, centro }) => {
       if (detalle.tipo !== 'adorno' || !detalle.foco) return [];

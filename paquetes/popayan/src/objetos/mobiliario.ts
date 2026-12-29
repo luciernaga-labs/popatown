@@ -315,9 +315,178 @@ const farol = (globo: Perfil, centroDelGlobo: number): Modelo => {
   };
 };
 
+/**
+ * La farola alta de la calle, según fotos del 29-dic-2026: poste gris delgado, brazo que baja un
+ * poco y vuelve a subir, y cabeza aplanada. El frente es hacia donde va el brazo.
+ */
+const BRAZO = 1.55;
+const POSTE = 0x5b5f62;
+const CABEZA = 0x44484a;
+/** Los puntos del brazo, del poste a la cabeza. */
+const CURVA: readonly Medida[] = [
+  [0, 8.42, 0],
+  [0, 8.4, 0.4],
+  [0, 8.5, 0.8],
+  [0, 8.68, 1.15],
+];
+/** De lejos el brazo pierde curva, pero sigue pegado al poste. */
+const sinPuntos = (...cuales: number[]) => CURVA.filter((_, i) => !cuales.includes(i));
+const farolaDeCalle = (lados: number, curva: readonly Medida[], vidrio: boolean): Pieza[] => [
+  {
+    forma: 'torno',
+    pie: [0, 0, 0],
+    perfil: [
+      [0.13, 0],
+      [0.13, 0.12],
+      [0.08, 0.16],
+      [0.055, 8.5],
+      [0, 8.5],
+    ],
+    lados,
+    color: POSTE,
+  },
+  { forma: 'tubo', puntos: curva.map((en) => [en, 0.05]), lados: 4, color: CABEZA },
+  {
+    forma: 'torno',
+    pie: [0, 8.6, BRAZO],
+    perfil: [
+      [0.4, 0],
+      [0.4, 0.05],
+      [0.26, 0.16],
+      [0, 0.2],
+    ],
+    lados: lados * 2,
+    color: CABEZA,
+  },
+  // El vidrio mira al piso: su perfil va de adentro hacia afuera.
+  ...(vidrio
+    ? [
+        {
+          forma: 'torno' as const,
+          pie: [0, 8.6, BRAZO] as const,
+          perfil: [
+            [0, -0.04],
+            [0.4, 0],
+          ] as const,
+          lados: lados * 2,
+          color: 0xc9cdcb,
+        },
+      ]
+    : []),
+];
+
+/**
+ * Diez luces redondas entre las losas. Hay una fila en el andén y otra en la calzada, corridas medio
+ * paso. Medidas en fotos del 29-dic-2026: 10 cm de ancho y una cada 0,9 m, con un margen de 10 %. Solo se vieron de día: si prenden, y de qué color, no
+ * se sabe, así que de noche apenas se aclaran con la luz de las farolas.
+ */
+const PASO_DE_LUZ = 0.9;
+const LUCES_POR_FILA = 10;
+const filaDeLuces = (lados: number): Pieza[] =>
+  repartir(LUCES_POR_FILA, PASO_DE_LUZ).map((x) => ({
+    forma: 'torno',
+    pie: [x, 0, 0],
+    // A un centímetro del piso, para que de lejos no se mezcle con él.
+    perfil: [
+      [0.05, 0.01],
+      [0, 0.01],
+    ],
+    lados,
+    color: 0xd6d8d4,
+  }));
+
+/** Cuerpo de plástico colgado de un poste, según dos fotos del 29-dic-2026. */
+const canecaDePoste: readonly Pieza[] = [
+  {
+    forma: 'caja',
+    centro: [0, 0.75, 0],
+    medidas: [0.36, 0.8, 0.26],
+    tapa: [0.43, 0.32],
+    color: 0x3a3c3d,
+  },
+  {
+    forma: 'caja',
+    centro: [0, 1.18, 0],
+    medidas: [0.43, 0.07, 0.32],
+    tapa: [0.36, 0.2],
+    color: 0x4a4d4e,
+  },
+];
+const posteDeCaneca = (lados: number): Pieza => ({
+  forma: 'torno',
+  pie: [0, 0, 0],
+  perfil: [
+    [0.035, 0],
+    [0.035, 0.36],
+  ],
+  lados,
+  color: 0x9fa2a3,
+});
+
+/**
+ * Cinco «U» de tubo al revés sobre un riel. Las medidas son de la ficha, que las vio en 2016; en las
+ * fotos de 2026 las tapan las bicicletas.
+ */
+const TUBO = 0xb9bcbe;
+const LUGARES = repartir(5, 0.75);
+const arco = (x: number, lados: number): Pieza => ({
+  forma: 'tubo',
+  puntos: (
+    [
+      [0, -0.37],
+      [0.62, -0.37],
+      [0.8, -0.2],
+      [0.8, 0.2],
+      [0.62, 0.37],
+      [0, 0.37],
+    ] as const
+  ).map(([y, z]) => [[x, y, z], 0.024]),
+  lados,
+  color: TUBO,
+});
+const bicicletero = (lados: number): Pieza[] => [
+  ...LUGARES.map((x) => arco(x, lados)),
+  ...[-1, 1].map((lado) => caja([0, 0.02, 0.37 * lado], [3.1, 0.04, 0.05], TUBO)),
+];
+
 export const mobiliario = {
   'banca-plaza': bancaDePlaza,
   'banca-hierro': bancaDeHierro,
   'farol-bellota': farol(BELLOTA, 4.05),
   'farol-esfera': farol(ESFERA, 3.94),
+  'farola-calle': {
+    piezas: farolaDeCalle(8, CURVA, true),
+    lejos: [
+      { desde: 20, piezas: farolaDeCalle(5, sinPuntos(1), true) },
+      { desde: 60, piezas: farolaDeCalle(3, sinPuntos(1, 2), false) },
+    ],
+    solidos: [{ en: [0, 0], radio: 0.15 }],
+    // La fuerza y el alcance son estimados.
+    foco: {
+      grupo: 'faroles',
+      en: [0, BRAZO],
+      radio: 26,
+      fuerza: 0.85,
+      lampara: { altura: 8.52, radio: 0.16 },
+    },
+  },
+  caneca: {
+    piezas: [
+      ...canecaDePoste,
+      // La boca, por los dos lados.
+      ...[-1, 1].map((lado) => caja([0, 1.06, 0.155 * lado], [0.34, 0.09, 0.02], 0x0d0e0e)),
+      posteDeCaneca(8),
+    ],
+    lejos: [{ desde: 15, piezas: [...canecaDePoste, posteDeCaneca(3)] }],
+    solidos: [{ en: [0, 0], radio: 0.24 }],
+  },
+  bicicletero: {
+    piezas: bicicletero(6),
+    lejos: [{ desde: 15, piezas: bicicletero(3) }],
+    solidos: LUGARES.map((x) => ({ en: [x, 0], radio: 0.4 })),
+  },
+  'luces-de-piso': {
+    piezas: filaDeLuces(10),
+    lejos: [{ desde: 12, piezas: filaDeLuces(4) }],
+  },
 } satisfies Record<string, Modelo>;
