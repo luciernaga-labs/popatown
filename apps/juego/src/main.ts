@@ -1,4 +1,4 @@
-import { crearEscena } from '@popatown/core/escena';
+import { crearEscena, type Palanca } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
 import { medir } from './medir.ts';
 
@@ -9,7 +9,8 @@ const buscar = <Elemento extends HTMLElement>(selector: string): Elemento => {
 };
 const lienzo = buscar<HTMLCanvasElement>('#mundo');
 const creditos = buscar('#creditos');
-const volver = buscar<HTMLButtonElement>('#volver');
+const palanca = buscar('#palanca');
+const pomo = buscar('#palanca span');
 const ayuda = buscar('#ayuda');
 
 for (const { texto, enlace } of popayan.creditos) {
@@ -20,13 +21,19 @@ for (const { texto, enlace } of popayan.creditos) {
 }
 
 const mide = new URLSearchParams(location.search).has('medir');
-// Con el dedo todavía no se puede caminar, y las vistas para medir parten del aire.
-const aPie = !mide && !matchMedia('(pointer: coarse)').matches;
-const quitarAyuda = () => {
-  ayuda.hidden = true;
-};
-const escena = crearEscena(lienzo, popayan, aPie ? { alArrancar: quitarAyuda } : undefined);
-ayuda.hidden = !aPie;
-volver.hidden = aPie || mide;
-volver.addEventListener('click', escena.volver);
+ayuda.hidden = mide;
+const escena = crearEscena(lienzo, popayan, {
+  alArrancar: () => {
+    ayuda.hidden = true;
+  },
+  alMoverPalanca: dibujarPalanca,
+});
 if (mide) medir(escena, popayan, lienzo);
+
+function dibujarPalanca(donde: Palanca | undefined): void {
+  palanca.hidden = !donde;
+  if (!donde) return;
+  const { centro, corrida } = donde;
+  palanca.style.translate = `${centro.x}px ${centro.y}px`;
+  pomo.style.translate = `${corrida.x}px ${corrida.y}px`;
+}

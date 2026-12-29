@@ -25,14 +25,21 @@ function crearPantalla(porSegundo: number) {
   };
 }
 
-const armar = (porSegundo: number, tope: number, sigue: () => boolean) => {
+const armar = (
+  porSegundo: number,
+  tope: number,
+  sigue: () => boolean,
+  topeAlPedir = Number.POSITIVE_INFINITY,
+) => armarCon(porSegundo, () => (sigue() ? tope : 0), topeAlPedir);
+
+const armarCon = (porSegundo: number, seguir: () => number, topeAlPedir: number) => {
   const pantalla = crearPantalla(porSegundo);
   const cuadros: Cuadro[] = [];
   const bucle = crearBucle(
-    tope,
+    topeAlPedir,
     (cuadro) => {
       cuadros.push(cuadro);
-      return sigue();
+      return seguir();
     },
     pantalla,
   );
@@ -72,6 +79,33 @@ describe('bucle', () => {
     pantalla.correr(1);
     expect(cuadros.length).toBeLessThanOrEqual(91);
     expect(cuadros.at(-1)?.objetivo).toBe(30);
+  });
+
+  test('el tope puede cambiar en cada cuadro, como al empezar a andar', () => {
+    let tope = 30;
+    const { pantalla, cuadros, bucle } = armarCon(60, () => tope, 60);
+    const contar = () => {
+      const antes = cuadros.length;
+      pantalla.correr(2);
+      return (cuadros.length - antes) / 2;
+    };
+    bucle.pedir();
+    expect(contar()).toBeCloseTo(30, -0.5);
+    tope = 60;
+    expect(contar()).toBeGreaterThan(58);
+    tope = 30;
+    expect(contar()).toBeLessThan(32);
+  });
+
+  test('en una pantalla de 120 un celular mira a 60, y el último pedido no se pierde', () => {
+    const { pantalla, cuadros, bucle } = armar(120, 60, () => false, 60);
+    bucle.pedir();
+    pantalla.correr(1, bucle.pedir);
+    expect(cuadros.length).toBeGreaterThan(58);
+    expect(cuadros.length).toBeLessThan(62);
+    const antes = cuadros.length;
+    pantalla.correr(1);
+    expect(cuadros.length).toBe(antes + 1);
   });
 
   test('se detiene cuando ya no hay nada a la vista, y la pausa no cuenta como un cuadro largo', () => {

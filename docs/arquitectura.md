@@ -37,14 +37,15 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **El Parque Caldas sale de un trazado propio.** `paquetes/popayan/datos/parque-caldas.json` tiene las formas y `paquetes/popayan/src/suelo/parque-caldas.ts` les pone altura y color. Las demás zonas y correcciones vistas en fotos van en esa misma carpeta, aparte de los datos descargados.
 - **El origen del mapa es fijo.** No depende de dónde aparece el jugador.
 - **La cámara sube, no choca.** Al acercarse a un edificio pasa por encima. La altura mínima solo depende de dónde está, así que no hay saltos y al salir vuelve a bajar.
-- **Se entra caminando.** El primer cuadro ya es en primera persona, donde dice `Ciudad.paseo` y mirando hacia donde dice. `core/src/escena/paseo.ts` junta las teclas, las reglas y los ojos. En aparatos táctiles se entra desde el aire, con los gestos de siempre, hasta que haya mandos para los dedos. `crearEscena` recibe cuál de los dos modos va; no se cambia sin recargar.
+- **Se entra caminando.** El primer cuadro ya es en primera persona, donde dice `Ciudad.paseo` y mirando hacia donde dice. `core/src/escena/paseo.ts` junta las teclas, las reglas y los ojos. Es igual en computador y en celular.
+- **Cada dedo conserva su oficio.** `core/src/mandos/dedos.ts` reparte los toques: el que se apoya en la mitad izquierda lleva la palanca y otro mira, aunque crucen la pantalla. No sabe del navegador, así que se prueba en Node. `core/src/escena/entrada.ts` suma dedos, teclas y ratón en una misma `Orden`; la página dibuja la palanca.
+- **Las flechas giran según el tiempo, no según los cuadros.** `core/src/mandos/giro.ts` suma el giro exacto de su arranque y su frenado, así que da lo mismo a 30, 60 o 120. Arranca más despacio de lo que frena, para que un toque corto sirva para corregir.
 - **Las reglas no saben de teclas ni de cámara.** La entrada solo produce una `Orden`; `core/src/mundo` la convierte en pasos fijos de un sesentavo de segundo y la escena dibuja entre dos pasos. Así se llega al mismo sitio en un equipo lento o rápido, y las reglas se prueban en Node. `Mundo` son solo datos.
 - **Se mira hacia un lado y se camina hacia otro.** `Orden.rumbo` es la mirada y `Jugador.rumbo` el cuerpo. En primera persona da igual, pero una cámara por detrás los necesita separados.
 - **Los choques son propios y en planta.** El jugador es un círculo de 35 cm que resbala contra líneas y círculos (`core/src/choques`). Avanza de a 15 cm, así que no atraviesa un muro. Las líneas salen de los edificios, con sus portales abiertos y sus patios; los círculos, de columnas, objetos, troncos y gente quieta. No hace falta un motor de física.
 - **Se sube hasta 40 cm.** El bordillo más alto del parque mide 35. Un piso más alto se vuelve muro. Los choques no miran la altura: los ojos la siguen con suavidad (`core/src/camara/ojos.ts`).
 - **Quien camina esquiva al jugador, y no al revés.** Se aparta de su ruta solo en el dibujo, así que su paseo sigue saliendo del tiempo. Si aun así queda a menos de medio metro de la cámara, no se dibuja. El jugador no puede empujar a nadie.
 - **Las hojas se encogen cerca de la cara.** Lo hace el sombreador de `core/src/escena/arboles.ts` a menos de un metro. Los árboles bajitos se rodean por fuera de sus ramas gruesas.
-- **La ciudad dice qué edificios encuadrar, no cómo.** El core abre y corre la lente según la forma de la pantalla; la cámara no se mueve de donde la dejó la persona.
 - **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en cada momento; hoy solo se usa el primero.
 - **La sombra se calcula una vez.** Ni el sol ni los edificios se mueven, así que mover la cámara no la rehace. La gente recibe la sombra de los edificios, pero la suya es una mancha suave en el piso.
 - **Cada árbol crece de su `id`.** La ciudad entrega sitio, medidas y especie; `core/src/objetos` levanta la madera y las hojas con cinco formas generales. El mismo `id` da siempre el mismo árbol.
@@ -62,16 +63,16 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Las manos y los pies van a un punto.** `core/src/gente/quedarse.ts` dobla brazos y piernas para llegar a él. Por eso alguien alto y alguien bajito quedan bien en la misma silla. Si el asiento es alto, los pies van a un apoyo que trae el modelo.
 - **En celular salen 14 caminantes.** Siempre los mismos para cada semilla. Quienes están en un puesto o sentados salen todos.
 - **Cada decisión al azar tiene su propia secuencia.** `crearAzar(semilla, uso, id)`: agregar una no cambia las demás.
-- **Se pinta seguido solo si hay gente a la vista.** `core/src/escena/bucle.ts` va hasta 60 cuadros por segundo en computador y 30 en celular; si la cámara gira, no hay tope. Al caminar pinta mientras haya una tecla oprimida. Se detiene con la pestaña oculta, sin gente a la vista o a más de 400 m. Si el equipo pide menos movimiento, la gente queda quieta y se pinta solo cuando algo cambia.
-- **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `volver`, `mover` y `contar`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` recorre la ciudad desde el aire y desde el arranque, en casi dos minutos, y muestra un resumen para copiar. Nada se envía.
+- **Se pinta seguido solo si hay gente a la vista.** `core/src/escena/bucle.ts` va a 60 cuadros por segundo al andar o girar con las flechas. Si solo se mueve la gente, va a 60 en computador y a 30 en celular, para cuidar la batería. Al mover la mirada, un celular va hasta 60 y un computador, hasta lo que dé la pantalla. Se detiene con la pestaña oculta, sin gente a la vista o a más de 400 m. Si el equipo pide menos movimiento, la gente queda quieta y se pinta solo cuando algo cambia.
+- **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `mover`, `soltar` y `contar`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` recorre la ciudad desde el aire y desde el arranque, en casi dos minutos, y muestra un resumen para copiar. Nada se envía.
 
 ## Límites de hoy
 
 - El terreno es plano: las calles no suben ni bajan, solo hay bordillos y gradas.
-- Caminar pide teclado. En aparatos táctiles se ve la ciudad desde el aire, y esa cámara no baja entre dos edificios.
+- En un celular con pantalla de 90 cuadros por segundo se anda a 45: el tope de 60 solo puede saltarse cuadros enteros.
 - No se entra a los edificios, salvo a sus portales, y no hay saltos.
 - Al esquivar al jugador, alguien puede pisar un bordillo o rozar una banca: se aparta sin mirar qué hay al lado.
-- El tamaño del suelo y las distancias de la cámara están ajustados a un centro histórico; una ciudad más grande pedirá calcularlos.
+- El tamaño del suelo y la distancia hasta la que se dibuja están ajustados a un centro histórico; una ciudad más grande pedirá calcularlos.
 - Solo tienen fachada los edificios con receta; los demás muestran muros lisos. Las puertas y ventanas van a ras del muro, salvo donde la receta les da fondo.
 - No se leen los edificios cuyo borde viene partido en varios pedazos en OpenStreetMap.
 - El ancho de las vías es estimado según su tipo, y todos los andenes miden lo mismo.

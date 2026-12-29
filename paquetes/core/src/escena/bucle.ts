@@ -15,42 +15,45 @@ interface Reloj {
 }
 
 export interface Bucle {
-  /** Algo cambió, como la cámara: pinta en el próximo cuadro, sin tope. */
+  /** Algo cambió, como la mirada: pinta apenas lo deje `topeAlPedir`. */
   pedir(): void;
   /** Deja de pintar hasta que alguien pida. */
   parar(): void;
 }
 
-/** Los que se buscan mientras la cámara se mueve, para que siga al dedo. */
-const SIN_TOPE = 60;
+/** Los que se buscan cuando alguien pide, aunque la pantalla dé más. */
+const AL_PEDIR = 60;
 
 /**
- * Pinta cuando se lo piden y sigue solo mientras `pintar` responda que algo se mueve. Lo que se mueve
- * solo va hasta `tope` cuadros por segundo.
+ * Pinta cuando se lo piden. `pintar` responde a cuántos cuadros por segundo hay que seguir, o cero si
+ * ya nada se mueve.
  */
 export function crearBucle(
-  tope: number,
-  pintar: (cuadro: Cuadro) => boolean,
+  topeAlPedir: number,
+  pintar: (cuadro: Cuadro) => number,
   reloj: Reloj = globalThis,
 ): Bucle {
   let turno: number | undefined;
   let pedido = false;
+  let tope = 0;
   let anterior: number | undefined;
+  let seguido = false;
 
   const esperar = () => {
     turno ??= reloj.requestAnimationFrame(avanzar);
   };
   const avanzar = (instante: number) => {
     turno = undefined;
-    const pasaron = anterior === undefined ? undefined : (instante - anterior) / 1000;
-    if (!pedido && pasaron !== undefined && pasaron < (1 - MARGEN) / tope) return esperar();
-    const objetivo = pedido ? SIN_TOPE : tope;
+    const limite = pedido ? topeAlPedir : tope;
+    const desde = anterior === undefined ? Number.POSITIVE_INFINITY : (instante - anterior) / 1000;
+    if (desde < (1 - MARGEN) / limite) return esperar();
+    const objetivo = pedido ? AL_PEDIR : tope;
     pedido = false;
     anterior = instante;
-    const sigue = pintar({ objetivo, ...(pasaron === undefined ? {} : { pasaron }) });
-    if (sigue || pedido) esperar();
-    // Quedarse quieto no es ir lento: el cuadro que siga empieza a contar de nuevo.
-    else anterior = undefined;
+    tope = pintar({ objetivo, ...(seguido ? { pasaron: desde } : {}) });
+    // Quedarse quieto no es ir lento: tras una pausa el cuadro no dice cuánto pasó.
+    seguido = tope > 0 || pedido;
+    if (seguido) esperar();
   };
 
   return {
@@ -63,6 +66,7 @@ export function crearBucle(
       turno = undefined;
       pedido = false;
       anterior = undefined;
+      seguido = false;
     },
   };
 }

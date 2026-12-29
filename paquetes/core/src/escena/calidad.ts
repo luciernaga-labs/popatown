@@ -7,13 +7,23 @@ export interface Calidad {
   readonly densidad: number;
   /** Cuadros por segundo cuando la cámara está quieta y solo se mueve la gente. */
   readonly cuadros: number;
+  /** Cuadros por segundo al andar. */
+  readonly cuadrosAlAndar: number;
+  /** Tope al mover la mirada. */
+  readonly cuadrosAlMirar: number;
 }
 
 /** Un aparato que se maneja con el dedo se trata como celular: menos memoria y menos calor. */
 export const elegirCalidad = (tactil: boolean): Calidad =>
   tactil
-    ? { ladoSombra: 1024, densidad: 1.5, cuadros: 30 }
-    : { ladoSombra: 2048, densidad: 2, cuadros: 60 };
+    ? { ladoSombra: 1024, densidad: 1.5, cuadros: 30, cuadrosAlAndar: 60, cuadrosAlMirar: 60 }
+    : {
+        ladoSombra: 2048,
+        densidad: 2,
+        cuadros: 60,
+        cuadrosAlAndar: 60,
+        cuadrosAlMirar: Number.POSITIVE_INFINITY,
+      };
 
 /** Cuadros por segundo. */
 const LENTO = 28;

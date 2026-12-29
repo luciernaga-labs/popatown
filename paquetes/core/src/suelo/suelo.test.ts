@@ -36,7 +36,6 @@ const ciudad: Ciudad = {
   id: 'prueba',
   nombre: 'Prueba',
   origen: [0, 0],
-  vista: { desde: en(0, 0), altura: 10, encuadre: ['casa'] },
   estilo,
   edificios: [{ id: 'casa', contorno: cuadrado(-30, 2, -10, 20) }],
   vias: [

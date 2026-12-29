@@ -22,9 +22,3 @@ export function ponerAdorno(
   }
   for (const color of colores) malla.colores.push(color);
 }
-
-export const topeDelAdorno = ({ base, piezas }: De<'adorno'>): number =>
-  armar(piezas).posiciones.reduce(
-    (tope, valor, i) => (i % 3 === 1 ? Math.max(tope, base + valor) : tope),
-    base,
-  );

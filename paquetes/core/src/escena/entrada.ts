@@ -1,38 +1,54 @@
+import { crearDedos, type Palanca } from '../mandos/dedos.ts';
+import { crearGirador } from '../mandos/giro.ts';
 import type { Orden } from '../mundo/mundo.ts';
 
 /** Radianes por cada punto que se mueve el ratón, como en Bogotown. */
 const SENSIBILIDAD = 0.00215;
+/** Lo mismo para el pulgar, que tiene menos espacio: de lado a lado de un celular gira unos 130°. */
+const SENSIBILIDAD_DEDO = 0.006;
 /** Radianes. Un poco antes de la vertical, para que la vista no se voltee. */
 const MIRAR_ARRIBA = 1.45;
 const MIRAR_ABAJO = -1.28;
 
-type Tecla = 'adelante' | 'atras' | 'izquierda' | 'derecha' | 'correr';
+type Tecla =
+  | 'adelante'
+  | 'atras'
+  | 'izquierda'
+  | 'derecha'
+  | 'correr'
+  | 'mirarArriba'
+  | 'mirarAbajo'
+  | 'mirarIzquierda'
+  | 'mirarDerecha';
 
 /** Por el sitio en el teclado y no por la letra: en un teclado francés también son las cuatro de siempre. */
 const TECLAS: Readonly<Record<string, Tecla>> = {
   KeyW: 'adelante',
-  ArrowUp: 'adelante',
   KeyS: 'atras',
-  ArrowDown: 'atras',
   KeyA: 'izquierda',
-  ArrowLeft: 'izquierda',
   KeyD: 'derecha',
-  ArrowRight: 'derecha',
   ShiftLeft: 'correr',
   ShiftRight: 'correr',
+  ArrowUp: 'mirarArriba',
+  ArrowDown: 'mirarAbajo',
+  ArrowLeft: 'mirarIzquierda',
+  ArrowRight: 'mirarDerecha',
 };
 
 export interface Entrada {
+  /** Pasa el tiempo, para girar con las teclas. Dice si la mirada se sigue moviendo. */
+  girar(segundos: number): boolean;
   orden(): Orden;
   /** Radianes hacia arriba. */
   inclinacion(): number;
 }
 
-/** Vuelve teclas y ratón una `Orden`. Avisa cuando algo cambia. */
+/** Vuelve teclas, ratón y dedos una `Orden`. Avisa cuando algo cambia. */
 export function crearEntrada(
   lienzo: HTMLCanvasElement,
   rumboInicial: number,
   alCambiar: () => void,
+  alMoverPalanca?: (palanca: Palanca | undefined) => void,
 ): Entrada {
   let rumbo = rumboInicial;
   let inclinacion = 0;
@@ -40,9 +56,24 @@ export function crearEntrada(
   const abajo = new Set<string>();
   const { ownerDocument: pagina } = lienzo;
 
-  const soltarTeclas = () => {
+  const dedos = crearDedos();
+  const girador = crearGirador();
+
+  /** En radianes, a la derecha y hacia arriba. */
+  const mirar = (derecha: number, arriba: number) => {
+    rumbo += derecha;
+    inclinacion = Math.min(Math.max(inclinacion + arriba, MIRAR_ABAJO), MIRAR_ARRIBA);
+  };
+  const avisarDedos = () => {
+    alMoverPalanca?.(dedos.palanca());
+    alCambiar();
+  };
+  const soltarTodo = () => {
     abajo.clear();
     arrastra = false;
+    dedos.soltarTodos();
+    girador.parar();
+    alMoverPalanca?.(undefined);
   };
   const tomar = () => {
     if (pagina.pointerLockElement === lienzo) return;
@@ -64,38 +95,68 @@ export function crearEntrada(
     if (key === 'Meta') abajo.clear();
     abajo.delete(code);
   });
-  addEventListener('blur', soltarTeclas);
-  pagina.addEventListener('visibilitychange', soltarTeclas);
+  addEventListener('blur', soltarTodo);
+  pagina.addEventListener('visibilitychange', soltarTodo);
 
-  lienzo.addEventListener('pointerdown', ({ button, pointerId, pointerType }) => {
+  // Un portátil o un tablet puede tener las dos cosas: manda lo que se use en cada toque.
+  lienzo.addEventListener('pointerdown', ({ button, pointerId, pointerType, clientX, clientY }) => {
     if (button !== 0) return;
-    arrastra = true;
-    if (pointerType === 'mouse') tomar();
-    else lienzo.setPointerCapture(pointerId);
+    if (pointerType === 'mouse') {
+      arrastra = true;
+      tomar();
+      return;
+    }
+    dedos.apoyar(pointerId, { x: clientX, y: clientY }, lienzo.clientWidth);
+    avisarDedos();
   });
-  const terminar = () => {
-    arrastra = false;
-  };
   for (const tipo of ['pointerup', 'pointercancel'] as const) {
-    addEventListener(tipo, terminar);
+    addEventListener(tipo, ({ pointerId, pointerType }) => {
+      if (pointerType === 'mouse') {
+        arrastra = false;
+        return;
+      }
+      dedos.soltar(pointerId);
+      avisarDedos();
+    });
   }
-  addEventListener('pointermove', ({ movementX, movementY }) => {
-    if (!arrastra && pagina.pointerLockElement !== lienzo) return;
-    rumbo += movementX * SENSIBILIDAD;
-    const alto = inclinacion - movementY * SENSIBILIDAD;
-    inclinacion = Math.min(Math.max(alto, MIRAR_ABAJO), MIRAR_ARRIBA);
-    alCambiar();
+  addEventListener('pointermove', (evento) => {
+    const { pointerId, pointerType, clientX, clientY, movementX, movementY } = evento;
+    if (pointerType === 'mouse') {
+      if (!arrastra && pagina.pointerLockElement !== lienzo) return;
+      mirar(movementX * SENSIBILIDAD, -movementY * SENSIBILIDAD);
+      alCambiar();
+      return;
+    }
+    // Un lápiz también avisa cuando pasa por encima sin tocar.
+    if (evento.buttons === 0) return;
+    const giro = dedos.mover(pointerId, { x: clientX, y: clientY });
+    if (giro) mirar(giro.x * SENSIBILIDAD_DEDO, -giro.y * SENSIBILIDAD_DEDO);
+    avisarDedos();
   });
+  // Sin esto, en iPhone un toque largo abre la lupa y arrastrar desde el borde cambia de página.
+  lienzo.addEventListener('touchstart', (evento) => evento.preventDefault(), { passive: false });
 
   const oprimida = (cual: Tecla) => [...abajo].some((code) => TECLAS[code] === cual);
   const eje = (mas: Tecla, menos: Tecla) => Number(oprimida(mas)) - Number(oprimida(menos));
   return {
-    orden: () => ({
-      adelante: eje('adelante', 'atras'),
-      lado: eje('derecha', 'izquierda'),
-      rumbo,
-      correr: oprimida('correr'),
-    }),
+    girar(segundos) {
+      const pide = {
+        x: eje('mirarDerecha', 'mirarIzquierda'),
+        y: eje('mirarArriba', 'mirarAbajo'),
+      };
+      const { x, y } = girador.avanzar(pide, segundos);
+      mirar(x, y);
+      return pide.x !== 0 || pide.y !== 0 || !girador.quieto();
+    },
+    orden: () => {
+      const empuje = dedos.empuje();
+      return {
+        adelante: eje('adelante', 'atras') + empuje.adelante,
+        lado: eje('derecha', 'izquierda') + empuje.lado,
+        rumbo,
+        correr: oprimida('correr') || empuje.correr,
+      };
+    },
     inclinacion: () => inclinacion,
   };
 }

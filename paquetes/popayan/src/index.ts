@@ -22,12 +22,6 @@ export const popayan: Ciudad = {
   id: 'popayan',
   nombre: 'Popayán',
   origen: ORIGEN,
-  vista: {
-    desde: [-76.60588, 2.44222],
-    altura: 17,
-    // Catedral y Torre del Reloj
-    encuadre: ['edificio-197016003', 'edificio-197016016'],
-  },
   estilo: {
     pisosPorDefecto: 2,
     alturaPiso: 3.6,
