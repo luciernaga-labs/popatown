@@ -1,0 +1,97 @@
+import { expect, test } from 'vitest';
+import type { Detalle, Edificio, Estilo, Rumbo } from '../ciudad/contrato.ts';
+import { Malla } from '../malla/malla.ts';
+import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { ponerEdificio } from './edificio.ts';
+import { armarLetreros, letrerosDe } from './letreros.ts';
+
+const proyeccion = crearProyeccion([0, 0]);
+const estilo: Estilo = {
+  pisosPorDefecto: 2,
+  alturaPiso: 4,
+  colores: {
+    cielo: 0,
+    suelo: 0,
+    via: 0,
+    muro: 0,
+    techo: 0,
+    carpinteria: 0,
+    hierro: 0,
+    piedra: 0,
+  },
+};
+const letrero = {
+  tipo: 'letrero',
+  en: [2],
+  base: 3,
+  alto: 0.5,
+  ancho: 4,
+  texto: 'Café',
+  color: 0xff0000,
+} as const;
+
+/** Un cuadrado de 10 m con el centro en el origen. */
+const casa = (mira: Rumbo, detalles: readonly Detalle[]): Edificio => ({
+  id: 'casa',
+  contorno: [
+    [-5, -5],
+    [5, -5],
+    [5, 5],
+    [-5, 5],
+  ].map(([x = 0, z = 0]) => proyeccion.aCoordenada({ x, z })),
+  fachada: { techo: 'plano', frentes: [{ mira, pisos: [], detalles }] },
+});
+
+/** Las puntas del cuadro de un letrero, con lo que lee cada una en la imagen. */
+function armar(mira: Rumbo, detalle: Detalle) {
+  const { malla, uv } = armarLetreros(letrerosDe(casa(mira, [detalle]), estilo, proyeccion));
+  return Array.from({ length: malla.posiciones.length / 3 }, (_, i) => ({
+    x: malla.posiciones[i * 3] ?? 0,
+    y: malla.posiciones[i * 3 + 1] ?? 0,
+    z: malla.posiciones[i * 3 + 2] ?? 0,
+    u: uv[i * 2] ?? 0,
+    v: uv[i * 2 + 1] ?? 0,
+  }));
+}
+
+// Quien mira la cara norte ve hacia el sur, así que su derecha es el occidente.
+test.each([
+  ['norte', 'x', -1],
+  ['sur', 'x', 1],
+  ['oriente', 'z', -1],
+  ['occidente', 'z', 1],
+] as const)('un letrero al %s se lee de izquierda a derecha y al derecho', (mira, eje, derecha) => {
+  const puntas = armar(mira, letrero);
+  expect(puntas).toHaveLength(6);
+  const medio = (que: 'y' | 'x' | 'z', cual: (punta: (typeof puntas)[number]) => boolean) => {
+    const valores = [...new Set(puntas.filter(cual).map((punta) => punta[que]))];
+    return valores.reduce((a, b) => a + b, 0) / valores.length;
+  };
+  const inicio = medio(eje, ({ u }) => u === 0) * derecha;
+  const fin = medio(eje, ({ u }) => u > 0) * derecha;
+  expect(fin).toBeGreaterThan(inicio);
+  expect((inicio + fin) / 2).toBeCloseTo(2, 1);
+  expect(medio('y', ({ v }) => v === 1)).toBeGreaterThan(medio('y', ({ v }) => v === 0));
+});
+
+test('el pie de las letras queda en su base, a 2 cm del muro', () => {
+  const puntas = armar('sur', letrero);
+  const alturas = puntas.map(({ y }) => y);
+  // El rectángulo sobra lo mismo por encima y por debajo de una mayúscula.
+  const medio = (Math.min(...alturas) + Math.max(...alturas)) / 2;
+  expect(medio).toBeCloseTo(letrero.base + letrero.alto / 2, 2);
+  for (const { z } of puntas) expect(z).toBeCloseTo(5.02, 2);
+});
+
+test('un letrero con separación sale delante de su placa', () => {
+  for (const { z } of armar('sur', { ...letrero, separacion: 0.1 })) expect(z).toBeCloseTo(5.12, 2);
+});
+
+test('las letras no cambian la malla del edificio', () => {
+  const dibujar = (detalles: readonly Detalle[]) => {
+    const malla = new Malla();
+    ponerEdificio(malla, casa('sur', detalles), estilo, proyeccion);
+    return malla.posiciones;
+  };
+  expect(dibujar([letrero])).toEqual(dibujar([]));
+});

@@ -1,5 +1,6 @@
 import type { Detalle, Medida, Pieza } from '@popatown/core';
 import { COLOMBIA, escudos, faroles } from './adornos.ts';
+import { placaDeSudameris } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 05: fotos de Hernan Vanegas (29-07-2022) y Bernard Gagnon (01-2020), escaladas
@@ -118,6 +119,7 @@ const frente: readonly Detalle[] = [
   remate(BALCONES, 2.3, 0.6, 0.9),
   remate([EJE_4], 1.6, 0.8, 1.2),
   BANDERA,
+  ...placaDeSudameris(EJE_7),
 ];
 
 /** Lo que asoma hacia el atrio, 4,5 m, está en la punta norte de un muro que sigue pegado a la Catedral. */

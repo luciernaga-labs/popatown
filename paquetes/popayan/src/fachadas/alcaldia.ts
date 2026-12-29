@@ -53,9 +53,14 @@ const MACHONES_DEL_BALCON: Detalle = {
 /** Altura de la punta, medida en la foto; la salida es estimada. */
 const ASTA = { alto: 4.2, sale: 1.3, tela: [0.5, 3.2] } as const;
 
-/** La tercera bandera solo se ve plegada, en amarillo y azul: no se sabe cuál es y su orden es estimado. */
-const [AMARILLO, AZUL] = COLOMBIA.franjas;
-const SIN_IDENTIFICAR = { ...COLOMBIA, franjas: [AMARILLO, AZUL, AMARILLO] } as const;
+/** Le faltan sus cruces rojas. Colores a ojo y cortes estimados. */
+const POPAYAN = {
+  franjas: [0xf2b90c, 0x1f3f94, 0xf2b90c],
+  cortes: [
+    [0.75, 0.37],
+    [0.92, 0.62],
+  ],
+} as const;
 
 export const alcaldia: Receta = {
   altura: 10.2,
@@ -129,9 +134,10 @@ export const alcaldia: Receta = {
           escalon(3.4, 4.62, 0.14, 0.65),
           escalon(3, 4.48, 0.14, 0.35),
           MACHONES_DEL_BALCON,
-          banderas([-1.1], 5.05, CAUCA, ASTA),
+          // El orden del 01-12-2026, en una foto de prensa: Popayán es muy probable; Colombia, probable.
+          banderas([-1.1], 5.05, POPAYAN, ASTA),
           banderas([-0.1], 5.05, COLOMBIA, ASTA),
-          banderas([0.95], 5.05, SIN_IDENTIFICAR, ASTA),
+          banderas([0.95], 5.05, CAUCA, ASTA),
           faroles([-17.6, -1.95, 1.95, 17.6], 3.6, 0.7),
           moldura(4.65, 0.37, 0.2),
           // Une los pasamanos de las ventanas altas.

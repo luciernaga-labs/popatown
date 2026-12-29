@@ -242,6 +242,16 @@ function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void
   }
   revisarMedida(id, `ancho de ${tipo}`, detalle.ancho);
   revisarMedida(id, `alto de ${tipo}`, detalle.alto);
+  if (tipo === 'letrero') {
+    if (detalle.texto.trim() === '') problemas.push(`${id}: el letrero no dice nada.`);
+    const { separacion = 0 } = detalle;
+    if (!Number.isFinite(separacion) || separacion < 0) {
+      problemas.push(`${id}: la separación del letrero no puede ser negativa.`);
+    }
+    if (colorMalo(detalle.color)) {
+      problemas.push(`${id}: el color del letrero no está entre 0 y 0xffffff.`);
+    }
+  }
   if (tipo === 'vano') {
     const { marco, fondo, abierto, dentro } = detalle;
     revisarMedida(id, 'ancho del marco', marco?.ancho);
@@ -249,6 +259,9 @@ function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void
     if (abierto && fondo !== undefined) problemas.push(`${id}: un vano abierto no lleva fondo.`);
     if (dentro && !abierto && fondo === undefined) {
       problemas.push(`${id}: un vano con algo dentro necesita fondo.`);
+    }
+    if (dentro?.some((uno) => uno.tipo === 'letrero')) {
+      problemas.push(`${id}: un letrero va en el muro de la calle, no dentro de un vano.`);
     }
     revisarDetalles(`${id}, dentro del vano`, dentro ?? [], problemas);
   }
