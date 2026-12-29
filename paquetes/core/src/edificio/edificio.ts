@@ -5,7 +5,7 @@ import { ponerMuros, ponerPlano } from '../malla/planos.ts';
 import { orientar } from '../malla/poligonos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { ponerFrente } from './fachada.ts';
-import { CAIDA_ALERO, ponerTeja } from './techo.ts';
+import { BAJO_LA_TEJA, CAIDA_ALERO, ponerTeja } from './techo.ts';
 import { CURVA_CUPULA, topeCupula } from './volumen.ts';
 
 export function ponerEdificio(
@@ -18,7 +18,8 @@ export function ponerEdificio(
   const anillos = orientar([contorno, ...patios].map((anillo) => anillo.map(proyeccion.aMetros)));
   const altura = alturaDe(edificio, estilo);
 
-  for (const anillo of anillos) ponerMuros(malla, anillo, [0, altura], estilo.colores.muro);
+  const tope = fachada?.techo === 'plano' ? altura : altura - BAJO_LA_TEJA;
+  for (const anillo of anillos) ponerMuros(malla, anillo, [0, tope], estilo.colores.muro);
   if (fachada?.techo === 'plano') ponerPlano(malla, anillos, altura, estilo.colores.muro);
   else ponerTeja(malla, anillos, altura, estilo);
 
