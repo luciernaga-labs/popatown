@@ -51,6 +51,7 @@ describe('explicar', () => {
   test.each([
     [16.7, 'Se mueve fluido.'],
     [33.4, 'Se mueve bien, sin sobrar.'],
+    [34.2, 'Se mueve bien, sin sobrar.'],
     [50, 'Se traba en algunos momentos.'],
   ])('con cuadros de %d ms dice «%s»', (ms, frase) => {
     expect(explicar(crearMedicion(repetir(ms, 100)))[0]).toBe(frase);

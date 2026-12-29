@@ -4,8 +4,8 @@ import type { Contadores } from '@popatown/core/escena';
 const SALTO = 50;
 /** Tiempo del cuadro lento (p95) hasta el que se ve fluido o aceptable, en milisegundos. */
 const FLUIDO = 20;
-// Una pantalla a 30 cuadros por segundo entrega cada 33,4 ms: eso todavía es parejo.
-const ACEPTABLE = 34;
+// A 30 cuadros por segundo parejos el p95 ronda los 34,2 ms: todavía no se traba.
+const ACEPTABLE = 36;
 /** Parte de la velocidad que se puede perder antes de decir que el celular se calentó. */
 const PERDIDA = 0.2;
 
