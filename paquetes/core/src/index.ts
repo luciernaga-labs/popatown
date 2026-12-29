@@ -1,3 +1,7 @@
+export { type FocoPuesto, reunirFocos } from './alumbrado/focos.ts';
+export { encendido } from './alumbrado/horario.ts';
+export { crearMapa } from './alumbrado/mapa.ts';
+export { crearVentanas } from './alumbrado/ventanas.ts';
 export {
   type Animales,
   type EstadoAnimal,
@@ -13,6 +17,7 @@ export { reunirEstorbos, SUBIDA_MAXIMA } from './choques/reunir.ts';
 export { alturaDe } from './ciudad/altura.ts';
 export type {
   Acabado,
+  Alumbrado,
   Ambiente,
   Arbol,
   Ciudad,
@@ -25,6 +30,8 @@ export type {
   Especie,
   Estilo,
   Fachada,
+  Foco,
+  FocoSuelto,
   Frente,
   Gente,
   GrupoDeAnimales,

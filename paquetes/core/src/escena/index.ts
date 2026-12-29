@@ -7,6 +7,7 @@ import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import type { Palanca } from '../mandos/dedos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
+import { crearLucesDeNoche } from './alumbrado.ts';
 import { crearAnimales } from './animales.ts';
 import { crearArboles } from './arboles.ts';
 import { crearBucle } from './bucle.ts';
@@ -92,6 +93,13 @@ export function crearEscena(
   const gente = crearGente(ciudad, partes, proyeccion, tactil);
   const fauna = reunirAnimales(ciudad, partes, proyeccion, tactil);
   const animales = crearAnimales(fauna);
+  const lucesDeNoche = crearLucesDeNoche(ciudad, partes, proyeccion);
+  if (lucesDeNoche) {
+    for (const malla of [suelo, edificios, ...(objetos ? [objetos] : [])]) {
+      for (const material of [malla.material].flat()) lucesDeNoche.alumbrar(material);
+    }
+    mundo.add(lucesDeNoche.grupo);
+  }
   const generar = performance.now() - antes;
   mundo.add(suelo, edificios, arboles, gente.grupo, animales.grupo);
   if (letreros) mundo.add(letreros);
@@ -136,6 +144,7 @@ export function crearEscena(
     ponerLuz(paseo.hora);
     animales.mover(paseo.animales, quietos ? 0 : paseo.segundos);
     const vistos = animales.seVe(camara);
+    lucesDeNoche?.poner(paseo.hora);
     const hayGente = gente.seVe(camara);
     if (!quietos && hayGente) segundos += avance;
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.

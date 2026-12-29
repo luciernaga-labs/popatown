@@ -1,0 +1,132 @@
+import type { Alumbrado, Coordenada, Detalle, FocoSuelto } from '@popatown/core';
+import { faroles } from './fachadas/adornos.ts';
+import type { Receta } from './fachadas/receta.ts';
+
+type Recetas = Readonly<Record<string, Receta>>;
+
+/** Reparte focos iguales en una línea, con uno en cada punta. */
+function enFila(
+  id: string,
+  [desde, hasta]: readonly [Coordenada, Coordenada],
+  cantidad: number,
+  foco: Omit<FocoSuelto, 'id' | 'en'>,
+): FocoSuelto[] {
+  return Array.from({ length: cantidad }, (_, i) => {
+    const parte = cantidad === 1 ? 0.5 : i / (cantidad - 1);
+    const entre = (a: number, b: number) => a + (b - a) * parte;
+    const en = [entre(desde[0], hasta[0]), entre(desde[1], hasta[1])] as const;
+    return { ...foco, id: `${id}-${i + 1}`, en };
+  });
+}
+
+/**
+ * Todos los colores, las horas y las fuerzas son estimados. Del parque no hay una foto nocturna
+ * reciente: las de la ficha 09 son de 2009 a 2011.
+ */
+export const alumbrado: Alumbrado = {
+  grupos: {
+    faroles: {
+      // LED blanco, como en fotos de 2025 de otra calle del centro y de un farol de Santo Domingo.
+      // En la época del sodio era 0xffb25e.
+      color: 0xeef2ff,
+      intensidad: 1.6,
+      horario: { prende: 18, apaga: 5.7, demora: 0.35 },
+      alturas: [-2, -1, 4, 12],
+    },
+    // Ámbar con el brillo mayor arriba, como en 2011. Falta confirmar si sigue así.
+    catedral: {
+      color: 0xffa53a,
+      intensidad: 1.7,
+      horario: { prende: 18.4, apaga: 23, demora: 0.05 },
+      alturas: [0.5, 10.5, 13, 22],
+    },
+    // Azul en la foto de 2011. Falta confirmar.
+    cupula: {
+      color: 0x7f86ff,
+      intensidad: 1,
+      horario: { prende: 18.4, apaga: 23, demora: 0.05 },
+      alturas: [14, 18, 26, 42],
+    },
+  },
+  focos: [
+    // Reflectores al pie de la fachada, a 1,2 m del muro.
+    ...enFila(
+      'reflector-catedral',
+      [
+        [-76.6064013, 2.4413225],
+        [-76.6065893, 2.441384],
+      ],
+      6,
+      { grupo: 'catedral', radio: 7 },
+    ),
+    { id: 'reflector-cupula', grupo: 'cupula', en: [-76.6066238, 2.4410166], radio: 24, fuerza: 2 },
+    // Por dentro de los dos portales del costado oriental.
+    ...enFila(
+      'portal-banco-occidente',
+      [
+        [-76.6058565, 2.4416052],
+        [-76.6059127, 2.4414364],
+      ],
+      4,
+      { grupo: 'faroles', radio: 7, fuerza: 0.7 },
+    ),
+    ...enFila(
+      'portal-bancolombia',
+      [
+        [-76.6057911, 2.4418155],
+        [-76.6058479, 2.441645],
+      ],
+      4,
+      { grupo: 'faroles', radio: 7, fuerza: 0.7 },
+    ),
+  ],
+  // Qué ventanas se prenden no sale de ninguna foto.
+  ventanas: {
+    color: 0xffc26b,
+    parte: 0.22,
+    horario: { prende: 18.1, apaga: 21.5, demora: 1.6 },
+    edificios: [
+      'conjunto-9820285', // Palacio
+      'conjunto-7969079', // Alcaldía
+      'conjunto-9900490', // esquina con la calle 4
+      'conjunto-9900489', // casa de las flores
+      'conjunto-9900488', // casa de dos balcones
+      'conjunto-9900487', // esquina con la calle 5
+      'edificio-712155047', // balcón de madera
+      'edificio-712154936', // esquina noroccidental
+      'conjunto-9900472', // Gobernación
+      'conjunto-9900473', // Secretaría
+    ],
+  },
+};
+
+/** El vidrio es lo que distingue a un farol de los demás adornos. */
+const vidrioDe = (detalle: Detalle) => (detalle.tipo === 'adorno' ? detalle.piezas[1] : undefined);
+const VIDRIO = vidrioDe(faroles([0], 0))?.color;
+
+/** Prende los faroles de pared. Se reconocen por su vidrio para no tocar cada receta. */
+export function conFocos(recetas: Recetas): Recetas {
+  return Object.fromEntries(
+    Object.entries(recetas).map(([id, receta]) => {
+      const { fachada } = receta;
+      const frentes = fachada.frentes.map((frente) => ({
+        ...frente,
+        ...(frente.detalles ? { detalles: frente.detalles.map(prender) } : {}),
+      }));
+      return [id, { ...receta, fachada: { ...fachada, frentes } }];
+    }),
+  );
+}
+
+function prender(detalle: Detalle): Detalle {
+  const vidrio = vidrioDe(detalle);
+  if (detalle.tipo !== 'adorno' || vidrio?.forma !== 'torno' || vidrio.color !== VIDRIO) {
+    return detalle;
+  }
+  const alturas = vidrio.perfil.map(([, y]) => y);
+  const [abajo, arriba] = [Math.min(...alturas), Math.max(...alturas)];
+  const lampara = { altura: (abajo + arriba) / 2, radio: (arriba - abajo) / 2 };
+  // El mapa de luz es visto desde arriba: uno alto, como el de la Torre, alumbraría el andén.
+  const fuerza = detalle.base < 8 ? 0.7 : 0;
+  return { ...detalle, foco: { grupo: 'faroles', radio: 6, fuerza, lampara } };
+}

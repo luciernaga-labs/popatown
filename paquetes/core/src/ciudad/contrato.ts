@@ -144,6 +144,8 @@ export type Detalle =
       readonly separacion?: number;
       /** Con el pie en el origen y el frente hacia +z. */
       readonly piezas: readonly Pieza[];
+      /** La luz que da de noche. */
+      readonly foco?: Foco;
     }
   | {
       /** El nombre de un local, en letras sobre el muro. Se escribe con una letra corriente, sin logos. */
@@ -327,6 +329,8 @@ export interface Modelo {
   }[];
   /** Dónde se sienta alguien, a la altura del asiento y mirando hacia el frente del modelo. */
   readonly asientos?: readonly Medida[];
+  /** La luz que da de noche. */
+  readonly foco?: Foco;
 }
 
 /** Un modelo puesto en un sitio. Queda a la altura del piso que tenga debajo. */
@@ -504,6 +508,61 @@ export interface Luz {
   };
   /** En orden de hora. Entre uno y otro se pasa poco a poco, también a medianoche. */
   readonly ambientes: readonly [Ambiente, ...Ambiente[]];
+  /** Las luces eléctricas. Si falta, de noche no prende ninguna. */
+  readonly alumbrado?: Alumbrado;
+}
+
+/** Solo alumbra a menos de 110 m del origen de la ciudad. */
+export interface Alumbrado {
+  /** Máximo tres. */
+  readonly grupos: Readonly<Record<string, GrupoDeFocos>>;
+  /** Los que no son de un modelo ni de una fachada: reflectores, la luz de un portal. */
+  readonly focos?: readonly FocoSuelto[];
+  readonly ventanas?: {
+    /** sRGB. */
+    readonly color: number;
+    /** Qué parte de las ventanas prende, de 0 a 1. */
+    readonly parte: number;
+    readonly horario: Horario;
+    /** Los edificios donde hay alguien de noche. Solo cuentan las ventanas puestas como detalle. */
+    readonly edificios: readonly string[];
+  };
+}
+
+/** Las horas van de 0 a 24 y la noche puede cruzar las 24. */
+export interface Horario {
+  /** Cuando prende el primero. */
+  readonly prende: number;
+  /** Cuando se apaga el primero. */
+  readonly apaga: number;
+  /** Horas desde el primero hasta el último: no todos van al tiempo. */
+  readonly demora: number;
+}
+
+/** Focos del mismo color, que alumbran a las mismas alturas. */
+export interface GrupoDeFocos {
+  /** sRGB. */
+  readonly color: number;
+  readonly intensidad: number;
+  readonly horario: Horario;
+  /** Metros desde el piso: donde nace la luz, donde ya es plena, donde empieza a bajar y donde se acaba. */
+  readonly alturas: readonly [desde: number, lleno: number, baja: number, hasta: number];
+}
+
+export interface Foco {
+  /** Clave en `Alumbrado.grupos`. */
+  readonly grupo: string;
+  /** Metros hasta donde llega en el piso. */
+  readonly radio: number;
+  /** Si falta, es 1. Con 0 se ve la lámpara, pero no alumbra: para una muy alta. */
+  readonly fuerza?: number;
+  /** La bombilla o el globo, si se ve. La altura va desde el pie de lo que la lleva. */
+  readonly lampara?: { readonly altura: number; readonly radio: number };
+}
+
+export interface FocoSuelto extends Foco {
+  readonly id: string;
+  readonly en: Coordenada;
 }
 
 export interface Credito {

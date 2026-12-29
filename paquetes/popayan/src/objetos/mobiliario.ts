@@ -269,7 +269,7 @@ const ESFERA: Perfil = Array.from({ length: 9 }, (_, i) => {
   return [0.21 * Math.cos(angulo), 3.94 + 0.21 * Math.sin(angulo)];
 });
 
-const farol = (globo: Perfil): Modelo => {
+const farol = (globo: Perfil, centroDelGlobo: number): Modelo => {
   const torno = (perfil: Perfil, lados: number, color: number): Pieza => ({
     forma: 'torno',
     pie: [0, 0, 0],
@@ -306,12 +306,18 @@ const farol = (globo: Perfil): Modelo => {
       },
     ],
     solidos: [{ en: [0, 0], radio: 0.24 }],
+    foco: {
+      grupo: 'faroles',
+      radio: 22,
+      fuerza: 0.8,
+      lampara: { altura: centroDelGlobo, radio: 0.22 },
+    },
   };
 };
 
 export const mobiliario = {
   'banca-plaza': bancaDePlaza,
   'banca-hierro': bancaDeHierro,
-  'farol-bellota': farol(BELLOTA),
-  'farol-esfera': farol(ESFERA),
+  'farol-bellota': farol(BELLOTA, 4.05),
+  'farol-esfera': farol(ESFERA, 3.94),
 } satisfies Record<string, Modelo>;

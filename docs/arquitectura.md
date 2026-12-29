@@ -56,12 +56,16 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Cada árbol crece de su `id`.** La ciudad entrega sitio, medidas y especie; `core/src/objetos` levanta la madera y las hojas con cinco formas generales. El mismo `id` da siempre el mismo árbol.
 - **Los árboles se ralean con la distancia.** No hay una versión de cerca y otra de lejos: al alejarse, cada uno muestra menos hojas y más grandes, sin saltos. `core/src/objetos/detalle.ts` reparte un tope de triángulos entre todos. La sombra sale siempre del árbol completo, así que no depende de la cámara.
 - **Un objeto es un modelo puesto en un sitio.** La ciudad arma cada `Modelo` con cajas, tornos, tubos y láminas de color, y lo repite con una lista de `Objeto`. `core/src/objetos/modelo.ts` lo vuelve malla sin saber si es una banca o un monumento. El objeto toma solo la altura del piso que tiene debajo.
-- **Todos los objetos se pintan en una llamada.** `core/src/escena/objetos.ts` los junta en un `BatchedMesh`, con un material y el color en los vértices. Así agregar un tipo de banca no suma llamadas. Los faroles no llevan luz propia: el globo es blanco.
+- **Todos los objetos se pintan en una llamada.** `core/src/escena/objetos.ts` los junta en un `BatchedMesh`, con un material y el color en los vértices. Así agregar un tipo de banca no suma llamadas.
 - **Los objetos tienen versiones más simples.** Cada modelo dice desde qué distancia se usa cada una, y en celular empiezan más cerca. La sombra sale siempre de la segunda versión, así que no depende de la cámara. `paquetes/popayan/src/objetos.test.ts` revisa los topes de triángulos.
 - **La gente rodea los objetos.** Cada modelo trae los círculos que ocupa y las rutas los descuentan. Son varios y no uno: un solo círculo para una banca de 5,6 m cerraría media plaza.
 - **Los adornos de fachada van en la malla del edificio.** Un farol de pared o una estatua se arma con las mismas piezas de los objetos, pero se copia en el muro y no suma llamadas. Por eso `edificio` puede usar `objetos`, y no al revés.
 - **El cielo se pinta de último.** `core/src/escena/cielo.ts` mezcla tres colores, el sol y unas nubes que salen de manchas hechas con código (`core/src/luz/nubes.ts`). Como va al fondo, no gasta en lo que tapan los edificios. Las nubes dan vueltas enteras en un día: a medianoche no saltan.
-- **La noche se ve.** Una luz pareja y otra suave y sin sombra, que hace de luna, dejan caminar aunque los faroles no alumbren.
+- **La noche se ve.** Una luz pareja y otra suave y sin sombra, que hace de luna, dejan caminar donde no llega un farol. Sin sol no se leen las sombras, así que la noche cuesta menos que el día.
+- **Los faroles alumbran con un mapa y no con luces reales.** `core/src/alumbrado/mapa.ts` pinta desde arriba el círculo de cada foco, y cada píxel lo lee una sola vez, haya diez focos o cien. El mapa tiene tres canales: uno por grupo de focos, con su color, su horario y las alturas que alumbra. `core/src/escena/alumbrado.ts` lo suma a cualquier material con `alumbrar`. De día no se lee.
+- **La luz es un dato de quien la lleva.** Un `Modelo` o un adorno de fachada trae su `foco`, y el core calcula dónde queda. Los reflectores y la luz de los portales van sueltos en `Alumbrado.focos`. Horas y colores están en `paquetes/popayan/src/alumbrado.ts`.
+- **No prende todo al tiempo.** Cada foco tiene un turno que sale de su `id`, y cuánto alumbra depende solo de la hora. El mapa se repinta únicamente donde algo cambió, unas ocho veces por segundo mientras dura.
+- **Lo que solo se ve de noche se dibuja una vez al cargar.** Los halos y las ventanas pasan por el primer cuadro sin pintar color: así la tarjeta arma sus programas ahí y no al anochecer.
 - **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
 - **El lugar de cada persona sale del tiempo.** `core/src/gente` traza rutas por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente.
 - **Los pies no resbalan.** `core/src/gente/andar.ts` fija cada pisada donde el cuerpo pasa por encima de ella y dobla la pierna para alcanzarla, también al devolverse. `core/src/escena/gente.ts` dibuja a todos con una malla por parte del cuerpo.
@@ -93,7 +97,9 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - El bucle no sabe si un edificio tapa a la gente: si está dentro del campo de la cámara, sigue pintando.
 - Las piezas de un objeto no se mueven: en el carro de raspados gira la mano, no la rueda.
 - El monumento no tiene letras, fechas ni firma, y sus relieves están simplificados.
-- Los faroles no alumbran, ni hay ventanas encendidas, luna o estrellas.
+- La luz de los faroles atraviesa los muros, no da sombra y llega hasta 110 m del origen del mapa.
+- Los árboles y la gente todavía no reciben la luz de los faroles. No hay luna ni estrellas.
+- Las ventanas encendidas son estimadas y salen solo en fachadas con detalles, no en las que se describen por pisos. El color de los faroles, el de la Catedral y el de la cúpula están por confirmar.
 - La gente y los puestos son los mismos a toda hora.
 - Todos los días son iguales: el mismo 21 de junio, con las mismas nubes y sin lluvia.
 - Los árboles están quietos y no reciben sombra; se puede pasar entre sus hojas.
