@@ -11,7 +11,12 @@ export const popayan: Ciudad = {
   nombre: 'Popayán',
   // Parque Caldas
   origen: [-76.60631, 2.44187],
-  vista: { desde: [-76.60588, 2.44222], altura: 17, hacia: [-76.60645, 2.44143] },
+  vista: {
+    desde: [-76.60588, 2.44222],
+    altura: 17,
+    // Catedral y Torre del Reloj
+    encuadre: ['edificio-197016003', 'edificio-197016016'],
+  },
   estilo: {
     pisosPorDefecto: 2,
     alturaPiso: 3.6,

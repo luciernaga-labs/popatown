@@ -8,6 +8,7 @@ import {
   type PathsD,
   PointInPolygonResult,
   pointInPolygonD,
+  simplifyPathD,
 } from 'clipper2-ts';
 import earcut from 'earcut';
 import type { Punto } from '../mapa/proyeccion.ts';
@@ -15,6 +16,8 @@ import type { Punto } from '../mapa/proyeccion.ts';
 export type Anillo = readonly Punto[];
 
 const DECIMALES = 3;
+/** En metros. Debe ser menor que lo que sobresalen los vanos, o el muro los taparía. */
+const TOLERANCIA_RECTA = 0.02;
 
 /** Doble del área con signo: positiva si el anillo gira como los contornos del core. */
 export function giro(anillo: Anillo): number {
@@ -43,6 +46,12 @@ export function desplazar(anillos: readonly Anillo[], metros: number): Anillo[] 
     DECIMALES,
   );
   return aAnillos(rutas);
+}
+
+/** Quita los puntos que casi no doblan la línea: un muro recto partido en dos vuelve a ser uno. */
+export function alinear(anillo: Anillo): Anillo {
+  const [ruta = []] = aRutas([anillo]);
+  return aAnillos([simplifyPathD(ruta, TOLERANCIA_RECTA, true)])[0] ?? anillo;
 }
 
 /** Triángulos que cubren la zona de `mayor` que no está en `menor`. */

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import type { Edificio, Estilo } from '../ciudad/contrato.ts';
+import type { Edificio, Estilo, Frente } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { type Anillo, desplazar, orientar, triangular } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { ponerEdificio } from './edificio.ts';
-import { buscarTramos, repartir } from './fachada.ts';
+import { buscarTramos, ponerFrente, repartir, repartirColumnas } from './fachada.ts';
 
 const cuadrado = (lado: number, desde = 0): Anillo => [
   { x: desde, z: desde },
@@ -48,6 +48,92 @@ describe('frentes', () => {
     const centros = repartir(buscarTramos(contorno, 'norte'), 4, 1).map(({ centro }) => centro);
     expect(centros).toEqual([1.25, 3.75, 6.25, 8.75]);
   });
+
+  test('un muro recto partido en dos cuenta como uno, y una esquina no', () => {
+    const partido = [{ x: 0, z: 0 }, { x: 4, z: 0.01 }, ...cuadrado(10).slice(1)];
+    expect(buscarTramos(partido, 'norte').map(({ largo }) => largo)).toEqual([10]);
+    const quebrado = [{ x: 0, z: 0 }, { x: 4, z: 0.5 }, ...cuadrado(10).slice(1)];
+    expect(buscarTramos(quebrado, 'norte')).toHaveLength(2);
+  });
+
+  test.each([
+    [9, 8],
+    [6, 3],
+    [10, 5],
+  ])('%i columnas no tapan ninguna de %i puertas', (columnas, puertas) => {
+    const largo = 35;
+    const tramos = buscarTramos(orientar([cuadrado(largo)])[0] ?? [], 'norte');
+    const centros = repartirColumnas(tramos, columnas, puertas, 1).map(({ centro }) => centro);
+    expect(centros).toHaveLength(columnas);
+    for (const puerta of repartir(tramos, puertas, 1.7)) {
+      const cerca = Math.min(...centros.map((centro) => Math.abs(centro - puerta.centro)));
+      expect(cerca).toBeGreaterThan(1.7 / 2 + 0.5);
+    }
+  });
+});
+
+describe('detalles del frente', () => {
+  const [contorno = []] = orientar([cuadrado(7.2)]);
+  const NEGRO = 0x000001;
+  const HIERRO = 0x000002;
+  const MURO = 0x000003;
+  const estilo: Estilo = {
+    pisosPorDefecto: 2,
+    alturaPiso: 4,
+    colores: {
+      cielo: 0,
+      suelo: 0,
+      via: 0,
+      muro: MURO,
+      techo: 0,
+      carpinteria: NEGRO,
+      hierro: HIERRO,
+      piedra: 0,
+    },
+  };
+  /** Los puntos de un color en el frente norte. `x` crece hacia la izquierda de quien lo mira. */
+  const puntosDe = (frente: Omit<Frente, 'mira'>, color: number) => {
+    const malla = new Malla();
+    ponerFrente(malla, contorno, { mira: 'norte', ...frente }, { altura: 8, libre: 7.6 }, estilo);
+    return Array.from({ length: malla.posiciones.length / 3 }, (_, i) => ({
+      x: malla.posiciones[i * 3] ?? 0,
+      y: malla.posiciones[i * 3 + 1] ?? 0,
+      color: Math.round((malla.colores[i * 3 + 2] ?? 0) * 255),
+    })).filter((punto) => punto.color === color);
+  };
+  const mayor = (puntos: { y: number }[]) => Math.max(...puntos.map(({ y }) => y));
+
+  test.each(['puerta', 'ventana', 'balcon', 'arco'] as const)('el alero no corta: %s', (vano) => {
+    for (const pisos of [1, 2, 4]) {
+      const lista = Array.from({ length: pisos }, () => ({ vano, cantidad: 2 }));
+      expect(mayor(puntosDe({ pisos: lista }, NEGRO))).toBeLessThanOrEqual(7.45 + 1e-9);
+    }
+  });
+
+  test('la viga queda bajo el alero y los arcos bajo la viga', () => {
+    const frente = {
+      pisos: [
+        { vano: 'puerta', cantidad: 2 },
+        { vano: 'arco', cantidad: 2 },
+      ],
+      columnas: { cantidad: 3, pisos: 2 },
+    } as const;
+    expect(mayor(puntosDe(frente, MURO))).toBeCloseTo(7.6);
+    expect(mayor(puntosDe(frente, NEGRO))).toBeLessThan(7.6 - 0.55);
+  });
+
+  test('el reloj cabe entre los arcos y marca las 3, no las 9', () => {
+    const frente = { pisos: [{ vano: 'arco', cantidad: 2 }], reloj: true } as const;
+    const reloj = puntosDe(frente, HIERRO);
+    const arcos = puntosDe(frente, NEGRO).map(({ x }) => x);
+    const izquierdo = Math.min(...arcos.filter((x) => x > 3.6));
+    const derecho = Math.max(...arcos.filter((x) => x < 3.6));
+    expect(Math.max(...reloj.map(({ x }) => x))).toBeLessThan(izquierdo);
+    expect(Math.min(...reloj.map(({ x }) => x))).toBeGreaterThan(derecho);
+    // El aro es simétrico; lo que carga el promedio hacia un lado es la aguja de la hora.
+    const promedio = reloj.reduce((suma, { x }) => suma + x, 0) / reloj.length;
+    expect(promedio).toBeLessThan(3.6 - 0.01);
+  });
 });
 
 test('un edificio completo no genera números inválidos y respeta su altura', () => {
@@ -81,7 +167,7 @@ test('un edificio completo no genera números inválidos y respeta su altura', (
           mira: 'norte',
           pisos: [
             { vano: 'puerta', cantidad: 3 },
-            { vano: 'balcon', cantidad: 3 },
+            { vano: 'balcon', cantidad: 4 },
           ],
           columnas: { cantidad: 4, pisos: 1 },
           reloj: true,

@@ -6,6 +6,10 @@ const ALERO = 0.9;
 const PENDIENTE = 0.42;
 /** Cada cuántos metros hacia adentro sube el techo. Lo que quede en el centro es plano. */
 const PASOS = [1.6, 3.2, 4.8];
+/** Lo máximo que sube la teja sobre los muros. */
+export const SUBIDA_TEJA = Math.max(...PASOS) * PENDIENTE;
+/** Lo que baja el alero, con su cara de abajo, respecto al tope de los muros. */
+export const CAIDA_ALERO = ALERO * PENDIENTE + 0.02;
 const ARRIBA: Vector = [0, 1, 0];
 const ABAJO: Vector = [0, -1, 0];
 
@@ -26,7 +30,7 @@ export function ponerTeja(
   }
   ponerPlano(malla, nivel.anillos, nivel.y, colores.techo);
 
-  const y = altura - ALERO * PENDIENTE - 0.02;
+  const y = altura - CAIDA_ALERO;
   for (const [a, b, c] of triangular(alero, anillos)) {
     if (a && b && c)
       malla.triangulo([a.x, y, a.z], [b.x, y, b.z], [c.x, y, c.z], ABAJO, colores.muro);
