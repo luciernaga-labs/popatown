@@ -163,8 +163,24 @@ describe('a pie', () => {
         { x: 79.2, z: -146.2 },
         { x: 92.8, z: -142 },
         puerta,
-        { x: 108, z: -184.5 },
-        { x: 80, z: -194.6 },
+        { x: 109.1, z: -186.9 },
+        { x: 78, z: -197.8 },
+      ]),
+    );
+    expect(relieve.alturaEn(puerta)).toBe(PISO_DE_LA_BIBLIOTECA);
+  });
+
+  test('por la plaza se va de las gradas del norte a la biblioteca, al puente y a la plazoleta', () => {
+    const cima = { x: 101, z: -204.5 };
+    const puerta = { x: 92.6, z: -192.6 };
+    revisar(caminar([cima, { x: 94, z: -196 }, puerta]));
+    revisar(caminar([cima, { x: 116, z: -203 }, { x: 122, z: -199 }, { x: 125, z: -196 }]));
+    revisar(
+      caminar([
+        { x: 118.5, z: -183 },
+        { x: 121, z: -190 },
+        { x: 131, z: -206 },
+        { x: 136.5, z: -213 },
       ]),
     );
     expect(relieve.alturaEn(puerta)).toBe(PISO_DE_LA_BIBLIOTECA);

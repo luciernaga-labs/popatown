@@ -5,6 +5,7 @@ import { animales } from './animales.ts';
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
+import { arbolesDeLaPlaza } from './arboles/plaza-de-la-biblioteca.ts';
 import { palmasDeSanFrancisco } from './arboles/san-francisco.ts';
 import { aves } from './aves.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
@@ -28,6 +29,11 @@ import { modelosDeJardin } from './objetos/jardines.ts';
 import { modelosDeLaLadera, objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
 import { modelosDelPalacio, objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
+import {
+  horariosDeLaPlaza,
+  modelosDeLaPlaza,
+  objetosDeLaPlaza,
+} from './objetos/plaza-de-la-biblioteca.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { modelosDeSanFrancisco, objetosDeSanFrancisco } from './objetos/san-francisco.ts';
 import { modelosDeSantoDomingo, objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
@@ -48,6 +54,7 @@ import { revestimientosDelHumilladero } from './suelo/ladrillo.ts';
 import { pradosDelOccidente, suelosDelOccidente } from './suelo/occidente.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
+import { suelosDeLaPlaza } from './suelo/plaza-de-la-biblioteca.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
 import { plazoletaDeSanFrancisco } from './suelo/san-francisco.ts';
 import { atrioDeSanJose } from './suelo/san-jose.ts';
@@ -140,6 +147,7 @@ export const popayan: Ciudad = {
     ...atrioDeSanJose,
     ...plazoletaDeSantoDomingo,
     ...plataformaDeLaBiblioteca,
+    ...suelosDeLaPlaza,
     ...plazoletaDelPalacio,
     ...plazoletaDeSanFrancisco,
     ...trazado,
@@ -151,7 +159,7 @@ export const popayan: Ciudad = {
   semaforos,
   dibujos,
   especies,
-  arboles: [...arboles, ...arbolesDelMolino, ...palmasDeSanFrancisco],
+  arboles: [...arboles, ...arbolesDelMolino, ...palmasDeSanFrancisco, ...arbolesDeLaPlaza],
   modelos: {
     ...modelos,
     ...modelosDePuestos,
@@ -165,6 +173,7 @@ export const popayan: Ciudad = {
     ...modelosDeLaArboleda,
     ...modelosDeLaLadera,
     ...modelosDeSantoDomingo,
+    ...modelosDeLaPlaza,
     ...modelosDeSemaforo,
   },
   objetos: [
@@ -180,9 +189,10 @@ export const popayan: Ciudad = {
     ...arboleda,
     ...objetosDeLaLadera,
     ...objetosDeSantoDomingo,
+    ...objetosDeLaPlaza,
     ...objetosDeSemaforo,
   ],
-  negocios: { ...negocios, ...horariosDeBaile },
+  negocios: { ...negocios, ...horariosDeBaile, ...horariosDeLaPlaza },
   gente: poblarCalles(viasRectas),
   animales,
   aves,

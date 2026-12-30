@@ -1,6 +1,7 @@
 import { crearProyeccion, type Gente, type Via } from '@popatown/core';
 import { bailes, publicoDeBailes } from './bailes.ts';
 import { descansan } from './descansan.ts';
+import { genteDeLaPlaza } from './objetos/plaza-de-la-biblioteca.ts';
 import { ORIGEN } from './origen.ts';
 import { ambulantes, puestos } from './puestos.ts';
 import { senderosDelHumilladero } from './suelo/humilladero.ts';
@@ -210,7 +211,7 @@ const enElParque: Gente = {
   densidad: 3,
   alcance: 75,
   semilla: 15,
-  puestos: [...puestos, ...descansan, ...publicoDeBailes],
+  puestos: [...puestos, ...descansan, ...publicoDeBailes, ...genteDeLaPlaza],
   ambulantes,
   bailes,
   ocupacion: 0.3,

@@ -175,7 +175,8 @@ const REMATE = 0x6b665c;
 const TRAMO = 4.15;
 const ALTO = 2;
 
-const barrotes = (desde: number, hasta: number, cada: number): Pieza[] => {
+/** Los de una reja de hierro, entre dos pilares. */
+export const barrotes = (desde: number, hasta: number, cada: number): Pieza[] => {
   const cuantos = Math.round((hasta - desde) / cada);
   return [
     ...[0.25, ALTO - 0.2].map((y) =>
@@ -212,7 +213,7 @@ const pilar = torno(
   8,
   BLANCO,
 );
-const enFila = (desde: number, hasta: number) => {
+export const enFila = (desde: number, hasta: number) => {
   const tramos = Math.round((hasta - desde) / 0.55);
   return Array.from({ length: tramos + 1 }, (_, i) => ({
     en: [desde + (i * (hasta - desde)) / tramos, 0] as const,
