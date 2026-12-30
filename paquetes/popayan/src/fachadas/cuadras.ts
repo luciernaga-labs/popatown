@@ -65,7 +65,7 @@ export const topes: Readonly<Record<string, number>> = {
   // La Alcaldía, con sus dos frentes, y la casa larga que la sigue.
   'conjunto-7969079': 6700,
   'conjunto-9900490': 2000,
-  // Dos casas en un contorno.
+  // Cuatro pisos y dos frentes.
   'edificio-712154931': 2400,
   // La Gobernación y la Secretaría, con su frente de la carrera 6.
   'conjunto-9900472': 5200,

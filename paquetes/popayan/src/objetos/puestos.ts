@@ -182,9 +182,92 @@ const puestoDeMaiz: Modelo = {
   ],
 };
 
+const ROJO = 0x8e2f2b;
+const TEJADO = 0xa94a42;
+const PAPEL = [0xe9e6dc, 0xd9d4c6, 0xc9b9a6, 0xb9c3cc] as const;
+const FONDO_DE_CASETA = 0x2b2624;
+
+/** Lámina de cuatro aguas: el alero primero y la cumbrera después. */
+const tejadoDeCaseta: Modelo['piezas'][number] = {
+  forma: 'lamina',
+  filas: [
+    [
+      [-1.4, 2.12, -0.75],
+      [1.4, 2.12, -0.75],
+      [1.4, 2.12, 0.9],
+      [-1.4, 2.12, 0.9],
+      [-1.4, 2.12, -0.75],
+    ],
+    [
+      [-0.65, 2.55, 0],
+      [0.65, 2.55, 0],
+      [0.65, 2.55, 0.1],
+      [-0.65, 2.55, 0.1],
+      [-0.65, 2.55, 0],
+    ],
+  ],
+  color: TEJADO,
+};
+const cuerpoDeCaseta = [
+  caja([0, 0.45, 0], [2.3, 0.9, 1.3], ROJO),
+  caja([0, 1.52, 0], [2.26, 1.24, 1.26], BLANCO),
+  tejadoDeCaseta,
+];
+
+/**
+ * La caseta de periódicos junto a la Gobernación, blanca y roja. Se ve en una foto propia del 29-12-2026 y
+ * Alejandro contó que vende periódicos. Las medidas son estimadas, y los papeles no dicen nada.
+ */
+const casetaDePeriodicos: Modelo = {
+  piezas: [
+    ...cuerpoDeCaseta,
+    caja([0, 2.55, 0.05], [1.3, 0.03, 0.12], TEJADO),
+    // La ventana por donde atiende, con su marco y su repisa.
+    caja([0, 1.5, 0.632], [1.3, 0.9, 0.02], FONDO_DE_CASETA),
+    ...[-0.67, 0.67].map((x) => caja([x, 1.5, 0.645], [0.07, 1, 0.05], ROJO)),
+    ...[1.03, 1.97].map((y) => caja([0, y, 0.645], [1.4, 0.07, 0.05], ROJO)),
+    caja([0, 1, 0.75], [1.4, 0.04, 0.24], ROJO),
+    ...[-0.45, 0, 0.45].map((x, i) =>
+      caja([x, 1.04, 0.76], [0.32, 0.05, 0.2], PAPEL[i % PAPEL.length] ?? BLANCO),
+    ),
+    // El exhibidor de al lado.
+    ...[1.45, 2.05].map((x) =>
+      vara(
+        [
+          [x, 0, 0.1],
+          [x, 1.65, -0.1],
+        ],
+        0.015,
+        HIERRO,
+        4,
+      ),
+    ),
+    ...[0.27, 0.67, 1.07, 1.45].map((y) =>
+      caja([1.75, y, 0.085 - y * 0.12], [0.62, 0.03, 0.05], HIERRO),
+    ),
+    ...[0.45, 0.85, 1.25].flatMap((y, fila) =>
+      [1.6, 1.9].map((x, i) =>
+        caja(
+          [x, y, 0.1 - y * 0.12],
+          [0.26, 0.34, 0.02],
+          PAPEL[(fila + i) % PAPEL.length] ?? BLANCO,
+        ),
+      ),
+    ),
+  ],
+  lejos: [{ desde: 25, piezas: cuerpoDeCaseta }],
+  solidos: [
+    { en: [-0.6, 0], radio: 0.65 },
+    { en: [0, 0], radio: 0.65 },
+    { en: [0.6, 0], radio: 0.65 },
+    { en: [1.75, 0], radio: 0.3 },
+  ],
+};
+
 export const modelosDePuestos = {
   ...modelosDeCarros,
   ...modelosDeChuzos,
   'silla-lustrabotas': sillaDeLustrabotas,
   'puesto-maiz': puestoDeMaiz,
+  'caseta-periodicos': casetaDePeriodicos,
 } satisfies Record<string, Modelo>;
