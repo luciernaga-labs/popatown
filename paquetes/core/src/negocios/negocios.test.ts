@@ -57,16 +57,16 @@ const ciudad: Ciudad = {
 const relieve = crearRelieve(ciudad, proyeccion);
 const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
 const { negocios } = estorbos;
-const choques = crearChoques(estorbos);
+const entorno = { choques: crearChoques(estorbos), negocios };
 const alNorte = { adelante: 1, lado: 0, rumbo: 0, correr: false };
 const andar = (mundo: Mundo, pasos: number, orden = alNorte) => {
   let ultimo = mundo;
   for (let i = 0; i < pasos; i++) {
-    ultimo = avanzar(ultimo, orden, choques, undefined, undefined, negocios);
+    ultimo = avanzar(ultimo, orden, entorno);
   }
   return ultimo;
 };
-const inicio = crearMundo(ciudad, undefined, negocios);
+const inicio = crearMundo(ciudad, entorno);
 const con = (x: number, z: number): Mundo => ({ ...inicio, jugador: { x, z, rumbo: 0 } });
 
 describe('horario', () => {
@@ -144,7 +144,7 @@ describe('abrir y cerrar', () => {
     let mundo = ponerHora(inicio, 16.5, negocios);
     const vistos = new Set([mundo.abiertos]);
     for (let i = 0; i < 360; i++) {
-      mundo = avanzar(mundo, { ...alNorte, adelante: 0 }, choques, ritmo, undefined, negocios);
+      mundo = avanzar(mundo, { ...alNorte, adelante: 0 }, entorno, { ritmo });
       vistos.add(mundo.abiertos);
     }
     expect([...vistos]).toEqual([[], ['cena'], []]);

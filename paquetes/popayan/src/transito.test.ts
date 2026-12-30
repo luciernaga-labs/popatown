@@ -157,22 +157,16 @@ test('los modelos caben en el presupuesto y en sus medidas', () => {
 });
 
 test('quien corre entre los carros nunca queda atrapado, y al irse la calle se despeja', () => {
-  const calles = { red, vehiculos };
-  const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion));
+  const entorno = {
+    choques: crearChoques(reunirEstorbos(popayan, relieve, proyeccion)),
+    calles: { red, vehiculos },
+  };
   const azar = crearAzar(3, 'paseo', 'entre carros');
-  let mundo = crearMundo(popayan, undefined, [], calles);
+  let mundo = crearMundo(popayan, entorno);
   // En la carrera 5 con calle 4, la esquina con más tránsito.
   mundo = { ...mundo, jugador: { x: 164, z: -4, rumbo: 0 } };
   const andar = (de: typeof mundo, rumbo: number, adelante = 1) =>
-    avanzar(
-      de,
-      { adelante, lado: 0, rumbo, correr: true },
-      choques,
-      undefined,
-      undefined,
-      [],
-      calles,
-    );
+    avanzar(de, { adelante, lado: 0, rumbo, correr: true }, entorno);
   let rumbo = 0;
   let pegado = 0;
   for (let paso = 0; paso < 60 * 60 * 5; paso++) {

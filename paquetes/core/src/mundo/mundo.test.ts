@@ -8,7 +8,7 @@ const libres = crearChoques({ muros: [], postes: [] });
 const quieto: Orden = { adelante: 0, lado: 0, rumbo: 0, correr: false };
 const seguir = (mundo: Mundo, orden: Orden, pasos: number, choques = libres) => {
   let actual = mundo;
-  for (let i = 0; i < pasos; i++) actual = avanzar(actual, orden, choques);
+  for (let i = 0; i < pasos; i++) actual = avanzar(actual, orden, { choques });
   return actual;
 };
 
@@ -113,11 +113,9 @@ describe('ojos', () => {
     expect(inicio.hora).toBe(12);
     const ritmo = [{ desde: 0, segundosPorHora: 60 }];
     let mundo = inicio;
-    for (let i = 0; i < 60 / PASO; i++) mundo = avanzar(mundo, quieto, libres, ritmo);
+    for (let i = 0; i < 60 / PASO; i++)
+      mundo = avanzar(mundo, quieto, { choques: libres }, { ritmo });
     expect(mundo.hora).toBeCloseTo(13, 6);
     expect(seguir(mundo, { ...quieto, adelante: 1 }, 600).hora).toBe(mundo.hora);
-    const animales = { bandadas: [], perros: [], inicio: {} };
-    const fauna = { animales, quietos: false };
-    expect(avanzar(inicio, quieto, libres, ritmo, fauna).hora).toBeCloseTo(12 + PASO / 60, 6);
   });
 });

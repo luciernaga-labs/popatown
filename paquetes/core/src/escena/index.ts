@@ -256,20 +256,15 @@ export async function crearEscena(
     return pintar(cuadro.pasaron);
   });
   const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
-  const choques = crearChoques(estorbos);
   const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
   const entrada = crearEntrada(lienzo, rumbo, bucle.pedir, avisos.alMoverPalanca);
   const conVaiven = !menosMovimiento.matches;
   const paseo = crearPaseo(
     ciudad,
     relieve,
-    choques,
-    fauna,
-    estorbos.negocios,
-    calles,
+    { choques: crearChoques(estorbos), animales: fauna, negocios: estorbos.negocios, calles },
     entrada,
-    conVaiven,
-    avisos.alArrancar,
+    { conVaiven, alArrancar: avisos.alArrancar },
   );
 
   let ultimaToma = 0;
