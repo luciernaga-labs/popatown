@@ -339,7 +339,28 @@ function ponerColumna(
   bloque(radio * 1.25, [abaco, tope]);
 }
 
-/** Marca las 3 en punto. */
+/** Del uno al doce, con el cuatro de cuatro palos, como en los relojes de torre. */
+const ROMANOS = ['I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+/** Los palos de cada letra, de adentro hacia afuera, y lo que ocupa. En partes del radio. */
+const LETRAS: Readonly<Record<string, { ancho: number; palos: readonly Rango[] }>> = {
+  I: { ancho: 0.075, palos: [[0, 0]] },
+  V: {
+    ancho: 0.15,
+    palos: [
+      [0, -0.05],
+      [0, 0.05],
+    ],
+  },
+  X: {
+    ancho: 0.15,
+    palos: [
+      [0.05, -0.05],
+      [-0.05, 0.05],
+    ],
+  },
+};
+
+/** Marca las 3 en punto. Los números van con la cabeza hacia afuera. */
 function ponerReloj(
   malla: Malla,
   tramo: Tramo,
@@ -349,22 +370,42 @@ function ponerReloj(
 ): void {
   const { n } = tramo;
   const cara: Vector = [n.x, 0, n.z];
-  ponerAbanico(malla, tramo, centro, base, radio * 1.07, 0.12, Math.PI * 2, 24, hierro);
-  ponerAbanico(malla, tramo, centro, base, radio, 0.14, Math.PI * 2, 24, muro);
-  /** Una raya que sale del centro. El ángulo cero son las 12 y crece como las agujas. */
-  const raya = (angulo: number, [r0, r1]: Rango, mitad: number, fuera: number) => {
+  const disco = (parte: number, fuera: number, lados: number, color: number) =>
+    ponerAbanico(malla, tramo, centro, base, radio * parte, fuera, Math.PI * 2, lados, color);
+  disco(1.07, 0.12, 24, hierro);
+  disco(1, 0.14, 24, muro);
+  disco(0.55, 0.15, 16, hierro);
+  disco(0.53, 0.16, 16, muro);
+  /** Un palo entre dos radios. El ángulo cero son las 12 y crece como las agujas; `lados`, igual. */
+  const palo = (angulo: number, [r0, r1]: Rango, [l0, l1]: Rango, mitad: number, fuera: number) => {
     const p = (r: number, lado: number) =>
       ubicar(
         tramo,
-        centro - Math.sin(angulo) * r - Math.cos(angulo) * lado,
-        base + Math.cos(angulo) * r - Math.sin(angulo) * lado,
+        centro - (Math.sin(angulo) * r + Math.cos(angulo) * lado) * radio,
+        base + (Math.cos(angulo) * r - Math.sin(angulo) * lado) * radio,
         fuera,
       );
-    malla.cuadro(p(r0, -mitad), p(r1, -mitad), p(r1, mitad), p(r0, mitad), cara, hierro);
+    malla.cuadro(
+      p(r0, l0 - mitad),
+      p(r1, l1 - mitad),
+      p(r1, l1 + mitad),
+      p(r0, l0 + mitad),
+      cara,
+      hierro,
+    );
   };
-  for (let hora = 0; hora < 12; hora++) {
-    raya((hora / 12) * Math.PI * 2, [radio * 0.74, radio * 0.94], radio * 0.045, 0.16);
+  for (const [i, romano] of ROMANOS.entries()) {
+    const angulo = ((i + 1) / 12) * Math.PI * 2;
+    const letras = [...romano].flatMap((letra) => LETRAS[letra] ?? []);
+    let lado = -letras.reduce((suma, { ancho }) => suma + ancho, 0) / 2;
+    for (const { ancho, palos } of letras) {
+      lado += ancho / 2;
+      for (const [adentro, afuera] of palos) {
+        palo(angulo, [0.66, 0.94], [lado + adentro, lado + afuera], 0.018, 0.16);
+      }
+      lado += ancho / 2;
+    }
   }
-  raya(0, [-radio * 0.12, radio * 0.68], radio * 0.045, 0.18);
-  raya(Math.PI / 2, [-radio * 0.12, radio * 0.48], radio * 0.06, 0.18);
+  palo(0, [-0.12, 0.6], [0, 0], 0.03, 0.18);
+  palo(Math.PI / 2, [-0.12, 0.44], [0, 0], 0.045, 0.18);
 }

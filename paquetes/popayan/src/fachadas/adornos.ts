@@ -57,45 +57,76 @@ export function faroles(en: readonly number[], base: number, alto = 0.6): Detall
 }
 
 /**
- * Figura de túnica con los brazos recogidos, de 2,4 m. En la foto no se distingue qué santos son:
- * la forma es genérica y estimada.
+ * Figura barbada de túnica y manto, de 2,4 m con su base, y un brazo en alto hacia `lado`: 1 es la derecha de
+ * quien mira. La postura es la de las dos de la Catedral; el rostro y los pliegues son genéricos, porque
+ * ninguna fuente abierta dice qué santos son.
  */
-export function estatuas(en: readonly number[], base: number, separacion: number): Detalle {
-  const brazo = (lado: 1 | -1): Pieza => ({
-    forma: 'tubo',
-    puntos: [
-      [[lado * 0.27, 1.85, 0], 0.11],
-      [[lado * 0.36, 1.45, 0.08], 0.11],
-      [[lado * 0.08, 1.45, 0.3], 0.07],
-    ] satisfies (readonly [Medida, number])[],
-    lados: 4,
-    color: BLANCO,
-  });
+export function estatua(en: number, base: number, separacion: number, lado: 1 | -1): Detalle {
+  const p = (x: number, y: number, z: number): Medida => [x * lado, y, z];
+  const corte = (x: number, y: number, ancho: number, fondo: number) =>
+    Array.from({ length: 6 }, (_, i) => {
+      const angulo = (i / 6) * Math.PI * 2;
+      return p(x + Math.cos(angulo) * ancho, y, Math.sin(angulo) * fondo);
+    });
   return {
     tipo: 'adorno',
-    en,
+    en: [en],
     base,
     separacion,
     piezas: [
-      { forma: 'caja', centro: [0, 0.1, 0], medidas: [0.8, 0.2, 0.7], color: BLANCO },
+      { forma: 'caja', centro: [0, 0.1, 0], medidas: [0.85, 0.2, 0.7], color: BLANCO },
       {
-        forma: 'torno',
-        pie: [0, 0.2, 0],
-        perfil: [
-          [0.36, 0],
-          [0.27, 0.9],
-          [0.32, 1.55],
-          [0.09, 1.72],
-          [0.09, 1.8],
-          [0.14, 1.95],
-          [0.11, 2.12],
-          [0, 2.2],
+        forma: 'casco',
+        cortes: [
+          corte(0.02, 0.2, 0.33, 0.28),
+          corte(-0.05, 0.85, 0.27, 0.23),
+          corte(-0.03, 1.3, 0.25, 0.2),
+          corte(0.02, 1.66, 0.34, 0.17),
+          corte(0.02, 1.84, 0.09, 0.09),
         ],
-        lados: 8,
         color: BLANCO,
       },
-      brazo(1),
-      brazo(-1),
+      {
+        forma: 'torno',
+        pie: p(0.02, 1.78, 0.04),
+        perfil: [
+          [0.06, 0],
+          [0.14, 0.18],
+          [0.15, 0.34],
+          [0, 0.5],
+        ],
+        lados: 6,
+        color: BLANCO,
+      },
+      {
+        forma: 'tubo',
+        puntos: [
+          [p(0.3, 1.62, 0), 0.1],
+          [p(0.56, 1.5, 0.12), 0.1],
+          [p(0.55, 1.98, 0.2), 0.05],
+        ],
+        lados: 4,
+        color: BLANCO,
+      },
+      {
+        forma: 'tubo',
+        puntos: [
+          [p(-0.28, 1.6, 0), 0.1],
+          [p(-0.38, 1.2, 0.08), 0.1],
+          [p(-0.02, 1.32, 0.27), 0.06],
+        ],
+        lados: 4,
+        color: BLANCO,
+      },
+      // El manto cruza el pecho y cae hasta la rodilla.
+      {
+        forma: 'lamina',
+        filas: [
+          [p(0.3, 1.66, 0.14), p(-0.05, 1.42, 0.25), p(-0.36, 1.12, 0.18)],
+          [p(0.4, 1.25, 0.2), p(0.05, 0.95, 0.33), p(-0.4, 0.6, 0.26)],
+        ],
+        color: BLANCO,
+      },
     ],
   };
 }

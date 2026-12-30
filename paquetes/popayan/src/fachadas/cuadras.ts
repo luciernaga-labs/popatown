@@ -77,7 +77,8 @@ export const topes: Readonly<Record<string, number>> = {
   'edificio-745996527': 2400,
 
   // --- parqueCaldas ---
-  'edificio-197016003': 4500,
+  // La Catedral: es lo primero que se ve al entrar. Propuesto, falta acordarlo.
+  'edificio-197016003': 5200,
   'edificio-197016016': 2000,
   'conjunto-9820285': 3000,
   // La Alcaldía, con sus dos frentes, y la casa larga que la sigue.

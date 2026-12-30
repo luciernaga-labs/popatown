@@ -3,13 +3,16 @@ import { faroles } from './adornos.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 05: fotos de Bernard Gagnon (19-01-2020) y Gersonparra11 (2013), escaladas con
-// el ancho. Error esperado: 7 %. Se dibuja completa, como estaba antes de la caída de teja de 2024.
+// el ancho, y una de Alejandro (29-12-2026), ya restaurada. Error esperado: 7 %. El techo se cayó en parte el
+// 13-09-2024; en la foto de Alejandro está otra vez completo.
 
 const REPISA = 0x8a6e54;
 /** Más clara que en la foto, donde ya estaba a la sombra: el motor la vuelve a oscurecer. */
 const CORNISA = 0x8c7a66;
-const SIN_REVOQUE = 0x746c5c;
+const SIN_REVOQUE = 0x8a7c6b;
+const JUNTA = 0x6a5f52;
 const TABLERO = 0x252420;
+const BARROTE = 0x4a4239;
 /** Bronce con verdín. Color estimado. */
 const BRONCE = 0x5b5f56;
 const BRONCE_OSCURO = 0x3f3f3c;
@@ -26,7 +29,8 @@ const BASE_ARCO = 12.15;
 
 /** La parte alta, igual en las cuatro caras. */
 const campanario = (arcos: readonly [Arco, Arco]): readonly Detalle[] => [
-  { tipo: 'relieve', base: 11.5, alto: 0.35, vuelo: 0.15, color: REPISA },
+  { tipo: 'relieve', base: 11.5, alto: 0.15, vuelo: 0.08, color: REPISA },
+  { tipo: 'relieve', base: 11.65, alto: 0.2, vuelo: 0.18, color: REPISA },
   ...arcos.map(
     ({ en, dentro = [] }): Detalle => ({
       tipo: 'vano',
@@ -100,7 +104,7 @@ const CON_CAMPANAS = [
 
 /** Metros del muro norte al centro de la torre. */
 const AL_CENTRO = 4.2;
-/** La bola y la cruz de la cúspide. La veleta está pendiente. */
+/** La bola, la cruz y la veleta de la cúspide. */
 const REMATE: readonly Detalle[] = [
   {
     tipo: 'torneado',
@@ -116,15 +120,35 @@ const REMATE: readonly Detalle[] = [
     ],
     color: BOLA,
   },
-  {
-    tipo: 'silueta',
-    en: [0],
-    base: 19.85,
-    puntos: cruz(0.38, 1.05, 1.35, 0.03),
-    vuelo: 0.03 - AL_CENTRO,
-    fondo: AL_CENTRO + 0.03,
-    color: TABLERO,
-  },
+  enLaCuspide(cruz(0.3, 1.02, 1.35, 0.03)),
+  // Los tres brazos de la cruz terminan en flor; aquí, en un rombo.
+  ...(
+    [
+      [-0.3, 1.02],
+      [0.3, 1.02],
+      [0, 1.35],
+    ] as const
+  ).map(([x, y]) =>
+    enLaCuspide([
+      [x - 0.08, y],
+      [x, y + 0.08],
+      [x + 0.08, y],
+      [x, y - 0.08],
+    ]),
+  ),
+  // La veleta: una figura a un lado y una flecha al otro. En la foto no se distingue qué es la figura.
+  enLaCuspide([
+    [-0.26, 0.22],
+    [-0.28, 0.5],
+    [-0.16, 0.58],
+    [-0.03, 0.44],
+    [0.2, 0.52],
+    [0.18, 0.62],
+    [0.32, 0.56],
+    [0.24, 0.44],
+    [-0.03, 0.36],
+    [-0.12, 0.3],
+  ]),
 ];
 
 export const torre: Receta = {
@@ -151,7 +175,7 @@ export const torre: Receta = {
           base: 7.3,
           alto: 1.2,
           fondo: 0.3,
-          dentro: [7.55, 7.85, 8.15].map(barrote),
+          dentro: [7.5, 7.72, 7.94, 8.16, 8.38].map(barrote),
         },
         {
           tipo: 'relieve',
@@ -166,7 +190,8 @@ export const torre: Receta = {
         // Farol sobre el tablero.
         faroles([0], 13.88, 0.45),
         ...REMATE,
-        // Muro sin revoque, según la foto F6. El lado izquierdo es estimado: lo tapa una persona.
+        // Ventana al muro: el revoque se quitó a propósito y se ven las hiladas. El lado izquierdo es
+        // estimado: en la foto lo tapa una persona.
         {
           tipo: 'silueta',
           en: [0.65],
@@ -183,6 +208,26 @@ export const torre: Receta = {
           fondo: 0,
           color: SIN_REVOQUE,
         },
+        ...[0.72, 0.92, 1.12, 1.32].map(
+          (base): Detalle => ({
+            tipo: 'relieve',
+            en: [0.65],
+            ancho: base > 1.1 ? 1 : 1.18,
+            base,
+            alto: 0.025,
+            vuelo: 0.018,
+            color: JUNTA,
+          }),
+        ),
+        {
+          tipo: 'relieve',
+          en: [0.35],
+          ancho: 0.18,
+          base: 1.95,
+          alto: 0.18,
+          vuelo: 0.02,
+          color: 0xc9c2b4,
+        },
       ),
       cara(
         'occidente',
@@ -190,6 +235,17 @@ export const torre: Receta = {
         { tipo: 'vano', en: [0], ancho: 0.25, base: 9.85, alto: 0.9, fondo: 0.3 },
         // Puerta baja hacia el sur. Medida y lugar estimados.
         { tipo: 'vano', en: [3], ancho: 1, base: 0, alto: 2, fondo: 0.3 },
+        // Farol y placa junto a la esquina del parque, en la foto de Alejandro.
+        faroles([-3.5], 2.75, 0.55),
+        {
+          tipo: 'relieve',
+          en: [-3.95],
+          ancho: 0.22,
+          base: 2.9,
+          alto: 0.32,
+          vuelo: 0.03,
+          color: TABLERO,
+        },
       ),
       cara('oriente', LISOS),
       // No hay foto de este lado: se repiten los arcos.
@@ -199,7 +255,7 @@ export const torre: Receta = {
 };
 
 function barrote(base: number): Detalle {
-  return { tipo: 'relieve', en: [0], ancho: 0.6, base, alto: 0.05, vuelo: 0.12, color: REPISA };
+  return { tipo: 'relieve', en: [0], ancho: 0.6, base, alto: 0.05, vuelo: 0.12, color: BARROTE };
 }
 
 function campana(ancho: number, alto: number, base: number, color: number): Detalle {
@@ -254,6 +310,19 @@ function puntal([x0, y0]: Punto, [x1, y1]: Punto): Detalle {
     ],
     vuelo: -0.6,
     fondo: 0.72,
+    color: TABLERO,
+  };
+}
+
+/** Una lámina de hierro de pie sobre la bola, en el centro de la torre. */
+function enLaCuspide(puntos: readonly Punto[]): Detalle {
+  return {
+    tipo: 'silueta',
+    en: [0],
+    base: 19.85,
+    puntos,
+    vuelo: 0.03 - AL_CENTRO,
+    fondo: AL_CENTRO + 0.03,
     color: TABLERO,
   };
 }
