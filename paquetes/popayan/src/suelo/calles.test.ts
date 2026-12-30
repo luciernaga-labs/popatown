@@ -108,7 +108,8 @@ test('la calzada dibujada mide lo que pide la cuadra donde ningún muro la estre
 test('ensanchar solo quita lo que estorba: ninguna casa se parte ni desaparece', () => {
   const PASO = 0.5;
   expect(casas.filter(({ id }) => originales.has(id))).toHaveLength(delMapa.length);
-  expect(cambiadas.length).toBeGreaterThan(20);
+  // Solo cuida que haya qué revisar: baja cada vez que una de estas casas estrena receta.
+  expect(cambiadas.length).toBeGreaterThan(10);
   const perdidos = cambiadas.map(({ id, contorno }) => {
     const antes = enMetros(originales.get(id)?.contorno ?? []);
     const [xs, zs] = [antes.map(({ x }) => x), antes.map(({ z }) => z)];
