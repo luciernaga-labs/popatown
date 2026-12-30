@@ -9,7 +9,8 @@ import { apoyarCasas } from '../edificio/apoyo.ts';
 import type { Palanca } from '../mandos/dedos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
-import { crearRed } from '../transito/red.ts';
+import { crearCalles } from '../transito/calles.ts';
+import type { Foco } from '../transito/reparto.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 import { crearAnimales } from './animales.ts';
 import { crearArboles } from './arboles.ts';
@@ -143,10 +144,7 @@ export async function crearEscena(
   await ceder('gente');
   const fauna = reunirAnimales(ciudad, relieve.partes, proyeccion, tactil);
   const animales = crearAnimales(fauna, relieve);
-  const calles =
-    ciudad.trafico && ciudad.vehiculos
-      ? { red: crearRed(ciudad, proyeccion), vehiculos: ciudad.vehiculos }
-      : undefined;
+  const calles = crearCalles(ciudad, proyeccion);
   const transito = calles && crearTransito(ciudad, calles, relieve);
   await ceder('vida');
   const lucesDeNoche = crearLucesDeNoche(ciudad, relieve, proyeccion, apoyos);
@@ -194,10 +192,11 @@ export async function crearEscena(
     }
   };
 
-  /** Los carros se dibujan alrededor de quien mira. Desde el aire, alrededor de lo que mira. */
-  const dondeMirar = () => {
+  /** Los carros andan alrededor de quien mira. Desde el aire, alrededor de lo que mira. */
+  const dondeMirar = (): Foco => {
     if (!toma) return paseo.en;
-    return proyeccion.aMetros(toma.altura > DESDE_EL_AIRE ? toma.hacia : toma.desde);
+    const desdeElAire = toma.altura > DESDE_EL_AIRE;
+    return { ...proyeccion.aMetros(desdeElAire ? toma.hacia : toma.desde), desdeElAire };
   };
 
   const menosMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -211,7 +210,7 @@ export async function crearEscena(
     const quietos = menosMovimiento.matches;
     const ritmo = quietos || horaFija ? undefined : ciudad.luz?.ritmo;
     const anda = !toma && paseo.seguir(avance, quietos, ritmo);
-    if (toma) paseo.esperar(avance, quietos);
+    if (toma) paseo.esperar(avance, quietos, dondeMirar());
     const cambiaron = paseo.abiertos !== abiertos;
     if (cambiaron) {
       abiertos = paseo.abiertos;

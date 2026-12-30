@@ -1,4 +1,4 @@
-import { BatchedMesh, Matrix4, PerspectiveCamera, Vector3 } from 'three';
+import { BatchedMesh, Matrix4, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import { expect, test } from 'vitest';
 import type { Ciudad, Pieza } from '../ciudad/contrato.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
@@ -30,17 +30,22 @@ const ciudad = {
       modelo: { cerca: version, lejos: version, pinturas: [0xff0000] },
     },
   },
+  origen: [10, 45],
 } as unknown as Ciudad;
 const calles = { red: crearRed(ciudad, proyeccion), vehiculos: ciudad.vehiculos ?? {} };
 const circulacion: Circulacion = {
   semilla: 1,
+  densidad: 0,
+  foco: { x: 500, z: 0 },
   carros: [
     { id: 0, vehiculo: 'carro', viaje: 0, ruta: [0], avance: 500, marcha: 0, quieto: 0, espera: 0 },
   ],
   cruces: {},
+  reloj: 0,
 };
 /** Sube un metro por cada diez hacia el oriente. */
-const enLoma = { terrenoEn: ({ x }: { x: number }) => x / 10 };
+const alturaEn = ({ x }: { x: number }) => x / 10;
+const enLoma = { terrenoEn: alturaEn, alturaEn };
 
 test('son tres llamadas, y el carro sube inclinado con la loma', () => {
   const transito = crearTransito(ciudad, calles, enLoma);
@@ -71,6 +76,32 @@ test('sabe si la cámara ve alguno, y no guarda carros que ya se fueron', () => 
   expect(transito.seVe(camara)).toBe(true);
   transito.mover(circulacion, circulacion, 1, { x: 0, z: 0 });
   expect(transito.seVe(camara)).toBe(false);
+});
+
+test('prende una sola luz del semáforo, y la cambia con el reloj', () => {
+  const en = proyeccion.aCoordenada({ x: 500, z: 5 });
+  const luces = { rojo: [0, 3, 0.2], ambar: [0, 2.7, 0.2], verde: [0, 2.4, 0.2] } as const;
+  const semaforo = { id: 's', en, ciclo: 20, verde: { desde: 0, dura: 10 }, ambar: 3 };
+  const conSemaforo = { ...ciudad, semaforos: [{ ...semaforo, poste: { en, giro: 270, luces } }] };
+  const transito = crearTransito(conSemaforo, calles, enLoma);
+  expect(transito.grupo.children).toHaveLength(3);
+  const [malla] = transito.grupo.children;
+  if (!(malla instanceof BatchedMesh)) throw new Error('Falta la malla');
+  const copias = [3, 2, 1].map((desdeElFinal) => malla.instanceCount - desdeElFinal);
+  /** La que brilla de noche lleva la transparencia en cero. */
+  const prendidas = (reloj: number) => {
+    const ahora = { ...circulacion, reloj };
+    transito.mover(ahora, ahora, 1, { x: 500, z: 0 });
+    return copias.map((copia) => malla.getColorAt(copia, new Vector4()).w === 0);
+  };
+  expect(prendidas(5)).toEqual([false, false, true]);
+  expect(prendidas(11)).toEqual([false, true, false]);
+  expect(prendidas(15)).toEqual([true, false, false]);
+  const [rojo = 0] = copias;
+  const sitio = new Vector3().setFromMatrixPosition(malla.getMatrixAt(rojo, new Matrix4()));
+  // Mira al occidente: la luz sale del poste hacia allá.
+  expect(sitio.x).toBeCloseTo(499.8, 1);
+  expect(sitio.y).toBeCloseTo(53, 1);
 });
 
 test('la luz sobre el piso solo se dibuja con el alumbrado prendido', () => {

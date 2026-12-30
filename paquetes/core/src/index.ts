@@ -54,6 +54,7 @@ export type {
   Rampa,
   Ritmo,
   Rumbo,
+  Semaforo,
   Suelo,
   Superficie,
   Terreno,
@@ -98,5 +99,6 @@ export { crearRelieve } from './suelo/relieve.ts';
 export { repartirSuelo } from './suelo/repartir.ts';
 export { crearTerreno } from './suelo/terreno.ts';
 export { avanzarTrafico, crearCirculacion } from './transito/avanzar.ts';
+export { crearCalles } from './transito/calles.ts';
 export { dondeVa, type Pose } from './transito/carro.ts';
 export { crearRed } from './transito/red.ts';

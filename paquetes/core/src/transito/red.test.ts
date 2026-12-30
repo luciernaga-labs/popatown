@@ -184,3 +184,38 @@ test('en doble sentido cada uno va por su derecha', () => {
   const carriles = red.tramos.filter(({ nombre }) => nombre === 'doble').map((t) => t.carril);
   expect(carriles).toEqual([1.5, 1.5]);
 });
+
+test('en una calle ancha de un sentido caben dos en fila, y en una angosta no', () => {
+  const red = crear(conPuntos);
+  expect(red.tramos.every(({ carril, alAdelantar }) => alAdelantar < 0 && carril > 0)).toBe(true);
+  const angosta = crear(conPuntos.map((via) => (via.id === 'sur' ? { ...via, ancho: 4 } : via)));
+  for (const { nombre, carril, alAdelantar } of angosta.tramos) {
+    expect(carril === alAdelantar).toBe(nombre === 'sur');
+  }
+});
+
+test('donde una calle se angosta sin cruce, quien adelanta vuelve a la fila desde antes', () => {
+  const partida = [
+    { ...calle('ancha', LARGA.slice(0, 2)), ancho: 7 },
+    { ...calle('angosta', LARGA.slice(1)), ancho: 4 },
+  ];
+  const { tramos } = crear(partida);
+  expect(tramos).toHaveLength(2);
+  expect(tramos.every(({ carril, alAdelantar }) => carril === 0 && alAdelantar === 0)).toBe(true);
+});
+
+test('los sitios para poner carros van sobre las calles, cada diez metros', () => {
+  const red = crear(conPuntos);
+  const metros = red.tramos.reduce((suma, { largo }) => suma + largo, 0);
+  expect(red.sitios).toHaveLength(Math.round(metros / 10));
+  for (const { tramo, avance } of red.sitios) {
+    expect(avance).toBeGreaterThan(0);
+    expect(avance).toBeLessThan(red.tramos[tramo]?.largo ?? 0);
+  }
+});
+
+const LARGA = [
+  [0, 0],
+  [100, 0],
+  [200, 0],
+] as const;

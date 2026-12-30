@@ -21,6 +21,7 @@ import { objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { ambulantes, objetosDePuestos } from './puestos.ts';
+import { objetosDeSemaforo } from './semaforos.ts';
 import { PISOS, trazado } from './suelo/parque-caldas.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
@@ -228,6 +229,7 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDePuestos,
     ...objetosDeBailes,
     ...objetosDelPalacio,
+    ...objetosDeSemaforo,
   ].filter(
     // La brasa va dentro del asador, que ya ocupa su sitio, y los pilares son del suelo.
     ({ modelo }) =>

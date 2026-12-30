@@ -2,6 +2,7 @@ import {
   armar,
   avanzar,
   crearAzar,
+  crearCalles,
   crearChoques,
   crearMundo,
   crearProyeccion,
@@ -108,11 +109,10 @@ test('todas las calles con carros van a ras de la calzada', () => {
 
 test('los modelos caben en el presupuesto y en sus medidas', () => {
   const entradas = Object.entries(vehiculos);
-  const pesoDe = (moto: boolean) =>
-    entradas
-      .filter(([, { ancho }]) => ancho < 1 === moto)
-      .reduce((suma, [, { peso }]) => suma + peso, 0);
-  expect(pesoDe(true)).toBe(pesoDe(false));
+  const pesan = (cuales: typeof entradas) => cuales.reduce((suma, [, { peso }]) => suma + peso, 0);
+  const motos = entradas.filter(([, { ancho }]) => ancho < 1);
+  expect(pesan(motos) / pesan(entradas)).toBeCloseTo(0.7);
+  expect(pesan(motos.filter(([, { adelanta }]) => adelanta)) / pesan(motos)).toBeGreaterThan(0.5);
   for (const [clave, { largo, ancho, modelo }] of entradas) {
     for (const [version, tope] of [
       [modelo.cerca, 1900],
@@ -135,11 +135,11 @@ test('los modelos caben en el presupuesto y en sus medidas', () => {
 test('quien corre entre los carros nunca queda atrapado, y al irse la calle se despeja', () => {
   const entorno = {
     choques: crearChoques(reunirEstorbos(popayan, relieve, proyeccion)),
-    calles: { red, vehiculos },
+    calles: crearCalles(popayan, proyeccion),
   };
   const azar = crearAzar(3, 'paseo', 'entre carros');
+  // En la carrera 5 con calle 4, una de las esquinas con más tránsito.
   let mundo = crearMundo(popayan, entorno);
-  // En la carrera 5 con calle 4, la esquina con más tránsito.
   mundo = { ...mundo, jugador: { x: 164, z: -4, rumbo: 0 } };
   const andar = (de: typeof mundo, rumbo: number, adelante = 1) =>
     avanzar(de, { adelante, lado: 0, rumbo, correr: true }, entorno);

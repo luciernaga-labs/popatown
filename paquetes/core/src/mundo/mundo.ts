@@ -11,7 +11,9 @@ import { pasarHora } from '../luz/dia.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { abrirNegocios, type NegocioPuesto, postesAbiertos } from '../negocios/negocios.ts';
 import { avanzarTrafico, type Circulacion, crearCirculacion } from '../transito/avanzar.ts';
-import { type Bulto, bultosCerca, type Calles, rodear } from '../transito/esquivar.ts';
+import type { Calles } from '../transito/calles.ts';
+import { type Bulto, bultosCerca, rodear } from '../transito/esquivar.ts';
+import type { Foco } from '../transito/reparto.ts';
 
 /** Lo que se le pide al jugador en un paso, venga de teclas, de dedos o de una prueba. */
 export interface Orden {
@@ -60,6 +62,8 @@ export interface Condiciones {
   readonly ritmo?: readonly Ritmo[] | undefined;
   /** El equipo pide menos movimiento. */
   readonly quietos?: boolean;
+  /** Alrededor de dónde andan los carros. Si falta, alrededor del jugador. */
+  readonly foco?: Foco | undefined;
 }
 
 /** Segundos de cada paso. Es fijo para que en un equipo lento y en uno rápido se llegue al mismo sitio. */
@@ -90,9 +94,7 @@ export function crearMundo(
     jugador: { ...punto, rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180 },
     animales: animales.inicio,
     abiertos: abrirNegocios(negocios, [], hora, { ...punto, radio: RADIO_JUGADOR }),
-    ...(calles && trafico
-      ? { circulacion: crearCirculacion(calles.red, calles.vehiculos, trafico) }
-      : {}),
+    ...(calles && trafico ? { circulacion: crearCirculacion(calles, trafico, punto) } : {}),
   };
 }
 
@@ -111,7 +113,7 @@ export function avanzar(
   mundo: Mundo,
   orden: Orden,
   { choques, arriba, animales = SIN_ANIMALES, negocios = [], calles }: Entorno,
-  { ritmo, quietos = false }: Condiciones = {},
+  { ritmo, quietos = false, foco }: Condiciones = {},
 ): Mundo {
   const paso = mundo.paso + 1;
   const hora = ritmo ? pasarHora(mundo.hora, PASO, ritmo) : mundo.hora;
@@ -119,7 +121,7 @@ export function avanzar(
   const { abiertos } = ponerHora(mundo, hora, negocios);
   const puestos = postesAbiertos(negocios, abiertos);
   const { circulacion } = mundo;
-  const tocaMoverlos = paso % PASOS_POR_CARRO === 0 && !quietos;
+  const tocaMoverlos = paso % PASOS_POR_CARRO === 0;
   const enLaCalle =
     calles && circulacion && !mundo.jugador.arriba && (orden.adelante !== 0 || orden.lado !== 0)
       ? bultosCerca(circulacion, calles, mundo.jugador, CARROS_CERCA)
@@ -149,9 +151,8 @@ export function avanzar(
       tocaMoverlos && {
         circulacion: avanzarTrafico(
           circulacion,
-          calles.red,
-          calles.vehiculos,
-          jugador.arriba ? [] : [jugador],
+          calles,
+          { foco: foco ?? jugador, estorbos: jugador.arriba ? [] : [jugador], quietos },
           PASO * PASOS_POR_CARRO,
         ),
       }),

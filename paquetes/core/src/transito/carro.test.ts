@@ -42,25 +42,31 @@ test.each([1, 2, 3])(
   'descartar los lejanos no cambia cuáles están cerca (semilla %i)',
   (semilla) => {
     const METROS = 24;
-    let actual = crearCirculacion(red, vehiculos, { densidad: 10, semilla });
+    let actual = crearCirculacion({ red, vehiculos }, { densidad: 30, semilla }, { x: 90, z: 0 });
     let [cerca, descartados] = [0, 0];
     for (let paso = 0; paso < 60 * 30; paso++) {
       const jugador = { x: Math.cos(paso / 200) * 90, z: Math.sin(paso / 200) * 90 };
-      actual = avanzarTrafico(actual, red, vehiculos, [jugador], 1 / 30);
+      actual = avanzarTrafico(
+        actual,
+        { red, vehiculos },
+        { foco: jugador, estorbos: [jugador] },
+        1 / 30,
+      );
       if (paso % 5 !== 0) continue;
       // Uno por uno y sin descartar a nadie.
       const deVerdad = actual.carros.flatMap(({ vehiculo, ruta, avance, espera }) => {
+        if (espera > 0) return [];
         const { largo, ancho } = vehiculos[vehiculo === 'moto' ? 'moto' : 'carro'];
         const pose = dondeVa(red, ruta, avance);
         const lejos = Math.hypot(pose.x - jugador.x, pose.z - jugador.z);
         if (quedaLejos(red, ruta, avance, jugador, METROS)) descartados++;
-        return espera > 0 || lejos > METROS + largo / 2 ? [] : [{ ...pose, largo, ancho }];
+        return lejos > METROS + largo / 2 ? [] : [{ ...pose, largo, ancho }];
       });
       expect(bultosCerca(actual, { red, vehiculos }, jugador, METROS)).toEqual(deVerdad);
       cerca += deVerdad.length;
     }
     expect(red.carrilMayor).toBe(3.5);
     expect(cerca).toBeGreaterThan(100);
-    expect(descartados).toBeGreaterThan(actual.carros.length * 360 * 0.7);
+    expect(descartados).toBeGreaterThan(actual.carros.length * 360 * 0.35);
   },
 );

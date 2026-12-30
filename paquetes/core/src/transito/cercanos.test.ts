@@ -2,8 +2,9 @@ import { expect, test } from 'vitest';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import type { Circulacion } from './avanzar.ts';
 import type { Carro } from './carro.ts';
-import { CUPO, carrosCercanos, pinturaDe } from './cercanos.ts';
+import { carrosCercanos, pinturaDe } from './cercanos.ts';
 import { crearRed } from './red.ts';
+import { ALCANCE } from './reparto.ts';
 
 const { aCoordenada } = crearProyeccion([10, 45]);
 /** Una calle recta de 1.000 m hacia el oriente. */
@@ -31,22 +32,28 @@ const carro = (id: number, avance: number, otros: Partial<Carro> = {}): Carro =>
   espera: 0,
   ...otros,
 });
-const con = (carros: readonly Carro[]): Circulacion => ({ semilla: 1, carros, cruces: {} });
+const con = (carros: readonly Carro[]): Circulacion => ({
+  semilla: 1,
+  densidad: 0,
+  foco: { x: 0, z: 0 },
+  carros,
+  cruces: {},
+  reloj: 0,
+});
 const mirar = (carros: readonly Carro[], x: number, antes = carros, parte = 1) =>
-  carrosCercanos(con(antes), con(carros), parte, { red }, { x, z: 0 });
+  carrosCercanos(con(antes), con(carros), parte, { red, vehiculos: {} }, { x, z: 0 });
 
-test('salen los más cercanos, sin pasarse del cupo, y encogen en el borde', () => {
-  const carros = Array.from({ length: 40 }, (_, i) => carro(i, 300 + i * 6));
-  const vistos = mirar(carros, 300);
-  expect(vistos[0]).toMatchObject({ id: 0, escala: 1 });
-  expect(vistos.length).toBeLessThanOrEqual(CUPO);
-  expect(vistos.at(-1)?.escala).toBeLessThan(0.7);
+test('salen del más cerca al más lejos, y encogen en el borde', () => {
+  const vistos = mirar([carro(0, 300 + ALCANCE - 5), carro(1, 330), carro(2, 300)], 300);
+  expect(vistos.map(({ id }) => id)).toEqual([2, 1, 0]);
+  expect(vistos[0]?.escala).toBe(1);
+  expect(vistos.at(-1)?.escala).toBeCloseTo(0.25, 1);
   expect(mirar([carro(0, 500)], 200)).toEqual([]);
 });
 
 test('al entrar y al salir del mapa crece y encoge, y mientras espera no se ve', () => {
-  expect(mirar([carro(0, 5)], 0)[0]?.escala).toBeCloseTo(0.5, 1);
-  expect(mirar([carro(0, 995)], 1000)[0]?.escala).toBeCloseTo(0.5, 1);
+  expect(mirar([carro(0, 10)], 0)[0]?.escala).toBeCloseTo(0.5, 1);
+  expect(mirar([carro(0, 990)], 1000)[0]?.escala).toBeCloseTo(0.5, 1);
   expect(mirar([carro(0, 500, { espera: 3 })], 500)).toEqual([]);
 });
 

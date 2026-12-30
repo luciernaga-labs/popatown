@@ -381,6 +381,8 @@ export interface Vehiculo {
   readonly velocidad: number;
   readonly aceleracion: number;
   readonly frenado: number;
+  /** Pasa por la izquierda de la fila donde la calle da el ancho, sin respetar su velocidad. */
+  readonly adelanta?: boolean;
   /** Qué tan seguido aparece frente a los demás. */
   readonly peso: number;
   readonly modelo: ModeloDeVehiculo;
@@ -402,12 +404,33 @@ export interface PiezasDeVehiculo {
   readonly luces: readonly Pieza[];
 }
 
-/** Cuántos vehículos andan por las calles. */
+/** Cuántos vehículos andan por las calles, alrededor de quien juega. */
 export interface Trafico {
-  /** Por kilómetro de calle. */
+  /** Por kilómetro de calle. Hay un tope: ver `transito/reparto.ts`. */
   readonly densidad: number;
   readonly semilla: number;
 }
+
+/** El semáforo de una calle. Los que comparten un cruce se turnan porque sus verdes no se juntan. */
+export interface Semaforo {
+  readonly id: string;
+  /** Un punto de la calle a la que manda, antes del cruce. */
+  readonly en: Coordenada;
+  /** Todo en segundos: cuánto tarda en repetirse, cuándo se pone en verde y cuánto dura cada luz. */
+  readonly ciclo: number;
+  readonly verde: { readonly desde: number; readonly dura: number };
+  /** Lo que no es verde ni ámbar es rojo. */
+  readonly ambar: number;
+  readonly poste: {
+    readonly en: Coordenada;
+    /** Hacia dónde miran las luces, en grados: 0 es el norte y 90 el oriente. */
+    readonly giro: number;
+    /** Dónde va cada luz, desde el pie del poste y con el frente hacia +z. El poste es un objeto. */
+    readonly luces: { readonly [color in ColorDeSemaforo]: Medida };
+  };
+}
+
+export type ColorDeSemaforo = 'rojo' | 'ambar' | 'verde';
 
 /** La forma general de un árbol: por pisos, en domo, en candelabro, de palma o de copa ancha. */
 export type Porte = 'columnar' | 'domo' | 'candelabro' | 'palma' | 'frondoso';
@@ -931,6 +954,8 @@ export interface Ciudad {
   readonly vehiculos?: Readonly<Record<string, Vehiculo>>;
   /** Si falta, las calles están vacías. */
   readonly trafico?: Trafico;
+  /** Si falta, en todos los cruces se pasa por turnos. */
+  readonly semaforos?: readonly Semaforo[];
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
   readonly animales?: readonly GrupoDeAnimales[];

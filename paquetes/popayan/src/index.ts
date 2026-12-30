@@ -24,6 +24,7 @@ import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
 import { humo, negocios, objetosDePuestos } from './puestos.ts';
+import { modelosDeSemaforo, objetosDeSemaforo, semaforos } from './semaforos.ts';
 import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
 import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
@@ -103,6 +104,7 @@ export const popayan: Ciudad = {
   puentes,
   vehiculos,
   trafico,
+  semaforos,
   dibujos,
   especies,
   arboles: [...arboles, ...arbolesDelMolino],
@@ -114,6 +116,7 @@ export const popayan: Ciudad = {
     ...modelosDeLaErmita,
     ...modelosDelPalacio,
     ...modelosDelHumilladero,
+    ...modelosDeSemaforo,
   },
   objetos: [
     ...objetos,
@@ -123,6 +126,7 @@ export const popayan: Ciudad = {
     ...objetosDeLaErmita,
     ...objetosDelPalacio,
     ...objetosDelHumilladero,
+    ...objetosDeSemaforo,
   ],
   negocios: { ...negocios, ...horariosDeBaile },
   gente: poblarCalles(viasRectas),

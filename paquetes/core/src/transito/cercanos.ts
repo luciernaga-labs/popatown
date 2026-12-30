@@ -1,8 +1,9 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Circulacion } from './avanzar.ts';
+import type { Calles } from './calles.ts';
 import { type Carro, dondeVa, largoDe, type Pose } from './carro.ts';
-import type { Calles } from './esquivar.ts';
+import { ALCANCE } from './reparto.ts';
 
 /** Un carro que se dibuja. */
 export interface Visible extends Pose {
@@ -16,40 +17,34 @@ export interface Visible extends Pose {
   readonly lejos: number;
 }
 
-/** Cuántos se dibujan. */
-export const CUPO = 20;
-/** Metros. */
-const ALCANCE = 250;
-const BORDE = 10;
+/** Metros en que un carro crece al entrar a lo que se dibuja, y encoge al salir del mapa. */
+const BORDE = 20;
 
 /**
- * Los carros más cercanos a un punto, del más cerca al más lejos. `parte` dice cuánto va del estado
- * anterior al nuevo, de 0 a 1. Aparecen y se van encogiendo: si no, saltarían a la vista.
+ * Los carros que se dibujan, del más cerca al más lejos. `parte` dice cuánto va del estado anterior al
+ * nuevo, de 0 a 1. Aparecen y se van encogiendo: si no, saltarían a la vista.
  */
 export function carrosCercanos(
   antes: Circulacion,
   ahora: Circulacion,
   parte: number,
-  { red }: Pick<Calles, 'red'>,
+  { red, vehiculos }: Calles,
   centro: Punto,
 ): Visible[] {
-  const todos = ahora.carros
+  const { entradas } = red;
+  return ahora.carros
     .flatMap((carro, i) => {
       if (carro.espera > 0) return [];
+      const { id, viaje, vehiculo, ruta } = carro;
       const avance = entre(antes.carros[i], carro, parte);
-      const pose = dondeVa(red, carro.ruta, avance);
+      const pose = dondeVa(red, ruta, avance, vehiculos[vehiculo]?.adelanta);
       const lejos = Math.hypot(pose.x - centro.x, pose.z - centro.z);
-      if (lejos >= ALCANCE) return [];
-      const alBorde = Math.min(avance, largoDe(red, carro.ruta) - avance);
-      const { id, viaje, vehiculo } = carro;
-      return [{ ...pose, id, viaje, vehiculo, lejos, alBorde }];
+      const entrando = entradas.includes(ruta[0] ?? -1) ? avance : BORDE;
+      const alBorde = Math.min(ALCANCE - lejos, entrando, largoDe(red, ruta) - avance);
+      if (alBorde <= 0) return [];
+      return [{ ...pose, id, viaje, vehiculo, lejos, escala: Math.min(1, alBorde / BORDE) }];
     })
     .toSorted((a, b) => a.lejos - b.lejos);
-  const limite = todos[CUPO]?.lejos ?? ALCANCE;
-  return todos.slice(0, CUPO).flatMap(({ alBorde, ...carro }) => {
-    const escala = Math.min(1, (limite - carro.lejos) / BORDE, alBorde / BORDE);
-    return escala > 0 ? [{ ...carro, escala }] : [];
-  });
 }
 
 /** Al volver a entrar al mapa no viaja desde donde salió. */
