@@ -62,7 +62,10 @@ export type {
   Superficie,
   Terreno,
   Tonos,
+  Trafico,
+  Transito,
   Vano,
+  Vehiculo,
   Via,
   Viento,
 } from './ciudad/contrato.ts';
@@ -120,4 +123,12 @@ export { abrirCalles } from './suelo/abrir-calles.ts';
 export { nivelEn } from './suelo/nivel.ts';
 export { crearRelieve, type Relieve } from './suelo/relieve.ts';
 export { type ParteDeSuelo, repartirSuelo } from './suelo/repartir.ts';
+export {
+  avanzarTrafico,
+  type Circulacion,
+  crearCirculacion,
+  type Reserva,
+} from './transito/avanzar.ts';
+export { type Carro, dondeVa, type Pose } from './transito/carro.ts';
+export { crearRed, type Nodo, type Red, type Tramo as TramoDeCalle } from './transito/red.ts';
 export { fuerzaDelViento } from './viento/viento.ts';

@@ -65,6 +65,15 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       problemas.push('estilo: la fuerza del desgaste va de 0 a 1.');
     }
   }
+  for (const [clave, vehiculo] of Object.entries(ciudad.vehiculos ?? {})) {
+    for (const [nombre, medida] of Object.entries(vehiculo)) revisarMedida(clave, nombre, medida);
+  }
+  if (ciudad.trafico) {
+    revisarMedida('trafico', 'densidad', ciudad.trafico.densidad);
+    if (Object.keys(ciudad.vehiculos ?? {}).length === 0) {
+      problemas.push('trafico: no hay vehículos.');
+    }
+  }
   const revisarDibujo = (id: string, { cual, eje }: DibujoPuesto) => {
     if (!Object.hasOwn(ciudad.dibujos ?? {}, cual)) {
       problemas.push(`${id}: el dibujo ${cual} no existe.`);
@@ -101,10 +110,14 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       revisarAcabado(nombre, cuerpo, problemas);
     }
   }
-  for (const { id, trazado, ancho } of ciudad.vias) {
+  for (const { id, trazado, ancho, superficie = 'calzada', transito } of ciudad.vias) {
     revisarId(id);
     revisarPuntos(id, trazado, 2);
     revisarMedida(id, 'ancho', ancho);
+    revisarMedida(id, 'velocidad', transito?.velocidad);
+    if (transito && superficie !== 'calzada') {
+      problemas.push(`${id}: solo pasan carros por una calzada.`);
+    }
   }
   const revisarCota = (id: string, cota: NonNullable<Suelo['cota']>) => {
     const puntas = typeof cota === 'number' ? [] : [cota.desde, cota.hasta];

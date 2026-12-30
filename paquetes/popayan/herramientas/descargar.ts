@@ -8,6 +8,7 @@ import {
   crearProyeccion,
   type Edificio,
   type Suelo,
+  type Transito,
   type Via,
 } from '@popatown/core';
 
@@ -40,6 +41,19 @@ const ANCHOS: Readonly<Record<string, number>> = {
   service: 4,
   // La carrera 7 al norte del parque está en obra desde febrero de 2026.
   construction: 7,
+};
+/** Kilómetros por hora de cada tipo de vía, estimados: OpenStreetMap no los trae. Las demás no llevan carros. */
+const VELOCIDADES: Readonly<Record<string, number>> = {
+  primary: 30,
+  secondary: 30,
+  tertiary: 25,
+  residential: 20,
+  unclassified: 20,
+};
+const SENTIDOS: Readonly<Record<string, Transito['sentido']>> = {
+  yes: 'ida',
+  '-1': 'vuelta',
+  no: 'ambos',
 };
 const ANCHO_SENDERO = 2.5;
 /** Metros que un sendero puede salirse del parque: los del Parque Caldas llegan hasta la calle. */
@@ -101,6 +115,7 @@ for (const elemento of elementos.toSorted((a, b) => a.id - b.id)) {
     const trazado = geometry.map(aCoordenada);
     senderos.push({ id: `via-${id}`, trazado, ancho: ANCHO_SENDERO, superficie: 'piedra' });
   } else if (ancho) {
+    const transito = leerTransito(tags);
     vias.push({
       id: `via-${id}`,
       ...(nombre && { nombre }),
@@ -108,6 +123,7 @@ for (const elemento of elementos.toSorted((a, b) => a.id - b.id)) {
       ancho,
       // El mapa solo dice que están pavimentadas; la losa se vio en fotos.
       ...(tags['highway'] === 'pedestrian' && { superficie: 'piedra' as const }),
+      ...(transito && { transito }),
     });
   }
 }
@@ -156,6 +172,15 @@ async function consultar(texto: string): Promise<readonly Elemento[]> {
 }
 
 if (omitidos > 0) console.log(`${omitidos} edificios omitidos: su borde viene en varias partes.`);
+
+/** Las vías que no dicen su sentido son casi todas entradas a predios: quedan sin carros. */
+function leerTransito(tags: Readonly<Record<string, string>>): Transito | undefined {
+  const sentido = SENTIDOS[tags['oneway'] ?? ''];
+  const velocidad = VELOCIDADES[tags['highway'] ?? ''];
+  return sentido && velocidad
+    ? { sentido, velocidad: Math.round((velocidad / 3.6) * 10) / 10 }
+    : undefined;
+}
 
 function leerMedida(texto: string | undefined): number | undefined {
   const valor = Number.parseFloat(texto ?? '');

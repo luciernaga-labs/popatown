@@ -30,7 +30,8 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   animales: ['ciudad', 'mapa', 'malla', 'azar', 'suelo', 'gente'],
   negocios: ['ciudad', 'mapa', 'edificio', 'luz'],
   choques: ['ciudad', 'mapa', 'malla', 'edificio', 'objetos', 'suelo', 'gente', 'negocios'],
-  mundo: ['ciudad', 'mapa', 'choques', 'luz', 'animales', 'negocios'],
+  transito: ['ciudad', 'mapa', 'azar'],
+  mundo: ['ciudad', 'mapa', 'choques', 'luz', 'animales', 'negocios', 'transito'],
 };
 
 const leerCodigo = (carpeta: string) =>
