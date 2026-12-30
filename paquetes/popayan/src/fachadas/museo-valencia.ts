@@ -1,7 +1,8 @@
 import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, faroles } from './adornos.ts';
-import { balconesConMarco, canal, HIERRO, MADERA, relieve } from './calle-4.ts';
 import { alNorte, casona, peldanos, portada, puertas, ventanasDeReja } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
+import { balconesConMarco, canal, MADERA, relieve } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Museo Guillermo Valencia y la casa que comparte su contorno por la calle 3. Los puestos se calcularon por
@@ -131,7 +132,7 @@ const porLaCalle3: readonly Detalle[] = [
 export const museoValencia: Receta = {
   ...casona(
     ALTO,
-    { muro: 0xf5f4f0, techo: 0x7a5545, carpinteria: 0x4a2b20, hierro: HIERRO },
+    { muro: 0xf5f4f0, techo: TEJA, carpinteria: 0x4a2b20, hierro: HIERRO },
     { occidente: porLaPlazoleta, sur: porLaCalle3 },
   ),
   contorno: CONTORNO,

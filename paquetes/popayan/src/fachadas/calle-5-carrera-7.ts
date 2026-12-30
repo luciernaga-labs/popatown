@@ -1,16 +1,5 @@
 import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles, matas } from './adornos.ts';
-import {
-  balconesConMarco,
-  canal,
-  conMarco,
-  HIERRO,
-  MADERA,
-  PIEDRA_CAFE,
-  portadaDeArco,
-  relieve,
-  sobreLaCalle,
-} from './calle-4.ts';
 import { colaDeLaCarrera8, costadoDeLaCarrera8, muroDeLaCarrera8 } from './carrera-8.ts';
 import {
   alNorte,
@@ -23,6 +12,17 @@ import {
   puertas,
   ventanas,
 } from './casona.ts';
+import { FLORES, HIERRO, TEJA } from './colores.ts';
+import {
+  balconesConMarco,
+  canal,
+  conMarco,
+  MADERA,
+  PIEDRA_CAFE,
+  portadaDeArco,
+  relieve,
+  sobreLaCalle,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 5, de la carrera 8 a la 7. Los puestos salen de once fotos seguidas de kaxtillo (29-07-2016),
@@ -38,7 +38,6 @@ const lote = (puntos: readonly (readonly [number, number])[]): Coordenada[] =>
   puntos.map(([s, t]) => punto(s, t));
 
 const BLANCO = 0xf4f2ec;
-const TEJA = 0x7a5545;
 const LADRILLO = 0x8f7463;
 const OCRE = 0xc4ab7c;
 const ROJO = 0x7f453c;
@@ -179,7 +178,7 @@ const casaRojaDelNorte: Receta = {
             detalles: [
               franja(),
               ...balcones(enLaBlanca([62.6])),
-              matas(enLaBlanca([62.6]), 5.4, { ancho: 1.2, caida: 0.5, flores: 0xc23a34 }),
+              matas(enLaBlanca([62.6]), 5.4, { ancho: 1.2, caida: 0.5, flores: FLORES }),
               // Tres puertas blancas de arco bajo, muy seguidas.
               {
                 tipo: 'vano',

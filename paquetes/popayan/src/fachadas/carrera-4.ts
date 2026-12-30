@@ -1,7 +1,8 @@
 import type { Cuerpo, Detalle } from '@popatown/core';
 import { bajantes, faroles } from './adornos.ts';
-import { asomar, canal, HIERRO, relieve } from './calle-4.ts';
-import { barandas, casona, desdeLaIzquierda, ventanas } from './casona.ts';
+import { alSur, barandas, casona, desdeLaIzquierda, ventanas } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
+import { asomar, canal, relieve } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Carrera 4, de la calle 4 a la 5. Los puestos se calcularon por perspectiva sobre trece fotos seguidas de
@@ -27,8 +28,7 @@ const QUIEBRE = 53.3;
 const CALLE_5 = 98.2;
 
 /** Quien mira al occidente tiene la calle 4 a la derecha. */
-const enElClaustro = (desde: number, hasta: number) => (puestos: readonly number[]) =>
-  puestos.map((puesto) => (desde + hasta) / 2 - puesto);
+const enElClaustro = alSur;
 
 /** Ventanas altas y angostas de postigo, cada una con su repisa gruesa de ladrillo. */
 const deRepisaDeLadrillo = (en: readonly number[]): readonly Detalle[] => [
@@ -90,7 +90,7 @@ const enLoHundido = enElClaustro(CLAUSTRO_DESDE, QUIEBRE);
 export const claustroHundido: Cuerpo = {
   ...casona(
     ALERO,
-    { muro: BLANCO, techo: 0x7a5545, carpinteria: 0x241f1b, hierro: HIERRO },
+    { muro: BLANCO, techo: TEJA, carpinteria: 0x241f1b, hierro: HIERRO },
     {
       oriente: [
         canal(QUIEBRE - CLAUSTRO_DESDE, ALERO),

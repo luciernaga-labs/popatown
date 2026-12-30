@@ -1,6 +1,5 @@
 import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles } from './adornos.ts';
-import { asomar, canal, sobreLaCalle } from './calle-4.ts';
 import { esquinaDeLaCalle5 } from './carrera-3.ts';
 import {
   alNorte,
@@ -12,6 +11,8 @@ import {
   ventanas,
   ventanasDeReja,
 } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
+import { asomar, canal, relieve, sobreLaCalle } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 5, de la carrera 3 a la 2, y La Ermita. OpenStreetMap solo trae la iglesia: las casas eran
@@ -20,8 +21,6 @@ import type { Receta } from './receta.ts';
 // vanos. Junto a la iglesia las casas se ven de lado: lo que es estimado lo dice cada una.
 
 const BLANCO = 0xf4f3ef;
-const HIERRO = 0x1e1c1c;
-const TEJA = 0x7a5545;
 const MADERA = 0x33251e;
 const HOJA_CAFE = 0x5f4a35;
 const CREMA = 0xd9c39a;
@@ -97,23 +96,6 @@ const PORTON = 0x5e3c33;
 const MOLDURA = 0xdcd7cd;
 const BAJO_MOLDURA = 0xb3aca0;
 
-const bloque = (
-  en: readonly number[],
-  ancho: number,
-  base: number,
-  alto: number,
-  vuelo: number,
-  color?: number,
-): Detalle => ({
-  tipo: 'relieve',
-  en,
-  ancho,
-  base,
-  alto,
-  vuelo,
-  ...(color !== undefined && { color }),
-});
-
 /** Cornisa con su sombra por debajo. */
 const cornisa = (
   en: readonly number[],
@@ -122,8 +104,8 @@ const cornisa = (
   alto: number,
   vuelo: number,
 ): readonly Detalle[] => [
-  bloque(en, ancho, base, alto, vuelo, MOLDURA),
-  bloque(en, ancho - 0.16, base - 0.07, 0.07, vuelo - 0.08, BAJO_MOLDURA),
+  relieve(en, ancho, base, alto, vuelo, MOLDURA),
+  relieve(en, ancho - 0.16, base - 0.07, 0.07, vuelo - 0.08, BAJO_MOLDURA),
 ];
 
 /** Ventana de cuadrícula: marco de madera y vidrios pequeños. */
@@ -145,7 +127,7 @@ const deCuadricula = (
     color: 0x55604f,
     dentro: [
       { tipo: 'relieve', en: [0], ancho, base, alto, vuelo: 0.07, borde: 0.1, color: 0x5a463a },
-      bloque(
+      relieve(
         reparte(ancho, columnas).map((puesto) => puesto - ancho / 2),
         0.045,
         base,
@@ -154,7 +136,7 @@ const deCuadricula = (
         0x8a7355,
       ),
       ...reparte(alto, filas).map((puesto) =>
-        bloque([0], ancho, base + puesto - 0.022, 0.045, 0.04, 0x8a7355),
+        relieve([0], ancho, base + puesto - 0.022, 0.045, 0.04, 0x8a7355),
       ),
     ],
   };
@@ -175,10 +157,10 @@ const portada: readonly Detalle[] = [
     color: PORTON,
     marco: { ancho: 0.3, color: MOLDURA },
     // La junta de las dos hojas.
-    dentro: [bloque([0], 0.06, 0, 4.2, 0.02, 0x33211c)],
+    dentro: [relieve([0], 0.06, 0, 4.2, 0.02, 0x33211c)],
   },
-  bloque(PILASTRAS, 0.8, 0, 5.5, 0.26, MOLDURA),
-  bloque(PILASTRAS, 0.98, 0, 0.45, 0.34, MOLDURA),
+  relieve(PILASTRAS, 0.8, 0, 5.5, 0.26, MOLDURA),
+  relieve(PILASTRAS, 0.98, 0, 0.45, 0.34, MOLDURA),
   // Las impostas donde nace el arco.
   ...cornisa(PILASTRAS, 1.05, 3, 0.18, 0.38),
   ...cornisa(PILASTRAS, 1.05, 4.75, 0.2, 0.38),
@@ -326,7 +308,7 @@ const espadana = (mira: 'occidente' | 'oriente', campanas: boolean) => ({
       abierto: true,
       ...(campanas && { dentro: [campana(PIE_ESPADANA + 1.6)] }),
     },
-    bloque([-2.1, -0.72, 0.72, 2.1], 0.4, PIE_ESPADANA + 0.1, 2.85, 0.09),
+    relieve([-2.1, -0.72, 0.72, 2.1], 0.4, PIE_ESPADANA + 0.1, 2.85, 0.09),
     { tipo: 'relieve', base: PIE_ESPADANA, alto: 0.1, vuelo: 0.12 },
     { tipo: 'relieve', base: 13.3, alto: 0.15, vuelo: 0.14 },
     { tipo: 'relieve', base: 13.6, alto: 0.15, vuelo: 0.24 },
@@ -515,7 +497,7 @@ const casaCural: Receta = {
           forma: 'arco',
           fondo: 0.2,
         },
-        bloque(enLaCural([168.5]), 1.7, 4.4, 0.15, 0.16),
+        relieve(enLaCural([168.5]), 1.7, 4.4, 0.15, 0.16),
         ...ventanasDeReja(enLaCural([160.6]), 1.4, undefined, 0.9, 2),
         ...ventanasDeReja(enLaCural([168.5]), 0.8, undefined, 1.1, 1.5),
         {
@@ -542,7 +524,7 @@ const casaCural: Receta = {
           fondo: 0.2,
           marco: { ancho: 0.12, color: MOLDURA },
         },
-        bloque(PARES_CURAL, 1.8, 4.52, 0.14, 0.16, MOLDURA),
+        relieve(PARES_CURAL, 1.8, 4.52, 0.14, 0.16, MOLDURA),
         {
           tipo: 'vano',
           en: [PUERTA_CURAL],
@@ -620,12 +602,12 @@ const pilarDePiedra = (
     const total = piezas.reduce((suma, parte) => suma + parte, 0);
     let corrido = 0;
     return [
-      bloque([orilla + (hacia * ancho) / 2], ancho, desde, alto, 0.03, MORTERO),
+      relieve([orilla + (hacia * ancho) / 2], ancho, desde, alto, 0.03, MORTERO),
       ...piezas.map((parte, i) => {
         const largo = (ancho * parte) / total;
         const centro = orilla + hacia * (corrido + largo / 2);
         corrido += largo;
-        return bloque(
+        return relieve(
           [centro],
           largo - 0.03,
           desde + 0.015,
@@ -706,10 +688,10 @@ const casaDelPilar: Receta = conPilar({
         ).flatMap(([desde, hasta]): readonly Detalle[] => {
           const medio = enLaDelPilar([(desde + hasta) / 2]);
           return [
-            bloque(medio, hasta - desde, 0, 0.8, 0.05, LADRILLO),
+            relieve(medio, hasta - desde, 0, 0.8, 0.05, LADRILLO),
             // Unas juntas, para que se lea como ladrillo.
             ...[0.16, 0.32, 0.48, 0.64].map((base) =>
-              bloque(medio, hasta - desde, base, 0.025, 0.055, MORTERO),
+              relieve(medio, hasta - desde, base, 0.025, 0.055, MORTERO),
             ),
           ];
         }),
@@ -788,9 +770,9 @@ const casaDelAtrio: Receta = {
         // Reja salida sobre una repisa. En otra foto, sin fecha, el marco es blanco y no crema.
         ventanas(VENTANA_DEL_ATRIO, 0.95, 1.9, 1.1),
         { ...barandas(VENTANA_DEL_ATRIO, 1.25, 0.95, 1.9, 0.24), cantidad: 7 },
-        bloque(VENTANA_DEL_ATRIO, 1.5, 0.77, 0.18, 0.3, BLANCO),
+        relieve(VENTANA_DEL_ATRIO, 1.5, 0.77, 0.18, 0.3, BLANCO),
         // Canecillos de madera bajo el alero.
-        bloque(
+        relieve(
           enLaDelAtrio([140.6, 142.9, 145.2, 147.4, 149.4, 151.4]),
           0.14,
           3.84,

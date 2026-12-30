@@ -1,7 +1,8 @@
 import type { Coordenada, Detalle, Medida, Pieza } from '@popatown/core';
 import { bajantes } from './adornos.ts';
-import { asomar, portadaDeArco, relieve, sobreLaCalle } from './calle-4.ts';
 import { alNorte } from './casona.ts';
+import { HIERRO } from './colores.ts';
+import { asomar, portadaDeArco, relieve, sobreLaCalle } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Iglesia de San José. El frente se miró en fotos de Bernard Gagnon (20-01-2020) y Leon petrosyan (2019); la
@@ -190,8 +191,8 @@ const torres = (en: readonly number[]): Detalle => {
         ],
         CEMENTO,
       ),
-      { forma: 'caja', centro: [0, 7.45, centro], medidas: [0.08, 1.1, 0.08], color: 0x1e1c1c },
-      { forma: 'caja', centro: [0, 7.6, centro], medidas: [0.6, 0.08, 0.08], color: 0x1e1c1c },
+      { forma: 'caja', centro: [0, 7.45, centro], medidas: [0.08, 1.1, 0.08], color: HIERRO },
+      { forma: 'caja', centro: [0, 7.6, centro], medidas: [0.6, 0.08, 0.08], color: HIERRO },
       ...arcos,
     ],
   };

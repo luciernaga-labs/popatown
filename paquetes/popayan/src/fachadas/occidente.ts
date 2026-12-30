@@ -16,6 +16,7 @@ import {
   rejas,
   ventanas,
 } from './casona.ts';
+import { FLORES, TEJA } from './colores.ts';
 import { acertemos, bancoUnion, camaraDeComercio, juanValdez } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
@@ -25,7 +26,7 @@ import type { Receta } from './receta.ts';
 // arriba y ±2 m abajo. El alero de las cuatro casas es corrido: por eso tienen la misma altura.
 
 const ALTURA = 8.5;
-const MATA = { ancho: 1.35, caida: 0.55, flores: 0xc23a34 } as const;
+const MATA = { ancho: 1.35, caida: 0.55, flores: FLORES } as const;
 const MADERA = 0x33251d;
 
 /** Lo que mide sobre la carrera 7 en OpenStreetMap, donde se tomaron los puestos, y lo que queda al dejar libre la calle 5. */
@@ -39,7 +40,7 @@ const enCalle5 = (puestos: readonly number[]) =>
 export const esquinaConLaCalle5: Receta = {
   ...casona(
     ALTURA,
-    { muro: 0xf1eee7, techo: 0x7a5545 },
+    { muro: 0xf1eee7, techo: TEJA },
     {
       oriente: [
         franja(),
@@ -197,7 +198,7 @@ const enCalle4 = (puestos: readonly number[]) => desdeLaIzquierda(24.9, puestos)
 export const esquinaConLaCalle4: Receta = {
   ...casona(
     ALTURA,
-    { muro: 0xf6f5f1, techo: 0x7a5545 },
+    { muro: 0xf6f5f1, techo: TEJA },
     {
       oriente: [
         franja(),

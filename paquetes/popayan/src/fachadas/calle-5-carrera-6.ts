@@ -1,6 +1,7 @@
 import type { Coordenada, Detalle, Rumbo } from '@popatown/core';
 import { bajantes, desagues, faroles, matas, materas } from './adornos.ts';
 import { balcones, casona, entre, franja, PIEDRA, puertas, rejas, ventanas } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
 import type { Receta } from './receta.ts';
 import { ala, ejesDe } from './torreon.ts';
 
@@ -11,7 +12,6 @@ import { ala, ejesDe } from './torreon.ts';
 // Los muros van sobre el ancho de la calle ya abierta, no donde los pone OpenStreetMap.
 
 const MURO = 0xf4f3ef;
-const HIERRO = 0x1e1c1c;
 const MADERA = 0x5a3323;
 
 /** Puertas de balcón, materas y ventanas de reja: el muro del costado norte es igual de esquina a esquina. */
@@ -120,7 +120,6 @@ const HOJA = 0x222b27;
 const BAJANTE = 0x26332e;
 const CREMA = 0xe6d8b4;
 const LADRILLO = 0xb9a897;
-const TEJA = 0x7a5545;
 
 const LARGO_NAVE = 50.4;
 /** De metros desde la esquina de la carrera 5, que aquí queda a la izquierda, a metros desde el centro. */

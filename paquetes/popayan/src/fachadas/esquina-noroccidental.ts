@@ -11,6 +11,7 @@ import {
   puertas,
   ventanas,
 } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
 import type { Receta } from './receta.ts';
 
 // La esquina de la carrera 7 con la calle 4, frente a la Gobernación. OpenStreetMap junta en un contorno
@@ -143,7 +144,7 @@ const alta = casona(
           vuelo: 0.9,
           losa: MURO,
           grueso: 0.4,
-          baranda: { color: 0x1e1c1c, grosor: 0.04, cada: 0.6 },
+          baranda: { color: HIERRO, grosor: 0.04, cada: 0.6 },
           // En la foto las equis miden unos 0,15 m y los barrotes van más juntos: así cabe en su tope.
           equis: 0.4,
         }),
@@ -159,7 +160,7 @@ const alta = casona(
  */
 const baja = casona(
   8.5,
-  { muro: MURO, techo: 0x7a5545 },
+  { muro: MURO, techo: TEJA },
   {
     oriente: [
       franja(),

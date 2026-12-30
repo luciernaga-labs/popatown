@@ -1,17 +1,6 @@
 import type { Coordenada, Cuerpo, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles, materas } from './adornos.ts';
 import {
-  asomar,
-  canal,
-  deRejaSalida,
-  HIERRO,
-  MADERA,
-  PIEDRA_CAFE,
-  portadaDeArco,
-  relieve,
-  sobreLaCalle,
-} from './calle-4.ts';
-import {
   balcones,
   barandas,
   casona,
@@ -21,6 +10,17 @@ import {
   rejas,
   ventanas,
 } from './casona.ts';
+import { FLORES, HIERRO, TEJA } from './colores.ts';
+import {
+  asomar,
+  canal,
+  deRejaSalida,
+  MADERA,
+  PIEDRA_CAFE,
+  portadaDeArco,
+  relieve,
+  sobreLaCalle,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 4, de la carrera 5 a la 4. Los puestos salen de una serie de fotos de Mapillary de augusto_ibarra
@@ -31,7 +31,6 @@ import type { Receta } from './receta.ts';
 const MURO = 0xf5f3ee;
 const OCRE = 0xad9c80;
 const CANAL_ROJO = 0x5a2522;
-const FLORES = 0xc23a34;
 
 const unir = (piezas: readonly (readonly Detalle[])[]) => piezas.flat();
 
@@ -142,7 +141,7 @@ const EJES_CARRERA_5 = parejos(30.3, 7);
 const casaDeLaEsquina: Cuerpo = {
   ...casona(
     ALTO_DE_LA_ESQUINA,
-    { muro: MURO, techo: 0x7a5545, hierro: HIERRO, piedra: MURO },
+    { muro: MURO, techo: TEJA, hierro: HIERRO, piedra: MURO },
     {
       sur: [
         canal(LARGO_DE_LA_ESQUINA, ALTO_DE_LA_ESQUINA),
@@ -223,7 +222,7 @@ const museo: Receta = {
   fachada: {
     ...casona(
       ALTO_DEL_MUSEO,
-      { muro: 0xf6f4ef, techo: 0x7a5545, hierro: HIERRO, piedra: MURO },
+      { muro: 0xf6f4ef, techo: TEJA, hierro: HIERRO, piedra: MURO },
       {
         sur: [
           canal(LARGO_DEL_MUSEO, ALTO_DEL_MUSEO, CANAL_ROJO),

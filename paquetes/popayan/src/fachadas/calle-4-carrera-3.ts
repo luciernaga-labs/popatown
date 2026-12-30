@@ -1,16 +1,17 @@
 import { faroles, materas } from './adornos.ts';
+import { DOS_PISOS, NARANJA, OCRE, vecina } from './calle-4-oriente.ts';
+import { esquinaDeLaCalle4, ZOCALO } from './carrera-3.ts';
+import { balcones, barandas, casona, franja, parejos, puertas, rejas, ventanas } from './casona.ts';
+import { FLORES, HIERRO } from './colores.ts';
 import {
   conMarco,
   deRejaSalida,
-  HIERRO,
   MADERA,
   PIEDRA_CAFE,
   portadaDeArco,
   relieve,
-} from './calle-4.ts';
-import { DOS_PISOS, NARANJA, OCRE, vecina, zocalo } from './calle-4-oriente.ts';
-import { esquinaDeLaCalle4, ZOCALO } from './carrera-3.ts';
-import { balcones, barandas, casona, franja, parejos, puertas, rejas, ventanas } from './casona.ts';
+  zocalo,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 4, de la carrera 3 a la 2. Los puestos salen de una serie de fotos de Mapillary de augusto_ibarra
@@ -19,7 +20,6 @@ import type { Receta } from './receta.ts';
 
 const VERDE_NEGRO = 0x2b3335;
 const AZUL_GRIS = 0x7f898d;
-const FLORES = 0xc23a34;
 
 const norte = 'calle-4-norte-k3';
 const sur = 'calle-4-sur-k3';

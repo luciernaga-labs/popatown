@@ -13,6 +13,7 @@ import {
   ventanas,
   ventanasDeReja,
 } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 5, de la carrera 4 a la 3. Los puestos salen de catorce fotos seguidas de augusto_ibarra
@@ -23,8 +24,6 @@ import type { Receta } from './receta.ts';
 // Los muros de la calle se corrieron a lo ancho, hasta 3,6 m, para dejarla derecha y de 10 m: ver `cuadras`.
 
 const BLANCO = 0xf4f3ef;
-const HIERRO = 0x1e1c1c;
-const TEJA = 0x7a5545;
 const MADERA = 0x3b2a22;
 
 // --- Edificio de la esquina norte con la carrera 4 ---

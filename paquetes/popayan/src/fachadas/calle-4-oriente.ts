@@ -1,7 +1,7 @@
 import type { Detalle, Fachada } from '@popatown/core';
 import { frenteDe } from '../oriente.ts';
-import { canal } from './calle-4.ts';
 import { casona } from './casona.ts';
+import { canal } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Lo que comparten las cuadras de la calle 4 de la carrera 3 a la 1 Este. OpenStreetMap no tiene sus casas: su
@@ -56,12 +56,3 @@ export function vecina({
   );
   return [`estimada-${fila}-${numero}`, { ...receta, fachada: { ...receta.fachada, techo } }];
 }
-
-/** La franja pintada o de piedra al pie del muro. */
-export const zocalo = (color: number, alto = 0.9): Detalle => ({
-  tipo: 'relieve',
-  base: 0,
-  alto,
-  vuelo: 0.05,
-  color,
-});

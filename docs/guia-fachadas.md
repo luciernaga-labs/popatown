@@ -143,6 +143,12 @@ Un edificio va en una sola cuadra: si está en dos, el juego no abre y la prueba
 | `franja(base = 4.03, alto = 0.25, vuelo = 0.1)` | Moldura entre los dos pisos. |
 | `peldanos(en, ancho = 1.5)`, `orejas(en, base, ancho, marco)` | Escalón de una puerta y remate de un marco. |
 | `portada(en, piso = 0)` | Puerta principal con pilastras y cornisa de piedra. `piso` es la altura de la grada, si hay. |
+| `relieve(en, ancho, base, alto, vuelo, color)`, `zocalo(color, alto = 0.9)` | Un bloque recto que sale del muro, y la franja al pie de todo el frente. |
+| `canal(largo, altura, color)` | El canal que bordea el alero. |
+| `conMarco(en, { ... })`, `balconesConMarco(en, { ... })` | Puerta, ventana o balcón con marco de color o de piedra, sin orejas. |
+| `deRejaSalida(en)` | Ventana de reja con cornisa de madera encima. |
+| `portadaDeArco(en, { ... })`, `pinaculos(en, base)` | Portada de arco entre dos pilastras, y los pináculos de su cornisa. |
+| `sobreLaCalle(occidente, oriente)`, `asomar(contorno)` | Para `cuerpos`: puntos en metros sobre la calle, y 6 mm más por lado para que no se cruce con el muro de atrás. |
 | `faroles(en, base, alto = 0.6)` | Farol sobre brazo de hierro. |
 | `bajantes(en, alero, hasta = 4.3)` | Tubo desde el alero hasta la franja. |
 | `matas(en, pasamanos, { ancho, caida, flores })` | Mata que cuelga por fuera de la baranda. |
@@ -154,7 +160,7 @@ Un edificio va en una sola cuadra: si está en dos, el juego no abre y la prueba
 | `escudos`, `estatuas` | Escudo sin talla y figura genérica. |
 | Un letrero | El nombre de un local, en letras sobre el muro. Ver «Letreros». |
 
-De `casona` a `portada` están en `casona.ts`; `balconEsquinero`, en `balcon-esquinero.ts`; las demás, en `adornos.ts`.
+De `casona` a `portada` están en `casona.ts`; de `relieve` a `asomar`, en `piezas.ts`; `balconEsquinero`, en `balcon-esquinero.ts`; las demás, en `adornos.ts`.
 
 - Las medidas que ya traen son las del parque, con alero a 8,5 m y balcón a 4,4 m. Si el piso del balcón cambia, cambian con él la franja, las matas y el `hasta` de las bajantes.
 - Lo que no cubra una pieza se escribe con un detalle suelto. Solo se crea una pieza nueva cuando dos casas la necesitan.
@@ -177,7 +183,7 @@ No suman triángulos al edificio: todos los de la ciudad van en una sola llamada
 
 El motor oscurece y satura los tonos medios: un color copiado de la foto sale mal. Se pone una primera base, se toma una captura y se compara con la foto en la misma luz. Primero el muro, que sirve de referencia, y después lo demás. Con ±10 por canal es suficiente.
 
-Los blancos de casas vecinas cambian muy poco, no más de 4 % de claridad. La piedra, el portón y la carpintería oscura ya están ajustados en `casona.ts`.
+Los blancos de casas vecinas cambian muy poco, no más de 4 % de claridad. La piedra, el portón y la carpintería oscura ya están ajustados en `casona.ts`. La teja, el hierro y las flores que más se repiten están en `colores.ts`.
 
 **El desgaste.** Los muros claros llevan solos manchas de cal y humedad al pie; no se pintan en la receta. Puertas, rejas y piedra oscura quedan limpias. Un edificio más gastado o más cuidado que los demás lleva su número en `fachadas/desgaste.ts`: 1 es lo normal, 0,6 un edificio cuidado y 1,3 uno descuidado. El color y la fuerza de toda la ciudad están en `estilo.desgaste`, en `src/index.ts`.
 

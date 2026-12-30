@@ -1,7 +1,5 @@
 import type { Detalle } from '@popatown/core';
 import { desagues, faroles } from './adornos.ts';
-import { canal, HIERRO, MADERA, PIEDRA_CAFE, relieve } from './calle-4.ts';
-import { zocalo } from './calle-4-oriente.ts';
 import { VERDE_DEL_ZOCALO } from './carrera-6.ts';
 import {
   alNorte,
@@ -15,6 +13,8 @@ import {
   ventanas,
   ventanasDeReja,
 } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
+import { canal, MADERA, PIEDRA_CAFE, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 3, de la carrera 6 a la 5. Los puestos se calcularon por perspectiva sobre una serie de fotos seguidas de
@@ -22,7 +22,6 @@ import type { Receta } from './receta.ts';
 // coincide con las direcciones 5-14 y 5-38: ±1,5 m al norte y ±3 m al sur. Las alturas tienen ±10 %.
 
 const BLANCO = 0xf5f4f0;
-const TEJA = 0x7a5545;
 const colores = { muro: BLANCO, techo: TEJA, carpinteria: 0x33261f, hierro: HIERRO };
 
 // --- Acera norte ---

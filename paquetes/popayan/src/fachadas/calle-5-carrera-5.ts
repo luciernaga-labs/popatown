@@ -3,6 +3,7 @@ import { bajantes, desagues, faroles, materas } from './adornos.ts';
 import { casaDeUnPiso, EN_LA_CARRERA_4, JUNTO_A_LA_IGLESIA } from './calle-4-carrera-5.ts';
 import { claustroEnLaCarrera4, claustroHundido } from './carrera-4.ts';
 import {
+  alNorte,
   alSur,
   barandas,
   casona,
@@ -12,6 +13,7 @@ import {
   ventanas,
   ventanasDeReja,
 } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 5, de la carrera 5 a la 4. Los puestos salen de catorce fotos seguidas de kaxtillo (29-07-2016),
@@ -21,8 +23,6 @@ import type { Receta } from './receta.ts';
 // Los muros de la calle se corrieron a lo ancho, hasta 2,4 m, para dejarla derecha y de 10 m: ver `cuadras`.
 
 const BLANCO = 0xf4f3ef;
-const HIERRO = 0x1e1c1c;
-const TEJA = 0x7a5545;
 
 // --- Claustro de Santo Domingo ---
 
@@ -85,8 +85,7 @@ const COLORES = {
   piedra: PIEDRA,
 } as const;
 
-const enElAla = (desde: number, hasta: number) => (puestos: readonly number[]) =>
-  puestos.map((puesto) => puesto - (desde + hasta) / 2);
+const enElAla = alNorte;
 
 /** De la carrera 5 al Paraninfo. */
 const alPoniente = enElAla(0, PARANINFO_DESDE);
