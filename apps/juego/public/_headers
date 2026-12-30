@@ -1,6 +1,5 @@
-# El nombre de estos archivos cambia con su contenido.
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# Sin caché larga para /assets: la regla también cubriría los 404. Quien entrara mientras se publica guardaría ese
+# error por un año. Por omisión el navegador guarda el archivo y pregunta si cambió.
 
 /*
   X-Content-Type-Options: nosniff

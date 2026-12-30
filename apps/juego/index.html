@@ -4,6 +4,25 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Popatown: camina por el centro de Popayán en 3D</title>
+    <script>
+      // Mientras se publica una versión, un archivo puede faltar unos segundos. Se pide otra vez, sin usar lo que
+      // guardó el navegador, y la página se recarga. A la quinta deja de insistir.
+      addEventListener(
+        'error',
+        ({ target }) => {
+          const archivo = target.src || target.href;
+          if (!archivo?.includes('/assets/')) return;
+          const intentos = Number(sessionStorage.getItem(archivo)) + 1;
+          if (intentos > 5) return;
+          sessionStorage.setItem(archivo, intentos);
+          setTimeout(async () => {
+            await fetch(archivo, { cache: 'reload' }).catch(() => {});
+            location.reload();
+          }, 1500 * intentos);
+        },
+        true,
+      );
+    </script>
     <meta
       name="description"
       content="Una representación digital de Popayán, la Ciudad Blanca. Camina en 3D por el Parque Caldas y el centro histórico desde el navegador, gratis y sin instalar nada."
