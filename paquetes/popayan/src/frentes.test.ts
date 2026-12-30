@@ -170,6 +170,7 @@ const FRENTES: readonly Medida[] = [
   ['estimada-calle-5-sur-k3-3', 0, 'norte', 360.09, 168.04, 373.59, 171.77],
   ['estimada-calle-5-sur-k3-4', 0, 'occidente', 370.82, 196.22, 373.68, 185.79],
   ['estimada-calle-5-sur-k3-4', 0, 'norte', 373.68, 185.79, 386.32, 189.3],
+  ['estimada-calle-5-sur-k3-4', 1, 'oriente', 370.9, 180.3, 373.68, 185.79],
   ['conjunto-9900474', 0, 'sur', -100.44, -94.84, -122.26, -102.42],
   ['conjunto-9900486', 0, 'occidente', -158.89, -7.23, -154.4, -18.99],
   ['conjunto-9900486', 0, 'sur', -118.52, 6.93, -158.89, -7.23],

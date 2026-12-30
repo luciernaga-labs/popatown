@@ -146,6 +146,28 @@ export const circulo = (radio: number, lados = 8): Trazo =>
     return [Math.cos(angulo) * radio, Math.sin(angulo) * radio] as const;
   });
 
+export const arcoDe = (radio: number, partes: number, alto = radio): Trazo =>
+  Array.from({ length: partes + 1 }, (_, i) => {
+    const giro = Math.PI * (1 - i / partes);
+    return [radio * Math.cos(giro), alto * Math.sin(giro)] as const;
+  });
+/** Franja en medio punto, del radio de afuera al de adentro. */
+export const rosca = (afuera: number, adentro: number, partes: number): Trazo => [
+  ...arcoDe(afuera, partes),
+  ...arcoDe(adentro, partes).toReversed(),
+];
+/** Barra delgada entre dos puntos. */
+export const barra = ([x0, y0]: Trazo[number], [x1, y1]: Trazo[number], grueso: number): Trazo => {
+  const largo = Math.hypot(x1 - x0, y1 - y0);
+  const [nx, ny] = [(-(y1 - y0) / largo) * (grueso / 2), ((x1 - x0) / largo) * (grueso / 2)];
+  return [
+    [x0 + nx, y0 + ny],
+    [x1 + nx, y1 + ny],
+    [x1 - nx, y1 - ny],
+    [x0 - nx, y0 - ny],
+  ];
+};
+
 /** La franja pintada o de piedra al pie del muro. */
 export const zocalo = (color: number, alto = 0.9): Detalle => ({
   tipo: 'relieve',

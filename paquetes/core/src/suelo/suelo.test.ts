@@ -399,3 +399,43 @@ test('las púas y los anillos sin cuerpo se quitan, y lo demás queda igual', ()
   expect(Math.max(...limpio.map(({ x }) => x))).toBe(4);
   expect(sinHilos([cuadro])).toEqual([cuadro]);
 });
+
+test('un muro lleva su dibujo también por los costados, con las piezas paradas', () => {
+  const dibujos = {
+    ladrillo: { tipo: 'ladrillos', ancho: 0.1, largo: 0.2, junta: 0.01 },
+  } as const;
+  const conMuro = (costados: boolean) => {
+    const malla = new Malla();
+    const ciudadConMuro = {
+      ...ciudad,
+      suelos: [
+        {
+          id: 'muro',
+          superficie: 'piedra',
+          cota: 1,
+          color: 0x00ff00,
+          dibujo: { cual: 'ladrillo', costados },
+          contorno: cuadrado(140, 0, 150, 10),
+        },
+      ],
+    } as const;
+    const tendido = ponerSuelo(
+      malla,
+      repartirSuelo(ciudadConMuro, proyeccion),
+      ciudad.estilo,
+      dibujos,
+    );
+    const costado = malla.posiciones.flatMap((alto, i) => {
+      const delMuro = malla.colores.slice(i - 1, i + 2).join() === '0,1,0';
+      return i % 3 === 1 && delMuro && malla.normales[i] === 0
+        ? [{ alto, largo: tendido[i - 1], cual: tendido[i + 1] }]
+        : [];
+    });
+    return { costado, vertices: malla.posiciones.length };
+  };
+  const [liso, pintado] = [conMuro(false), conMuro(true)];
+  expect(pintado.costado.length).toBeGreaterThan(0);
+  expect(liso.costado.every(({ cual }) => cual === -1)).toBe(true);
+  expect(pintado.costado.every(({ alto, largo, cual }) => cual === 0 && largo === alto)).toBe(true);
+  expect(pintado.vertices).toBe(liso.vertices);
+});

@@ -1,6 +1,17 @@
 import type { Coordenada, Cuerpo, Detalle, Pieza } from '@popatown/core';
 import { MUSAS, type Musa, musa } from './musas.ts';
-import { asomar, circulo, plano, relieve, sobreLaCalle, type Trazo, tabla } from './piezas.ts';
+import {
+  arcoDe,
+  asomar,
+  barra,
+  circulo,
+  plano,
+  relieve,
+  rosca,
+  sobreLaCalle,
+  type Trazo,
+  tabla,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Teatro Municipal Guillermo Valencia, en la calle 3 con carrera 7. Se miró en siete fotos de Bernard Gagnon
@@ -105,28 +116,6 @@ const repartir = (desde: number, hasta: number, cada: number): number[] => {
   const cuantos = Math.max(1, Math.round((hasta - desde) / cada));
   return Array.from({ length: cuantos }, (_, i) => desde + ((i + 0.5) / cuantos) * (hasta - desde));
 };
-const arcoDe = (radio: number, partes: number, alto = radio): Trazo =>
-  Array.from({ length: partes + 1 }, (_, i) => {
-    const giro = Math.PI * (1 - i / partes);
-    return [radio * Math.cos(giro), alto * Math.sin(giro)] as const;
-  });
-/** Franja en medio punto, del radio de afuera al de adentro. */
-const rosca = (afuera: number, adentro: number, partes: number): Trazo => [
-  ...arcoDe(afuera, partes),
-  ...arcoDe(adentro, partes).toReversed(),
-];
-/** Barra delgada entre dos puntos. */
-const barra = ([x0, y0]: Trazo[number], [x1, y1]: Trazo[number], grueso: number): Trazo => {
-  const largo = Math.hypot(x1 - x0, y1 - y0);
-  const [nx, ny] = [(-(y1 - y0) / largo) * (grueso / 2), ((x1 - x0) / largo) * (grueso / 2)];
-  return [
-    [x0 + nx, y0 + ny],
-    [x1 + nx, y1 + ny],
-    [x1 - nx, y1 - ny],
-    [x0 - nx, y0 - ny],
-  ];
-};
-
 /** Hojas blancas de vidrios pequeños, con el tablero de abajo y la luneta calada si es de arco. */
 const hojas = (base: number, ancho: number, alto: number, forma: 'arco' | 'recto'): Detalle[] => {
   const recto = forma === 'arco' ? alto - ancho / 2 : alto;
