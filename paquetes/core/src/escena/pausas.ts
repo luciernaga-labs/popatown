@@ -1,5 +1,7 @@
 /** Milisegundos seguidos de trabajo. Un cuadro dura 16,7: queda algo para que la página responda. */
 const SEGUIDO = 12;
+/** Con la ciudad ya en la pantalla: que quepan una casa más y lo que pida la página. */
+export const SEGUIDO_A_LA_VISTA = 3;
 
 /** Lo que se usa del navegador. */
 interface Turnos {
@@ -16,13 +18,13 @@ export interface Pausas {
 }
 
 /** Parte un trabajo largo para que la página no se congele. */
-export function crearPausas({ ahora, siguiente }: Turnos = navegador): Pausas {
+export function crearPausas({ ahora, siguiente }: Turnos = navegador, maximo = SEGUIDO): Pausas {
   let desde = ahora();
   let antes = 0;
   return {
     async ceder() {
       const seguido = ahora() - desde;
-      if (seguido < SEGUIDO) return;
+      if (seguido < maximo) return;
       antes += seguido;
       await siguiente();
       desde = ahora();

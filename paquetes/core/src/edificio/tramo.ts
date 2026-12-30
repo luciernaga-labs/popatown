@@ -19,10 +19,19 @@ export interface Tramo {
   readonly largo: number;
 }
 
+/** Un mismo contorno se pregunta por cada rumbo y por cada frente, y enderezarlo es lo que más tarda. */
+const enderezados = new WeakMap<Anillo, Anillo>();
+
+function enderezar(contorno: Anillo): Anillo {
+  const listo = enderezados.get(contorno) ?? alinear(contorno);
+  enderezados.set(contorno, listo);
+  return listo;
+}
+
 /** Los tramos del contorno que miran hacia un rumbo, en orden de un extremo al otro. */
 export function buscarTramos(contorno: Anillo, mira: Rumbo): Tramo[] {
   const rumbo = HACIA[mira];
-  const rectos = alinear(contorno);
+  const rectos = enderezar(contorno);
   return rectos
     .flatMap((a, i): Tramo[] => {
       const b = rectos[(i + 1) % rectos.length] ?? a;

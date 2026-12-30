@@ -1,7 +1,8 @@
 import { BufferGeometry, Group, Mesh } from 'three';
 import type { Ciudad, Edificio } from '../ciudad/contrato.ts';
 import type { Apoyos } from '../edificio/apoyo.ts';
-import { levantarCuadro } from '../edificio/cuadro.ts';
+import { empezarCuadro } from '../edificio/cuadro.ts';
+import type { Estimar } from '../estimadas/estimar.ts';
 import { type Caja, cajaDe } from '../malla/cajas.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import type { Relieve } from '../suelo/relieve.ts';
@@ -16,8 +17,8 @@ export interface Edificios {
   /** Tiene la malla de todos los cuadros desde el comienzo, vacía hasta que se levanta. */
   readonly grupo: Group;
   /**
-   * Levanta los cuadros que falten, o solo los que cumplan `cuales`. Entre uno y otro llama a `ceder`, con la
-   * parte que lleva.
+   * Levanta los cuadros que falten, o solo los que cumplan `cuales`. Un cuadro aparece cuando tiene todas sus
+   * casas. Después de cada casa llama a `ceder`, con la parte que lleva.
    */
   levantar(
     ceder: (parte: number) => Promise<void>,
@@ -34,6 +35,7 @@ export function crearEdificios(
   proyeccion: Proyeccion,
   { terrenoEn }: Pick<Relieve, 'terrenoEn'>,
   apoyos: Apoyos,
+  estimar: Estimar = (edificio) => edificio,
 ): Edificios {
   const material = crearMaterial();
   if (estilo.desgaste) envejecer(material, estilo.desgaste);
@@ -53,13 +55,19 @@ export function crearEdificios(
       const ahora = [...faltan].filter(({ caja }) => cuales(caja));
       for (const [i, cuadro] of ahora.entries()) {
         const { vecinos, mesh } = cuadro;
-        const { malla, gasto } = levantarCuadro(vecinos, estilo, proyeccion, terrenoEn, apoyos);
+        const avanzar = (parte: number) => ceder((i + parte) / ahora.length);
+        const { malla, gasto, poner } = empezarCuadro(estilo, proyeccion, terrenoEn, apoyos);
+        for (const [cual, edificio] of vecinos.entries()) {
+          poner(estimar(edificio));
+          await avanzar((cual + 1) / vecinos.length);
+        }
         const geometria = aGeometria(malla);
         if (estilo.desgaste) ponerGasto(geometria, gasto);
+        await avanzar(1);
         mesh.geometry = compartirPuntas(geometria);
         mesh.visible = true;
         faltan.delete(cuadro);
-        await ceder((i + 1) / ahora.length);
+        await avanzar(1);
       }
     },
   };

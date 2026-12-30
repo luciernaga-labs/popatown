@@ -7,6 +7,7 @@ import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { apoyarCasas } from '../edificio/apoyo.ts';
+import { crearEstimador } from '../estimadas/estimar.ts';
 import { crearALaVista } from '../malla/a-la-vista.ts';
 import type { Palanca } from '../mandos/dedos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
@@ -29,7 +30,7 @@ import { crearLivianas, type LivianasEnEscena } from './livianas.ts';
 import { iluminar } from './luz.ts';
 import { crearObjetos } from './objetos.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
-import { crearPausas } from './pausas.ts';
+import { crearPausas, SEGUIDO_A_LA_VISTA } from './pausas.ts';
 import { pesarMallas } from './peso.ts';
 import { crearSuelo } from './suelo.ts';
 import { crearTelas } from './telas.ts';
@@ -166,10 +167,12 @@ export async function crearEscena(
   const brisa = crearBrisa(ciudad.viento);
   const relieve = crearRelieve(ciudad, proyeccion);
   await ceder('relieve');
-  const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn);
+  // Solo las piden las mallas y las ventanas encendidas: no traen letreros, telas ni nada con qué chocar.
+  const estimar = crearEstimador(ciudad, proyeccion, relieve.terrenoEn);
+  const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn, estimar);
   await ceder('apoyos');
   const suelo = await crearSuelo(relieve, ciudad, (parte) => ceder('suelo', parte));
-  const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos);
+  const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos, estimar);
   const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
   const alaVista = () =>
     crearALaVista(
@@ -195,7 +198,12 @@ export async function crearEscena(
   const calles = crearCalles(ciudad, proyeccion);
   const transito = calles && crearTransito(ciudad, calles, relieve);
   await ceder('vida');
-  const lucesDeNoche = crearLucesDeNoche(ciudad, relieve, proyeccion, apoyos);
+  const conLuzAdentro = new Set(ciudad.luz?.alumbrado?.ventanas?.edificios);
+  const alumbrada = {
+    ...ciudad,
+    edificios: ciudad.edificios.map((uno) => (conLuzAdentro.has(uno.id) ? estimar(uno) : uno)),
+  };
+  const lucesDeNoche = crearLucesDeNoche(alumbrada, relieve, proyeccion, apoyos);
   if (lucesDeNoche) {
     const alumbrados = [suelo, edificios.grupo, arboles, gente.grupo, animales.grupo];
     if (objetos) alumbrados.push(objetos.malla);
@@ -367,8 +375,9 @@ export async function crearEscena(
     const subir = await cronometrar(() => mide && pintor.render(mundo, camara));
     avanzar('pintar');
     avisos.alPintar?.();
+    const cortas = crearPausas(undefined, SEGUIDO_A_LA_VISTA);
     await pausas.ceder();
-    const completar = await cronometrar(() => edificios.levantar(pausas.ceder));
+    const completar = await cronometrar(() => edificios.levantar(cortas.ceder));
     regarLivianas();
     const pintarOtra = await cronometrar(() => mide && pintar());
     return { programas, subir, completar, pintar: pintarOtra };

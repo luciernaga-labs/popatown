@@ -146,7 +146,8 @@ function ponerFrentes(malla: Malla, parte: Parte, estilo: Estilo): void {
   if (!acabado) return;
   const conAlero = acabado.techo === 'teja' && !acabado.antepecho;
   const libre = conAlero ? altura - CAIDA_ALERO : altura;
-  const miras = acabado.frentes.map(({ mira }) => mira);
+  // Lo diseñado no cambia porque se estime el lado vecino.
+  const miras = acabado.frentes.filter(({ estimado }) => !estimado).map(({ mira }) => mira);
   for (const frente of acabado.frentes) {
     const tramos = frentesDe(parte, frente.mira);
     if (frente.pisos.length > 0) ponerPisos(malla, tramos, frente, { altura, libre }, estilo);

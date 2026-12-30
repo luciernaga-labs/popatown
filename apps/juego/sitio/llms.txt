@@ -4,7 +4,7 @@
 
 Popatown está en construcción. Hoy el detalle está en el Parque Caldas y las fachadas que lo rodean: la Catedral, la Torre del Reloj, la Alcaldía, la Gobernación y el Palacio Arzobispal. Hay gente, puestos y palomas, y el día pasa de la mañana a la noche.
 
-Calles y edificios salen de OpenStreetMap. Las fachadas del parque se hacen a mano mirando fotos, y algunas medidas son estimadas. Es un proyecto independiente de Alejandro Mosquera en Luciérnaga Labs, hecho con TypeScript y Three.js. El código tiene licencia MIT y los datos de OpenStreetMap, ODbL.
+Calles y edificios salen de OpenStreetMap. Las fachadas del parque se hacen a mano mirando fotos, y algunas medidas son estimadas. Muchas de las otras casas llevan una fachada estimada por el programa: no es la real. Es un proyecto independiente de Alejandro Mosquera en Luciérnaga Labs, hecho con TypeScript y Three.js. El código tiene licencia MIT y los datos de OpenStreetMap, ODbL.
 
 ## Enlaces
 

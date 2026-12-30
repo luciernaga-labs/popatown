@@ -106,7 +106,7 @@ test('levanta primero lo que se le pide y después solo lo que falta', async () 
   const [, primera] = grupo.children.map((uno) => (uno instanceof Mesh ? uno.geometry : undefined));
   await levantar(ceder);
   expect(cuantasSeVen()).toBe(2);
-  expect(partes).toEqual([1, 1]);
+  expect(partes.at(-1)).toBe(1);
   const lejos = grupo.children[1];
   expect(lejos instanceof Mesh && lejos.geometry).toBe(primera);
 });
@@ -123,6 +123,21 @@ test('con pausas salen los mismos vértices y en el mismo orden', async () => {
     pausas++;
     await new Promise((listo) => setTimeout(listo));
   });
-  expect(pausas).toBe(2);
+  expect(pausas).toBeGreaterThanOrEqual(3);
   expect(leer(conPausas)).toEqual(leer(await crear([lejana, ...cercanas])));
+});
+
+test('la parte que lleva nunca baja', async () => {
+  const partes: number[] = [];
+  const { levantar } = crearEdificios(
+    { ...ciudad, edificios: [...cercanas, lejana] },
+    enMetros,
+    { terrenoEn: () => 0 },
+    SIN_DESNIVEL,
+  );
+  await levantar(async (parte) => {
+    partes.push(parte);
+  });
+  expect(partes).toEqual(partes.toSorted((a, b) => a - b));
+  expect(partes.at(-1)).toBe(1);
 });

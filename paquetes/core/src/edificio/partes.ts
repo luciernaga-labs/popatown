@@ -1,5 +1,13 @@
 import { alturaDe } from '../ciudad/altura.ts';
-import type { Acabado, Detalle, Edificio, Estilo, Frente, Rumbo } from '../ciudad/contrato.ts';
+import type {
+  Acabado,
+  Detalle,
+  Edificio,
+  Estilo,
+  Fachada,
+  Frente,
+  Rumbo,
+} from '../ciudad/contrato.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
 import { type Anillo, giro, orientar, restar } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
@@ -66,6 +74,10 @@ export function tramoDe(parte: Parte, { mira, muro }: Frente): Tramo | undefined
   const tramos = frentesDe(parte, mira);
   return muro === undefined ? elMasLargo(tramos) : tramos[muro];
 }
+
+/** Si alguien diseñó al menos un lado, en el edificio o en uno de sus cuerpos. */
+export const estaDisenada = ({ frentes, cuerpos = [] }: Fachada) =>
+  [frentes, ...cuerpos.map((cuerpo) => cuerpo.frentes)].flat().some(({ estimado }) => !estimado);
 
 /** Cada frente con receta: sus detalles y el tramo donde se miden. */
 export const conDetalles = (
