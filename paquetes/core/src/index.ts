@@ -39,6 +39,7 @@ export type {
   FuenteDeHumo,
   Gente,
   GrupoDeAnimales,
+  Livianas,
   Luz,
   Medida,
   Modelo,
@@ -59,6 +60,7 @@ export type {
   Puesto,
   PuntaDeRampa,
   Rampa,
+  Reguero,
   Ritmo,
   Rumbo,
   Semaforo,
@@ -91,6 +93,7 @@ export { type Caminante, dondeEsta, type Lugar, poblar } from './gente/persona.t
 export { quedarse } from './gente/quedarse.ts';
 export { partirAndenes, trazarRutas } from './gente/rutas.ts';
 export { type Ocupante, ocupar } from './gente/sitio.ts';
+export { arrastrar, regar, soploEn } from './livianas/livianas.ts';
 export { duracionDelDia, fuerzaDelSol, mezclarAmbientes, pasarHora } from './luz/dia.ts';
 export { ubicarSol } from './luz/sol.ts';
 export { Malla, type Vector } from './malla/malla.ts';

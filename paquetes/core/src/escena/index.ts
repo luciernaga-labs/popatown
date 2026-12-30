@@ -25,6 +25,7 @@ import { crearEntrada } from './entrada.ts';
 import { crearGente } from './gente.ts';
 import { crearHumo } from './humo.ts';
 import { crearLetreros } from './letreros.ts';
+import { crearLivianas, type LivianasEnEscena } from './livianas.ts';
 import { iluminar } from './luz.ts';
 import { crearObjetos } from './objetos.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
@@ -250,6 +251,7 @@ export async function crearEscena(
   let segundos = 0;
   let horaFija = false;
   let abiertos: readonly string[] | undefined;
+  let livianas: LivianasEnEscena | undefined;
   gente.mover(segundos, menosMovimiento.matches);
   /** Deja todo en su sitio para el cuadro que sigue y dice a cuántos por segundo seguir. */
   const acomodar = (pasaron = 0): number => {
@@ -278,6 +280,7 @@ export async function crearEscena(
     }
     const hayCarros = transito?.seVe(camara) ?? false;
     const sopla = brisa.soplar(avance, paseo.hora, quietos);
+    const ruedan = livianas?.mover(camara, quietos ? 0 : avance) ?? false;
     const hayHumo = humo?.poner(paseo.abiertos, avance, quietos) ?? false;
     const hayGente = gente.seVe(camara);
     if (!quietos && hayGente) segundos += avance;
@@ -288,7 +291,7 @@ export async function crearEscena(
       gente.mover(segundos, quietos, { camara, ...(toma ? {} : { jugador: paseo.en }) });
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
     if ((hayGente || hayCarros || vistos.alguno) && !quietos) return calidad.cuadros;
-    if ((sopla && alVientoCerca(camara)) || (hayHumo && humo?.seVe(camara))) {
+    if (ruedan || (sopla && alVientoCerca(camara)) || (hayHumo && humo?.seVe(camara))) {
       return calidad.cuadrosAlViento;
     }
     return ritmo ? calidad.cuadrosDelCielo : 0;
@@ -307,13 +310,14 @@ export async function crearEscena(
     return pintar(cuadro.pasaron);
   });
   const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
+  const choques = crearChoques(estorbos);
   const entrada = crearEntrada(lienzo, rumbo, bucle.pedir, avisos.alMoverPalanca);
   const conVaiven = !menosMovimiento.matches;
   const paseo = crearPaseo(
     ciudad,
     relieve,
     {
-      choques: crearChoques(estorbos),
+      choques,
       arriba: crearArriba(relieve),
       animales: fauna,
       aves,
@@ -365,8 +369,18 @@ export async function crearEscena(
     avisos.alPintar?.();
     await pausas.ceder();
     const completar = await cronometrar(() => edificios.levantar(pausas.ceder));
+    regarLivianas();
     const pintarOtra = await cronometrar(() => mide && pintar());
     return { programas, subir, completar, pintar: pintarOtra };
+  }
+
+  /** Con la ciudad ya a la vista, para no demorarla: es lo que menos falta hace. */
+  function regarLivianas(): void {
+    const { alturaEn } = relieve;
+    livianas = crearLivianas(ciudad, proyeccion, { choques, alturaEn }, brisa);
+    if (!livianas) return;
+    for (const material of materialesConLuz([livianas.malla])) lucesDeNoche?.alumbrar(material);
+    mundo.add(livianas.malla);
   }
 
   // Después de la última pausa: antes la ciudad no está lista para responder.

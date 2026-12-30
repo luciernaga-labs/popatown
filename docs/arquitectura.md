@@ -139,6 +139,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 
 ### Pintar y medir
 
+- **El viento arrastra cosas por el piso.** `Ciudad.livianas` dice qué son y dónde se riegan, y `core/src/livianas` las mueve con el mismo viento de las hojas. Ruedan por rachas, resbalan por los muros y no suben andenes, así que se juntan contra ellos. Se riegan después del primer cuadro, para no demorar la entrada, y solo se mueven las que ve la cámara de cerca. Al alejarse vuelven a su sitio: si no, todas acabarían en la misma esquina.
 - **Se pinta según lo que se mueve.** `core/src/escena/bucle.ts` va a 60 cuadros por segundo al andar o girar con las flechas. Si solo se mueven la gente o los animales, va a 60 en computador y a 30 en celular, para cuidar la batería; con palomas en el aire sube a 60. Al mover la mirada, un celular va hasta 60 y un computador, hasta lo que dé la pantalla. Sin nadie a la vista, o a más de 200 m (130 para los animales), va cerca de 30 si hay hojas, banderas o humo a menos de 40 m, y si no a 15: basta para las nubes y las sombras. Se detiene con la pestaña oculta. Si el equipo pide menos movimiento, todos, el viento y el día quedan quietos, las palomas pasan a la cornisa sin volar, el cielo queda sin aves, no hay humo y se pinta solo cuando algo cambia.
 - **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
 - **Lo nuevo se dibuja desde el primer cuadro.** Three.js arma el programa de un material la primera vez que lo pinta, y eso se siente como un tirón a mitad del paseo. Por eso la malla de banderas se pinta siempre, aunque no se vea.
@@ -173,6 +174,6 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Solo los chuzos y los bailes tienen horario: el resto de la gente y los puestos son los mismos a toda hora. Al abrir y al cerrar aparecen y desaparecen de una, no se ven llegar.
 - Lo que tiene horario no puede llevar foco: un bombillo seguiría alumbrando cerrado.
 - Todos los días son iguales: el mismo 21 de junio, con las mismas nubes y sin lluvia.
-- El viento solo mueve hojas, banderas y humo. Las sombras de hojas y banderas quedan quietas, y el humo no da sombra. Contra una fachada blanca casi no se nota. La bandera del Palacio está modelada extendida, así que no cae aunque haya calma.
+- El viento solo mueve hojas, banderas, humo y lo que rueda por el piso. Las sombras de hojas y banderas quedan quietas, y el humo no da sombra. Contra una fachada blanca casi no se nota. La bandera del Palacio está modelada extendida, así que no cae aunque haya calma.
 - Los árboles no reciben sombra y se puede pasar entre sus hojas.
 - No hay montes en el horizonte. Las nubes no hacen sombra.

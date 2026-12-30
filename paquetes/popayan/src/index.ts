@@ -7,6 +7,7 @@ import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
 import { aves } from './aves.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
+import { basurita } from './basurita.ts';
 import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
 import { cuadras } from './fachadas/cuadras.ts';
 import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
@@ -92,6 +93,7 @@ export const popayan: Ciudad = {
   luz: { ...luz, alumbrado },
   viento,
   humo,
+  livianas: basurita,
   edificios: casas,
   vias: [...viasRectas, ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
