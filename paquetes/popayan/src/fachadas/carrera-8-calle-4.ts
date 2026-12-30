@@ -1,5 +1,6 @@
 import type { Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles } from './adornos.ts';
+import { casaBajaDeRejas, frenteDeLasAltas } from './calle-3-carrera-8.ts';
 import {
   alNorte,
   alSur,
@@ -170,7 +171,7 @@ const casaBlanca: Receta = casona(DOS_PISOS, COLORES, {
 });
 
 const enLaDeLaCalle3 = alNorte(0, 24.9);
-const casaDeLaCalle3: Receta = casona(DOS_PISOS, COLORES, {
+const deLaCalle3: Receta = casona(DOS_PISOS, COLORES, {
   oriente: [
     franja(4.1, 0.16, 0.08),
     ...balcones(enLaDeLaCalle3([3, 7.2, 11.4]), { ancho: 1.8, barrotes: 9 }),
@@ -185,14 +186,13 @@ const casaDeLaCalle3: Receta = casona(DOS_PISOS, COLORES, {
     canal(24.9, DOS_PISOS),
     bajantes(enLaDeLaCalle3([15.4]), DOS_PISOS),
   ],
-  norte: [
-    franja(4.1, 0.16, 0.08),
-    ...balcones([-18, -9, 0, 9, 18], { ancho: 1.6, barrotes: 7 }),
-    puertas([-15, -3, 9], 1.3, MADERA),
-    ventanas([-9, 3, 15], 1.1, 1.8, 1.1),
-    rejas([-9, 3, 15], 1.1, 1.8, 1.1),
-  ],
+  norte: frenteDeLasAltas,
 });
+/** El mapa junta tres casas; la del occidente es de un piso. */
+const casaDeLaCalle3: Receta = {
+  ...deLaCalle3,
+  fachada: { ...deLaCalle3.fachada, cuerpos: [casaBajaDeRejas] },
+};
 
 export const carrera8Calle4: Readonly<Record<string, Receta>> = {
   'conjunto-9900476': casaBaja,
