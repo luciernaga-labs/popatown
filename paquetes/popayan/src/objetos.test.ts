@@ -16,6 +16,7 @@ import { describe, expect, test } from 'vitest';
 import { arboles } from './arboles/parque-caldas.ts';
 import { objetosDeBailes } from './bailes.ts';
 import { popayan } from './index.ts';
+import { arboleda } from './objetos/arboleda.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
 import { objetosDeLaErmita } from './objetos/ermita.ts';
 import { objetosDelHumilladero } from './objetos/humilladero.ts';
@@ -25,6 +26,7 @@ import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { objetosDeSanFrancisco } from './objetos/san-francisco.ts';
 import { objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
+import { objetosDeLaTerraza } from './objetos/terraza-del-colegio.ts';
 import { ambulantes, objetosDePuestos } from './puestos.ts';
 import { objetosDeSemaforo } from './semaforos.ts';
 import { PISOS, trazado } from './suelo/parque-caldas.ts';
@@ -239,6 +241,8 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeLaLadera,
     ...objetosDeLaErmita,
     ...objetosDelHumilladero,
+    ...objetosDeLaTerraza,
+    ...arboleda,
     ...objetosDeSantoDomingo,
   ].filter(
     // La brasa va dentro del asador y los bombillos en su farol, que ya ocupan su sitio; los pilares son del suelo y

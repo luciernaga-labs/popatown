@@ -42,12 +42,24 @@ const metidoEn = ({ x, z }: Punto, { muros, postes }: Estorbos) =>
 const PUENTE = [p(127, -198), ...HUMILLADERO.map(([x, z]) => p(x, z)), p(150, -351)];
 const SUBIDA = [EN.calle5k3, EN.calle5k2].map(proyeccion.aMetros);
 const ESCALERA = [p(136, -211), p(141, -215.4), p(...ESCALERA_ORIENTAL.hasta), p(160, -216)];
+// De la plaza de la biblioteca al puente, y del Reloj a la plaza baja.
+const TERRAZA = [
+  p(101, -200),
+  p(101, -215),
+  p(89.5, -218),
+  p(88.6, -228),
+  p(97, -231.5),
+  p(126, -234.6),
+];
+const BAJADA = [p(62, -241.2), p(79.5, -239), p(82, -258), p(87, -268), p(97, -282), p(112, -283)];
 
 describe('en monopatín, a toda', () => {
   test.each([
     ['el Puente del Humilladero', PUENTE, 0.03, true],
     ['la subida de la Ermita', SUBIDA, 0.03, false],
     ['la escalera del puente', ESCALERA, 0.4, false],
+    ['la terraza del Colegio Mayor', TERRAZA, 0.41, false],
+    ['el camino de escalones largos', BAJADA, 0.4, false],
   ])('cruza %s de ida y vuelta sin caerse ni saltar', (_, ida, salto, porEncima) => {
     for (const [sale, ...paradas] of [ida, ida.toReversed()]) {
       if (!sale) throw new Error('Falta de dónde sale');

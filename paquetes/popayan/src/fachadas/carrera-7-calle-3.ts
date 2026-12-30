@@ -1,9 +1,10 @@
-import type { Detalle } from '@popatown/core';
+import type { Detalle, Medida, Pieza } from '@popatown/core';
 import { bajantes, desagues, faroles } from './adornos.ts';
 import {
   alNorte,
   alSur,
   balcones,
+  barandas,
   casona,
   franja,
   portada,
@@ -166,9 +167,156 @@ const bicentenario: Receta = casona(ALTO_DEL_BICENTENARIO, COLORES, {
     faroles(enElBicentenario([5.1, 20.4]), 3, 0.8),
     canal(30.7, ALTO_DEL_BICENTENARIO),
   ],
-  norte: hileras([-6, 0, 6]),
   oriente: basamento,
 });
+
+// Los dos costados que dan al jardín, de fotos propias del proyecto. Cada uno se mide desde su centro.
+
+const VIDRIO = 0x39474a;
+/** Una ventana redonda y hundida. */
+const ojoDeBuey = (en: readonly number[], centro: number): Detalle => {
+  const disco = (radio: number, color: number, sale: number): Pieza => ({
+    forma: 'casco',
+    cortes: [0.01, sale].map((z) =>
+      Array.from({ length: 12 }, (_, i): Medida => {
+        const angulo = (i / 12) * Math.PI * 2;
+        return [Math.cos(angulo) * radio, centro + Math.sin(angulo) * radio, z];
+      }),
+    ),
+    color,
+  });
+  return {
+    tipo: 'adorno',
+    en,
+    base: 0,
+    separacion: 0,
+    piezas: [disco(0.55, 0xe3e1da, 0.05), disco(0.36, 0x2b2f31, 0.07)],
+  };
+};
+const alJardin: readonly Detalle[] = [
+  { tipo: 'relieve', base: 0, alto: 0.5, vuelo: 0.06, color: ZOCALO },
+  { tipo: 'vano', en: [7.6], ancho: 2, base: 0.35, alto: 2.6, fondo: 0.3, color: MADERA },
+  { tipo: 'relieve', en: [7.6], ancho: 3, base: 0, alto: 0.35, vuelo: 0.9, color: 0x8d877a },
+  { tipo: 'relieve', en: [7.6], ancho: 2.4, base: 0, alto: 0.18, vuelo: 1.3, color: 0x8d877a },
+  ...balcones([7.6], { piso: 4.2, ancho: 3, barrotes: 7, color: MADERA }),
+  ojoDeBuey([3, -1.6], 3.2),
+  ventanas([-7.6], 1.2, 1.9, 1.1, 0x33261f),
+  ventanas([-7.6], 5, 1.9, 1.1, 0x33261f),
+  rejas([-7.6], 1.2, 1.9, 1.1),
+];
+const LETRAS = 0x6f6a61;
+const enLaEsquinaDelReloj: readonly Detalle[] = [
+  { tipo: 'relieve', base: 0, alto: 0.7, vuelo: 0.06, color: ZOCALO },
+  ventanas([-3.6, 3.6], 1.7, 1.7, 1.1, 0x33261f),
+  rejas([-3.6, 3.6], 1.7, 1.7, 1.1),
+  ...balcones([-3.6, 3.6], { piso: 4.6, ancho: 1.5, barrotes: 5, color: MADERA }),
+  { tipo: 'relieve', base: 7.35, alto: 0.12, vuelo: 0.1, color: BLANCO },
+  {
+    tipo: 'vano',
+    en: [-1.9, 1.9],
+    ancho: 2.3,
+    base: 7.9,
+    alto: 2.3,
+    forma: 'rebajado',
+    fondo: 0.3,
+    color: 0x33261f,
+  },
+  { ...barandas([-1.9, 1.9], 2.3, 7.9, 0.9, 0), cantidad: 6 },
+  // En renglones cortos: el juego guarda todas las letras en una sola imagen angosta.
+  ...(
+    [
+      ['INSTITUCIÓN', -1.02, 2.75, 0.2, 1.6],
+      ['UNIVERSITARIA', 0.88, 2.75, 0.2, 1.9],
+      ['COLEGIO MAYOR', -1, 2.3, 0.28, 2.65],
+      ['DEL CAUCA', 1.4, 2.3, 0.28, 1.85],
+    ] as const
+  ).map(
+    ([texto, en, base, alto, ancho]): Detalle => ({
+      tipo: 'letrero',
+      texto,
+      en: [en],
+      base,
+      alto,
+      ancho,
+      color: LETRAS,
+    }),
+  ),
+];
+const colegioMayor: Receta = {
+  ...bicentenario,
+  fachada: {
+    ...bicentenario.fachada,
+    frentes: [
+      ...(bicentenario.fachada.frentes ?? []),
+      { mira: 'norte', pisos: [], detalles: alJardin },
+      { mira: 'norte', muro: 0, pisos: [], detalles: enLaEsquinaDelReloj },
+    ],
+  },
+};
+
+const ALTO_DE_LA_TERRAZA = 8.6;
+/** El cuerpo de la terraza: la entrada hundida, de vidrio, con sus tres paños. */
+const cuerpoDeLaTerraza: Receta = {
+  altura: ALTO_DE_LA_TERRAZA,
+  fachada: {
+    techo: 'plano',
+    colores: { ...COLORES, carpinteria: 0x33261f, piedra: BLANCO },
+    frentes: [
+      {
+        mira: 'oriente',
+        pisos: [],
+        detalles: [
+          {
+            tipo: 'vano',
+            en: [-0.9],
+            ancho: 5.6,
+            base: 0,
+            alto: 6,
+            fondo: 1.8,
+            color: BLANCO,
+            dentro: [
+              { tipo: 'vano', en: [0], ancho: 5.2, base: 0, alto: 5.7, color: VIDRIO },
+              relieve([-0.9, 0.9], 0.07, 0, 5.7, 0.06, 0x5b6163),
+              {
+                tipo: 'relieve',
+                en: [0],
+                ancho: 5.2,
+                base: 3,
+                alto: 0.08,
+                vuelo: 0.06,
+                color: 0x5b6163,
+              },
+            ],
+          },
+          {
+            tipo: 'relieve',
+            base: ALTO_DE_LA_TERRAZA - 0.14,
+            alto: 0.14,
+            vuelo: 0.08,
+            color: 0x55524d,
+          },
+        ],
+      },
+      {
+        mira: 'norte',
+        pisos: [],
+        detalles: [
+          { tipo: 'relieve', base: 0, alto: 0.5, vuelo: 0.06, color: ZOCALO },
+          ventanas([-2.6, 2.6], 1.4, 1.9, 1.1, 0x33261f),
+          rejas([-2.6, 2.6], 1.4, 1.9, 1.1),
+          ...balcones([-2.6, 2.6], { piso: 5, ancho: 1.5, barrotes: 7, color: MADERA }),
+          {
+            tipo: 'relieve',
+            base: ALTO_DE_LA_TERRAZA - 0.14,
+            alto: 0.14,
+            vuelo: 0.08,
+            color: 0x55524d,
+          },
+        ],
+      },
+    ],
+  },
+};
 
 export const carrera7Calle3: Readonly<Record<string, Receta>> = {
   'conjunto-10302439': casaDeLaPortada,
@@ -176,5 +324,6 @@ export const carrera7Calle3: Readonly<Record<string, Receta>> = {
   'carrera-7-occidente-3': casaDeLaCornisa,
   'carrera-7-occidente-4': casaDeColumnas,
   'carrera-7-oriente-2': vecinaDelBicentenario,
-  bicentenario,
+  bicentenario: colegioMayor,
+  'edificio-556833001': cuerpoDeLaTerraza,
 };

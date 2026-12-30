@@ -39,18 +39,16 @@ const AIRE = 0.5;
 /** Reparte los textos en renglones que miden lo que el más largo. En altos de una mayúscula. */
 export function acomodar(letreros: readonly Letrero[]) {
   const largo = Math.max(...letreros.map(largoDe));
-  let renglon = 0;
-  let libre = 0;
+  /** Lo ocupado de cada renglón. Cada letrero va en el primero donde quepa: así la imagen sale más baja. */
+  const ocupado: number[] = [];
   const puestos = letreros.map((letrero) => {
-    if (libre + largoDe(letrero) > largo) {
-      renglon++;
-      libre = 0;
-    }
-    const puesto = { letrero, renglon, inicio: libre };
-    libre += largoDe(letrero) + AIRE;
-    return puesto;
+    const cabe = ocupado.findIndex((inicio) => inicio + largoDe(letrero) <= largo);
+    const renglon = cabe < 0 ? ocupado.length : cabe;
+    const inicio = ocupado[renglon] ?? 0;
+    ocupado[renglon] = inicio + largoDe(letrero) + AIRE;
+    return { letrero, renglon, inicio };
   });
-  return { largo, renglones: renglon + 1, puestos };
+  return { largo, renglones: Math.max(ocupado.length, 1), puestos };
 }
 
 /** Un rectángulo por letrero y dónde lee cada punta en la imagen de los textos. */

@@ -220,6 +220,10 @@ export const topes: Readonly<Record<string, number>> = {
   // San José: dos torres abiertas, con cornisa en ondas, y la portada dentro de un nicho hondo. Propuesto.
   'edificio-238624950': 6400,
 
+  // --- carrera 7, de la calle 3 al río ---
+  // Tres frentes a la vista: la calle, el Reloj de Sol y el jardín. Propuesto.
+  bicentenario: 1700,
+
   // --- biblioteca ---
   // 28 columnas.
   'edificio-558017227': 3000,

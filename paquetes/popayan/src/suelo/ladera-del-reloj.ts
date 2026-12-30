@@ -194,6 +194,18 @@ export const suelosDeLaLadera: readonly Suelo[] = [
     ],
     2,
   ),
+  // Su bordillo de cemento.
+  ...[-1, 1].flatMap((lado) =>
+    borde(
+      `borde-del-sendero-${lado < 0 ? 'occidente' : 'oriente'}`,
+      [
+        [52.4 + lado * 1.05, -276 + lado * 0.44],
+        [65.9 + lado * 1.05, -243.6 + lado * 0.44],
+      ],
+      0.2,
+      { nivel: 0.05, color: 0x9a968c },
+    ),
+  ),
   ...camino(
     'ladera',
     [

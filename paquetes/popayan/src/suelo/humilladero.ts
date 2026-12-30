@@ -205,7 +205,7 @@ export const puentes: readonly Puente[] = [
 // --- Lo que se pisa ---
 
 const PIEDRA = 0x6f6b65;
-const PRADO = 0x66703f;
+const PRADO = 0x7f8152;
 const MURO = 0x7a7367;
 /** El muro de piedra del costado oriental. */
 const MURO_ORIENTAL_OSCURO = 0x605e5b;
@@ -271,6 +271,28 @@ export function escalera(
   });
 }
 
+/** Metros que el muro alto pasa del piso de la plaza. */
+const SOBRE_LA_PLAZA = 2.1;
+/**
+ * El que sostiene la plaza de la biblioteca, del Colegio Mayor a las gradas. Pasa por delante de la casa que en el mapa
+ * se asoma a la terraza.
+ */
+const MURO_ALTO: readonly Metros[] = [
+  [72.6, -215.8],
+  [80.1, -215.5],
+  [85.8, -213.8],
+  [97.6, -211.4],
+];
+/** Las gradas que suben a la plaza de la biblioteca, vistas desde el norte. */
+export const GRADAS_ALTAS = { x0: 97.6, x1: 104.4, pie: -211.4, cima: -205.4, cota: -1.2 } as const;
+/** El murete que baja de esas gradas y sigue sobre el talud hasta el puente. */
+const PRETIL_ALTO: readonly Metros[] = [
+  [104.4, -211.4],
+  [104.4, -218.4],
+  [106, -224.2],
+  [127, -219.2],
+];
+
 /** El muro de piedra: de aquí hacia el sur todo está a la altura del centro. */
 export const MURO_ORIENTAL = [
   [142.7, -214.1],
@@ -278,10 +300,12 @@ export const MURO_ORIENTAL = [
 ] as const satisfies readonly Metros[];
 const ALTO: readonly Metros[] = [
   [80, -199.9],
-  [80, -231],
-  [86, -226.5],
-  [100, -225.6],
-  [127, -219.2],
+  [79, -205],
+  [70.4, -208],
+  ...MURO_ALTO,
+  [GRADAS_ALTAS.x0, GRADAS_ALTAS.cima],
+  [GRADAS_ALTAS.x1, GRADAS_ALTAS.cima],
+  ...PRETIL_ALTO,
   [129.3, -216],
   [142.7, -216.8],
   // Un poco adentro del muro: si van al mismo ras, el pasto asoma por la piedra.
@@ -430,7 +454,7 @@ const graderia = [
 ];
 const [, , PIE_DEL_CIERRE] = quiebres(0);
 const [, , CIMA_DEL_CIERRE] = quiebres(HUELLA * MUROS_DE_PASTO);
-const FIN_DEL_CIERRE: Metros = [93.5, -252];
+const FIN_DEL_CIERRE: Metros = [99.5, -247.3];
 /** El muro inclinado que cierra las terrazas por el occidente, y lo que sigue de él junto al prado. */
 const cierre = [
   zona('cierre', 'piedra', orillas([PIE_DEL_CIERRE, CIMA_DEL_CIERRE], 0.45), {
@@ -552,7 +576,7 @@ const talud = [
       cota: planoPor(
         [GRADAS.cima, GRADAS.sur, EXPLANADA],
         [GRADAS.pie, -221, -1.5],
-        [GRADAS.cima, -222.5, EXPLANADA],
+        [GRADAS.cima, -222.5, -1.55],
       ),
       ...CESPED,
     },
@@ -608,6 +632,7 @@ const ORILLA_DEL_BOSQUE: readonly Metros[] = [
   [99.5, -288.4],
 ];
 
+const PIE_DE_LA_FALDA: Metros = [90, -247];
 /** El borde del puente por el occidente, donde se encuentra con la plaza. */
 const ORILLA_DE_LA_PLAZA = 133.4;
 const plaza = [
@@ -620,10 +645,27 @@ const plaza = [
       [GRADAS.cima + 0.3, -238],
       ...quiebres(HUELLA * MUROS_DE_PASTO - 0.3),
       FIN_DEL_CIERRE,
-      [99.4, -240],
+      [99.4, -238],
     ],
     { cota: EXPLANADA, ...CESPED },
   ),
+  // El prado que baja del occidente de la explanada al camino.
+  zona('falda', 'pasto', [[99.5, -237.6], FIN_DEL_CIERRE, PIE_DE_LA_FALDA], {
+    cota: planoPor(
+      [99.4, -237.6, EXPLANADA],
+      [...FIN_DEL_CIERRE, EXPLANADA],
+      [...PIE_DE_LA_FALDA, terrenoEn(punto(PIE_DE_LA_FALDA)) + 0.02],
+    ),
+    ...CESPED,
+  }),
+  zona('falda-norte', 'pasto', [FIN_DEL_CIERRE, [97, -254], PIE_DE_LA_FALDA], {
+    cota: planoPor(
+      [...FIN_DEL_CIERRE, EXPLANADA],
+      [97, -254, terrenoEn({ x: 97, z: -254 }) + 0.02],
+      [...PIE_DE_LA_FALDA, terrenoEn(punto(PIE_DE_LA_FALDA)) + 0.02],
+    ),
+    ...CESPED,
+  }),
   zona(
     'explanada-empedrada',
     'piedra',
@@ -730,6 +772,257 @@ const plaza = [
   ),
 ];
 
+// --- La subida y la terraza del Colegio Mayor ---
+
+const TERRAZA = -1.35;
+/** Donde la rampa termina y empiezan las cinco gradas anchas. */
+const ALTO_DE_LA_RAMPA = -2.1;
+/** Un muro bajo de piedra. Si va inclinado, `cota` es una rampa. */
+const muretes = (id: string, eje: readonly Metros[], cota: number | Rampa, ancho = 0.45) =>
+  engrosar([eje.map(punto)], ancho, 'rectas').map((anillo, i) =>
+    zona(
+      `${id}-${i + 1}`,
+      'piedra',
+      anillo.map(({ x, z }): Metros => [x, z]),
+      { cota, ...DE_PIEDRA, color: 0x8f8b82 },
+    ),
+  );
+const GRADAS_DEL_RELOJ: Escalera = {
+  desde: [87, -231.6],
+  hasta: [84.1, -235.7],
+  ancho: 4,
+  alturas: [TERRAZA, -2.85],
+  gradas: 8,
+};
+const terrazaDelColegio: readonly Suelo[] = [
+  // El pasto que baja del cruce a la rampa.
+  zona(
+    'cuna',
+    'pasto',
+    [
+      [90.6, -220.6],
+      [104.4, -218.4],
+      [106, -224.2],
+      [GRADAS.cima + 0.3, -223.2],
+      [GRADAS.cima + 0.3, GRADAS.sur],
+      [99.4, GRADAS.sur + 0.7],
+      [94.4, -227],
+      [90.4, -225.4],
+    ],
+    {
+      cota: planoPor([91, -219.5, -1.2], [106, -219.5, -1.2], [98, GRADAS.sur, -2.5]),
+      ...CESPED,
+    },
+  ),
+  ...escalera(
+    'gradas-altas',
+    {
+      desde: [(GRADAS_ALTAS.x0 + GRADAS_ALTAS.x1) / 2, GRADAS_ALTAS.cima],
+      hasta: [(GRADAS_ALTAS.x0 + GRADAS_ALTAS.x1) / 2, GRADAS_ALTAS.pie],
+      ancho: GRADAS_ALTAS.x1 - GRADAS_ALTAS.x0,
+      alturas: [0, GRADAS_ALTAS.cota],
+      gradas: 7,
+    },
+    CANTO,
+  ),
+  zona(
+    'rampa',
+    'piedra',
+    [
+      [94.2, -227],
+      [99.6, -231.3],
+      [99.6, -237.4],
+      [94.6, -232.4],
+      [92.6, -232],
+      [92.6, -227.5],
+    ],
+    {
+      cota: planoPor(
+        [94.4, -227, ALTO_DE_LA_RAMPA],
+        [94.4, -232, ALTO_DE_LA_RAMPA],
+        [99.4, -232, EXPLANADA + 0.02],
+      ),
+      ...CANTOS_DE_COLORES,
+    },
+  ),
+  ...escalera(
+    'gradas-de-la-terraza',
+    {
+      desde: [90, -228.4],
+      hasta: [94.4, -229.6],
+      ancho: 5.6,
+      alturas: [TERRAZA, ALTO_DE_LA_RAMPA],
+      gradas: 4,
+    },
+    CANTO,
+  ),
+  zona(
+    'terraza',
+    'piedra',
+    [
+      [72.7, -215.2],
+      [89.4, -212.4],
+      [90.6, -220.6],
+      [90.6, -231.2],
+      [88.8, -232.8],
+      [85.4, -230.4],
+      [82.4, -234.4],
+      [76.3, -228.4],
+    ],
+    { cota: TERRAZA, ...CON_BORDE },
+  ),
+  // Sube apenas, junto al muro alto, hasta el pie de las gradas de la biblioteca.
+  zona(
+    'cruce',
+    'piedra',
+    [
+      [89.2, -212.6],
+      [GRADAS_ALTAS.x0, GRADAS_ALTAS.pie + 0.1],
+      [GRADAS_ALTAS.x1, GRADAS_ALTAS.pie + 0.1],
+      [GRADAS_ALTAS.x1, -218.5],
+      [90.4, -220.7],
+    ],
+    {
+      cota: planoPor(
+        [89.4, -214, TERRAZA],
+        [89.4, -220, TERRAZA],
+        [GRADAS_ALTAS.x0, -214, GRADAS_ALTAS.cota],
+      ),
+      ...CON_BORDE,
+    },
+  ),
+  zona(
+    'pie-de-las-gradas-altas',
+    'piedra',
+    [
+      [GRADAS_ALTAS.x0, GRADAS_ALTAS.pie + 0.1],
+      [GRADAS_ALTAS.x1, GRADAS_ALTAS.pie + 0.1],
+      [GRADAS_ALTAS.x1, -218.5],
+      [GRADAS_ALTAS.x0, -219.6],
+    ],
+    { cota: GRADAS_ALTAS.cota, ...CON_BORDE },
+  ),
+  ...escalera('gradas-del-reloj', GRADAS_DEL_RELOJ, CANTO),
+  ...muretes(
+    'bordillo-de-la-cuna',
+    [
+      [104.2, -218.7],
+      [90.7, -220.9],
+      [90.5, -225.2],
+    ],
+    TERRAZA + 0.35,
+    0.3,
+  ),
+  ...muretes(
+    'bordillo-de-la-rampa',
+    [
+      [90.5, -225.2],
+      [94.4, -226.8],
+      [99.5, -231.1],
+      [GRADAS.cima, GRADAS.sur + 0.15],
+    ],
+    planoPor(
+      [90.5, -225, TERRAZA + 0.35],
+      [90.5, -230, TERRAZA + 0.35],
+      [99.5, -230, EXPLANADA + 0.3],
+    ),
+    0.3,
+  ),
+  ...muretes(
+    'murete-de-la-rampa',
+    [
+      [90.8, -231.4],
+      [94.6, -232.7],
+      [99.6, -237.5],
+      [GRADAS.cima, GRADAS.norte - 0.2],
+    ],
+    planoPor(
+      [90.8, -231, TERRAZA + 0.5],
+      [90.8, -236, TERRAZA + 0.5],
+      [99.6, -231, EXPLANADA + 0.55],
+    ),
+  ),
+  ...muretes(
+    'pretil-de-la-terraza',
+    [
+      [76.4, -228.5],
+      [82.4, -234.5],
+      [85.2, -230.6],
+    ],
+    TERRAZA + 0.45,
+  ),
+  ...muretes(
+    'murete-de-las-gradas-del-reloj',
+    [
+      [90.8, -231.4],
+      [88.8, -232.9],
+      [85.9, -237],
+    ],
+    planoPor([88.8, -232.9, TERRAZA + 0.5], [89.6, -232.3, TERRAZA + 0.5], [85.9, -237, -2.35]),
+  ),
+];
+
+/** El camino que baja a la plaza por el occidente de la gradería, con doce escalones largos y muy bajos arriba. */
+const BAJADA: Escalera = {
+  desde: [80.5, -240.5],
+  hasta: [82, -258],
+  ancho: 4.4,
+  alturas: [-2.85, -3.8],
+  gradas: 12,
+};
+export const BORDE_DEL_JARDIN: readonly Metros[] = [
+  [77.9, -243],
+  [79.5, -258.4],
+  [84.4, -268.4],
+  [89.3, -276],
+];
+const caminosDelColegio: readonly Suelo[] = [
+  // Lo que une el pie de las gradas, el camino del Colegio y la bajada.
+  zona(
+    'pie-de-las-gradas-del-reloj',
+    'piedra',
+    [
+      [82.3, -234.4],
+      [85.9, -237],
+      [84.6, -240.6],
+      [78.4, -241],
+      [77.6, -237.4],
+    ],
+    {
+      color: CANTOS,
+      dibujo: { cual: 'empedrado', eje: [coordenada([84.1, -235.7]), coordenada([80, -241])] },
+    },
+  ),
+  ...camino(
+    'del-colegio',
+    [
+      [43.5, -248.6],
+      [47.6, -246],
+      [60, -241.4],
+      [80, -238.4],
+      [84.4, -236.4],
+    ],
+    3.4,
+  ),
+  ...camino(
+    'bajada',
+    [
+      [82, -257.6],
+      [87, -268],
+      [98, -283],
+    ],
+    4.4,
+  ),
+  ...escalera('bajada', BAJADA, {
+    cual: 'empedrado',
+    eje: [coordenada([80, -240]), coordenada([82, -258])],
+  }),
+  zona('murete-del-jardin', 'piedra', orillas(BORDE_DEL_JARDIN, 0.4), {
+    nivel: 0.36,
+    ...DE_PIEDRA,
+  }),
+];
+
 export const AGUA = 0x5f6a58;
 const NIVEL_DEL_AGUA = -8.6;
 /** Al occidente llega hasta el puente de la carrera 7: de ahí sigue en `ladera-del-reloj.ts`. */
@@ -820,14 +1113,7 @@ export const senderosDelHumilladero: readonly Sendero[] = [
 export const suelosDelHumilladero: readonly Suelo[] = [
   ...camino('oriente', SENDERO_ORIENTAL, 3.6),
   ...caminoDeAbajo(),
-  ...camino(
-    'explanada',
-    [
-      [79.9, -229],
-      [100.2, -234],
-    ],
-    5.4,
-  ),
+  ...caminosDelColegio,
   ...camino(
     'custodia',
     [
@@ -904,6 +1190,7 @@ export const suelosDelHumilladero: readonly Suelo[] = [
   ...escaleraAncha,
   murete,
   ...talud,
+  ...terrazaDelColegio,
   zona('alto', 'pasto', ALTO, { cota: 0, ...CESPED }),
   zona(
     'umbral',
@@ -932,12 +1219,7 @@ export const suelosDelHumilladero: readonly Suelo[] = [
 /** El pretil de piedra que cierra lo de arriba. Queda abierto en el puente y en la escalera. */
 function bordeDelMuro(): Suelo[] {
   const pretiles: readonly (readonly Metros[])[] = [
-    [
-      [100, -225.6],
-      [127, -219.2],
-      [129.3, -216],
-      [134.1, -216.1],
-    ],
+    [[104.4, GRADAS_ALTAS.cima], ...PRETIL_ALTO, [129.3, -216], [134.1, -216.1]],
     [MURO_ORIENTAL[1], [177.9, -190.5]],
   ];
   const [[x0, z0], [x1, z1]] = MURO_ORIENTAL;
@@ -951,7 +1233,11 @@ function bordeDelMuro(): Suelo[] {
       [[en(diente), en(b)], alto - 0.35],
     ];
   });
-  const muros = [...pretiles.map((eje) => [eje, ALTO_DEL_PRETIL] as const), ...almenas];
+  const bajos = [
+    ...pretiles.map((eje) => [eje, ALTO_DEL_PRETIL] as const),
+    [[...MURO_ALTO, [97.6, GRADAS_ALTAS.cima]], SOBRE_LA_PLAZA] as const,
+  ];
+  const muros = [...bajos, ...almenas];
   return muros.flatMap(([eje, alto], i) =>
     engrosar([eje.map(punto)], 0.5, 'rectas').map(
       (anillo): Suelo => ({
@@ -959,7 +1245,7 @@ function bordeDelMuro(): Suelo[] {
         superficie: 'piedra',
         contorno: anillo.map(proyeccion.aCoordenada),
         cota: alto,
-        color: i < pretiles.length ? MURO : MURO_ORIENTAL_OSCURO,
+        color: i < bajos.length ? MURO : MURO_ORIENTAL_OSCURO,
         dibujo: { cual: 'mamposteria', costados: true },
       }),
     ),
@@ -1025,10 +1311,9 @@ function caminoAlto(): Suelo[] {
       'alto-occidente',
       [
         [135, -214],
-        [112, -217.5],
-        [95, -221],
-        [87, -223],
-        [79.5, -228.5],
+        [112, -215.5],
+        [108, -207],
+        [101, -203.2],
       ],
       3.4,
     ),
