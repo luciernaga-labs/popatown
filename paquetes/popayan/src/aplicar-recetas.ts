@@ -9,3 +9,14 @@ export function aplicarRecetas<T extends { readonly id: string }>(
     throw new Error(`Recetas que no están en el mapa: ${perdidas.join(', ')}`);
   return elementos.map((elemento) => ({ ...elemento, ...recetas[elemento.id] }));
 }
+
+/** Junta las recetas de todas las cuadras. Falla si dos traen el mismo edificio: una taparía a la otra. */
+export function juntarRecetas<T>(
+  cuadras: readonly Readonly<Record<string, T>>[],
+): Readonly<Record<string, T>> {
+  const ids = cuadras.flatMap((cuadra) => Object.keys(cuadra));
+  const repetidos = new Set(ids.filter((id, i) => ids.indexOf(id) !== i));
+  if (repetidos.size > 0)
+    throw new Error(`Edificios en más de una cuadra: ${[...repetidos].join(', ')}`);
+  return Object.assign({}, ...cuadras);
+}

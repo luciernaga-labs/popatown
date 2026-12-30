@@ -1,33 +1,12 @@
 import { abrirCalles, type Ciudad } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
-import { alumbrado, conFocos } from './alumbrado.ts';
+import { alumbrado } from './alumbrado.ts';
 import { animales } from './animales.ts';
-import { aplicarRecetas } from './aplicar-recetas.ts';
+import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
-import { biblioteca } from './fachadas/biblioteca.ts';
-import { calle3 } from './fachadas/calle-3.ts';
-import { calle3Carrera6 } from './fachadas/calle-3-carrera-6.ts';
-import { calle4Carrera1 } from './fachadas/calle-4-carrera-1.ts';
-import { calle4Carrera2 } from './fachadas/calle-4-carrera-2.ts';
-import { calle4Carrera3 } from './fachadas/calle-4-carrera-3.ts';
-import { calle4Carrera4 } from './fachadas/calle-4-carrera-4.ts';
-import { calle4Carrera5 } from './fachadas/calle-4-carrera-5.ts';
-import { conCalle4Carrera6 } from './fachadas/calle-4-carrera-6.ts';
-import { calle4Carrera7 } from './fachadas/calle-4-carrera-7.ts';
 import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
-import { calle5Carrera4 } from './fachadas/calle-5-carrera-4.ts';
-import { calle5Carrera5 } from './fachadas/calle-5-carrera-5.ts';
-import { calle5Carrera6 } from './fachadas/calle-5-carrera-6.ts';
-import { calle5Carrera7 } from './fachadas/calle-5-carrera-7.ts';
-import { carrera3 } from './fachadas/carrera-3.ts';
-import { carrera4 } from './fachadas/carrera-4.ts';
-import { carrera6, conCarrera6 } from './fachadas/carrera-6.ts';
-import { carrera7 } from './fachadas/carrera-7.ts';
-import { carrera8 } from './fachadas/carrera-8.ts';
-import { conDesgaste } from './fachadas/desgaste.ts';
-import { museoValencia } from './fachadas/museo-valencia.ts';
+import { cuadras } from './fachadas/cuadras.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
-import { teatro } from './fachadas/teatro.ts';
 import { gente } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
@@ -89,32 +68,8 @@ export const popayan: Ciudad = {
   luz: { ...luz, alumbrado },
   viento,
   humo,
-  // Los faroles nuevos de las calles 4 y 5 van apagados: parte de ellas queda fuera del mapa de luz.
   edificios: abrirCalles(
-    aplicarRecetas([...edificios, ...oriente.edificios], {
-      ...conCarrera6(conCalle4Carrera6(conFocos(conDesgaste(parqueCaldas)))),
-      ...calle4Carrera5,
-      ...calle4Carrera4,
-      ...calle4Carrera3,
-      ...calle4Carrera2,
-      ...calle4Carrera1,
-      ...calle5Carrera6,
-      ...calle5Carrera5,
-      ...calle5Carrera4,
-      ...calle5Carrera3,
-      ...calle5Carrera7,
-      ...calle4Carrera7,
-      ...carrera8,
-      ...carrera4,
-      ...carrera3,
-      'edificio-558017228': teatro,
-      ...carrera7,
-      ...calle3,
-      ...carrera6,
-      ...calle3Carrera6,
-      ...biblioteca,
-      'conjunto-9900463': museoValencia,
-    }),
+    aplicarRecetas([...edificios, ...oriente.edificios], juntarRecetas(cuadras)),
     franjasDe(viasDeCarros),
     ORIGEN,
     casasFijas,

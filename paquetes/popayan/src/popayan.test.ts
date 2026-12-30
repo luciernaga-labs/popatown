@@ -1,6 +1,6 @@
 import { crearProyeccion, revisarCiudad } from '@popatown/core';
 import { expect, test } from 'vitest';
-import { aplicarRecetas } from './aplicar-recetas.ts';
+import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { arboles } from './arboles/parque-caldas.ts';
 import { popayan } from './index.ts';
 import { PISOS, trazado } from './suelo/parque-caldas.ts';
@@ -100,4 +100,9 @@ const dentroDe = (anillos: readonly (readonly Metros[])[], { x, z }: Metros) =>
 test('avisa si una receta apunta a un edificio que no existe', () => {
   const receta = { fachada: { techo: 'teja', frentes: [] } } as const;
   expect(() => aplicarRecetas(popayan.edificios, { 'edificio-0': receta })).toThrow('edificio-0');
+});
+
+test('un edificio no puede estar en dos cuadras', () => {
+  expect(juntarRecetas([{ a: 1, b: 2 }, { c: 3 }])).toEqual({ a: 1, b: 2, c: 3 });
+  expect(() => juntarRecetas([{ a: 1, b: 2 }, { b: 3 }, { c: 4, a: 5 }])).toThrow(/b, a$/);
 });

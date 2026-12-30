@@ -259,49 +259,45 @@ const costadoDelParque = (
   ];
 };
 
+const costado = (detalles: readonly Detalle[]) => ({
+  mira: 'oriente' as const,
+  pisos: [],
+  detalles,
+});
+
 /**
- * La Gobernación y la Secretaría de Educación, que por el parque ya tienen su frente. En la Gobernación el costado
- * va en un cuerpo aparte: su contorno tiene más adentro otro muro al oriente, y más largo.
+ * Le suma a la Gobernación su frente de la carrera. Va en un cuerpo aparte: su contorno tiene más adentro otro
+ * muro al oriente, y más largo.
  */
-export function conCarrera6(
-  recetas: Readonly<Record<string, Receta>>,
-): Readonly<Record<string, Receta>> {
-  const costado = (detalles: readonly Detalle[]) => ({
-    mira: 'oriente' as const,
-    pisos: [],
-    detalles,
-  });
-  const { 'conjunto-9900472': gobernacion, 'conjunto-9900473': secretaria } = recetas;
-  if (!gobernacion || !secretaria) return recetas;
+export function gobernacionConCarrera6(gobernacion: Receta): Receta {
   const { altura = 0, fachada } = gobernacion;
   return {
-    ...recetas,
-    'conjunto-9900472': {
-      ...gobernacion,
-      fachada: {
-        ...fachada,
-        cuerpos: [
-          {
-            techo: fachada.techo,
-            ...(fachada.colores && { colores: fachada.colores }),
-            altura,
-            contorno: asomar([
-              [-76.6055962, 2.4426289],
-              [-76.6056493, 2.4424615],
-              [-76.6057208, 2.4424841],
-              [-76.6056677, 2.4426516],
-            ]),
-            frentes: [costado([...ZOCALO, ...costadoDelParque(19.6, altura, 4, 4.6, 1.6)])],
-          },
-        ],
-      },
-    },
-    'conjunto-9900473': {
-      ...secretaria,
-      fachada: {
-        ...secretaria.fachada,
-        frentes: [...secretaria.fachada.frentes, costado(costadoDelParque(27.1, 8.5, 6, 4.4))],
-      },
+    ...gobernacion,
+    fachada: {
+      ...fachada,
+      cuerpos: [
+        {
+          techo: fachada.techo,
+          ...(fachada.colores && { colores: fachada.colores }),
+          altura,
+          contorno: asomar([
+            [-76.6055962, 2.4426289],
+            [-76.6056493, 2.4424615],
+            [-76.6057208, 2.4424841],
+            [-76.6056677, 2.4426516],
+          ]),
+          frentes: [costado([...ZOCALO, ...costadoDelParque(19.6, altura, 4, 4.6, 1.6)])],
+        },
+      ],
     },
   };
 }
+
+/** Le suma a la Secretaría de Educación su frente de la carrera. */
+export const secretariaConCarrera6 = ({ fachada, ...secretaria }: Receta): Receta => ({
+  ...secretaria,
+  fachada: {
+    ...fachada,
+    frentes: [...fachada.frentes, costado(costadoDelParque(27.1, 8.5, 6, 4.4))],
+  },
+});

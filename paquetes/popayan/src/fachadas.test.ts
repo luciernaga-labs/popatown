@@ -15,6 +15,7 @@ import {
   RENGLON,
 } from '@popatown/core';
 import { expect, test } from 'vitest';
+import { cuadras, TOPE, topes } from './fachadas/cuadras.ts';
 import { popayan } from './index.ts';
 
 const { estilo, edificios } = popayan;
@@ -175,125 +176,14 @@ test('los balcones del costado occidental son 5, 2, 5 y 4, de sur a norte', () =
   expect(balcones).toEqual([5, 2, 5, 4]);
 });
 
-/** Los topes que puso Rendimiento para celular. */
-test.each([
-  ['edificio-197016003', 4500],
-  // La Gobernación y la Secretaría subieron de 4500 y 1500 por el frente nuevo de la carrera 6.
-  ['conjunto-9900472', 5200],
-  ['edificio-197016016', 2000],
-  ['conjunto-9820285', 3000],
-  // La Alcaldía, con sus dos frentes, y la casa larga que la sigue.
-  ['conjunto-7969079', 6700],
-  ['conjunto-9820279', 1500],
-  ['edificio-558076636', 1500],
-  ['edificio-558076637', 1500],
-  ['conjunto-9900487', 1500],
-  ['conjunto-9900488', 1500],
-  ['conjunto-9900489', 1500],
-  ['conjunto-9900490', 2000],
-  ['edificio-712155047', 1500],
-  ['edificio-712154931', 2400],
-  ['edificio-767338827', 1500],
-  ['conjunto-9900473', 2200],
-  ['edificio-558077068', 3000],
-  ['edificio-558082364', 3000],
-  ['conjunto-9820277', 1500],
-  ['conjunto-9900464', 2000],
-  ['conjunto-9900465', 1500],
-  ['conjunto-9900466', 1500],
-  ['conjunto-9900467', 1500],
-  // Tres casas en un contorno.
-  ['conjunto-10302745', 3000],
-  ['conjunto-10302744', 1500],
-  ['edificio-558019035', 3000],
-  // Monasterio e iglesia: 92 m de frente.
-  ['conjunto-10302741', 6000],
-  ['conjunto-10303018', 4500],
-  ['conjunto-10303017', 1500],
-  // El Paraninfo y sus dos alas en la calle 5, 94 m, 61 m sobre la carrera 4 y la casa de la calle 4.
-  // Falta acordarlo con Rendimiento.
-  ['conjunto-7969080', 5700],
-  ['edificio-746033693', 1500],
-  ['conjunto-10303009', 1500],
-  ['conjunto-10303008', 1500],
-  ['edificio-746033719', 1500],
-  ['conjunto-10303016', 1500],
-  ['edificio-746033735', 1500],
-  ['edificio-746033718', 1500],
-  ['conjunto-10303013', 1500],
-  ['conjunto-10303012', 1500],
-  ['edificio-94796859', 3000],
-  ['estimada-calle-5-norte-k3-1', 1500],
-  ['estimada-calle-5-norte-k3-2', 1500],
-  ['estimada-calle-5-norte-k3-3', 1500],
-  ['estimada-calle-5-norte-k3-4', 1500],
-  ['estimada-calle-5-norte-k3-5', 1500],
-  ['estimada-calle-5-norte-k3-6', 1500],
-  ['estimada-calle-5-norte-k3-7', 1500],
-  ['estimada-calle-5-sur-k3-1', 1500],
-  ['estimada-calle-5-sur-k3-2', 1500],
-  ['estimada-calle-5-sur-k3-3', 1500],
-  ['estimada-calle-5-sur-k3-4', 1500],
-  // Dan a dos calles.
-  ['edificio-94796882', 2000],
-  ['edificio-746033736', 2600],
-  ['conjunto-19746647', 1500],
-  ['edificio-746033748', 1500],
-  ['edificio-746033749', 1500],
-  ['conjunto-10303014', 1500],
-  ['edificio-746033738', 1500],
-  ['edificio-746033739', 1500],
-  ['estimada-carrera-3-oriente-1', 1500],
-  ...edificios
-    .filter(({ id }) => id.startsWith('estimada-calle-4-'))
-    .map(({ id }): [string, number] => [id, 2000]),
-  // Calle 5, de la carrera 8 a la 7. La primera da a dos calles.
-  ['conjunto-9900486', 2000],
-  ['edificio-712154999', 1500],
-  ['edificio-712155023', 1500],
-  ['conjunto-9900497', 1500],
-  ['edificio-712155053', 1500],
-  ['edificio-712155049', 1500],
-  ['edificio-712155048', 1500],
-  // Calle 4, de la carrera 7 a la 8
-  ['edificio-712154984', 1500],
-  ['edificio-712154986', 1500],
-  ['conjunto-9900491', 1500],
-  ['edificio-712154936', 1500],
-  ['edificio-712154937', 1500],
-  ['edificio-712154939', 1500],
-  ['conjunto-9900474', 1500],
-  // Solo La Cosecha: esquina muy visible desde el parque, con siete puertas-balcón y balcón corrido en el chaflán.
-  ['conjunto-9900492', 2200],
-  // Biblioteca del Banco de la República: 28 columnas
-  ['edificio-558017227', 3000],
-  // Carrera 6, de la calle 4 a la 3
-  ['conjunto-9900471', 1500],
-  ['edificio-712154899', 1500],
-  ['edificio-712154904', 1500],
-  ['conjunto-9900468', 1500],
-  // Calle 3, de la carrera 6 a la 5
-  ['conjunto-9900462', 3000],
-  ['conjunto-9900470', 1500],
-  ['conjunto-9900469', 1500],
-  // Museo Guillermo Valencia
-  ['conjunto-9900463', 3000],
-  // Carrera 8, de la calle 5 a la 4
-  ['edificio-238624950', 3000],
-  ['edificio-712154973', 1500],
-  ['edificio-712154989', 1500],
-  ['edificio-712154990', 1500],
-  ['edificio-712154992', 1500],
-  ['edificio-712154993', 1500],
-  // El teatro: edificio principal, con dos frentes a la vista, esquina redondeada, balaustrada y ocho musas.
-  ['edificio-558017228', 6300],
-  // Carrera 7, de la calle 4 a la 3. El conjunto junta la casa de balcones y la Plaza Colonial.
-  ['conjunto-9900478', 2200],
-  ['edificio-712154914', 1500],
-  // Calle 3, de la carrera 7 a la 6. Cada uno junta una casa de dos pisos y una de uno; Artes da además a la carrera 6.
-  ['conjunto-10302438', 2000],
-  ['conjunto-7969311', 2800],
-])('%s no pasa de %i triángulos', (id, tope) => {
+test('cada tope es de un edificio con receta', () => {
+  const conReceta = new Set(cuadras.flatMap((cuadra) => Object.keys(cuadra)));
+  expect(Object.keys(topes).filter((id) => !conReceta.has(id))).toEqual([]);
+});
+
+test.each(
+  cuadras.flatMap((cuadra) => Object.keys(cuadra)).map((id) => [id, topes[id] ?? TOPE] as const),
+)('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);
   ponerTelas({ malla, suelto: [], afuera: [] }, buscar(id), estilo, proyeccion);

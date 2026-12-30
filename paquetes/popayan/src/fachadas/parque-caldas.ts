@@ -1,6 +1,10 @@
+import { conFocos } from '../alumbrado.ts';
 import { alcaldia } from './alcaldia.ts';
 import { bancoDeOccidente, bancolombia } from './bancos.ts';
+import { conCasaLarga } from './calle-4-carrera-6.ts';
+import { gobernacionConCarrera6, secretariaConCarrera6 } from './carrera-6.ts';
 import { catedral } from './catedral.ts';
+import { conDesgaste } from './desgaste.ts';
 import { esquinaNoroccidental } from './esquina-noroccidental.ts';
 import { letreroDeDavivienda } from './letreros.ts';
 import { bancoDeBogota, gobernacion, secretaria } from './norte.ts';
@@ -16,11 +20,18 @@ import type { Receta } from './receta.ts';
 import { torre } from './torre.ts';
 import { torreon } from './torreon.ts';
 
+/** Los que además dan a otra calle, con lo que se les agrega de ese lado. */
+const CON_OTRA_CALLE: Readonly<Record<string, (receta: Receta) => Receta>> = {
+  'conjunto-7969079': conCasaLarga,
+  'conjunto-9900472': gobernacionConCarrera6,
+  'conjunto-9900473': secretariaConCarrera6,
+};
+
 /**
  * Edificios alrededor del Parque Caldas, vistos en fotos de Mapillary de alejo1595 (2016) y kaxtillo (2015).
  * Las alturas y las cantidades marcadas como estimadas están por confirmar en el sitio.
  */
-export const parqueCaldas: Readonly<Record<string, Receta>> = {
+const porElParque: Readonly<Record<string, Receta>> = {
   // --- Costado sur ---
   'edificio-197016016': torre,
   'conjunto-9820285': palacio,
@@ -78,3 +89,11 @@ export const parqueCaldas: Readonly<Record<string, Receta>> = {
   'edificio-767338827': bancoDeBogota,
   'conjunto-9900473': secretaria,
 };
+
+// La otra calle va de última: sus faroles quedan apagados, porque parte de ella está fuera del mapa de luz.
+export const parqueCaldas: Readonly<Record<string, Receta>> = Object.fromEntries(
+  Object.entries(conFocos(conDesgaste(porElParque))).map(([id, receta]) => [
+    id,
+    CON_OTRA_CALLE[id]?.(receta) ?? receta,
+  ]),
+);
