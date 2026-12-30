@@ -90,6 +90,13 @@ const LOTES: Readonly<Record<string, readonly Metros[]>> = {
     [-91.1, -257.2],
     [-92.9, -252.7],
   ],
+  // El muro de un parqueadero, que en el mapa es un lote vacío.
+  'calle-3-lote': [
+    [-163.83, -224.64],
+    [-182.82, -231.53],
+    [-182.7, -231.85],
+    [-163.71, -224.97],
+  ],
   'carrera-8-del-tejadillo': [
     [-77.7, -252.1],
     [-76.3, -255.8],

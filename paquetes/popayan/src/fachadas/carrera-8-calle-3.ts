@@ -1,5 +1,6 @@
 import type { Detalle, Pieza } from '@popatown/core';
 import { bajantes, desagues, faroles } from './adornos.ts';
+import { alaDeLosArcos, costadoDeLosArcos } from './calle-3-carrera-8.ts';
 import { alNorte, alSur, balcones, barandas, casona, puertas, rejas, ventanas } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
 import { canal, conMarco, MADERA, relieve, zocalo } from './piezas.ts';
@@ -49,7 +50,7 @@ const mirador: readonly Detalle[] = [
 /**
  * El piso del portal es parejo y la calle baja: por eso el zócalo empieza en nada y termina más alto que una puerta.
  */
-const edificioDeLosArcos: Receta = casona(
+const deLosArcos: Receta = casona(
   ALTO_DE_LOS_ARCOS,
   // Las barandas del portal son de madera oscura.
   { ...COLORES, muro: CREMA, hierro: 0x3f2c22 },
@@ -77,15 +78,13 @@ const edificioDeLosArcos: Receta = casona(
       faroles(enLosArcos([14.7, 32, 45.8]), 2.5, 0.75),
       canal(LARGO, ALTO_DE_LOS_ARCOS),
     ],
-    sur: [
-      ...PISOS.map((piso) =>
-        conMarco([-4, 0, 4], { ancho: 0.95, base: piso, alto: 1.6, marco: 0.1, piedra: 0xf3eee0 }),
-      ),
-      relieve([0], 13.3, 3.65, 0.5, 0.45, 0x6d6c68),
-      puertas([-3, 1.2], 1.6, MADERA),
-    ],
+    sur: costadoDeLosArcos,
   },
 );
+const edificioDeLosArcos: Receta = {
+  ...deLosArcos,
+  fachada: { ...deLosArcos.fachada, cuerpos: [alaDeLosArcos] },
+};
 
 const enLaAngosta = alNorte(0, 4.8);
 const casaAngosta: Receta = casona(DOS_PISOS, COLORES, {

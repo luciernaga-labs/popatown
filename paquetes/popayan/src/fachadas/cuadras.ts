@@ -3,6 +3,7 @@ import { calle3 } from './calle-3.ts';
 import { calle3Carrera4 } from './calle-3-carrera-4.ts';
 import { calle3Carrera5 } from './calle-3-carrera-5.ts';
 import { calle3Carrera6 } from './calle-3-carrera-6.ts';
+import { calle3Carrera8 } from './calle-3-carrera-8.ts';
 import { calle4Carrera1 } from './calle-4-carrera-1.ts';
 import { calle4Carrera2 } from './calle-4-carrera-2.ts';
 import { calle4Carrera3 } from './calle-4-carrera-3.ts';
@@ -44,6 +45,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle3Carrera4,
   calle3Carrera5,
   calle3Carrera6,
+  calle3Carrera8,
   calle4Carrera1,
   calle4Carrera2,
   calle4Carrera3,
@@ -81,7 +83,13 @@ export const topes: Readonly<Record<string, number>> = {
   // Dan también a la calle 4 y a la calle 3.
   'conjunto-9900474': 1900,
   // Un portal de trece arcos y tres pisos de ventanas, en 51 m de frente.
-  'edificio-745996527': 2400,
+  'edificio-745996527': 2500,
+
+  // --- calle3Carrera8 ---
+  // Tres casas en un contorno, con 52 m de frente y once rejas de hierro. Propuesto, falta acordarlo.
+  'conjunto-9900481': 3200,
+  // Dos casas: una de cinco balcones y otra de doce rejas, con dos frentes. Propuesto, falta acordarlo.
+  'conjunto-9900482': 3200,
 
   // --- parqueCaldas ---
   // La Catedral: es lo primero que se ve al entrar. Propuesto, falta acordarlo.
