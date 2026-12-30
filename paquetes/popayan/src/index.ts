@@ -32,6 +32,7 @@ import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { terreno } from './terreno.ts';
+import { trafico, vehiculos } from './vehiculos.ts';
 import { viento } from './viento.ts';
 
 // TypeScript lee las coordenadas del JSON como listas sin tamaño fijo; la prueba revisa que estén bien.
@@ -100,6 +101,8 @@ export const popayan: Ciudad = {
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...trazado,
   ],
+  vehiculos,
+  trafico,
   dibujos,
   especies,
   arboles,

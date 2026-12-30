@@ -9,6 +9,8 @@ import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import { pasarHora } from '../luz/dia.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { abrirNegocios, type NegocioPuesto, postesAbiertos } from '../negocios/negocios.ts';
+import { avanzarTrafico, type Circulacion, crearCirculacion } from '../transito/avanzar.ts';
+import { type Bulto, bultosCerca, type Calles, rodear } from '../transito/esquivar.ts';
 
 /** Lo que se le pide al jugador en un paso, venga de teclas, de dedos o de una prueba. */
 export interface Orden {
@@ -35,6 +37,8 @@ export interface Mundo {
   readonly animales: EstadoDeAnimales;
   /** Claves de los negocios abiertos. No sale solo de la hora: el que abre espera a que el jugador se quite. */
   readonly abiertos: readonly string[];
+  /** Los carros en la calle. Falta si la ciudad no tiene tránsito. */
+  readonly circulacion?: Circulacion;
 }
 
 /** Quiénes son los animales. No cambia al jugar: lo que cambia está en `Mundo`. */
@@ -50,15 +54,20 @@ export const PASO = 1 / 60;
 const PASOS_POR_CUADRO = 5;
 /** Metros. */
 export const RADIO_JUGADOR = 0.35;
+/** Los carros se mueven cada tantos pasos: son lo más costoso y al dibujar no se nota. */
+export const PASOS_POR_CARRO = 2;
+/** Metros a los que se mira si un carro estorba. */
+const CARROS_CERCA = 3;
 const MEDIODIA = 12;
 /** Metros por segundo, como en Bogotown. */
 const CAMINANDO = 1.7;
 const CORRIENDO = 5.25;
 
 export function crearMundo(
-  { origen, paseo, luz }: Pick<Ciudad, 'origen' | 'paseo' | 'luz'>,
+  { origen, paseo, luz, trafico }: Pick<Ciudad, 'origen' | 'paseo' | 'luz' | 'trafico'>,
   animales?: Animales,
   negocios: readonly NegocioPuesto[] = [],
+  calles?: Calles,
 ): Mundo {
   const punto = crearProyeccion(origen).aMetros(paseo?.desde ?? origen);
   const hora = luz?.entrada ?? MEDIODIA;
@@ -68,6 +77,9 @@ export function crearMundo(
     jugador: { ...punto, rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180 },
     animales: animales?.inicio ?? {},
     abiertos: abrirNegocios(negocios, [], hora, { ...punto, radio: RADIO_JUGADOR }),
+    ...(calles && trafico
+      ? { circulacion: crearCirculacion(calles.red, calles.vehiculos, trafico) }
+      : {}),
   };
 }
 
@@ -92,25 +104,47 @@ export function avanzar(
   ritmo?: readonly Ritmo[],
   fauna?: Fauna,
   negocios: readonly NegocioPuesto[] = [],
+  calles?: Calles,
 ): Mundo {
   const paso = mundo.paso + 1;
   const hora = ritmo ? pasarHora(mundo.hora, PASO, ritmo) : mundo.hora;
   // Abren antes de que el jugador se mueva: así choca con ellos desde este mismo paso.
   const { abiertos } = ponerHora(mundo, hora, negocios);
   const puestos = postesAbiertos(negocios, abiertos);
+  const { circulacion } = mundo;
+  const tocaMoverlos = paso % PASOS_POR_CARRO === 0 && !fauna?.quietos;
+  const enLaCalle =
+    calles && circulacion && (orden.adelante !== 0 || orden.lado !== 0)
+      ? bultosCerca(circulacion, calles, mundo.jugador, CARROS_CERCA)
+      : [];
+  /** Los carros van después del jugador: así frenan ante donde quedó de verdad. */
+  const conCarros = (jugador: Jugador): Pick<Mundo, 'jugador' | 'circulacion'> =>
+    calles && circulacion && tocaMoverlos
+      ? {
+          jugador,
+          circulacion: avanzarTrafico(
+            circulacion,
+            calles.red,
+            calles.vehiculos,
+            [jugador],
+            PASO * PASOS_POR_CARRO,
+          ),
+        }
+      : { jugador };
   if (!fauna) {
-    const jugador = moverJugador(mundo.jugador, orden, choques, puestos);
-    return { ...mundo, paso, hora, jugador, abiertos };
+    const jugador = moverJugador(mundo.jugador, orden, choques, puestos, enLaCalle);
+    return { ...mundo, paso, hora, abiertos, ...conCarros(jugador) };
   }
   const { animales, quietos } = fauna;
   const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos];
-  const jugador = moverJugador(mundo.jugador, orden, choques, estorbos);
+  const jugador = moverJugador(mundo.jugador, orden, choques, estorbos, enLaCalle);
   // Van después: así miran dónde quedó de verdad quien camina, y nunca se le meten encima.
   const visita = { ahora: jugador, radio: RADIO_JUGADOR, segundos: PASO };
   return {
+    ...mundo,
     paso,
     hora,
-    jugador,
+    ...conCarros(jugador),
     animales: moverAnimales(animales, mundo.animales, { ...visita, quietos }),
     abiertos,
   };
@@ -121,6 +155,7 @@ function moverJugador(
   orden: Orden,
   choques: Choques,
   estorbos: Parameters<Choques['mover']>[3],
+  carros: readonly Bulto[],
 ): Jugador {
   const { adelante, lado, rumbo, correr } = orden;
   // En diagonal no se va más rápido.
@@ -131,8 +166,12 @@ function moverJugador(
   const dz = (lado * sen - adelante * cos) * metros;
   if (dx === 0 && dz === 0) return jugador;
   const { x, z } = jugador;
-  const llega = choques.mover({ x, z }, { x: x + dx, z: z + dz }, RADIO_JUGADOR, estorbos);
-  return { x: llega.x, z: llega.z, rumbo: Math.atan2(dx, -dz) };
+  const rodeando = rodear({ x, z }, { x: x + dx, z: z + dz }, RADIO_JUGADOR, carros);
+  const llega = choques.mover({ x, z }, rodeando, RADIO_JUGADOR, estorbos);
+  // Un muro puede desviarlo hacia el carro que rodea. Entre los dos no cabe: se queda.
+  const cabe = llega === rodear({ x, z }, llega, RADIO_JUGADOR, carros);
+  const { x: enX, z: enZ } = cabe ? llega : jugador;
+  return { x: enX, z: enZ, rumbo: Math.atan2(dx, -dz) };
 }
 
 /** Cuántos pasos caben en el tiempo que pasó y cuánto sobra para el próximo cuadro. */

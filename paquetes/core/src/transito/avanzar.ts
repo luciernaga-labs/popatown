@@ -1,11 +1,11 @@
 // Acelerar, frenar y acercarse a un sitio sin pasarse se adaptan de Bogotown (MIT). Ver CREDITOS.md.
 import { crearAzar } from '../azar/azar.ts';
-import type { Trafico, Vehiculo } from '../ciudad/contrato.ts';
+import type { Trafico } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { type Carro, dondeVa, largoDe, pasosEntre, trazarViaje } from './carro.ts';
+import { type Carro, dondeVa, largoDe, pasosEntre, trazarViaje, type Vehiculos } from './carro.ts';
 import type { Red } from './red.ts';
 
-type Vehiculos = Readonly<Record<string, Vehiculo>>;
+type Medidas = Vehiculos[string];
 
 /** El turno de un carro en un cruce. */
 export interface Reserva {
@@ -47,10 +47,14 @@ const TRAS_EL_CRUCE = 4;
 const HUECO = 2.5;
 /** Antes de la parada, para pedir el turno sin tener que frenar. */
 const PEDIR_TURNO = 14;
+/** Hasta dónde busca gente a pie: al triple de lo que tarda en frenar. */
+const VISTA_DE_ESTORBO = 24;
 /** A cada lado del carro, cuánto se respeta a quien está a pie. */
 const RESPETO = 0.65;
 /** Del estorbo a la trompa. */
 const FRENTE_AL_ESTORBO = 1.4;
+/** Del estorbo a la trompa, lo más cerca que llega aunque no alcance a frenar. */
+const PEGADO = 0.45;
 /** Metros por segundo al doblar una esquina recta. */
 const AL_DOBLAR = 3.5;
 /** Coseno del giro que ya pide frenar. */
@@ -121,10 +125,16 @@ export function avanzarTrafico(
     }
     const vehiculo = vehiculos[carro.vehiculo];
     if (!vehiculo) return carro;
-    const tope = topeDe(red, carro, vehiculo, cuerpos, turnos, estorbos);
+    const libre = alEstorbo(red, carro, vehiculo, estorbos);
+    const tope = Math.min(
+      topeDe(red, carro, vehiculo, cuerpos, turnos),
+      aproximacion(libre - FRENTE_AL_ESTORBO),
+    );
     const nueva = Math.min(
       marcha + vehiculo.aceleracion * dt,
       Math.max(tope, marcha - vehiculo.frenado * dt),
+      // Si alguien se le atraviesa de golpe, se clava: es peor verlo pasar por encima.
+      libre >= 0 ? Math.max(0, libre - PEGADO) / dt : Number.POSITIVE_INFINITY,
     );
     const llega = avance + nueva * dt;
     if (llega >= largoDe(red, ruta)) {
@@ -256,10 +266,9 @@ function soltarTurnos(turnos: Turnos, carros: readonly Carro[]): Turnos {
 function topeDe(
   red: Red,
   carro: Carro,
-  { largo, ancho, velocidad }: Vehiculo,
+  { largo, velocidad }: Medidas,
   cuerpos: Cuerpos,
   turnos: Turnos,
-  estorbos: readonly Punto[],
 ): number {
   const { ruta, avance } = carro;
   const trompa = avance + largo / 2;
@@ -281,23 +290,23 @@ function topeDe(
     ...enLasEsquinas,
     aproximacion(traseraDeAdelante(red, carro, cuerpos) - HUECO - trompa),
     parada === undefined ? Number.POSITIVE_INFINITY : aproximacion(parada - avance),
-    aproximacion(alEstorbo(red, carro, largo, ancho, estorbos)),
   );
 }
 
-/** Metros que puede andar sin llegarle a nadie que esté a pie en su camino. */
+/** Metros de la trompa a quien esté a pie en su camino. Es negativo si ya lo tiene al lado. */
 function alEstorbo(
   red: Red,
   { ruta, avance }: Carro,
-  largo: number,
-  ancho: number,
+  { largo, ancho }: Medidas,
   estorbos: readonly Punto[],
 ): number {
   const aqui = dondeVa(red, ruta, avance);
-  const cerca = estorbos.filter(({ x, z }) => Math.hypot(x - aqui.x, z - aqui.z) < VISTA);
+  const cerca = estorbos.filter(
+    ({ x, z }) => Math.hypot(x - aqui.x, z - aqui.z) < VISTA_DE_ESTORBO,
+  );
   if (cerca.length === 0) return Number.POSITIVE_INFINITY;
   const PASO = 0.5;
-  for (let metros = -largo / 2; metros < VISTA - largo; metros += PASO) {
+  for (let metros = -largo / 2; metros < VISTA_DE_ESTORBO; metros += PASO) {
     const { x, z, rumbo } = dondeVa(red, ruta, avance + metros);
     const [sen, cos] = [Math.sin(rumbo), Math.cos(rumbo)];
     const enElCamino = cerca.some((estorbo) => {
@@ -305,7 +314,7 @@ function alEstorbo(
       const lado = Math.abs(dx * cos + dz * sen);
       return Math.abs(dx * sen - dz * cos) <= PASO && lado < ancho / 2 + RESPETO;
     });
-    if (enElCamino) return Math.max(0, metros - PASO - largo / 2 - FRENTE_AL_ESTORBO);
+    if (enElCamino) return metros - PASO - largo / 2;
   }
   return Number.POSITIVE_INFINITY;
 }

@@ -41,6 +41,8 @@ export interface LucesDeNoche {
   alumbrar(material: Material): void;
   /** Prende y apaga lo que toque a esa hora. */
   poner(hora: number): void;
+  /** Qué parte de los focos está prendida, de 0 a 1. */
+  nivel(): number;
 }
 
 /** La luz eléctrica sale de un mapa visto desde arriba: una lectura por píxel, sin importar cuántos focos haya. */
@@ -118,6 +120,7 @@ export function crearLucesDeNoche(
       halos.malla.visible = hayFocos || !lista;
       ventanas.malla.visible = prendidas || !lista;
     },
+    nivel: () => uniformes.nivelDeLuz.value,
   };
 }
 

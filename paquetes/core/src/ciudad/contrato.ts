@@ -364,6 +364,23 @@ export interface Vehiculo {
   readonly frenado: number;
   /** Qué tan seguido aparece frente a los demás. */
   readonly peso: number;
+  readonly modelo: ModeloDeVehiculo;
+}
+
+/** Cómo se ve un vehículo, con el pie en el piso, el centro en el origen y el frente hacia +z. */
+export interface ModeloDeVehiculo {
+  readonly cerca: PiezasDeVehiculo;
+  readonly lejos: PiezasDeVehiculo;
+  /** Colores sRGB. Cada carro toma uno al azar. */
+  readonly pinturas: readonly number[];
+}
+
+export interface PiezasDeVehiculo {
+  readonly fijas: readonly Pieza[];
+  /** Su color se multiplica por el de la pintura: en blanco, sale tal cual. */
+  readonly pintadas: readonly Pieza[];
+  /** Brillan de noche con su propio color. */
+  readonly luces: readonly Pieza[];
 }
 
 /** Cuántos vehículos andan por las calles. */
@@ -446,6 +463,15 @@ export type Pieza =
       readonly alViento?: boolean;
       readonly color: number;
       readonly tonos?: Tonos;
+    }
+  | {
+      /**
+       * Une cortes seguidos con caras planas y tapa las dos puntas: una carrocería, una cabina. Todos
+       * los cortes llevan los mismos puntos, en orden alrededor y sin entradas.
+       */
+      readonly forma: 'casco';
+      readonly cortes: readonly (readonly Medida[])[];
+      readonly color: number;
     };
 
 /** El color de lo que mira al cielo y de lo que mira al piso, como en un bronce viejo. */

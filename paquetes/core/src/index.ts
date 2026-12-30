@@ -44,12 +44,14 @@ export type {
   Luz,
   Medida,
   Modelo,
+  ModeloDeVehiculo,
   Negocio,
   Objeto,
   Paseo,
   Paso,
   Personaje,
   Pieza,
+  PiezasDeVehiculo,
   Piso,
   Porte,
   Prenda,
@@ -129,6 +131,6 @@ export {
   crearCirculacion,
   type Reserva,
 } from './transito/avanzar.ts';
-export { type Carro, dondeVa, type Pose } from './transito/carro.ts';
+export { type Carro, dondeVa, type Pose, type Vehiculos } from './transito/carro.ts';
 export { crearRed, type Nodo, type Red, type Tramo as TramoDeCalle } from './transito/red.ts';
 export { fuerzaDelViento } from './viento/viento.ts';
