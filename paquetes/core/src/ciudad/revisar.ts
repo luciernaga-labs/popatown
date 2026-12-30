@@ -14,6 +14,8 @@ import type {
   Luz,
   Modelo,
   Pieza,
+  Suelo,
+  Terreno,
   Viento,
 } from './contrato.ts';
 import { MAXIMO_DE_GRUPOS } from './limites.ts';
@@ -48,6 +50,10 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   }
   revisarMedida('estilo', 'pisosPorDefecto', ciudad.estilo.pisosPorDefecto);
   revisarMedida('estilo', 'alturaPiso', ciudad.estilo.alturaPiso);
+  if (ciudad.terreno) {
+    revisarPuntos('terreno', [ciudad.terreno.esquina], 1);
+    revisarTerreno(ciudad.terreno, problemas);
+  }
   const { desgaste } = ciudad.estilo;
   if (desgaste) {
     const { color, alto, fuerza } = desgaste;
@@ -100,8 +106,27 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarPuntos(id, trazado, 2);
     revisarMedida(id, 'ancho', ancho);
   }
-  for (const { id, contorno, huecos = [], nivel = 0, color = 0, dibujo } of ciudad.suelos ?? []) {
+  const revisarCota = (id: string, cota: NonNullable<Suelo['cota']>) => {
+    const puntas = typeof cota === 'number' ? [] : [cota.desde, cota.hasta];
+    const alturas = typeof cota === 'number' ? [cota] : puntas.map(({ altura }) => altura);
+    if (!alturas.every(Number.isFinite)) problemas.push(`${id}: la cota debe ser un número.`);
+    if (typeof cota === 'number') return;
+    revisarPuntos(
+      id,
+      puntas.map(({ en }) => en),
+      2,
+    );
+    if (cota.desde.en.join() === cota.hasta.en.join()) {
+      problemas.push(`${id}: las dos puntas de la rampa están en el mismo sitio.`);
+    }
+  };
+  for (const suelo of ciudad.suelos ?? []) {
+    const { id, contorno, huecos = [], nivel = 0, cota, color = 0, dibujo } = suelo;
     revisarId(id);
+    if (cota !== undefined) {
+      if (suelo.nivel !== undefined) problemas.push(`${id}: lleva cota o nivel, no los dos.`);
+      revisarCota(id, cota);
+    }
     for (const anillo of [contorno, ...huecos]) revisarPuntos(id, anillo, 3);
     if (!Number.isFinite(nivel)) problemas.push(`${id}: el nivel debe ser un número.`);
     if (colorMalo(color)) {
@@ -215,6 +240,24 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   return problemas;
 }
 
+function revisarTerreno({ paso, alturas }: Terreno, problemas: string[]): void {
+  crearRevisor(problemas)('terreno', 'paso', paso);
+  const [primera = []] = alturas;
+  if (alturas.length < 2 || primera.length < 2) {
+    problemas.push('terreno: necesita al menos dos filas de dos alturas.');
+  }
+  if (alturas.some((fila) => fila.length !== primera.length)) {
+    problemas.push('terreno: las filas no tienen el mismo largo.');
+  }
+  if (!alturas.flat().every(Number.isFinite)) {
+    problemas.push('terreno: tiene alturas que no son números.');
+  }
+  const borde = [primera, alturas.at(-1) ?? [], ...alturas.map((fila) => [fila[0], fila.at(-1)])];
+  if (borde.flat().some((altura) => altura !== 0)) {
+    problemas.push('terreno: el borde debe quedar en cero, o habría un salto con lo que sigue.');
+  }
+}
+
 const colorMalo = (color: number) => !Number.isInteger(color) || color < 0 || color > 0xffffff;
 
 function crearRevisor(problemas: string[]) {
@@ -255,6 +298,15 @@ function revisarMedidasDeDibujo(clave: string, dibujo: Dibujo, problemas: string
       revisarMedida(clave, 'ancho', dibujo.ancho);
       revisarMedida(clave, 'largo', dibujo.largo);
       revisarJunta(dibujo.junta, Math.min(dibujo.ancho, dibujo.largo));
+      return;
+    case 'empedrado':
+      revisarMedida(clave, 'ancho', dibujo.ancho);
+      revisarMedida(clave, 'largo', dibujo.largo);
+      revisarJunta(dibujo.junta, Math.min(dibujo.ancho, dibujo.largo));
+      if (!(dibujo.variacion >= 0 && dibujo.variacion <= 1)) {
+        problemas.push(`${clave}: la variación va de 0 a 1.`);
+      }
+      if (colorMalo(dibujo.mortero)) problemas.push(`${clave}: el color del mortero no sirve.`);
       return;
     case 'cesped':
       if (!(dibujo.calvas >= 0 && dibujo.calvas <= 1)) {

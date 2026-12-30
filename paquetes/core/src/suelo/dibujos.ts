@@ -1,5 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Dibujo } from '../ciudad/contrato.ts';
+import { pintarEmpedrado } from './empedrado.ts';
 
 /** Un pedazo de piso que se repite, visto desde arriba. */
 export interface Muestra {
@@ -64,6 +65,8 @@ function escogerPintor(
       return pintarLosetas(dibujo, lado);
     case 'ladrillos':
       return pintarLadrillos(dibujo, lado);
+    case 'empedrado':
+      return pintarEmpedrado(dibujo, lado);
     case 'moldura':
       return pintarMoldura(dibujo);
   }

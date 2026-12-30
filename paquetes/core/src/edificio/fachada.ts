@@ -42,6 +42,15 @@ function colocar(tramos: readonly Tramo[], partes: readonly number[], ancho: num
   });
 }
 
+/** Dónde quedan las puertas o ventanas del primer piso. */
+export function lugaresDe(tramos: readonly Tramo[], { pisos }: Frente, altura: number) {
+  const [primero] = pisos;
+  if (!primero) return [];
+  const { ancho, desde } = VANOS[primero.vano];
+  const base = desde * (altura / pisos.length);
+  return repartir(tramos, primero.cantidad, ancho).map((lugar) => ({ ...lugar, ancho, base }));
+}
+
 /** `libre` es hasta dónde llega el muro sin que lo tape el alero. */
 export function ponerPisos(
   malla: Malla,

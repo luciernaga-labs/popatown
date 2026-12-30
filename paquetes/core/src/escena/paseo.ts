@@ -13,8 +13,7 @@ import {
   repartirTiempo,
 } from '../mundo/mundo.ts';
 import type { NegocioPuesto } from '../negocios/negocios.ts';
-import { nivelEn } from '../suelo/nivel.ts';
-import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 import type { Entrada } from './entrada.ts';
 
 /** Metros. Así ni la esquina de la imagen alcanza el muro en el que uno se recuesta. */
@@ -44,7 +43,7 @@ const QUIETO: Orden = { adelante: 0, lado: 0, rumbo: 0, correr: false };
 /** Un paseo a pie: junta lo que pide la persona, las reglas del mundo y los ojos. */
 export function crearPaseo(
   ciudad: Ciudad,
-  suelo: readonly ParteDeSuelo[],
+  { alturaEn }: Pick<Relieve, 'alturaEn'>,
   choques: Choques,
   animales: Animales,
   negocios: readonly NegocioPuesto[],
@@ -57,8 +56,8 @@ export function crearPaseo(
   let guardado = 0;
   let arranco = false;
   let en: Punto = mundo.jugador;
-  const ojos = crearOjos(nivelEn(suelo, en), conVaiven);
-  let altura = ojos.mover(nivelEn(suelo, en), 0, 0);
+  const ojos = crearOjos(alturaEn(en), conVaiven);
+  let altura = ojos.mover(alturaEn(en), 0, 0);
 
   const pasar = (segundos: number, orden: Orden, quietos: boolean, ritmo?: readonly Ritmo[]) => {
     const reparto = repartirTiempo(guardado, segundos);
@@ -107,7 +106,7 @@ export function crearPaseo(
         alArrancar?.();
       }
       en = nueva;
-      altura = ojos.mover(nivelEn(suelo, en), andado, segundos);
+      altura = ojos.mover(alturaEn(en), andado, segundos);
       return gira || !parado || !ojos.quietos();
     },
     ponerCamara(camara) {

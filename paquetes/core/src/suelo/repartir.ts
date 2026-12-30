@@ -1,4 +1,4 @@
-import type { Ciudad, DibujoPuesto, Suelo, Superficie } from '../ciudad/contrato.ts';
+import type { Ciudad, Suelo, Superficie } from '../ciudad/contrato.ts';
 import {
   type Anillo,
   alinear,
@@ -9,20 +9,26 @@ import {
   unir,
 } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { type CotaPuesta, ponerCota } from './cota.ts';
 
 export interface ParteDeSuelo {
   readonly superficie: Superficie | 'bordillo' | 'base';
   /** Contornos y huecos, como los devuelve `malla/poligonos.ts`. */
   readonly anillos: readonly Anillo[];
-  /** Altura en metros. */
+  /** Metros sobre el terreno. Cero si tiene `cota`. */
   readonly nivel: number;
+  /** Si está, manda sobre el terreno y el nivel. */
+  readonly cota?: CotaPuesta;
   /** Si falta, es el de su superficie. */
   readonly color?: number;
   readonly dibujo?: { readonly cual: string; readonly eje: readonly Punto[] };
 }
 
 /** Una zona de la ciudad con el dibujo como llega en los datos. */
-type Zona = Omit<ParteDeSuelo, 'dibujo'> & { readonly dibujo?: DibujoPuesto };
+type Zona = Omit<ParteDeSuelo, 'dibujo' | 'cota'> & Pick<Suelo, 'cota' | 'dibujo'>;
+
+const tieneAlturaPropia = ({ nivel, cota }: Zona | ParteDeSuelo) =>
+  nivel !== 0 || cota !== undefined;
 
 /** Medidas en metros, todas estimadas. */
 export const NIVEL_CALZADA = -0.15;
@@ -50,8 +56,9 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   const aAnillo = (puntos: Suelo['contorno']) => puntos.map(proyeccion.aMetros);
   const contornos = edificios.flatMap(({ contorno }) => orientar([aAnillo(contorno)]));
   const cercaDeMuros = desplazar(contornos, LEJOS_DEL_MURO);
-  const zonas = repartirZonas(suelos, aAnillo, cercaDeMuros).map(({ dibujo, ...zona }) => ({
+  const zonas = repartirZonas(suelos, aAnillo, cercaDeMuros).map(({ dibujo, cota, ...zona }) => ({
     ...zona,
+    ...(cota === undefined ? {} : { cota: ponerCota(cota, proyeccion) }),
     ...(dibujo
       ? {
           dibujo: {
@@ -85,7 +92,7 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   };
   const hundidas = () => partes.filter(({ nivel }) => nivel < 0).flatMap(({ anillos }) => anillos);
 
-  for (const zona of zonas.filter(({ nivel }) => nivel !== 0)) poner(zona);
+  for (const zona of zonas.filter(tieneAlturaPropia)) poner(zona);
   // Un andén puede cubrir la calle entera: la calzada se abre paso por él.
   const cerradas = zonas.filter(({ superficie }) => superficie !== 'anden');
   const reservado = unir([...cercaDeMuros, ...cerradas.flatMap(({ anillos }) => anillos)]);
@@ -100,7 +107,7 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   const alrededor = (metros: number) => desplazar(unir(hundidas()), metros);
   poner({ superficie: 'bordillo', nivel: 0, anillos: alrededor(ANCHO_BORDILLO) });
 
-  const aRas = zonas.filter(({ nivel }) => nivel === 0);
+  const aRas = zonas.filter((zona) => !tieneAlturaPropia(zona));
   const esBlanda = ({ superficie }: ParteDeSuelo) =>
     superficie === 'pasto' || superficie === 'tierra';
   for (const zona of aRas.filter((zona) => !esBlanda(zona))) poner(zona);
@@ -124,13 +131,14 @@ function repartirZonas(
   cercaDeMuros: Anillo[],
 ): Zona[] {
   const grupos: (Zona & { readonly anillos: Anillo[] })[] = [];
-  for (const { contorno, huecos = [], nivel = 0, superficie, color, dibujo } of suelos) {
+  for (const { contorno, huecos = [], nivel = 0, cota, superficie, color, dibujo } of suelos) {
     const anillos = orientar([contorno, ...huecos].map(aAnillo));
     const anterior = grupos.at(-1);
     // Las seguidas que se ven igual van juntas: ahorra tiempo y las líneas entre ellas.
     if (
       anterior?.superficie === superficie &&
       anterior.nivel === nivel &&
+      anterior.cota === cota &&
       anterior.color === color &&
       anterior.dibujo === dibujo
     ) {
@@ -140,6 +148,7 @@ function repartirZonas(
         superficie,
         nivel,
         anillos,
+        ...(cota === undefined ? {} : { cota }),
         ...(color === undefined ? {} : { color }),
         ...(dibujo ? { dibujo } : {}),
       });
@@ -147,8 +156,8 @@ function repartirZonas(
   }
   let encima: Anillo[] = [];
   const deArribaAbajo = [
-    ...grupos.filter(({ nivel }) => nivel !== 0).toReversed(),
-    ...grupos.filter(({ nivel }) => nivel === 0).toReversed(),
+    ...grupos.filter(tieneAlturaPropia).toReversed(),
+    ...grupos.filter((grupo) => !tieneAlturaPropia(grupo)).toReversed(),
   ];
   return deArribaAbajo.map((grupo) => {
     const { nivel } = grupo;

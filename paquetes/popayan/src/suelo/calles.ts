@@ -133,6 +133,9 @@ export const calles: Readonly<Record<string, Partial<Via>>> = {
   // Calle 6, de la carrera 6 a la 7 y de la 7 a la 8
   'via-1598010024': { ancho: 6.3 },
   'via-1598015814': { ancho: 7 },
+  // Calle 5, de la carrera 3 a la 2: la subida de la Ermita es solo para caminar, según Alejandro
+  // (29-dic-2026). La piedra va hundida entre sus dos andenes: la pone `ermita.ts`.
+  'via-566815061': { superficie: 'piedra' },
   // Entrada de carros a un lote de la calle 5 que hoy tapa el edificio de la esquina: sin su primer tramo,
   // que partía el andén.
   'via-746033720': {

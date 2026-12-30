@@ -1,10 +1,10 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad, Foco } from '../ciudad/contrato.ts';
+import type { Apoyos } from '../edificio/apoyo.ts';
 import { ubicar } from '../edificio/tramo.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { ponerEn } from '../objetos/solidos.ts';
-import { nivelEn } from '../suelo/nivel.ts';
-import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 import { recorrerDetalles } from './recorrer.ts';
 
 /** Un foco en su sitio. */
@@ -23,8 +23,9 @@ export interface FocoPuesto {
 /** Los focos de los objetos, los de las fachadas y los sueltos. */
 export function reunirFocos(
   ciudad: Ciudad,
-  suelo: readonly ParteDeSuelo[],
+  { alturaEn, terrenoEn }: Pick<Relieve, 'alturaEn' | 'terrenoEn'>,
   proyeccion: Proyeccion,
+  apoyos: Apoyos,
 ): FocoPuesto[] {
   const { objetos = [], modelos = {}, luz } = ciudad;
   if (!luz?.alumbrado) return [];
@@ -33,16 +34,17 @@ export function reunirFocos(
       const foco = modelos[modelo]?.foco;
       if (!foco) return [];
       const pie = proyeccion.aMetros(en);
-      return [poner(id, foco, ponerEn(pie, giro, foco.en ?? [0, 0]), nivelEn(suelo, pie))];
+      return [poner(id, foco, ponerEn(pie, giro, foco.en ?? [0, 0]), alturaEn(pie))];
     }),
-    ...recorrerDetalles(ciudad, proyeccion).flatMap(({ id, detalle, tramo, centro }) => {
+    ...recorrerDetalles(ciudad, proyeccion).flatMap(({ id, edificio, detalle, tramo, centro }) => {
       if (detalle.tipo !== 'adorno' || !detalle.foco) return [];
       const [x, y, z] = ubicar(tramo, centro, detalle.base, detalle.separacion ?? 0);
-      return [poner(id, detalle.foco, { x, z }, y)];
+      return [poner(id, detalle.foco, { x, z }, y + apoyos(edificio).base)];
     }),
-    ...(luz.alumbrado.focos ?? []).map((foco) =>
-      poner(foco.id, foco, proyeccion.aMetros(foco.en), 0),
-    ),
+    ...(luz.alumbrado.focos ?? []).map((foco) => {
+      const pie = proyeccion.aMetros(foco.en);
+      return poner(foco.id, foco, pie, terrenoEn(pie));
+    }),
   ];
 }
 

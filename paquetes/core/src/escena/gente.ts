@@ -26,7 +26,7 @@ import { A_LOS_PIES, type Ocupante, ocupar } from '../gente/sitio.ts';
 import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
-import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 import { abrirFalda, crearPartes, type Parte } from './cuerpo.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas } from './manchas.ts';
@@ -179,7 +179,7 @@ const PIEZAS: readonly Pieza[] = [
 /** Dibuja a la gente con una malla por parte del cuerpo, repetida para todos. */
 export function crearGente(
   ciudad: Ciudad,
-  suelo: readonly ParteDeSuelo[],
+  relieve: Relieve,
   proyeccion: Proyeccion,
   tactil: boolean,
 ): GenteEnEscena {
@@ -187,6 +187,7 @@ export function crearGente(
   const vacio = { grupo, abrir() {}, mover() {}, seVe: () => false };
   if (!ciudad.gente) return vacio;
   const { semilla } = ciudad.gente;
+  const { partes: suelo, terrenoEn } = relieve;
   const caminantes = poblar(ciudad, trazarRutas(ciudad, suelo, proyeccion), semilla);
   const personas = [
     ...(tactil ? limitar(caminantes, CAMINANTES_EN_CELULAR, semilla) : caminantes),
@@ -265,11 +266,13 @@ export function crearGente(
     alguien.puesto = segundos;
     const [x, y, z] = postura.tronco.origen;
     const { frente } = postura.tronco;
-    const corrido = jugador ? correrse(alguien, jugador, pasaron, frente) : SIN_CORRERSE;
+    const apartado = jugador ? correrse(alguien, jugador, pasaron, frente) : SIN_CORRERSE;
     if (!jugador) alguien.apartado = 0;
-    alguien.seDibuja = corrido !== undefined;
-    if (!corrido) return;
-    esfera.center.set(x + corrido.x, y, z + corrido.z);
+    alguien.seDibuja = apartado !== undefined;
+    if (!apartado) return;
+    const piso = terrenoEn({ x: x + apartado.x, z: z + apartado.z });
+    const corrido = { ...apartado, y: piso };
+    esfera.center.set(x + corrido.x, y + piso, z + corrido.z);
     for (const { huesos, escala, copia } of alguien.piezas) {
       const estirada = escala(aspecto, postura);
       for (const [j, hueso] of huesos(postura).entries()) {
@@ -283,7 +286,7 @@ export function crearGente(
     const [suya, delCarrito] = alguien.manchas;
     suya?.makeTranslation(
       x + corrido.x + fx * adelante,
-      nivel + ALTO_MANCHA,
+      piso + nivel + ALTO_MANCHA,
       z + corrido.z + fz * adelante,
     );
     if (!delCarrito) return;
@@ -292,7 +295,11 @@ export function crearGente(
     const { adelante: lejos, veces } = SOMBRA_DE_CARRITO;
     delCarrito
       .makeScale(veces, 1, veces)
-      .setPosition(x + corrido.x + fx * lejos, nivel + ALTO_MANCHA, z + corrido.z + fz * lejos);
+      .setPosition(
+        x + corrido.x + fx * lejos,
+        piso + nivel + ALTO_MANCHA,
+        z + corrido.z + fz * lejos,
+      );
   };
 
   let abiertos: readonly string[] = [];
@@ -322,7 +329,7 @@ export function crearGente(
         const { persona, esfera } = alguien;
         const { x, y, z } =
           'velocidad' in persona ? dondeEsta(persona, segundos) : enSitio(persona);
-        esfera.center.set(x, y + ALTO_DE_LA_CADERA, z);
+        esfera.center.set(x, terrenoEn({ x, z }) + y + ALTO_DE_LA_CADERA, z);
         if (camara && !estaEnVista(alguien, camara)) {
           alguien.puesto = undefined;
           return false;
@@ -508,7 +515,7 @@ function acomodar(
   hueso: Hueso,
   altura: number,
   [ancho, alto, fondo]: Escala,
-  corrido: Punto,
+  corrido: Punto & { readonly y: number },
 ): Matrix4 {
   arriba.set(...hueso.arriba);
   lado.crossVectors(arriba, frente.set(...hueso.frente)).normalize();
@@ -516,5 +523,5 @@ function acomodar(
   matriz.makeBasis(lado, arriba, frente);
   matriz.scale(estirar.set(altura * ancho, altura * alto, altura * fondo));
   const [x, y, z] = hueso.origen;
-  return matriz.setPosition(x + corrido.x, y, z + corrido.z);
+  return matriz.setPosition(x + corrido.x, y + corrido.y, z + corrido.z);
 }

@@ -14,6 +14,7 @@ import { posarPerro } from '../animales/perro.ts';
 import type { Hueso } from '../gente/andar.ts';
 import type { Vector } from '../malla/malla.ts';
 import { armar } from '../objetos/modelo.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 import { BICHOS, type Bicho, PALOMA } from './bichos.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas, RADIO_MANCHA, SIN_DIBUJAR } from './manchas.ts';
@@ -44,7 +45,10 @@ export interface AnimalesEnEscena {
 }
 
 /** Dibuja a todos los animales en una llamada y sus sombras en otra. */
-export function crearAnimales({ bandadas, perros }: Animales): AnimalesEnEscena {
+export function crearAnimales(
+  { bandadas, perros }: Animales,
+  { terrenoEn }: Pick<Relieve, 'terrenoEn'>,
+): AnimalesEnEscena {
   const grupo = new Group();
   const palomas = bandadas.flatMap(({ id, palomas: suyas }) =>
     suyas.map((paloma) => ({ paloma, bandada: id })),
@@ -110,22 +114,26 @@ export function crearAnimales({ bandadas, perros }: Animales): AnimalesEnEscena 
         const estado = estados[bandada];
         const copias = copiasDePaloma[i];
         if (!estado || !copias) continue;
-        const postura = posarPaloma(paloma, estado);
+        const plana = posarPaloma(paloma, estado);
+        const piso = terrenoEn(plana);
+        const postura = { ...plana, y: plana.y + piso };
         for (const [j, parte] of acomodarPaloma(postura).entries()) {
           malla.setMatrixAt(copias[j] ?? 0, parte);
         }
         enElAire[i] = postura.alas > 0;
         esferas[i]?.center.set(postura.x, postura.y, postura.z);
-        const alto = paloma.comida ? postura.y - paloma.nivel : SIN_SOMBRA;
-        ponerMancha(i, [postura.x, paloma.nivel, postura.z], SOMBRA.paloma, alto);
+        const alto = paloma.comida ? plana.y - paloma.nivel : SIN_SOMBRA;
+        ponerMancha(i, [postura.x, piso + paloma.nivel, postura.z], SOMBRA.paloma, alto);
       }
       for (const [k, { id, andanza, nivel }] of perros.entries()) {
         const estado = estados[id];
         const copias = copiasDePerro[k];
         if (!estado || !copias) continue;
         const postura = posarPerro(andanza, nivel, estado.reloj, estado.marcha, ahora);
+        const [x, y, z] = postura.tronco.origen;
+        const piso = terrenoEn({ x, z });
         const poner = (copia: number | undefined, hueso: Hueso) =>
-          malla.setMatrixAt(copia ?? 0, acomodarHueso(matriz, hueso));
+          malla.setMatrixAt(copia ?? 0, acomodarHueso(matriz, hueso, piso));
         poner(copias.tronco, postura.tronco);
         poner(copias.cabeza, postura.cabeza);
         poner(copias.ojos, postura.cabeza);
@@ -133,10 +141,9 @@ export function crearAnimales({ bandadas, perros }: Animales): AnimalesEnEscena 
         poner(copias.cola, postura.cola);
         for (const [j, hueso] of postura.muslos.entries()) poner(copias.muslos[j], hueso);
         for (const [j, hueso] of postura.patas.entries()) poner(copias.patas[j], hueso);
-        const [x, y, z] = postura.tronco.origen;
         const i = palomas.length + k;
-        esferas[i]?.center.set(x, y, z);
-        ponerMancha(i, [x, nivel, z], SOMBRA.perro, 0);
+        esferas[i]?.center.set(x, piso + y, z);
+        ponerMancha(i, [x, piso + nivel, z], SOMBRA.perro, 0);
       }
       manchas.instanceMatrix.needsUpdate = true;
     },
@@ -161,11 +168,12 @@ const lado = new Vector3();
 const arriba = new Vector3();
 const frente = new Vector3();
 
-function acomodarHueso(matriz: Matrix4, hueso: Hueso): Matrix4 {
+function acomodarHueso(matriz: Matrix4, hueso: Hueso, piso: number): Matrix4 {
   arriba.set(...hueso.arriba);
   lado.crossVectors(arriba, frente.set(...hueso.frente)).normalize();
   frente.crossVectors(lado, arriba);
-  return matriz.makeBasis(lado, arriba, frente).setPosition(...hueso.origen);
+  const [x, y, z] = hueso.origen;
+  return matriz.makeBasis(lado, arriba, frente).setPosition(x, piso + y, z);
 }
 
 const cuerpo = new Matrix4();

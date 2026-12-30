@@ -5,7 +5,7 @@ import type { Ciudad, Coordenada, Modelo } from '../ciudad/contrato.ts';
 import { revisarCiudad } from '../ciudad/revisar.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { avanzar, crearMundo, type Mundo, ponerHora, RADIO_JUGADOR } from '../mundo/mundo.ts';
-import { repartirSuelo } from '../suelo/repartir.ts';
+import { crearRelieve } from '../suelo/relieve.ts';
 import { abrirNegocios, enHorario } from './negocios.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
@@ -54,8 +54,8 @@ const ciudad: Ciudad = {
   },
   creditos: [{ texto: 'Prueba', enlace: 'https://example.com' }],
 };
-const suelo = repartirSuelo(ciudad, proyeccion);
-const estorbos = reunirEstorbos(ciudad, suelo, proyeccion);
+const relieve = crearRelieve(ciudad, proyeccion);
+const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
 const { negocios } = estorbos;
 const choques = crearChoques(estorbos);
 const alNorte = { adelante: 1, lado: 0, rumbo: 0, correr: false };

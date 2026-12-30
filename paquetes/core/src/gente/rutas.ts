@@ -175,7 +175,8 @@ function buscarZonas(
   ];
   const estorbos = unir([...muros, ...carros, ...objetos, ...carritos]);
 
-  const piso = suelo.filter(({ superficie }) => superficie !== 'calzada');
+  // Entre las gradas nadie camina: una ruta es toda de la misma altura sobre el terreno.
+  const piso = suelo.filter(({ superficie, cota }) => superficie !== 'calzada' && !cota);
   return [...new Set(piso.map(({ nivel }) => nivel))].map((nivel) => {
     const partes = piso.filter((parte) => parte.nivel === nivel);
     const junto = desplazar(cercanos(partes.flatMap(({ anillos }) => anillos)), RENDIJA);

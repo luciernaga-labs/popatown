@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { expect, test } from 'vitest';
 import type { Ciudad } from '../ciudad/contrato.ts';
+import { SIN_DESNIVEL } from '../edificio/apoyo.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearArboles } from './arboles.ts';
 import { crearTelas } from './telas.ts';
@@ -117,8 +118,8 @@ test('sopla hacia donde dice la ciudad y con «reducir movimiento» no empuja', 
 test('los materiales de Three.js todavía traen las partes donde entra el viento', () => {
   const brisa = crearBrisa(viento);
   const proyeccion = crearProyeccion(ciudad.origen);
-  const [arbol] = crearArboles(ciudad, proyeccion, false, brisa).children;
-  const telas = crearTelas(ciudad, proyeccion, brisa);
+  const [arbol] = crearArboles(ciudad, { terrenoEn: () => 0 }, proyeccion, false, brisa).children;
+  const telas = crearTelas(ciudad, proyeccion, brisa, SIN_DESNIVEL);
   if (!(arbol instanceof Mesh) || !telas) throw new Error('Faltan el árbol o la bandera');
   for (const { material } of [arbol, telas.malla]) {
     const { vertexShader, fragmentShader } = ShaderLib.lambert;
@@ -136,7 +137,9 @@ test('los materiales de Three.js todavía traen las partes donde entra el viento
 
 test('una ciudad sin banderas no dibuja nada de más', () => {
   const sin = { ...ciudad, edificios: [] };
-  expect(crearTelas(sin, crearProyeccion([0, 0]), crearBrisa(viento))).toBeUndefined();
+  expect(
+    crearTelas(sin, crearProyeccion([0, 0]), crearBrisa(viento), SIN_DESNIVEL),
+  ).toBeUndefined();
 });
 
 test('solo cuenta lo que está cerca y dentro de la vista', () => {

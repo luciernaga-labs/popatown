@@ -1,9 +1,10 @@
 import {
+  apoyarCasas,
   crearProyeccion,
+  crearRelieve,
   crearVentanas,
   encendido,
   nivelEn,
-  repartirSuelo,
   reunirFocos,
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
@@ -11,8 +12,9 @@ import { alumbrado } from './alumbrado.ts';
 import { popayan } from './index.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
-const suelo = repartirSuelo(popayan, proyeccion);
-const focos = reunirFocos(popayan, suelo, proyeccion);
+const relieve = crearRelieve(popayan, proyeccion);
+const apoyos = apoyarCasas(popayan, proyeccion, relieve.terrenoEn);
+const focos = reunirFocos(popayan, relieve, proyeccion, apoyos);
 
 describe('la noche', () => {
   test('alumbran los 24 faroles del parque, las 16 farolas de calle y todos los de pared', () => {
@@ -26,7 +28,7 @@ describe('la noche', () => {
 
   test('la cabeza de cada farola queda sobre la calzada', () => {
     for (const { id, en } of focos.filter((foco) => foco.id.startsWith('farola-calle'))) {
-      expect(nivelEn(suelo, en), id).toBeLessThan(0);
+      expect(nivelEn(relieve.partes, en), id).toBeLessThan(0);
     }
   });
 
@@ -50,7 +52,7 @@ describe('la noche', () => {
   });
 
   test('prende una parte de las ventanas y ninguna es una puerta', () => {
-    const { malla, turnos } = crearVentanas(popayan, proyeccion);
+    const { malla, turnos } = crearVentanas(popayan, proyeccion, apoyos);
     expect(turnos.length).toBeGreaterThan(15);
     expect(turnos.length).toBeLessThan(60);
     const alturas = malla.posiciones.filter((_, i) => i % 3 === 1);

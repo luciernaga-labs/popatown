@@ -39,6 +39,16 @@ export const dibujos = {
     cinta: CREMA,
   },
   ladrillito: { tipo: 'ladrillos', ancho: 0.1, largo: 0.2, junta: 0.008 },
+  // El canto de río de la subida de la Ermita. Tamaños estimados en una foto de cerca, por comparación
+  // con la rueda de un carro.
+  empedrado: {
+    tipo: 'empedrado',
+    largo: 0.17,
+    ancho: 0.19,
+    junta: 0.028,
+    mortero: 0xa8a191,
+    variacion: 0.24,
+  },
   cesped: { tipo: 'cesped', tierra: TIERRA, calvas: 0.12 },
   moldura: { tipo: 'moldura', alto: 0.35, tapa: 0.09, color: 0x946865 },
 } as const satisfies Record<string, Dibujo>;

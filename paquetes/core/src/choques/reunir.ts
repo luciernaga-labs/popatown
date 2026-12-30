@@ -1,12 +1,12 @@
 import type { Arbol, Ciudad } from '../ciudad/contrato.ts';
 import { type Estorbos, estorbosDe } from '../edificio/estorbos.ts';
 import { ocupar } from '../gente/sitio.ts';
-import { ladosDe } from '../malla/planos.ts';
+import { type Lado, ladosDe } from '../malla/planos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { type NegocioPuesto, repartirPostes } from '../negocios/negocios.ts';
 import { PIE } from '../objetos/portes.ts';
 import { solidosDe } from '../objetos/solidos.ts';
-import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 
 /** Metros. Un escalón más alto no se puede subir. */
 export const SUBIDA_MAXIMA = 0.4;
@@ -14,6 +14,9 @@ export const SUBIDA_MAXIMA = 0.4;
 const RAMAS_EN_LA_CARA = 2;
 /** Parte de la copa de un árbol bajito que tiene ramas gruesas. */
 const CENTRO_DE_LA_COPA = 0.45;
+/** Metros. Cada cuánto se mide el salto en el borde de una grada, y a qué distancia del borde. */
+const CADA_SALTO = 0.5;
+const ORILLA = 0.03;
 /** Metros que ocupa alguien quieto, y cuánto hacia adelante quedan sus rodillas si está sentado. */
 const CUERPO = 0.3;
 const RODILLAS = 0.25;
@@ -26,10 +29,11 @@ export interface EstorbosDeCiudad extends Estorbos {
 /** Todo lo que no deja pasar a pie en la ciudad. Quien camina no está: él es el que se corre. */
 export function reunirEstorbos(
   ciudad: Ciudad,
-  suelo: readonly ParteDeSuelo[],
+  relieve: Pick<Relieve, 'partes' | 'alturaEn'>,
   proyeccion: Proyeccion,
 ): EstorbosDeCiudad {
   const { edificios, estilo, arboles = [], gente, paseo } = ciudad;
+  const { partes: suelo } = relieve;
   const deEdificios = edificios.map((edificio) => estorbosDe(edificio, estilo, proyeccion));
   const gradas = suelo.filter(({ nivel }) => nivel > SUBIDA_MAXIMA);
   const limite = paseo?.limite?.map(proyeccion.aMetros) ?? [];
@@ -46,6 +50,7 @@ export function reunirEstorbos(
     muros: [
       ...deEdificios.flatMap(({ muros }) => muros),
       ...gradas.flatMap(({ anillos }) => anillos).flatMap(ladosDe),
+      ...saltosDe(relieve),
       ...ladosDe(limite),
     ],
     postes: [
@@ -55,6 +60,30 @@ export function reunirEstorbos(
     ],
     negocios,
   };
+}
+
+/** Los bordes de las zonas de altura fija por donde no se puede subir ni bajar. */
+function saltosDe({ partes, alturaEn }: Pick<Relieve, 'partes' | 'alturaEn'>): Lado[] {
+  return partes
+    .filter(({ cota }) => cota)
+    .flatMap(({ anillos }) => anillos.flatMap(ladosDe))
+    .flatMap(([a, b]): Lado[] => {
+      const largo = Math.hypot(b.x - a.x, b.z - a.z);
+      const cuantos = Math.ceil(largo / CADA_SALTO);
+      // Hacia afuera, como en `ponerMuro`.
+      const [nx, nz] = [((b.z - a.z) / largo) * ORILLA, ((a.x - b.x) / largo) * ORILLA];
+      const en = (i: number) => ({
+        x: a.x + ((b.x - a.x) * i) / cuantos,
+        z: a.z + ((b.z - a.z) * i) / cuantos,
+      });
+      return Array.from({ length: cuantos }, (_, i): Lado => [en(i), en(i + 1)]).filter(
+        ([desde, hasta]) => {
+          const [x, z] = [(desde.x + hasta.x) / 2, (desde.z + hasta.z) / 2];
+          const adentro = alturaEn({ x: x - nx, z: z - nz });
+          return adentro - alturaEn({ x: x + nx, z: z + nz }) > SUBIDA_MAXIMA;
+        },
+      );
+    });
 }
 
 const grosorDe = ({ radioTronco, radioCopa, alturaLibre }: Arbol) =>

@@ -14,6 +14,14 @@ const DIBUJOS: Readonly<Record<Dibujo['tipo'], Dibujo>> = {
     cinta: 0xffffff,
   },
   ladrillos: { tipo: 'ladrillos', ancho: 0.1, largo: 0.2, junta: 0.01 },
+  empedrado: {
+    tipo: 'empedrado',
+    largo: 0.08,
+    ancho: 0.15,
+    junta: 0.006,
+    mortero: 0xaaa494,
+    variacion: 0.2,
+  },
   cesped: { tipo: 'cesped', tierra: 0, calvas: 0.1 },
   moldura: { tipo: 'moldura', alto: 0.4, tapa: 0.1, color: 0 },
 };

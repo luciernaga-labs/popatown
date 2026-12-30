@@ -87,6 +87,21 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  test('avisa si el terreno está mal armado', () => {
+    const con = (alturas: readonly (readonly number[])[], paso = 20) =>
+      revisarCiudad({ ...ciudad, terreno: { esquina: [0, 0], paso, alturas } });
+    const plana = [0, 0, 0];
+    expect(con([plana, [0, 3, 0], plana])).toEqual([]);
+    expect(con([plana, plana], 0)).toEqual(['terreno: paso debe ser mayor que cero.']);
+    expect(con([plana, [0, 0], plana])).toEqual(['terreno: las filas no tienen el mismo largo.']);
+    expect(con([[0, 1, 0], plana])).toEqual([
+      'terreno: el borde debe quedar en cero, o habría un salto con lo que sigue.',
+    ]);
+    expect(con([plana, [0, Number.NaN, 0], plana])).toEqual([
+      'terreno: tiene alturas que no son números.',
+    ]);
+  });
+
   test('el desgaste de los muros trae color, alto y fuerza válidos', () => {
     const con = (desgaste: NonNullable<Ciudad['estilo']['desgaste']>) =>
       revisarCiudad({ ...ciudad, estilo: { ...ciudad.estilo, desgaste } });

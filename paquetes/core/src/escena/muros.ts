@@ -13,12 +13,12 @@ import { crearManchas } from './ruido.ts';
 export function envejecer(
   geometria: BufferGeometry,
   material: MeshLambertMaterial,
-  { largo, parte }: Gasto,
+  { largo, alto: altos, parte }: Gasto,
   { color, alto, fuerza }: Desgaste,
 ): void {
-  // Los dos en decimales: en un byte suelto, algunas tarjetas de celular leen desalineado y más lento.
-  const muro = new Float32BufferAttribute(largo.length * 2, 2);
-  for (const [i, metros] of largo.entries()) muro.setXY(i, metros, parte[i] ?? 0);
+  // Todo en decimales: en un byte suelto, algunas tarjetas de celular leen desalineado y más lento.
+  const muro = new Float32BufferAttribute(largo.length * 3, 3);
+  for (const [i, metros] of largo.entries()) muro.setXYZ(i, metros, altos[i] ?? 0, parte[i] ?? 0);
   geometria.setAttribute('muro', muro);
 
   const uniformes = {
@@ -31,9 +31,9 @@ export function envejecer(
     Object.assign(programa.uniforms, uniformes);
     programa.vertexShader = agregar(programa.vertexShader, {
       common: `
-        attribute vec2 muro;
+        attribute vec3 muro;
         varying vec3 vMuro;`,
-      begin_vertex: 'vMuro = vec3(muro.x, position.y, muro.y);',
+      begin_vertex: 'vMuro = muro;',
     });
     programa.fragmentShader = agregar(programa.fragmentShader, {
       common: `

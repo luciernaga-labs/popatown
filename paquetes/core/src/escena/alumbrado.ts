@@ -21,8 +21,9 @@ import { crearMapa, METROS, PUNTOS } from '../alumbrado/mapa.ts';
 import { crearVentanas } from '../alumbrado/ventanas.ts';
 import type { Alumbrado, Ciudad } from '../ciudad/contrato.ts';
 import { MAXIMO_DE_GRUPOS as CANALES } from '../ciudad/limites.ts';
+import type { Apoyos } from '../edificio/apoyo.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
-import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 import { crearEstreno } from './estreno.ts';
 import { aGeometria } from './geometria.ts';
 import { agregar } from './programa.ts';
@@ -45,13 +46,14 @@ export interface LucesDeNoche {
 /** La luz eléctrica sale de un mapa visto desde arriba: una lectura por píxel, sin importar cuántos focos haya. */
 export function crearLucesDeNoche(
   ciudad: Ciudad,
-  suelo: readonly ParteDeSuelo[],
+  relieve: Pick<Relieve, 'alturaEn' | 'terrenoEn'>,
   proyeccion: Proyeccion,
+  apoyos: Apoyos,
 ): LucesDeNoche | undefined {
   const alumbrado = ciudad.luz?.alumbrado;
   if (!alumbrado) return undefined;
   const claves = Object.keys(alumbrado.grupos);
-  const focos = reunirFocos(ciudad, suelo, proyeccion);
+  const focos = reunirFocos(ciudad, relieve, proyeccion, apoyos);
   const niveles = focos.map(() => 0);
   const mapa = crearMapa();
   const textura = new DataTexture(mapa.datos, PUNTOS, PUNTOS);
@@ -64,7 +66,7 @@ export function crearLucesDeNoche(
     ...uniformesDe(alumbrado),
   };
   const halos = crearHalos(focos, alumbrado);
-  const ventanas = crearVidrios(ciudad, proyeccion);
+  const ventanas = crearVidrios(ciudad, proyeccion, apoyos);
   const grupo = new Group();
   grupo.add(halos.malla, ventanas.malla);
   const estrenar = crearEstreno([halos.malla.material, ventanas.malla.material]);
@@ -262,8 +264,8 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function crearVidrios(ciudad: Ciudad, proyeccion: Proyeccion) {
-  const { malla: vidrios, turnos } = crearVentanas(ciudad, proyeccion);
+function crearVidrios(ciudad: Ciudad, proyeccion: Proyeccion, apoyos: Apoyos) {
+  const { malla: vidrios, turnos } = crearVentanas(ciudad, proyeccion, apoyos);
   const { color = 0, horario } = ciudad.luz?.alumbrado?.ventanas ?? {};
   const geometria = aGeometria(vidrios);
   const malla = new Mesh(geometria, new MeshBasicMaterial({ color }));

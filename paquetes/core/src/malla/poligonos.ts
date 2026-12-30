@@ -5,6 +5,7 @@ import {
   EndType,
   FillRule,
   inflatePathsD,
+  intersectD,
   JoinType,
   type PathsD,
   type PolyPathD,
@@ -103,6 +104,11 @@ export function restar(
   decimales = DECIMALES,
 ): Anillo[] {
   return aAnillos(differenceD(aRutas(mayor), aRutas(menor), FillRule.NonZero, decimales));
+}
+
+/** La parte de la zona que cae dentro de un contorno. */
+export function recortar(zona: readonly Anillo[], contorno: Anillo): Anillo[] {
+  return aAnillos(intersectD(aRutas(zona), aRutas([contorno]), FillRule.NonZero, DECIMALES));
 }
 
 /** Triángulos que cubren la zona de `mayor` que no está en `menor`. */
