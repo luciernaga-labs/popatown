@@ -199,6 +199,12 @@ kbd {
     display: flex;
   }
 
+  /* Arriba la tapan los créditos, que en vertical ocupan tres renglones. */
+  #ayuda {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom) + 24px);
+  }
+
   /* Abajo quedaría justo debajo del pulgar que mira. */
   #creditos {
     top: env(safe-area-inset-top);
@@ -216,25 +222,6 @@ kbd {
     padding: 14px 12px;
     background: rgb(255 255 255 / 80%) content-box;
     pointer-events: auto;
-  }
-
-  #ayuda {
-    top: calc(env(safe-area-inset-top) + 56px);
-  }
-}
-
-/* Los créditos ocupan dos filas. */
-@media (pointer: coarse) and (max-width: 500px) {
-  #ayuda {
-    top: calc(env(safe-area-inset-top) + 96px);
-  }
-}
-
-/* En un celular acostado, arriba taparía la fachada. */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  #ayuda {
-    top: auto;
-    bottom: calc(env(safe-area-inset-bottom) + 12px);
   }
 }
 
