@@ -23,6 +23,42 @@ body {
   touch-action: none;
 }
 
+/* Tapa la ciudad mientras se arma. Los créditos quedan encima y sí responden. */
+#portada {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  gap: 20px;
+  align-content: center;
+  justify-items: center;
+  padding: 24px;
+  background: #f8f6f1;
+  color: #5a4034;
+  font-size: 16px;
+  text-align: center;
+  touch-action: none;
+}
+
+#portada p {
+  margin: 0;
+  font-size: clamp(44px, 9vw, 72px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+#portada progress {
+  width: min(280px, 70vw);
+  height: 16px;
+  accent-color: #8c3f26;
+}
+
+@media (scripting: none) {
+  #portada progress {
+    display: none;
+  }
+}
+
 #creditos {
   position: fixed;
   right: env(safe-area-inset-right);

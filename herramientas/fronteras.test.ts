@@ -94,6 +94,14 @@ describe('core', () => {
     expect(cruces).toEqual([]);
   });
 
+  test('solo la escena hace pausas', () => {
+    const conPausas = archivos.filter(
+      ({ ruta, codigo }) =>
+        !ruta.includes(`${sep}escena${sep}`) && /\b(async|await)\b/.test(codigo),
+    );
+    expect(conPausas.map(({ ruta }) => ruta)).toEqual([]);
+  });
+
   test('la lógica pura no usa Three.js ni la escena', () => {
     const impuros = archivos.filter(
       ({ ruta, codigo }) =>

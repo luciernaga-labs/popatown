@@ -6,10 +6,21 @@ import { ponerSuelo } from '../suelo/suelo.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { pintarPisos } from './pisos.ts';
 
-export function crearSuelo(relieve: Relieve, { estilo, dibujos = {} }: Ciudad): Mesh {
+/** Parte del trabajo que se va en armar la malla. Lo demás es pintar los dibujos. */
+const ARMADO = 0.5;
+
+/** Arma el piso y pinta sus dibujos. Entre un paso y otro llama a `ceder`, con la parte que lleva. */
+export async function crearSuelo(
+  relieve: Relieve,
+  { estilo, dibujos = {} }: Ciudad,
+  ceder: (parte: number) => Promise<void>,
+): Promise<Mesh> {
   const malla = new Malla();
   const tendido = ponerSuelo(malla, relieve.partes, estilo, dibujos, relieve);
+  await ceder(ARMADO);
   const [geometria, material] = [aGeometria(malla), crearMaterial()];
-  pintarPisos(geometria, material, tendido, Object.values(dibujos));
+  await pintarPisos(geometria, material, tendido, Object.values(dibujos), (parte) =>
+    ceder(ARMADO + (1 - ARMADO) * parte),
+  );
   return new Mesh(geometria, material);
 }
