@@ -62,8 +62,8 @@ test('la calzada dibujada mide lo que pide la cuadra donde ningún muro la estre
     .flatMap(({ anillos }) => anillos);
   const pisa = (punto: Punto) => calzada.filter((anillo) => rodea(anillo, punto)).length % 2 === 1;
   const otras = popayan.vias
-    .filter(({ id, superficie = 'calzada' }) => superficie === 'calzada' && !cuadras[id])
-    .map(({ trazado, ancho }) => ({ eje: enMetros(trazado), ancho }));
+    .filter(({ superficie = 'calzada' }) => superficie === 'calzada')
+    .map(({ id, trazado, ancho }) => ({ id, eje: enMetros(trazado), ancho }));
   const cortas = franjas.flatMap(({ id, eje }) => {
     const { ancho = 0, superficie = 'calzada' } = calles[id] ?? {};
     if (superficie !== 'calzada') return [];
@@ -78,7 +78,9 @@ test('la calzada dibujada mide lo que pide la cuadra donde ningún muro la estre
         );
         const afuera = alLado(ancho / 2 + 0.1);
         // Allí solo puede haber calzada de otra calle que llega.
-        const llega = otras.some((via) => lejania(via.eje, afuera) < via.ancho / 2 + 0.2);
+        const llega = otras.some(
+          (via) => via.id !== id && lejania(via.eje, afuera) < via.ancho / 2 + 0.2,
+        );
         const sobra = pisa(afuera) && !llega;
         const falta = !pisa(alLado(ancho / 2 - 0.1)) && !estorba;
         return sobra || falta

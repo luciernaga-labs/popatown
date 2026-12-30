@@ -92,6 +92,9 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
       [-76.6033706, 2.4404895],
     ],
   },
+  // Carrera 8, de la calle 5 hacia el norte. Medida contra un bus en fotos de 2016 junto a San José: 7,2 m, con
+  // ±12 %. El andén es lo que sobra para que pasen los carros. Que siga igual de angosta después de la calle 4 es un supuesto.
+  'via-39649708': { entreMuros: 7.2, anden: 0.8 },
   // Carrera 7, de la calle 3 a la 4. Es peatonal desde que terminó la obra, según Alejandro (29-dic-2026).
   // Que quedara en losa, como la del parque, es un supuesto.
   'via-1473865885': { entreMuros: 10.8, anden: 2, peatonal: true },
@@ -207,6 +210,12 @@ export const sinCarros = (vias: readonly Via[]): Via[] =>
     const { transito: _, ...resto } = via;
     return resto;
   });
+
+/** La entrada del parqueadero de la calle 5: hoy queda bajo la casa roja, y su rampa partía el andén. */
+const BAJO_UNA_CASA = new Set(['via-712155050', 'via-712155051']);
+
+export const sinTapadas = (vias: readonly Via[]): Via[] =>
+  vias.filter(({ id }) => !BAJO_UNA_CASA.has(id));
 
 /** Las cuadras de muro a muro. */
 export const franjasDe = (vias: readonly Via[]) =>
