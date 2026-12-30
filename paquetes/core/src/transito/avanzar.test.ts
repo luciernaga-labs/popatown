@@ -4,6 +4,7 @@ import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { avanzarTrafico, type Circulacion, crearCirculacion } from './avanzar.ts';
 import { type Carro, dondeVa, largoDe } from './carro.ts';
 import { crearRed } from './red.ts';
+import { CUPO } from './reparto.ts';
 
 const proyeccion = crearProyeccion([10, 45]);
 const calle = (nombre: string, puntos: readonly (readonly [x: number, z: number])[]): Via => ({
@@ -49,7 +50,10 @@ const red = crearRed(
 const vehiculos = {
   carro: { largo: 4, ancho: 1.7, velocidad: 9, aceleracion: 3.6, frenado: 7.8, peso: 1 },
 };
+const calles = { red, vehiculos };
 const DT = 1 / 30;
+/** Desde ahí todas las cuadras de estas pruebas quedan cerca: a los lejanos se les busca otro sitio. */
+const foco = { x: -60, z: 0 };
 
 /** El tramo que va de un punto a otro. */
 const tramoDe = (de: readonly [number, number], a: readonly [number, number]) => {
@@ -74,7 +78,14 @@ const carro = (id: number, cambios: Partial<Carro>): Carro => ({
   espera: 0,
   ...cambios,
 });
-const con = (...carros: Carro[]): Circulacion => ({ semilla: 1, carros, cruces: {} });
+const con = (...carros: Carro[]): Circulacion => ({
+  semilla: 1,
+  densidad: 0,
+  foco,
+  carros,
+  cruces: {},
+  reloj: 0,
+});
 const seguir = (
   inicio: Circulacion,
   segundos: number,
@@ -83,7 +94,7 @@ const seguir = (
 ) => {
   let actual = inicio;
   for (let i = 0; i < segundos / DT; i++) {
-    actual = avanzarTrafico(actual, red, vehiculos, estorbos, DT);
+    actual = avanzarTrafico(actual, calles, { foco: inicio.foco, estorbos }, DT);
     alPaso(actual);
   }
   return actual;
@@ -97,11 +108,14 @@ const nodoEn = (x: number, z: number) =>
 
 const derecho = ruta([-200, -100], [-100, -100], [0, -100], [100, -100], [200, -100]);
 
-test('un carro solo cruza el mapa y vuelve a entrar por otro viaje', () => {
-  const final = elPrimero(seguir(con(carro(0, { ruta: derecho })), 400 / 8 + 12));
-  expect(final.viaje).toBe(1);
-  expect(final.espera).toBeGreaterThan(0);
-  expect(elPrimero(seguir(con(final), 14)).espera).toBe(0);
+test('un carro solo cruza el mapa y al salir le buscan otro sitio', () => {
+  const alFinal = { x: 150, z: -100 };
+  const inicio = { ...con(carro(0, { ruta: derecho, avance: 200 })), foco: alFinal };
+  expect(elPrimero(seguir(inicio, 200 / 8 - 3)).avance).toBeGreaterThan(350);
+  expect(elPrimero(seguir(inicio, 200 / 8 + 8)).espera).toBeGreaterThan(0);
+  const { viaje, espera } = elPrimero(seguir({ ...inicio, densidad: 1 }, 200 / 8 + 8));
+  expect(viaje).toBeGreaterThan(0);
+  expect(espera).toBe(0);
 });
 
 test('dobla sin saltar: se mueve parejo y gira de a poco', () => {
@@ -156,8 +170,8 @@ describe('los turnos de un cruce', () => {
       carro(0, { ruta: derecho, avance: 91, quieto: 1 }),
       carro(1, { ruta: derecho, avance: 84, quieto: 60 }),
     );
-    const turno = avanzarTrafico(fila, red, vehiculos, [], DT).cruces[nodoEn(-100, -100)];
-    expect(turno?.carro).toBe(0);
+    const turno = avanzarTrafico(fila, calles, { foco }, DT).cruces[nodoEn(-100, -100)];
+    expect(turno?.map(({ carro }) => carro)).toEqual([0]);
     const { carros } = seguir(fila, 15);
     expect(carros.every(({ avance }) => avance > 110)).toBe(true);
   });
@@ -177,7 +191,7 @@ describe('los turnos de un cruce', () => {
     const esquina = nodoEn(-100, -100);
     const turnos = new Set<number>();
     const final = seguir(con(carro(0, { ruta: manzana })), 160, [], ({ carros, cruces }) => {
-      const turno = cruces[esquina];
+      const turno = cruces[esquina]?.[0];
       if (turno?.viaje !== 0) return;
       turnos.add(Math.round(turno.hasta));
       // No la deja apartada mientras le da la vuelta a la manzana.
@@ -186,7 +200,7 @@ describe('los turnos de un cruce', () => {
       expect(falta).toBeLessThan(30);
     });
     expect([...turnos]).toEqual([106, 506]);
-    expect(elPrimero(final).viaje).toBeGreaterThan(0);
+    expect(elPrimero(final).espera).toBeGreaterThan(0);
   });
 
   test('nadie entra si no cabe al otro lado', () => {
@@ -194,25 +208,93 @@ describe('los turnos de un cruce', () => {
     const estorbo = [{ x: -90, z: -100 }];
     const fila = con(
       carro(0, { ruta: derecho, avance: 104 }),
-      carro(1, { ruta: derecho, avance: 80, marcha: 6 }),
+      carro(1, { ruta: derecho, avance: 70, marcha: 6 }),
     );
     const { carros, cruces } = seguir(fila, 20, estorbo);
-    expect(carros[1]?.avance).toBeLessThan(93);
-    expect(cruces[nodoEn(-100, -100)]?.carro).not.toBe(1);
+    expect(carros[1]?.avance).toBeLessThan(94);
+    expect(cruces[nodoEn(-100, -100)]?.some(({ carro }) => carro === 1) ?? false).toBe(false);
   });
 });
 
 test('guardar a mitad de camino y seguir da lo mismo', () => {
-  const inicio = crearCirculacion(red, vehiculos, { densidad: 7, semilla: 3 });
+  const inicio = crearCirculacion(calles, { densidad: 25, semilla: 3 }, foco);
   const mitad = seguir(inicio, 40);
   const guardado: Circulacion = JSON.parse(JSON.stringify(mitad));
   expect(seguir(guardado, 40)).toEqual(seguir(mitad, 40));
 });
 
-test('la densidad dice cuántos carros hay, y sin vehículos ni calles no hay ninguno', () => {
-  const kilometros = red.tramos.reduce((suma, { largo }) => suma + largo, 0) / 1000;
-  const { carros } = crearCirculacion(red, vehiculos, { densidad: 10, semilla: 1 });
-  expect(carros).toHaveLength(Math.round(kilometros * 10));
-  const vacia = crearRed({ vias: [] }, proyeccion);
-  expect(crearCirculacion(vacia, vehiculos, { densidad: 10, semilla: 1 }).carros).toEqual([]);
+test('la densidad dice cuántos carros hay, y sin calles no hay ninguno', () => {
+  const contar = (en: typeof calles, densidad: number) =>
+    crearCirculacion(en, { densidad, semilla: 1 }, foco).carros.filter(({ espera }) => espera <= 0)
+      .length;
+  // Caben casi todas las seis calles de 400 m: solo se salen las cuatro puntas.
+  expect(contar(calles, 10)).toBeGreaterThan(20);
+  expect(contar(calles, 10)).toBeLessThanOrEqual(24);
+  expect(contar(calles, 500)).toBeLessThanOrEqual(CUPO);
+  expect(contar({ red: crearRed({ vias: [] }, proyeccion), vehiculos }, 10)).toBe(0);
+});
+
+describe('quien adelanta', () => {
+  const conMotos = {
+    red,
+    vehiculos: {
+      ...vehiculos,
+      moto: { ...vehiculos.carro, largo: 2, ancho: 0.8, velocidad: 13, adelanta: true },
+    },
+  };
+  const correr = (inicio: Circulacion, segundos: number, estorbos: readonly Punto[] = []) => {
+    let actual = inicio;
+    for (let i = 0; i < segundos / DT; i++) {
+      actual = avanzarTrafico(actual, conMotos, { foco, estorbos }, DT);
+    }
+    return actual.carros;
+  };
+
+  test('pasa por la izquierda a los carros en fila, sin tocarlos', () => {
+    const [lento, moto] = correr(
+      con(
+        carro(0, { ruta: derecho, avance: 110, marcha: 8 }),
+        carro(1, { ruta: derecho, avance: 90, marcha: 8, vehiculo: 'moto' }),
+      ),
+      9,
+    );
+    expect(moto?.avance).toBeGreaterThan((lento?.avance ?? 0) + 10);
+    const [aqui, alLado] = [dondeVa(red, derecho, 150), dondeVa(red, derecho, 150, true)];
+    // Van hacia el oriente: la izquierda es el norte.
+    expect(aqui.z - alLado.z).toBeGreaterThan((1.7 + 0.8) / 2 + 0.3);
+  });
+
+  test('al lado de un carro que dobla no pasa: espera su turno', () => {
+    const dobla = ruta([-200, -100], [-100, -100], [0, -100], [0, 0]);
+    let actual = con(
+      carro(0, { ruta: dobla, avance: 185, marcha: 3 }),
+      carro(1, { ruta: derecho, avance: 185, marcha: 3, vehiculo: 'moto' }),
+    );
+    for (let i = 0; i < 12 / DT; i++) {
+      actual = avanzarTrafico(actual, conMotos, { foco }, DT);
+      expect(actual.cruces[nodoEn(0, -100)]?.length ?? 0).toBeLessThan(2);
+    }
+    expect(actual.carros.every(({ avance }) => avance > 210)).toBe(true);
+  });
+});
+
+test('los de una misma fila comparten el turno, y quien espera hace rato la corta', () => {
+  const arriba = ruta([-100, 200], [-100, 100], [-100, 0], [-100, -100], [-100, -200]);
+  const cruzando = [92, 84, 76, 68, 60, 52, 44, 36, 28, 20, 12].map((avance, id) =>
+    carro(id, { ruta: derecho, avance, marcha: 6 }),
+  );
+  const esquina = nodoEn(-100, -100);
+  let juntos = 0;
+  let pasaron = 0;
+  let alcanza = 0;
+  let actual = con(...cruzando, carro(20, { ruta: arriba, avance: 290 }));
+  for (let i = 0; i < 40 / DT; i++) {
+    actual = avanzarTrafico(actual, calles, { foco }, DT);
+    juntos = Math.max(juntos, actual.cruces[esquina]?.length ?? 0);
+    alcanza = Math.max(alcanza, actual.carros.at(-1)?.avance ?? 0);
+    if (alcanza < 300) pasaron = actual.carros.filter(({ avance }) => avance > 110).length;
+  }
+  expect(juntos).toBeGreaterThan(1);
+  expect(alcanza).toBeGreaterThan(300);
+  expect(pasaron).toBeLessThan(cruzando.length - 1);
 });

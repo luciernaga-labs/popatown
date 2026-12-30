@@ -1,18 +1,12 @@
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Circulacion } from './avanzar.ts';
-import { dondeVa, type Pose, quedaLejos, type Vehiculos } from './carro.ts';
-import type { Red } from './red.ts';
+import type { Calles } from './calles.ts';
+import { dondeVa, type Pose, quedaLejos } from './carro.ts';
 
 /** Lo que ocupa un carro en la calle, con las puntas redondas. */
 export interface Bulto extends Pose {
   readonly largo: number;
   readonly ancho: number;
-}
-
-/** Lo que hace falta para mover los carros. No cambia al jugar. */
-export interface Calles {
-  readonly red: Red;
-  readonly vehiculos: Vehiculos;
 }
 
 /** Los carros que quedan a menos de esos metros de un punto. */
@@ -25,10 +19,10 @@ export function bultosCerca(
   return carros.flatMap(({ vehiculo, ruta, avance, espera }) => {
     const medidas = vehiculos[vehiculo];
     if (!medidas || espera > 0) return [];
-    const { largo, ancho } = medidas;
+    const { largo, ancho, adelanta } = medidas;
     const alcance = metros + largo / 2;
     if (quedaLejos(red, ruta, avance, punto, alcance)) return [];
-    const pose = dondeVa(red, ruta, avance);
+    const pose = dondeVa(red, ruta, avance, adelanta);
     if (Math.hypot(pose.x - punto.x, pose.z - punto.z) > alcance) return [];
     return [{ ...pose, largo, ancho }];
   });

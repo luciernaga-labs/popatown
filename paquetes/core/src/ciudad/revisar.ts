@@ -67,7 +67,7 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     }
   }
   for (const [clave, vehiculo] of Object.entries(ciudad.vehiculos ?? {})) {
-    const { modelo, ...medidas } = vehiculo;
+    const { modelo, adelanta: _, ...medidas } = vehiculo;
     for (const [nombre, medida] of Object.entries(medidas)) revisarMedida(clave, nombre, medida);
     revisarVehiculo(clave, modelo, problemas);
   }
@@ -75,6 +75,16 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarMedida('trafico', 'densidad', ciudad.trafico.densidad);
     if (Object.keys(ciudad.vehiculos ?? {}).length === 0) {
       problemas.push('trafico: no hay vehículos.');
+    }
+  }
+  for (const { id, en, ciclo, verde, ambar, poste } of ciudad.semaforos ?? []) {
+    revisarId(id);
+    revisarPuntos(id, [en, poste.en], 1);
+    revisarMedida(id, 'ciclo', ciclo);
+    revisarMedida(id, 'verde', verde.dura);
+    revisarMedida(id, 'ámbar', ambar);
+    if (!(verde.desde >= 0 && verde.desde + verde.dura + ambar <= ciclo)) {
+      problemas.push(`${id}: el verde y el ámbar no caben en el ciclo.`);
     }
   }
   const revisarDibujo = (id: string, { cual, eje }: DibujoPuesto) => {

@@ -10,15 +10,23 @@ import {
   Vector3,
   Vector4,
 } from 'three';
-import type { Ciudad, PiezasDeVehiculo } from '../ciudad/contrato.ts';
-import type { Punto } from '../mapa/proyeccion.ts';
+import type {
+  Ciudad,
+  ColorDeSemaforo,
+  Medida,
+  Pieza,
+  PiezasDeVehiculo,
+} from '../ciudad/contrato.ts';
+import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import { NIVEL_CALZADA } from '../suelo/repartir.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
+import type { Calles } from '../transito/calles.ts';
 import type { Pose } from '../transito/carro.ts';
-import { CUPO, carrosCercanos, pinturaDe } from '../transito/cercanos.ts';
-import type { Calles } from '../transito/esquivar.ts';
+import { carrosCercanos, pinturaDe } from '../transito/cercanos.ts';
+import { CUPO } from '../transito/reparto.ts';
+import { colorDe } from '../transito/semaforos.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas, RADIO_MANCHA, SIN_DIBUJAR } from './manchas.ts';
 
@@ -49,27 +57,47 @@ export interface TransitoEnEscena {
   seVe(camara: PerspectiveCamera): boolean;
 }
 
+/** Las luces de los semáforos: el lado y el fondo de cada una, en metros, y su color prendida. */
+const FOCO = { radio: 0.11, fondo: 0.05, lados: 8 };
+const PRENDIDO: Readonly<Record<ColorDeSemaforo, number>> = {
+  rojo: 0xff3b2f,
+  ambar: 0xffb52e,
+  verde: 0x39e27d,
+};
+const COLORES = ['rojo', 'ambar', 'verde'] as const satisfies readonly ColorDeSemaforo[];
+/** Cuánto le queda de color a una luz apagada. */
+const APAGADO = 0.16;
+
 /** Dibuja todos los carros en una llamada, sus sombras en otra y sus luces sobre el piso en otra. */
 export function crearTransito(
-  { vehiculos = {} }: Ciudad,
+  { vehiculos = {}, semaforos = [], origen }: Ciudad,
   calles: Calles,
-  { terrenoEn }: Pick<Relieve, 'terrenoEn'>,
+  { terrenoEn, alturaEn }: Pick<Relieve, 'terrenoEn' | 'alturaEn'>,
 ): TransitoEnEscena {
-  const geometrias = Object.entries(vehiculos).map(([clave, { modelo }]) => {
+  // Varios vehículos pueden compartir modelo: se guarda una sola vez.
+  const modelos = new Set(Object.values(vehiculos).map(({ modelo }) => modelo));
+  const geometrias = [...modelos].map((modelo) => {
     const [cerca, lejos] = [modelo.cerca, modelo.lejos].map((version) =>
       PARTES.map((parte) => aGeometria(armar(version[parte]))),
     );
-    return { clave, versiones: [cerca ?? [], lejos ?? []] };
+    return { modelo, versiones: [cerca ?? [], lejos ?? []] };
   });
-  const todas = geometrias.flatMap(({ versiones }) => versiones.flat());
+  const foco = aGeometria(armar([disco()]));
+  const todas = [foco, ...geometrias.flatMap(({ versiones }) => versiones.flat())];
   const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
-  const malla = new BatchedMesh(CUPO * PARTES.length, vertices, 0, crearMaterial());
+  const malla = new BatchedMesh(
+    (CUPO + semaforos.length) * PARTES.length,
+    vertices,
+    0,
+    crearMaterial(),
+  );
   const guardadas = new Map(
-    geometrias.map(({ clave, versiones }) => [
-      clave,
+    geometrias.map(({ modelo, versiones }) => [
+      modelo,
       versiones.map((version) => version.map((una) => malla.addGeometry(una))),
     ]),
   );
+  const formaDelFoco = semaforos.length > 0 ? malla.addGeometry(foco) : 0;
   for (const una of todas) una.dispose();
   // Lo que le falte a la transparencia para llegar a 1 es el brillo de noche, como en los objetos.
   const [BLANCO, ENCENDIDO] = [new Vector4(1, 1, 1, 1), new Vector4(1, 1, 1, 0)];
@@ -81,6 +109,21 @@ export function crearTransito(
     }
     return { copias, quien: '', esfera: new Sphere(new Vector3(), 0) };
   });
+  const { aMetros } = crearProyeccion(origen);
+  const luces = semaforos.map(({ poste }) => {
+    const pie = aMetros(poste.en);
+    const sitio = new Matrix4()
+      .makeRotationY(Math.PI - (poste.giro * Math.PI) / 180)
+      .setPosition(pie.x, alturaEn(pie), pie.z);
+    return COLORES.map((color) => {
+      const copia = malla.addInstance(formaDelFoco);
+      const [x, y, z] = poste.luces[color];
+      malla.setMatrixAt(copia, new Matrix4().makeTranslation(x, y, z).premultiply(sitio));
+      return { color, copia };
+    });
+  });
+  /** De qué color quedó cada uno: solo se pinta al cambiar. */
+  const encendidos: (ColorDeSemaforo | undefined)[] = [];
   // Los carros se salen de la caja que Three.js calcula en el primer cuadro.
   malla.frustumCulled = false;
   malla.sortObjects = false;
@@ -104,6 +147,17 @@ export function crearTransito(
   return {
     grupo,
     mover(antes, ahora, parte, centro) {
+      for (const [i, semaforo] of semaforos.entries()) {
+        const cual = colorDe(semaforo, ahora.reloj);
+        if (encendidos[i] === cual) continue;
+        encendidos[i] = cual;
+        for (const { color, copia } of luces[i] ?? []) {
+          const { r, g, b } = tono.setHex(PRENDIDO[color]);
+          const fuerza = color === cual ? 1 : APAGADO;
+          pintura.set(r * fuerza, g * fuerza, b * fuerza, color === cual ? 0 : 1);
+          malla.setColorAt(copia, pintura);
+        }
+      }
       const carros = carrosCercanos(antes, ahora, parte, calles, centro);
       for (const [i, { copias, esfera }] of puestos.entries()) {
         const puesto = puestos[i];
@@ -122,7 +176,7 @@ export function crearTransito(
         if (puesto.quien !== quien) {
           puesto.quien = quien;
           for (const [j, copia] of copias.entries()) {
-            malla.setGeometryIdAt(copia, guardadas.get(carro.vehiculo)?.[version]?.[j] ?? 0);
+            malla.setGeometryIdAt(copia, guardadas.get(modelo)?.[version]?.[j] ?? 0);
             if (PARTES[j] === 'pintadas') pintar(copia, pinturaDe(ahora, carro, modelo.pinturas));
           }
         }
@@ -171,6 +225,18 @@ export function crearTransito(
     },
   };
 }
+
+/** Un foco redondo que mira hacia +z. */
+const disco = (): Pieza => ({
+  forma: 'casco',
+  color: 0xffffff,
+  cortes: [0, FOCO.fondo].map((z) =>
+    Array.from({ length: FOCO.lados }, (_, i): Medida => {
+      const angulo = ((i + 0.5) / FOCO.lados) * Math.PI * 2;
+      return [Math.cos(angulo) * FOCO.radio, Math.sin(angulo) * FOCO.radio, z];
+    }),
+  ),
+});
 
 /** Las manchas de las sombras, pero de luz: usan el mismo programa de la tarjeta. */
 function crearCharcos() {

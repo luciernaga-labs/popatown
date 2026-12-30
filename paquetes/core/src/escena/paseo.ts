@@ -5,6 +5,7 @@ import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import {
   avanzar,
+  type Condiciones,
   crearMundo,
   type Entorno,
   type Orden,
@@ -15,6 +16,7 @@ import {
 } from '../mundo/mundo.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
+import type { Foco } from '../transito/reparto.ts';
 import type { Entrada } from './entrada.ts';
 
 /** Metros. Así ni la esquina de la imagen alcanza el muro en el que uno se recuesta. */
@@ -39,7 +41,7 @@ export interface Paseo {
   /** Pasa el tiempo y dice si quien camina o su mirada siguen moviéndose. Sin `ritmo`, la hora no cambia. */
   seguir(segundos: number, quietos: boolean, ritmo?: readonly Ritmo[]): boolean;
   /** Pasa el tiempo sin que nadie camine ni cambie la hora, como cuando la cámara la lleva una toma. */
-  esperar(segundos: number, quietos: boolean): void;
+  esperar(segundos: number, quietos: boolean, foco: Foco): void;
   ponerCamara(camara: PerspectiveCamera): void;
 }
 
@@ -69,10 +71,9 @@ export function crearPaseo(
   const ojos = crearOjos(alturaEn(en), conVaiven);
   let altura = ojos.mover(alturaEn(en), 0, 0);
 
-  const pasar = (segundos: number, orden: Orden, quietos: boolean, ritmo?: readonly Ritmo[]) => {
+  const pasar = (segundos: number, orden: Orden, condiciones: Condiciones) => {
     const reparto = repartirTiempo(guardado, segundos);
     guardado = reparto.guardado;
-    const condiciones = { ritmo, quietos };
     for (let i = 0; i < reparto.pasos; i++) {
       antes = mundo;
       mundo = avanzar(mundo, orden, entorno, condiciones);
@@ -105,13 +106,13 @@ export function crearPaseo(
     get segundos() {
       return mundo.paso * PASO + guardado;
     },
-    esperar(segundos, quietos) {
-      pasar(segundos, QUIETO, quietos);
+    esperar(segundos, quietos, foco) {
+      pasar(segundos, QUIETO, { quietos, foco });
     },
     seguir(segundos, quietos, ritmo) {
       const gira = entrada.girar(segundos);
       const orden = entrada.orden();
-      pasar(segundos, orden, quietos, ritmo);
+      pasar(segundos, orden, { quietos, ritmo });
       const parado = orden.adelante === 0 && orden.lado === 0;
       // Al parar se dibuja donde quedó de verdad: entre dos pasos se vería un temblor al volver a arrancar.
       if (parado) antes = { ...antes, jugador: mundo.jugador };

@@ -6,7 +6,7 @@ export interface Nodo extends Punto {
   /** Índices en `Red.tramos`. */
   readonly entradas: readonly number[];
   readonly salidas: readonly number[];
-  /** Llegan carros de varias calles: pasan por turnos. */
+  /** Se juntan o se separan varias calles, o una dobla: pasan por turnos. */
   readonly cruce: boolean;
 }
 
@@ -21,10 +21,14 @@ export interface Tramo {
   readonly rumbo: Punto;
   /** Metros a la derecha del eje. */
   readonly carril: number;
+  /** Por donde van los que adelantan. Es el mismo carril si no caben dos en fila. */
+  readonly alAdelantar: number;
   /** En metros por segundo. */
   readonly velocidad: number;
   /** Por dónde se puede seguir. Vacío si por aquí se sale del mapa. */
   readonly siguientes: readonly number[];
+  /** Índice en `Ciudad.semaforos`, si uno manda en el cruce del final. */
+  readonly semaforo?: number;
   /** Metros que faltan, desde el final, para salir del mapa por el camino más corto. */
   readonly porSalir: number;
 }
@@ -35,8 +39,16 @@ export interface Red {
   readonly tramos: readonly Tramo[];
   /** Por donde se entra desde el borde del mapa. */
   readonly entradas: readonly number[];
+  /** Un punto cada tantos metros de calle: ahí se pueden poner carros. */
+  readonly sitios: readonly Sitio[];
   /** El carril más corrido del eje, en metros. */
   readonly carrilMayor: number;
+}
+
+export interface Sitio extends Punto {
+  /** Índice en `Red.tramos`, y metros desde su inicio. */
+  readonly tramo: number;
+  readonly avance: number;
 }
 
 interface Suelto extends Omit<Tramo, 'siguientes' | 'porSalir'> {}
@@ -45,12 +57,21 @@ interface Suelto extends Omit<Tramo, 'siguientes' | 'porSalir'> {}
 const CASI_JUNTOS = 4;
 /** Coseno del giro más cerrado que se permite: un poco más que una esquina recta. */
 const GIRO_MAXIMO = -0.22;
+/** Metros. En una calle de un sentido de este ancho cabe una moto al lado de una buseta. */
+const ANCHO_PARA_ADELANTAR = 5;
+/** Coseno del giro que ya cuenta como una curva. */
+const CASI_RECTO = 0.95;
+/** Metros a la derecha del eje: quien va en fila, y quien adelanta por la izquierda. */
+const EN_FILA = 0.8;
+const ADELANTANDO = -1.65;
+/** Metros entre dos sitios donde se pueden poner carros. */
+export const CADA_SITIO = 10;
 
 /**
  * Une las calles con tránsito en las esquinas. Solo deja las que sirven para cruzar el mapa: por una
  * que no lleva a ninguna parte, o a la que nadie puede llegar, no pasan carros.
  */
-export function crearRed(ciudad: Pick<Ciudad, 'vias'>, proyeccion: Proyeccion): Red {
+export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion: Proyeccion): Red {
   const lineas = ciudad.vias.map((via) => ({ via, puntos: via.trazado.map(proyeccion.aMetros) }));
   const puntos: Punto[] = [];
   const nodoEn = (punto: Punto) => {
@@ -105,20 +126,96 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias'>, proyeccion: Proyeccion): 
       ? [{ ...tramo, siguientes: renumerar(siguientes[i]), porSalir: porSalir[i] ?? 0 }]
       : [];
   });
+  /** Si en esa punta la calle dobla y venían dos en fila: a la par no caben en la curva. */
+  const doblan = (entradas: readonly number[], salidas: readonly number[]) =>
+    entradas.some((i) =>
+      salidas.some((j) => {
+        const [antes, despues] = [tramos[i], tramos[j]];
+        if (!antes || !despues || antes.carril === antes.alAdelantar) return false;
+        return coseno(antes, despues) < CASI_RECTO;
+      }),
+    );
+  const nodos = puntos.map((punto, nodo) => {
+    const entradas = renumerar(vecinos[nodo]?.entradas);
+    const salidas = renumerar(vecinos[nodo]?.salidas);
+    const lados = new Set([
+      ...entradas.map((i) => tramos[i]?.desde),
+      ...salidas.map((i) => tramos[i]?.hasta),
+    ]);
+    return { ...punto, entradas, salidas, cruce: lados.size > 2 || doblan(entradas, salidas) };
+  });
+  const parejos = ponerSemaforos(
+    emparejarCarriles(tramos, nodos),
+    nodos,
+    (ciudad.semaforos ?? []).map(({ en }) => proyeccion.aMetros(en)),
+  );
   return {
-    nodos: puntos.map((punto, nodo) => {
-      const entradas = renumerar(vecinos[nodo]?.entradas);
-      const salidas = renumerar(vecinos[nodo]?.salidas);
-      const lados = new Set([
-        ...entradas.map((i) => tramos[i]?.desde),
-        ...salidas.map((i) => tramos[i]?.hasta),
-      ]);
-      return { ...punto, entradas, salidas, cruce: entradas.length > 1 && lados.size > 2 };
-    }),
-    tramos,
+    nodos,
+    tramos: parejos,
     entradas: renumerar(entran),
-    carrilMayor: Math.max(0, ...tramos.map(({ carril }) => Math.abs(carril))),
+    sitios: parejos.flatMap(({ desde, rumbo, largo }, tramo) => {
+      const { x, z } = nodos[desde] ?? { x: 0, z: 0 };
+      return Array.from({ length: Math.round(largo / CADA_SITIO) }, (_, i) => {
+        const avance = (i + 0.5) * CADA_SITIO;
+        return { tramo, avance, x: x + rumbo.x * avance, z: z + rumbo.z * avance };
+      });
+    }),
+    carrilMayor: Math.max(
+      0,
+      ...parejos.flatMap(({ carril, alAdelantar }) => [Math.abs(carril), Math.abs(alAdelantar)]),
+    ),
   };
+}
+
+/** Cada semáforo manda en el primer cruce que sigue por su calle. */
+function ponerSemaforos(
+  tramos: readonly Tramo[],
+  nodos: readonly Nodo[],
+  semaforos: readonly Punto[],
+): readonly Tramo[] {
+  const donde = new Map<number, number>();
+  for (const [semaforo, en] of semaforos.entries()) {
+    const lejosDe = ({ desde, rumbo, largo }: Tramo) => {
+      const { x, z } = nodos[desde] ?? { x: 0, z: 0 };
+      const avance = (en.x - x) * rumbo.x + (en.z - z) * rumbo.z;
+      const enLaCalle = Math.min(Math.max(avance, 0), largo);
+      return distancia(en, { x: x + rumbo.x * enLaCalle, z: z + rumbo.z * enLaCalle });
+    };
+    const lejos = tramos.map(lejosDe);
+    let actual = lejos.indexOf(Math.min(...lejos));
+    const seJuntan = (i: number) => (nodos[tramos[i]?.hasta ?? -1]?.entradas.length ?? 0) > 1;
+    for (let i = 0; i < tramos.length && !seJuntan(actual); i++) {
+      actual = tramos[actual]?.siguientes[0] ?? actual;
+    }
+    if (seJuntan(actual)) donde.set(actual, semaforo);
+  }
+  return tramos.map((tramo, i) => {
+    const semaforo = donde.get(i);
+    return semaforo === undefined ? tramo : { ...tramo, semaforo };
+  });
+}
+
+/**
+ * Deja un solo carril donde la calle se angosta antes de la próxima esquina: solo en los cruces, que
+ * van por turnos, puede volver a la fila quien adelanta.
+ */
+function emparejarCarriles(tramos: readonly Tramo[], nodos: readonly Nodo[]): readonly Tramo[] {
+  const angostos = new Set(
+    tramos.flatMap(({ carril, alAdelantar }, i) => (carril === alAdelantar ? [i] : [])),
+  );
+  for (const i of angostos) {
+    const { desde = -1, hasta = -1 } = tramos[i] ?? {};
+    for (const nodo of [nodos[desde], nodos[hasta]]) {
+      if (!nodo || nodo.cruce) continue;
+      for (const otro of [...nodo.entradas, ...nodo.salidas]) angostos.add(otro);
+    }
+  }
+  return tramos.map((tramo, i) => {
+    if (!angostos.has(i)) return tramo;
+    // De los dos carriles de una calle de un sentido queda el centro.
+    const carril = tramo.carril === tramo.alAdelantar ? tramo.carril : 0;
+    return { ...tramo, carril, alAdelantar: carril };
+  });
 }
 
 const distancia = (a: Punto, b: Punto) => Math.hypot(b.x - a.x, b.z - a.z);
@@ -156,8 +253,13 @@ function enSuSentido(via: Via, a: number, b: number, puntos: readonly Punto[]): 
     if (!de || !a) return [];
     const largo = distancia(de, a);
     const rumbo = { x: (a.x - de.x) / largo, z: (a.z - de.z) / largo };
-    const carril = sentido === 'ambos' ? ancho / 4 : 0;
-    return [{ nombre, desde, hasta, largo, rumbo, carril, velocidad }];
+    const carriles =
+      sentido === 'ambos'
+        ? { carril: ancho / 4, alAdelantar: ancho / 4 }
+        : ancho < ANCHO_PARA_ADELANTAR
+          ? { carril: 0, alAdelantar: 0 }
+          : { carril: EN_FILA, alAdelantar: ADELANTANDO };
+    return [{ nombre, desde, hasta, largo, rumbo, ...carriles, velocidad }];
   };
   return [...(sentido === 'vuelta' ? [] : tramo(a, b)), ...(sentido === 'ida' ? [] : tramo(b, a))];
 }

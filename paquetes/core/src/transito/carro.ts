@@ -12,7 +12,7 @@ export interface Carro {
   readonly id: number;
   /** Clave en `Ciudad.vehiculos`. */
   readonly vehiculo: string;
-  /** Cuántas veces ha entrado al mapa. */
+  /** Cuántas veces se le ha buscado sitio en la calle. */
   readonly viaje: number;
   /** Índices en `Red.tramos`. Sale de la semilla, el id y el viaje. */
   readonly ruta: readonly number[];
@@ -22,7 +22,7 @@ export interface Carro {
   readonly marcha: number;
   /** Segundos que lleva detenido. */
   readonly quieto: number;
-  /** Segundos que faltan para volver a entrar. Mientras tanto no está en la calle. */
+  /** Segundos que faltan para buscarle otro sitio. Mientras tanto no está en la calle. */
   readonly espera: number;
 }
 
@@ -38,6 +38,14 @@ export interface Paso {
   readonly fin: number;
 }
 
+/** Un tramo por donde puede seguir una ruta. */
+interface Opcion {
+  readonly indice: number;
+  readonly peso: number;
+  /** Metros hasta salir del mapa. */
+  readonly falta: number;
+}
+
 /** Metros. Desde ahí la ruta busca la salida, para que nadie dé vueltas sin fin. */
 const PASEO_LARGO = 1500;
 /** Cuánto pesa seguir derecho frente a doblar. */
@@ -47,18 +55,23 @@ const CASI_DERECHO = 0.7;
 /** Metros antes y después de una esquina en que se reparte la curva. */
 const CURVA = 4.5;
 
-/** Escoge una entrada y un camino hasta salir del mapa. */
-export function trazarViaje(red: Red, semilla: number, id: number, viaje: number): number[] {
+/** Escoge un camino desde un tramo hasta salir del mapa. */
+export function trazarViaje(
+  red: Red,
+  semilla: number,
+  id: number,
+  viaje: number,
+  desde: number,
+): number[] {
   const azar = crearAzar(semilla, 'viaje', `${id}-${viaje}`);
-  const entrada = red.entradas[Math.floor(azar() * red.entradas.length)];
   const ruta: number[] = [];
   let metros = 0;
-  for (let actual = entrada; actual !== undefined; ) {
+  for (let actual: number | undefined = desde; actual !== undefined; ) {
     ruta.push(actual);
-    const tramo = red.tramos[actual];
+    const tramo: Tramo | undefined = red.tramos[actual];
     if (!tramo) break;
     metros += tramo.largo;
-    const opciones = tramo.siguientes.flatMap((indice) => {
+    const opciones: Opcion[] = tramo.siguientes.flatMap((indice) => {
       const otro = red.tramos[indice];
       if (!otro) return [];
       const derecho = tramo.rumbo.x * otro.rumbo.x + tramo.rumbo.z * otro.rumbo.z > CASI_DERECHO;
@@ -99,11 +112,11 @@ export const largoDe = (red: Red, ruta: readonly number[]) =>
   ruta.reduce((suma, tramo) => suma + (red.tramos[tramo]?.largo ?? 0), 0);
 
 /** Dónde queda y hacia dónde mira quien lleva `avance` metros de esa ruta. */
-export function dondeVa(red: Red, ruta: readonly number[], avance: number): Pose {
+export function dondeVa(red: Red, ruta: readonly number[], avance: number, adelanta = false): Pose {
   const pasos = pasosEntre(red, ruta, avance - CURVA, avance + CURVA);
-  const antes = enElEje(red, pasos, avance - CURVA);
-  const centro = enElEje(red, pasos, avance);
-  const despues = enElEje(red, pasos, avance + CURVA);
+  const antes = enElEje(red, pasos, avance - CURVA, adelanta);
+  const centro = enElEje(red, pasos, avance, adelanta);
+  const despues = enElEje(red, pasos, avance + CURVA, adelanta);
   const rumbo = Math.atan2(despues.x - antes.x, antes.z - despues.z);
   const carril = (antes.carril + 2 * centro.carril + despues.carril) / 4;
   return {
@@ -142,7 +155,7 @@ export function quedaLejos(
 }
 
 /** Sobre el eje de la calle. Antes del primer tramo y después del último sigue derecho. */
-function enElEje(red: Red, pasos: readonly Paso[], avance: number) {
+function enElEje(red: Red, pasos: readonly Paso[], avance: number, adelanta: boolean) {
   const paso = pasos.find(({ fin }) => avance <= fin) ?? pasos.at(-1);
   const tramo = red.tramos[paso?.tramo ?? -1];
   const { x = 0, z = 0 } = red.nodos[tramo?.desde ?? -1] ?? {};
@@ -151,16 +164,23 @@ function enElEje(red: Red, pasos: readonly Paso[], avance: number) {
   return {
     x: x + tramo.rumbo.x * metros,
     z: z + tramo.rumbo.z * metros,
-    carril: carrilEn(red, pasos, paso, avance),
+    carril: carrilEn(red, pasos, paso, avance, adelanta),
   };
 }
 
 /** El carril cambia de a poco alrededor de cada esquina: si no, el carro saltaría de lado. */
-function carrilEn(red: Red, pasos: readonly Paso[], paso: Paso, avance: number): number {
-  const propio = red.tramos[paso.tramo]?.carril ?? 0;
+function carrilEn(
+  red: Red,
+  pasos: readonly Paso[],
+  paso: Paso,
+  avance: number,
+  adelanta: boolean,
+): number {
+  const cual = adelanta ? 'alAdelantar' : 'carril';
+  const propio = red.tramos[paso.tramo]?.[cual] ?? 0;
   const i = pasos.indexOf(paso);
   const haciaElOtro = (otro: Paso | undefined, metros: number) => {
-    const suyo = red.tramos[otro?.tramo ?? -1]?.carril ?? propio;
+    const suyo = red.tramos[otro?.tramo ?? -1]?.[cual] ?? propio;
     return propio + (suyo - propio) * Math.max(0, 0.5 - metros / (2 * CURVA));
   };
   const alFinal = paso.fin - avance;
