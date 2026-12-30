@@ -40,6 +40,7 @@ import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
+import { atrioDeSanJose } from './suelo/san-jose.ts';
 import { terreno } from './terreno.ts';
 import { trafico, vehiculos } from './vehiculos.ts';
 import { viento } from './viento.ts';
@@ -110,6 +111,7 @@ export const popayan: Ciudad = {
     ...suelosDeLaLadera,
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...franjasDeLaPlazoleta,
+    ...atrioDeSanJose,
     ...plataformaDeLaBiblioteca,
     ...plazoletaDelPalacio,
     ...trazado,
