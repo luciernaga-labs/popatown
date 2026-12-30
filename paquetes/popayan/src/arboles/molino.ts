@@ -10,11 +10,11 @@ type Metros = readonly [x: number, z: number];
 /** Los de las puntas tapan dónde empieza y dónde termina el agua. */
 const ORILLAS: readonly Metros[] = [
   [70, -285],
-  [83, -276],
+  [84, -272],
   [85, -293],
   [73, -299],
-  [98, -285],
-  [110, -291],
+  [96, -296],
+  [112, -295.5],
   [77, -312],
   [93, -311],
   [113, -309],
@@ -96,14 +96,32 @@ const DEL_OCCIDENTE: readonly Metros[] = [
   [43.6, -262],
 ];
 
+/** La masa de árboles que cierra la gradería por el norte y el occidente. */
+const DETRAS_DE_LA_PLAZA: readonly Metros[] = [
+  [86, -290.5],
+  [106, -293.5],
+  [92, -254],
+  [90, -240],
+];
+
+/** Los que cierran el prado del oriente por el fondo. */
+const AL_FONDO_DEL_PRADO: readonly Metros[] = [
+  [178, -312],
+  [168, -286],
+];
+
 export const arbolesDelMolino: readonly Arbol[] = [
   ...enElBosque('molino', ORILLAS),
   ...enElBosque('molino-occidente', DEL_OCCIDENTE),
+  ...enElBosque('plaza', DETRAS_DE_LA_PLAZA),
+  ...enElBosque('prado-fondo', AL_FONDO_DEL_PRADO),
   ...enLasPuntas,
-  // El cuadro verde del patio.
-  suelto('araucaria', 'araucaria-columnar', [125, -266], 17, 2.8),
-  // Junto al camino del oriente.
-  suelto('palma-1', 'palma-real', [154.5, -236], 9, 2.4),
-  suelto('palma-2', 'palma-real', [156.5, -250], 11, 2.5),
-  suelto('palma-3', 'palma-payanesa', [157, -263], 8, 2.2),
+  // En la plaza, por fotos propias del proyecto.
+  suelto('araucaria', 'araucaria-columnar', [128.8, -255], 17, 2.2),
+  suelto('sauce', 'copa-rala-oliva', [129, -264.6], 5.5, 2.4),
+  // El prado del oriente: dos grandes y uno bajo y ancho. Y el que asoma detrás del muro de piedra.
+  suelto('prado-1', 'hoja-ancha-oscura', [150.5, -256], 13, 5.6),
+  suelto('prado-2', 'copa-rala-oliva', [161, -249], 7, 4.2),
+  suelto('prado-3', 'hoja-ancha-oscura', [160, -262], 12, 5.2),
+  suelto('del-muro', 'hoja-ancha-oscura', [151, -204], 10.5, 3.6),
 ];

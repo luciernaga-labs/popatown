@@ -321,7 +321,7 @@ export interface Suelo {
 
 /**
  * Un piso en el aire. Por encima se camina y por debajo sigue la ciudad. Aquí solo va lo que se pisa: sus
- * arcos, muros y barandas son un modelo.
+ * arcos, muros y barandas son un modelo o unos `Ciudad.revestimientos`.
  */
 export interface Puente {
   readonly id: string;
@@ -335,6 +335,28 @@ export interface Puente {
   readonly color: number;
   /** Clave en `Ciudad.dibujos`. Va a lo largo del puente. Si falta, queda liso. */
   readonly dibujo?: string;
+}
+
+/**
+ * Una cara con dibujo que no se pisa ni detiene a nadie: el muro de un puente, la bóveda de un arco. Se pinta con
+ * el piso, así que no suma llamadas de dibujo.
+ */
+export interface Revestimiento {
+  readonly id: string;
+  /**
+   * Cada fila se une con la siguiente, y todas llevan las mismas puntas. Se ve por un solo lado: desde él, la fila
+   * corre de izquierda a derecha y la siguiente queda encima.
+   */
+  readonly filas: readonly (readonly PuntaDeRevestimiento[])[];
+  /** sRGB. */
+  readonly color: number;
+  /** Clave en `Ciudad.dibujos`. */
+  readonly dibujo: string;
+}
+
+export interface PuntaDeRevestimiento extends PuntaDeRampa {
+  /** Metros en el dibujo, a lo largo de sus piezas y a lo ancho. */
+  readonly enDibujo: readonly [largo: number, ancho: number];
 }
 
 /** Un plano que sube parejo de una punta a la otra y sigue igual de inclinado más allá. No cambia a lo ancho. */
@@ -395,6 +417,13 @@ export type Dibujo =
       readonly ancho: number;
       readonly largo: number;
       readonly junta: number;
+      /** Hechos a mano y gastados: cada uno de su tono y de su tamaño, y unos cuantos de otro color. */
+      readonly viejos?: {
+        /** De 0 a 1. Cuánto cambia el tono entre uno y otro. */
+        readonly variacion: number;
+        /** sRGB. */
+        readonly otro: number;
+      };
     }
   | {
       /** Cantos de río puestos a mano, pegados con mortero. */
@@ -408,6 +437,8 @@ export type Dibujo =
       readonly mortero: number;
       /** De 0 a 1. Cuánto cambia el tono entre una piedra y otra. */
       readonly variacion: number;
+      /** Piedra partida, de puntas vivas y cara plana, como la de un muro. Si falta, es canto rodado. */
+      readonly partida?: boolean;
     }
   | {
       readonly tipo: 'cesped';
@@ -1206,6 +1237,7 @@ export interface Ciudad {
    */
   readonly suelos?: readonly Suelo[];
   readonly puentes?: readonly Puente[];
+  readonly revestimientos?: readonly Revestimiento[];
   /** Los dibujos de piso. */
   readonly dibujos?: Readonly<Record<string, Dibujo>>;
   readonly especies?: Readonly<Record<string, Especie>>;

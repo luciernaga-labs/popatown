@@ -9,188 +9,20 @@ import {
 import { faroles } from '../fachadas/adornos.ts';
 import { ORIGEN } from '../origen.ts';
 import {
-  ANCHO_DE_LA_CUSTODIA,
   ANCHO_DEL_HUMILLADERO,
   ANCHO_DEL_RIO,
-  ARCO_DE_LA_CUSTODIA,
   ARCOS,
-  type Arco,
-  CUSTODIA,
-  type Eje,
-  ESCALERA_ORIENTAL,
-  type Escalera,
-  formaDe,
-  GRUESO_DE_LA_CUSTODIA,
   GRUESO_DEL_HUMILLADERO,
   HUMILLADERO,
+  MATERA,
   medirEje,
   RIO,
 } from '../suelo/humilladero.ts';
 
-// Los muros, arcos y barandas de los dos puentes. En las fotos de Wikimedia Commons (en CREDITOS.md) se ven los arcos
-// de medio punto con su aro de ladrillo, las pilastras, la cornisa, la baranda de remate redondo y los faroles negros.
-// Las medidas son estimadas, por comparación con la gente. Las piezas van en metros del mapa, desde el pie de cada
-// objeto: así un pedazo casa con el siguiente aunque el puente doble.
+// Los faroles del Puente del Humilladero y las piedras y matas de alrededor. Los muros son de `suelo/ladrillo.ts`.
 
-const LADRILLO = 0xc3a287;
-const ROJIZO = 0xa56d50;
-const ARO = 0xad7a5d;
-const CLARO = 0xd2b79c;
-const SOMBRA_DEL_ARCO = 0xa98a72;
-
+const HIERRO = 0x1d1d1f;
 const { aCoordenada } = crearProyeccion(ORIGEN);
-/** Con este giro, la x del modelo va al oriente y la z al sur, como en el mapa. */
-const COMO_EL_MAPA = 180;
-/** Metros que los muros siguen bajo tierra. */
-const BAJO_TIERRA = 1.6;
-
-/** Un pedazo de puente alrededor de un punto de su eje. */
-function tallerDe(eje: Eje, centro: number) {
-  const { en, quiebres } = medirEje(eje);
-  const pie = en(centro);
-  /** Metros a lo largo, metros al oriente del eje y altura sobre el parque. */
-  const punto = (s: number, lado: number, y: number): Medida => {
-    const { x, z } = en(s, lado);
-    return [x - pie.x, y - pie.altura, z - pie.z];
-  };
-  const piso = (s: number) => en(s).altura;
-  /** Un bloque que sigue el puente. Su alto se cuenta desde el piso, o desde el parque si es una altura fija. */
-  const bloque = (
-    [desde, hasta]: readonly [number, number],
-    [oeste, este]: readonly [number, number],
-    abajo: (s: number) => number,
-    arriba: (s: number) => number,
-    color: number,
-  ): Pieza => ({
-    forma: 'casco',
-    cortes: [desde, ...quiebres.filter((s) => s > desde + 0.01 && s < hasta - 0.01), hasta].map(
-      (s) => [
-        punto(s, oeste, abajo(s)),
-        punto(s, este, abajo(s)),
-        punto(s, este, arriba(s)),
-        punto(s, oeste, arriba(s)),
-      ],
-    ),
-    color,
-  });
-  return { pie, punto, piso, bloque, quiebres };
-}
-
-type Taller = ReturnType<typeof tallerDe>;
-
-const ALTO_DE_BARANDA = 0.86;
-const REMATE = 0.2;
-
-/** La cornisa y las dos barandas de un pedazo. */
-function borde(
-  { bloque, piso, punto, quiebres }: Taller,
-  [desde, hasta]: readonly [number, number],
-  ancho: number,
-  grueso: number,
-  fino: boolean,
-): Pieza[] {
-  const barandas = [-1, 1].flatMap((lado): Pieza[] => {
-    const [adentro, afuera] = [(ancho / 2) * lado, (grueso / 2) * lado];
-    const mitad = (adentro + afuera) / 2;
-    const franja = [Math.min(adentro, afuera), Math.max(adentro, afuera)] as const;
-    const cortes = [desde, ...quiebres.filter((s) => s > desde && s < hasta), hasta];
-    return [
-      bloque(
-        [desde, hasta],
-        franja,
-        (s) => piso(s) - 0.4,
-        (s) => piso(s) + ALTO_DE_BARANDA,
-        LADRILLO,
-      ),
-      {
-        forma: 'tubo',
-        puntos: cortes.map((s) => [
-          punto(s, mitad, piso(s) + ALTO_DE_BARANDA + 0.02),
-          REMATE + 0.03,
-        ]),
-        lados: fino ? 8 : 4,
-        color: CLARO,
-      },
-    ];
-  });
-  const sale = grueso / 2 + 0.16;
-  return [
-    ...barandas,
-    bloque(
-      [desde, hasta],
-      [-sale, sale],
-      (s) => piso(s) - 0.42,
-      (s) => piso(s) - 0.2,
-      CLARO,
-    ),
-  ];
-}
-
-/** Un tramo macizo. El zócalo rojizo solo sale por la punta que da a un arco: por la otra sigue el puente. */
-function macizo(
-  { bloque, piso }: Taller,
-  [desde, hasta]: readonly [number, number],
-  grueso: number,
-  suelo: number,
-  daA: { readonly antes?: boolean; readonly despues?: boolean } = {},
-): Pieza[] {
-  const medio = grueso / 2;
-  return [
-    bloque(
-      [desde, hasta],
-      [-medio, medio],
-      () => suelo - BAJO_TIERRA,
-      (s) => piso(s) - 0.05,
-      LADRILLO,
-    ),
-    bloque(
-      [desde - (daA.antes ? 0.06 : 0), hasta + (daA.despues ? 0.06 : 0)],
-      [-medio - 0.07, medio + 0.07],
-      () => suelo - BAJO_TIERRA,
-      (s) => Math.min(suelo + 0.75, piso(s) - 0.45),
-      ROJIZO,
-    ),
-  ];
-}
-
-/** El arco con sus dos caras, su bóveda y el aro de ladrillo. */
-function arco(taller: Taller, eje: Eje, cual: Arco, grueso: number, dovelas: number): Pieza[] {
-  const { punto, piso } = taller;
-  const { centro, medio, sube, arranque } = formaDe(eje, cual);
-  /** El borde del arco, o el de su aro si crece un poco. */
-  const curva = (crece: number, lado: number) =>
-    Array.from({ length: dovelas + 1 }, (_, i): Medida => {
-      const angulo = Math.PI * (1 - i / dovelas);
-      return punto(
-        centro + Math.cos(angulo) * (medio + crece),
-        lado,
-        arranque + Math.sin(angulo) * (sube + crece),
-      );
-    });
-  const caras = [-1, 1].flatMap((lado): Pieza[] => {
-    const plano = (grueso / 2) * lado;
-    const arriba = Array.from({ length: dovelas + 1 }, (_, i): Medida => {
-      const s = centro + Math.cos(Math.PI * (1 - i / dovelas)) * medio;
-      return punto(s, plano, piso(s) - 0.05);
-    });
-    return [
-      { forma: 'lamina', filas: [curva(0, plano), arriba], color: LADRILLO },
-      {
-        forma: 'lamina',
-        filas: [curva(-0.01, plano + 0.05 * lado), curva(0.38, plano + 0.05 * lado)],
-        color: ARO,
-      },
-    ];
-  });
-  return [
-    ...caras,
-    {
-      forma: 'lamina',
-      filas: [curva(0, -grueso / 2 - 0.05), curva(0, grueso / 2 + 0.05)],
-      color: SOMBRA_DEL_ARCO,
-    },
-  ];
-}
 
 const FAROL = 0.62;
 /** La misma caja de los faroles de pared, parada sobre la baranda. */
@@ -215,207 +47,135 @@ export const farol = ([x, y, z]: Medida): Pieza[] => {
   ];
 };
 
-interface Hechura {
-  readonly eje: Eje;
-  readonly ancho: number;
-  readonly grueso: number;
-}
-
-/** Un arco con media pila a cada lado y, si las lleva, la pilastra que lo separa del siguiente. */
-function pedazo(
-  { eje, ancho, grueso }: Hechura,
-  cual: Arco,
-  adornos: { readonly pilastra: boolean; readonly farol: boolean },
-) {
-  const { enZ } = medirEje(eje);
-  const [desde, hasta] = [enZ(cual.desde), enZ(cual.hasta)];
-  const { centro, medio, arranque, suelo } = formaDe(eje, cual);
-  const taller = tallerDe(eje, centro);
-  const { bloque, piso, punto } = taller;
-  const medir = (fino: boolean): Pieza[] => {
-    const piezas = [
-      ...macizo(taller, [desde, centro - medio], grueso, suelo, { despues: true }),
-      ...macizo(taller, [centro + medio, hasta], grueso, suelo, { antes: true }),
-      ...arco(taller, eje, cual, grueso, fino ? 14 : 7),
-      ...borde(taller, [desde, hasta], ancho, grueso, fino),
-    ];
-    if (adornos.pilastra) {
-      const sale = grueso / 2 + 0.2;
-      const entre = [hasta - 0.5, hasta + 0.5] as const;
-      piezas.push(
-        bloque(
-          entre,
-          [-sale, sale],
-          () => suelo - BAJO_TIERRA,
-          (s) => piso(s) - 0.42,
-          LADRILLO,
-        ),
-        bloque(
-          entre,
-          [-sale - 0.07, sale + 0.07],
-          () => suelo - BAJO_TIERRA,
-          () => suelo + 0.8,
-          ROJIZO,
-        ),
-      );
-      if (fino) {
-        piezas.push(
-          bloque(
-            [entre[0] - 0.08, entre[1] + 0.08],
-            [-sale - 0.08, sale + 0.08],
-            () => arranque - 0.12,
-            () => arranque + 0.12,
-            CLARO,
-          ),
-        );
-      }
-    }
-    if (fino) {
-      // La imposta: de donde arranca el arco a cada lado.
-      const sale = grueso / 2 + 0.08;
-      for (const jamba of [
-        [desde + 0.02, centro - medio + 0.08],
-        [centro + medio - 0.08, hasta - 0.02],
-      ] as const) {
-        piezas.push(
-          bloque(
-            jamba,
-            [-sale, sale],
-            () => arranque - 0.1,
-            () => arranque + 0.08,
-            CLARO,
-          ),
-        );
-      }
-    }
-    if (adornos.farol) {
-      const lado = (ancho + grueso) / 4;
-      for (const uno of [-lado, lado]) {
-        piezas.push(...farol(punto(hasta - 0.3, uno, piso(hasta) + ALTO_DE_BARANDA + REMATE)));
-      }
-    }
-    return piezas;
-  };
-  return {
-    pie: taller.pie,
-    modelo: { piezas: medir(true), lejos: [{ desde: 45, piezas: medir(false) }] },
-  };
-}
-
-/** Metros que tapa la punta de la baranda. */
-const SALE_EL_PILAR = 0.08;
-
-/** Los extremos sin arco. */
-function rampaDe({ eje, ancho, grueso }: Hechura, desde: number, hasta: number, suelo: number) {
-  const taller = tallerDe(eje, (desde + hasta) / 2);
-  const medir = (fino: boolean) => [
-    ...macizo(taller, [desde, hasta], grueso, suelo),
-    ...borde(taller, [desde, hasta], ancho, grueso, fino),
-    // El pilar de la entrada.
-    ...[-1, 1].map((lado) =>
-      taller.bloque(
-        desde === 0 ? [-SALE_EL_PILAR, 0.6] : [hasta - 0.6, hasta + SALE_EL_PILAR],
-        lado < 0 ? [-grueso / 2 - 0.06, -ancho / 2 + 0.06] : [ancho / 2 - 0.06, grueso / 2 + 0.06],
-        (s) => taller.piso(s) - 0.4,
-        (s) => taller.piso(s) + 1.3,
-        CLARO,
-      ),
-    ),
+/** Metros sobre el piso: encima de su machón. */
+const PIE_DEL_FAROL = 1.05;
+const ALTO_DEL_POSTE = 1.55;
+/** Metros del eje del puente a la mitad de su baranda. */
+const DEL_EJE = (ANCHO_DEL_HUMILLADERO + GRUESO_DEL_HUMILLADERO) / 4;
+const [, ...cajaDelFarol] = farol([DEL_EJE, PIE_DEL_FAROL + ALTO_DEL_POSTE - 0.5, 0]);
+const [, vidrio] = cajaDelFarol;
+/** El del puente: un poste delgado con la caja en la punta. */
+const farolDelPuente = (lados: number): Pieza[] => {
+  const [base, , ...tapa] = cajaDelFarol;
+  return [
+    {
+      forma: 'torno',
+      pie: [DEL_EJE, PIE_DEL_FAROL - 0.1, 0],
+      perfil: [
+        [0.11, 0],
+        [0.1, 0.16],
+        [0.045, 0.28],
+        [0.035, ALTO_DEL_POSTE + 0.12],
+      ],
+      lados,
+      color: HIERRO,
+    },
+    ...(base && tapa ? [base, ...tapa] : []),
   ];
-  return {
-    pie: taller.pie,
-    modelo: { piezas: medir(true), lejos: [{ desde: 45, piezas: medir(false) }] },
-  };
-}
-
-const GRANDE: Hechura = {
-  eje: HUMILLADERO,
-  ancho: ANCHO_DEL_HUMILLADERO,
-  grueso: GRUESO_DEL_HUMILLADERO,
-};
-const CHIQUITO: Hechura = {
-  eje: CUSTODIA,
-  ancho: ANCHO_DE_LA_CUSTODIA,
-  grueso: GRUESO_DE_LA_CUSTODIA,
 };
 
-type Puesto = { readonly pie: { readonly x: number; readonly z: number }; readonly modelo: Modelo };
+/** Junto a qué pila va cada uno, contadas desde el sur, y de qué lado: 1 es el oriente. */
+const FAROLES = [
+  [0, 1],
+  [1, -1],
+  [2, 1],
+  [3, -1],
+  [5, 1],
+  [6, -1],
+  [8, 1],
+  [9, -1],
+] as const;
+/** Metros del puente entre la pila y el farol. */
+const TRAS_LA_PILA = 1.4;
 
-const pedazos: Readonly<Record<string, Puesto>> = (() => {
-  const grande = medirEje(HUMILLADERO);
-  const chico = medirEje(CUSTODIA);
-  const [primero, ultimo] = [ARCOS[0], ARCOS.at(-1)];
-  if (!primero || !ultimo) return {};
-  return {
-    'humilladero-entrada': rampaDe(GRANDE, 0, grande.enZ(primero.desde), -5.9),
-    ...Object.fromEntries(
-      ARCOS.map((cual, i) => [
-        `humilladero-arco-${i + 1}`,
-        pedazo(GRANDE, cual, { pilastra: true, farol: i % 2 === 0 }),
-      ]),
-    ),
-    'humilladero-rampa': rampaDe(GRANDE, grande.enZ(ultimo.hasta), grande.largo, -6),
-    'custodia-sur': rampaDe(CHIQUITO, 0, chico.enZ(ARCO_DE_LA_CUSTODIA.desde), -8.6),
-    'custodia-arco': pedazo(CHIQUITO, ARCO_DE_LA_CUSTODIA, { pilastra: false, farol: false }),
-    'custodia-norte': rampaDe(CHIQUITO, chico.enZ(ARCO_DE_LA_CUSTODIA.hasta), chico.largo, -8.6),
-  };
-})();
+export const farolesDelHumilladero = FAROLES.flatMap(([pila, lado], i): Objeto[] => {
+  const arco = ARCOS[pila];
+  if (!arco) return [];
+  const { en, enZ } = medirEje(HUMILLADERO);
+  const { x, z } = en(enZ(arco.hasta) + TRAS_LA_PILA);
+  return ['farol', 'vidrio'].map((cual) => ({
+    id: `${cual}-del-humilladero-${i + 1}`,
+    modelo: `${cual}-del-humilladero`,
+    en: aCoordenada({ x, z }),
+    // El modelo va corrido hacia su derecha.
+    giro: lado > 0 ? 180 : 0,
+    enPuente: true,
+  }));
+});
 
-/** Metros desde la primera grada hacia atrás: ahí el piso todavía está a la altura del centro. */
-const ATRAS = 0.4;
-
-/** La baranda de ladrillo de una escalera. `lados` son los que la llevan: 1 es a la derecha de quien baja. */
-function barandaDeEscalera(
-  { desde, hasta, ancho, alturas }: Escalera,
-  lados: readonly (1 | -1)[],
-): Puesto {
-  const largo = Math.hypot(hasta[0] - desde[0], hasta[1] - desde[1]);
-  const u = [(hasta[0] - desde[0]) / largo, (hasta[1] - desde[1]) / largo] as const;
-  const en = (avance: number, lejos: number, y: number): Medida => [
-    u[0] * (avance + ATRAS) - u[1] * lejos,
-    y,
-    u[1] * (avance + ATRAS) + u[0] * lejos,
-  ];
-  const baja = (avance: number) => ((alturas[1] - alturas[0]) * avance) / largo;
-  const piezas = lados.flatMap((lado): Pieza[] => {
-    // Un poco metida en las gradas: a ras, las dos caras parpadean.
-    const [a, b] = [(ancho / 2 - 0.03) * lado, (ancho / 2 + 0.36) * lado];
-    /** El machón tapa la punta cortada de la baranda. */
-    const machon = (desde: number, hasta: number, piso: number): Pieza => ({
-      forma: 'casco',
-      cortes: [desde, hasta].map((avance) => [
-        en(avance, a - 0.05 * lado, alturas[1] - 0.8),
-        en(avance, b + 0.05 * lado, alturas[1] - 0.8),
-        en(avance, b + 0.05 * lado, piso + 1.05),
-        en(avance, a - 0.05 * lado, piso + 1.05),
-      ]),
-      color: CLARO,
-    });
-    const corte = (avance: number): Medida[] => [
-      en(avance, a, alturas[1] - 0.8),
-      en(avance, b, alturas[1] - 0.8),
-      en(avance, b, baja(avance) + 0.72),
-      en(avance, a, baja(avance) + 0.72),
-    ];
-    return [
-      { forma: 'casco', cortes: [corte(0), corte(largo)], color: LADRILLO },
-      {
-        forma: 'tubo',
-        puntos: [0, largo].map((avance) => [en(avance, (a + b) / 2, baja(avance) + 0.76), 0.22]),
-        lados: 8,
-        color: CLARO,
-      },
-      machon(-0.2, 0.3, 0),
-      machon(largo - 0.3, largo + 0.2, alturas[1]),
-    ];
+const VERDES = [0x3f5229, 0x52652f, 0x34461f, 0x5e6e3a];
+/** La enredadera que cuelga sobre el primer arco: montones de hojas, más ralos hacia abajo. */
+const enredadera = (cuantos: number, grueso: number): Pieza[] => {
+  const azar = crearAzar(1, 'enredadera', '');
+  return Array.from({ length: cuantos }, (_, i): Pieza => {
+    const baja = azar() ** 1.4;
+    const x = (azar() - 0.5) * 3.6 * (1 - baja * 0.45);
+    const radio = grueso * (0.7 + azar() * 0.6) * (1 - baja * 0.35);
+    return {
+      forma: 'torno',
+      pie: [x, 0.75 - baja * 2.1, HASTA_LA_CARA + azar() * 0.22],
+      perfil: [
+        [0, -radio * 1.1],
+        [radio, -radio * 0.15],
+        [radio * 0.7, radio * 0.55],
+        [0, radio * 0.8],
+      ],
+      lados: 4,
+      color: VERDES[i % VERDES.length] ?? 0,
+    };
   });
-  return { pie: { x: desde[0] - u[0] * ATRAS, z: desde[1] - u[1] * ATRAS }, modelo: { piezas } };
-}
-
-const barandas: Readonly<Record<string, Puesto>> = {
-  // Por el otro lado va pegada al muro.
-  'baranda-escalera-oriental': barandaDeEscalera(ESCALERA_ORIENTAL, [-1]),
 };
+/** Metros del eje, donde se para, a la cara de afuera. */
+const HASTA_LA_CARA = GRUESO_DEL_HUMILLADERO / 2 + 0.05;
+
+const GALVANIZADO = 0x868a89;
+/** Un poste de luz de la plaza, con su brazo. */
+const posteDeLuz = (lados: number): Pieza[] => [
+  {
+    forma: 'torno',
+    pie: [0, 0, 0],
+    perfil: [
+      [0.07, 0],
+      [0.05, 6],
+    ],
+    lados,
+    color: GALVANIZADO,
+  },
+  {
+    forma: 'tubo',
+    puntos: [
+      [[0, 5.8, 0], 0.03],
+      [[0, 6.15, 0.9], 0.03],
+    ],
+    lados: 3,
+    color: GALVANIZADO,
+  },
+  { forma: 'caja', centro: [0, 6.17, 1.15], medidas: [0.18, 0.08, 0.5], color: 0xc9ccca },
+];
+/** El alto de la explanada, con sus reflectores. */
+const posteAlto: readonly Pieza[] = [
+  {
+    forma: 'torno',
+    pie: [0, 0, 0],
+    perfil: [
+      [0.16, 0],
+      [0.09, 11],
+    ],
+    lados: 6,
+    color: 0x8f8d86,
+  },
+  ...[9.6, 10.5].flatMap((y): Pieza[] => [
+    { forma: 'caja', centro: [0, y, 0], medidas: [1.5, 0.07, 0.07], color: GALVANIZADO },
+    ...[-0.65, 0.65].map(
+      (x): Pieza => ({
+        forma: 'caja',
+        centro: [x, y + 0.16, 0.12],
+        medidas: [0.34, 0.26, 0.14],
+        color: 0x4a4d4e,
+      }),
+    ),
+  ]),
+];
 
 /** Una piedra de río, medio hundida. */
 const piedra = (lados: number): Pieza => ({
@@ -431,10 +191,202 @@ const piedra = (lados: number): Pieza => ({
   color: 0x77746b,
 });
 
-export const modelosDelHumilladero: Readonly<Record<string, Modelo>> = {
-  ...Object.fromEntries(
-    Object.entries({ ...pedazos, ...barandas }).map(([id, { modelo }]) => [id, modelo]),
+const GUADUA = 0x9c8a62;
+const POSTES_DE_CERCA = [-4, -2, 0, 2, 4];
+const cerca: readonly Pieza[] = [
+  ...POSTES_DE_CERCA.map(
+    (x, i): Pieza => ({
+      forma: 'tubo',
+      puntos: [
+        [[x, -0.2, 0], 0.06],
+        [[x + (i % 2) * 0.05, 1.25 + (i % 3) * 0.1, 0.03], 0.055],
+      ],
+      lados: 5,
+      color: 0x7d6f55,
+    }),
   ),
+  ...[0.55, 1.02].map(
+    (y, i): Pieza => ({
+      forma: 'tubo',
+      puntos: [
+        [[-4.2, y, 0.08], 0.045],
+        [[4.2, y + (i ? -0.08 : 0.06), 0.08], 0.04],
+      ],
+      lados: 5,
+      color: GUADUA,
+    }),
+  ),
+];
+
+/** Con la parte de abajo pintada de azul, sin el dibujo que lleva. */
+const posteDeConcreto: readonly Pieza[] = [
+  {
+    forma: 'torno',
+    pie: [0, 0, 0],
+    perfil: [
+      [0.17, 0],
+      [0.155, 2.6],
+    ],
+    lados: 8,
+    color: 0x2f5c9c,
+  },
+  {
+    forma: 'torno',
+    pie: [0, 2.6, 0],
+    perfil: [
+      [0.155, 0],
+      [0.1, 7],
+      [0, 7],
+    ],
+    lados: 8,
+    color: 0x8d8a84,
+  },
+];
+
+/** El arco de ladrillo que quedó solo en el prado. */
+const arcoSuelto = (partes: number): Pieza[] => {
+  const [adentro, afuera, medio] = [1, 1.7, 0.35];
+  const corte = (radio: number, angulo: number, z: number): Medida => [
+    -Math.cos(angulo) * radio,
+    1.5 + Math.sin(angulo) * radio,
+    z,
+  ];
+  return [
+    ...[-1, 1].map(
+      (lado): Pieza => ({
+        forma: 'caja',
+        centro: [lado * 1.35, 0.7, 0],
+        medidas: [0.7, 1.6, 0.7],
+        color: 0x90776a,
+      }),
+    ),
+    ...Array.from({ length: partes }, (_, i): Pieza => {
+      const [a, b] = [(i / partes) * Math.PI, ((i + 1) / partes) * Math.PI];
+      return {
+        forma: 'casco',
+        cortes: [a, b].map((angulo) => [
+          corte(adentro, angulo, -medio),
+          corte(adentro, angulo, medio),
+          corte(afuera, angulo, medio),
+          corte(afuera, angulo, -medio),
+        ]),
+        color: i % 2 ? 0xa38c7b : 0x90776a,
+      };
+    }),
+  ];
+};
+
+/** La mata alta de la matera, con las flores rojas en la punta. */
+const flores = (varas: number): Pieza[] => {
+  const azar = crearAzar(1, 'flores-rojas', '');
+  return Array.from({ length: varas }, (_, i): Pieza[] => {
+    const angulo = (i / varas) * Math.PI * 2 * 2.6;
+    const lejos = 0.12 + (i / varas) * 0.45;
+    const alto = 1.9 - (i / varas) * 0.7 + azar() * 0.25;
+    const [x, z] = [Math.cos(angulo) * lejos, Math.sin(angulo) * lejos];
+    return [
+      {
+        forma: 'torno',
+        pie: [x, 0.2, z],
+        perfil: [
+          [0.05, 0],
+          [0.3, alto * 0.4],
+          [0.05, alto * 0.85],
+        ],
+        lados: 4,
+        color: VERDES[i % VERDES.length] ?? 0,
+      },
+      {
+        forma: 'torno',
+        pie: [x, 0.2 + alto * 0.85, z],
+        perfil: [
+          [0.03, 0],
+          [0.12, 0.14],
+          [0, 0.34],
+        ],
+        lados: 4,
+        color: 0xc4231f,
+      },
+    ];
+  }).flat();
+};
+
+/** Una loma de lejos: el filo, en metros a lo largo y de alto, con una falda hacia cada lado. */
+const loma = (filo: readonly (readonly [x: number, y: number])[], color: number): Pieza => ({
+  forma: 'lamina',
+  filas: [
+    filo.map(([x]): Medida => [x * 1.15, -8, -FALDA]),
+    filo.map(([x, y]): Medida => [x * 1.06, y * 0.62, -FALDA * 0.45]),
+    filo.map(([x, y]): Medida => [x, y, 0]),
+    filo.map(([x, y]): Medida => [x * 1.06, y * 0.62, FALDA * 0.45]),
+    filo.map(([x]): Medida => [x * 1.15, -8, FALDA]),
+  ],
+  color,
+});
+const FALDA = 170;
+const PELADA = [
+  [-190, 0],
+  [-120, 36],
+  [-55, 68],
+  [0, 80],
+  [50, 74],
+  [120, 43],
+  [190, 0],
+] as const;
+const CON_ARBOLES = [
+  [-330, 0],
+  [-270, 52],
+  [-200, 83],
+  [-150, 90],
+  [-90, 87],
+  [-30, 102],
+  [30, 108],
+  [80, 117],
+  [140, 111],
+  [210, 87],
+  [280, 46],
+  [340, 0],
+] as const;
+
+export const modelosDelHumilladero: Readonly<Record<string, Modelo>> = {
+  'farol-del-humilladero': {
+    piezas: farolDelPuente(6),
+    lejos: [{ desde: 40, piezas: farolDelPuente(3) }],
+  },
+  // Aparte, porque es lo único que brilla de noche: el puente queda fuera del mapa de luz.
+  'vidrio-del-humilladero': { piezas: vidrio ? [vidrio] : [], brillo: 0.9 },
+  enredadera: {
+    piezas: enredadera(150, 0.2),
+    lejos: [{ desde: 45, piezas: enredadera(50, 0.3) }],
+  },
+  'poste-de-luz': {
+    piezas: posteDeLuz(6),
+    lejos: [{ desde: 30, piezas: posteDeLuz(3) }],
+    solidos: [{ en: [0, 0], radio: 0.12 }],
+  },
+  'poste-de-reflectores': { piezas: posteAlto, solidos: [{ en: [0, 0], radio: 0.2 }] },
+  'piedra-amarilla': {
+    piezas: [{ ...piedra(7), color: 0xd9b21c }],
+    lejos: [{ desde: 25, piezas: [{ ...piedra(4), color: 0xd9b21c }] }],
+    solidos: [{ en: [0, 0], radio: 0.55 }],
+  },
+  'cerca-de-guadua': {
+    piezas: cerca,
+    solidos: POSTES_DE_CERCA.map((x) => ({ en: [x, 0], radio: 0.12 })),
+  },
+  'poste-de-concreto': { piezas: posteDeConcreto, solidos: [{ en: [0, 0], radio: 0.2 }] },
+  'arco-suelto': {
+    piezas: arcoSuelto(12),
+    lejos: [{ desde: 35, piezas: arcoSuelto(6) }],
+    solidos: [-1, 1].map((lado) => ({ en: [lado * 1.35, 0], radio: 0.42 })),
+  },
+  'loma-pelada': { piezas: [loma(PELADA, 0x5f7a2a)] },
+  'loma-con-arboles': { piezas: [loma(CON_ARBOLES, 0x24380f)] },
+  'flores-rojas': {
+    piezas: flores(14),
+    lejos: [{ desde: 40, piezas: flores(7) }],
+    solidos: [{ en: [0, 0], radio: 0.9 }],
+  },
   'piedra-de-rio': { piezas: [piedra(7)], lejos: [{ desde: 25, piezas: [piedra(4)] }] },
 };
 
@@ -473,16 +425,85 @@ const jardin = Array.from({ length: MATAS_DEL_JARDIN }, (_, i): Objeto => {
   };
 });
 
-const enElMapa = ([id, { pie }]: readonly [string, Puesto]) => ({
-  id,
-  modelo: id,
-  en: aCoordenada(pie),
-  giro: COMO_EL_MAPA,
-});
+const alumbradoDeLaPlaza = (
+  [
+    ['poste-de-luz', 128.4, -248.2, 90],
+    ['poste-de-luz', 125.2, -231.4, 180],
+    ['poste-de-reflectores', 106, -246, 90],
+  ] as const
+).map(
+  ([modelo, x, z, giro], i): Objeto => ({
+    id: `luz-de-la-plaza-${i + 1}`,
+    modelo,
+    en: aCoordenada({ x, z }),
+    giro,
+  }),
+);
+
+/** En la foto cuelga del comienzo del primer arco, por el oriente. */
+const enredaderaDelPuente: Objeto = {
+  id: 'humilladero-enredadera',
+  modelo: 'enredadera',
+  en: aCoordenada({ x: HUMILLADERO[0]?.[0] ?? 0, z: -218.9 }),
+  giro: 90,
+  enPuente: true,
+};
+
+const enLaPlazaBaja: readonly Objeto[] = [
+  {
+    id: 'flores-de-la-plaza',
+    modelo: 'flores-rojas',
+    en: aCoordenada({ x: MATERA[0], z: MATERA[1] }),
+  },
+  // Tres bancas de concreto, de espaldas al bosque.
+  ...[0.12, 0.3, 0.48].map(
+    (parte, i): Objeto => ({
+      id: `banca-de-la-plaza-${i + 1}`,
+      modelo: 'banca-de-piedra',
+      en: aCoordenada({ x: 127.4 - 16 * parte, z: -278.2 - 10.4 * parte }),
+      giro: 33,
+    }),
+  ),
+];
+
+/** Las dos que asoman sobre el puente mirando al oriente. A qué distancia quedan y cuánto miden es estimado. */
+const lomas = (
+  [
+    ['loma-pelada', 960, -230, 85],
+    ['loma-con-arboles', 960, 110, 112],
+  ] as const
+).map(([modelo, x, z, giro]): Objeto => ({ id: modelo, modelo, en: aCoordenada({ x, z }), giro }));
+
+/** Lo suelto del costado oriental, medido por perspectiva. */
+const enElOriente = (
+  [
+    ['piedra-amarilla', 158.2, -217, 20],
+    ['piedra-amarilla', 160.6, -217.4, 75],
+    ['cerca-de-guadua', 166.6, -222.6, 60],
+    ['poste-de-concreto', 146, -231, 0],
+    ['arco-suelto', 148.6, -285.5, 35],
+    ['mata', 138.9, -249, 40],
+    ['mata', 139.2, -258, 100],
+    ['mata', 139.4, -266, 200],
+    ['mata', 138.8, -254, 300],
+    ['mata', 152, -236, 80],
+  ] as const
+).map(
+  ([modelo, x, z, giro], i): Objeto => ({
+    id: `humilladero-oriente-${i + 1}`,
+    modelo,
+    en: aCoordenada({ x, z }),
+    giro,
+  }),
+);
 
 export const objetosDelHumilladero: readonly Objeto[] = [
-  ...Object.entries(pedazos).map((uno) => ({ ...enElMapa(uno), enPuente: true })),
-  ...Object.entries(barandas).map(enElMapa),
+  ...farolesDelHumilladero,
+  ...alumbradoDeLaPlaza,
+  enredaderaDelPuente,
+  ...enLaPlazaBaja,
+  ...lomas,
+  ...enElOriente,
   ...orillas,
   ...jardin,
 ];

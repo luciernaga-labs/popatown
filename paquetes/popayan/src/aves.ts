@@ -38,9 +38,9 @@ const farol = (numero: number): Puesto => {
 };
 /** En los faroles del occidente del Puente del Humilladero, contando desde el pasto. */
 const FAROLES_DEL_PUENTE = {
-  sur: { en: en(132.55, -267.81), altura: 7.34 },
-  medio: { en: en(132.56, -285.58), altura: 7.77 },
-  norte: { en: en(133.35, -304.75), altura: 7.75 },
+  sur: { en: en(133.51, -242), altura: 8.59 },
+  medio: { en: en(132.71, -263.6), altura: 8.33 },
+  norte: { en: en(132.9, -296), altura: 9.07 },
 } as const satisfies Record<string, Puesto>;
 
 /** Arma las paradas con el camino de cada ave. En cada una mira hacia la que sigue. */
@@ -118,10 +118,12 @@ export const aves: readonly Ave[] = [
       ...delBarranquero,
       paradas: recorrer([
         arbol('molino-6'),
+        // Junto al puente: por la mitad de la plaza se metería en la araucaria.
+        FAROLES_DEL_PUENTE.norte,
         FAROLES_DEL_PUENTE.sur,
         FAROLES_DEL_PUENTE.medio,
-        arbol('molino-9'),
         FAROLES_DEL_PUENTE.norte,
+        arbol('molino-9'),
       ]),
     },
   },

@@ -176,7 +176,7 @@ export async function crearEscena(
   const estimar = crearEstimador(ciudad, proyeccion, relieve.terrenoEn);
   const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn, estimar);
   await ceder('apoyos');
-  const suelo = await crearSuelo(relieve, ciudad, (parte) => ceder('suelo', parte));
+  const suelo = await crearSuelo(relieve, ciudad, proyeccion, (parte) => ceder('suelo', parte));
   const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos, estimar);
   const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
   const alaVista = () =>

@@ -1,7 +1,7 @@
 import type { Ciudad, Estilo } from '../ciudad/contrato.ts';
 import type { Malla } from '../malla/malla.ts';
 import { type Lado, ladosDe, ponerMuro, ponerPlano } from '../malla/planos.ts';
-import { sinHilos, triangular, unir } from '../malla/poligonos.ts';
+import { type Anillo, sinHilos, triangular, unir } from '../malla/poligonos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { CotaPuesta } from './cota.ts';
 import { type Tramo, tramosDe } from './eje.ts';
@@ -109,7 +109,7 @@ export function ponerSuelo(
       anotar();
       continue;
     }
-    for (const lado of anillos.flatMap(ladosDe)) {
+    for (const { lado, recorrido } of anillos.flatMap(conRecorrido)) {
       const [a, b] = lado;
       // Un vecino igual o más alto tapa este costado.
       const vecina = vecinas.get(clave([b, a])) ?? { nivel: 0 };
@@ -123,7 +123,7 @@ export function ponerSuelo(
         ponerMuro(malla, pedazo, [0, nivel], propio ?? bordillo);
       }
       if (cota) subidos = posiciones.length;
-      const alLado = (x: number, z: number) => Math.hypot(x - a.x, z - a.z);
+      const alLado = (x: number, z: number) => recorrido + Math.hypot(x - a.x, z - a.z);
       if (deCostado && !cota) anotar(cual, (x, y, z) => [alLado(x, z), nivel - y]);
       else if (cota && dibujo?.costados) anotar(cual, (x, y, z) => [y, alLado(x, z)]);
       else anotar();
@@ -230,4 +230,15 @@ function ponerPedazo(
     const b = resto[i - 1];
     if (a && b) malla.triangulo([a.x, y, a.z], [b.x, y, b.z], [c.x, y, c.z], [0, 1, 0], color);
   }
+}
+
+/** Cada lado con los metros que van desde donde empieza el anillo: así su dibujo no arranca de cero en cada uno. */
+function conRecorrido(anillo: Anillo): { lado: Lado; recorrido: number }[] {
+  let recorrido = 0;
+  return ladosDe(anillo).map((lado) => {
+    const [a, b] = lado;
+    const antes = recorrido;
+    recorrido += Math.hypot(b.x - a.x, b.z - a.z);
+    return { lado, recorrido: antes };
+  });
 }

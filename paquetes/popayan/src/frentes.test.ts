@@ -19,6 +19,11 @@ const puestoDe = ({ mira, muro }: Frente): Puesto =>
  * mueve uno a propósito, hay que volver a centrar sus detalles y corregirlo aquí.
  */
 const FRENTES: readonly Medida[] = [
+  ['conjunto-10302436', 0, 'sur', 205.32, -206.99, 194.05, -211.03],
+  ['conjunto-10302437', 0, 'sur', 194.05, -211.03, 177.44, -216.98],
+  ['conjunto-10302437', 1, 'sur', 177.44, -216.97, 170.65, -219.41],
+  ['edificio-745996463', 0, 'norte', 192.63, -201.47, 200.72, -198.66],
+  ['edificio-745996463', 1, 'norte', 183.27, -204.74, 192.16, -201.64],
   ['conjunto-9900484', 0, 'sur', -308.35, -178.11, -345.5, -190.67],
   ['edificio-197022286', 1, 'oriente', -247.99, -165.82, -254.22, -147.45],
   ['edificio-197022286', 2, 'oriente', -249.56, -161.18, -252.65, -152.09],

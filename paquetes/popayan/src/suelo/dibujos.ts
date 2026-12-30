@@ -49,6 +49,33 @@ export const dibujos = {
     mortero: 0xa8a191,
     variacion: 0.24,
   },
+  // Los tres del Puente del Humilladero y su plaza, por fotos propias del proyecto de diciembre de 2026.
+  'ladrillo-viejo': {
+    tipo: 'ladrillos',
+    ancho: 0.075,
+    largo: 0.27,
+    junta: 0.014,
+    viejos: { variacion: 0.2, otro: 0x96705c },
+  },
+  /** Cantos de colores, más sueltos entre el mortero. */
+  'canto-de-rio': {
+    tipo: 'empedrado',
+    largo: 0.14,
+    ancho: 0.19,
+    junta: 0.032,
+    mortero: 0x8f8374,
+    variacion: 0.28,
+  },
+  /** Piedra partida de los muros. */
+  mamposteria: {
+    tipo: 'empedrado',
+    largo: 0.21,
+    ancho: 0.34,
+    junta: 0.012,
+    mortero: 0x5b5852,
+    variacion: 0.24,
+    partida: true,
+  },
   cesped: { tipo: 'cesped', tierra: TIERRA, calvas: 0.12 },
   moldura: { tipo: 'moldura', alto: 0.35, tapa: 0.09, color: 0x946865 },
 } as const satisfies Record<string, Dibujo>;

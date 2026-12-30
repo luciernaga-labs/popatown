@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import type { Dibujo } from '../ciudad/contrato.ts';
 import { NEUTRO, pintarDibujo } from './dibujos.ts';
+import { pintarEmpedrado } from './empedrado.ts';
 
 const LADO = 256;
-const DIBUJOS: Readonly<Record<Dibujo['tipo'], Dibujo>> = {
+const DIBUJOS: Readonly<Record<Dibujo['tipo'] | 'viejos', Dibujo>> = {
   losas: { tipo: 'losas', hiladas: [0.4, 0.25], largo: 0.6, junta: 0.02, variacion: 0.08 },
   losetas: {
     tipo: 'losetas',
@@ -14,6 +15,13 @@ const DIBUJOS: Readonly<Record<Dibujo['tipo'], Dibujo>> = {
     cinta: 0xffffff,
   },
   ladrillos: { tipo: 'ladrillos', ancho: 0.1, largo: 0.2, junta: 0.01 },
+  viejos: {
+    tipo: 'ladrillos',
+    ancho: 0.1,
+    largo: 0.2,
+    junta: 0.01,
+    viejos: { variacion: 0.2, otro: 0xaa6644 },
+  },
   empedrado: {
     tipo: 'empedrado',
     largo: 0.08,
@@ -86,4 +94,42 @@ test('la moldura tiene su sombra justo debajo de la tapa', () => {
   const en = leer(DIBUJOS.moldura);
   expect(en(0.5, 0.11).claridad).toBeLessThan(en(0.5, 0.05).claridad * 0.7);
   expect(en(0.5, 0.11).claridad).toBeLessThan(en(0.5, 0.3).claridad * 0.7);
+});
+
+test('la piedra partida se repite exacta y tiene las caras más planas que la rodada', () => {
+  // Sus juntas son tan nítidas que la prueba de la costura dependería de dónde caiga cada una.
+  const muestraDe = (partida: boolean) => {
+    const { largo, ancho, pintor } = pintarEmpedrado(
+      {
+        tipo: 'empedrado',
+        largo: 0.2,
+        ancho: 0.3,
+        junta: 0.012,
+        mortero: 0,
+        variacion: 0,
+        partida,
+      },
+      LADO,
+    );
+    const claridad = (u: number, v: number) => {
+      const tinta = { claridad: 0, otro: 0 };
+      pintor(u, v, tinta);
+      return tinta.claridad;
+    };
+    const puntos = Array.from({ length: 2000 }, (_, i) => ({
+      u: ((i * 0.618) % 1) * largo,
+      v: (i / 2000) * ancho,
+    }));
+    return { largo, ancho, claridad, puntos };
+  };
+  const { largo, ancho, claridad, puntos } = muestraDe(true);
+  for (const { u, v } of puntos) {
+    expect(claridad(u + largo, v)).toBeCloseTo(claridad(u, v), 9);
+    expect(claridad(u, v + ancho)).toBeCloseTo(claridad(u, v), 9);
+  }
+  const planas = (de: ReturnType<typeof muestraDe>) => {
+    const mayor = Math.max(...de.puntos.map(({ u, v }) => de.claridad(u, v)));
+    return de.puntos.filter(({ u, v }) => de.claridad(u, v) > mayor * 0.99).length;
+  };
+  expect(planas(muestraDe(true))).toBeGreaterThan(planas(muestraDe(false)) * 1.5);
 });

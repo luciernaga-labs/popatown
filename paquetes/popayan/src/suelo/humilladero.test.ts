@@ -103,10 +103,11 @@ describe.each(Object.entries(PUENTES))('el puente: %s', (_, { eje, ruta }) => {
 });
 
 describe('por debajo y alrededor', () => {
-  test('se pasa por los arcos que no tienen el río ni la rampa', () => {
+  test('se pasa por los arcos que dan a los dos lados', () => {
     const { en, enZ } = medirEje(HUMILLADERO);
-    // El noveno es del río. El último es tan bajo que nadie cabe.
-    const libres = ARCOS.filter((_, i) => i !== 8 && i !== 11);
+    // El primero es una plataforma: por el occidente la cierran el ala y un escalón de casi un metro. El octavo es
+    // del río. Los dos últimos son tan bajos que nadie cabe.
+    const libres = ARCOS.filter((_, i) => ![0, 7, 10, 11].includes(i));
     const cerrados = libres.filter(({ desde, hasta }) => {
       const s = (enZ(desde) + enZ(hasta)) / 2;
       const { llega, pasos } = caminar([en(s, -6), en(s, 6)]);
@@ -120,10 +121,28 @@ describe('por debajo y alrededor', () => {
       'la escalera del oriente',
       [p(136, -211), p(141, -215.4), p(...ESCALERA_ORIENTAL.hasta), p(160, -216)],
     ],
-    ['la rampa ancha', [p(112, -217.5), p(95, -221), p(85, -227), p(98, -229), p(126, -229)]],
+    [
+      'la escalera ancha',
+      [
+        p(112, -217.5),
+        p(95, -221),
+        p(81, -228),
+        p(80.5, -232),
+        p(100, -234),
+        p(112, -234.6),
+        p(126, -234.6),
+      ],
+    ],
+    ['las terrazas de pasto', [p(107, -248), p(121, -243), p(124, -240.3), p(128, -239)]],
+    [
+      'el camino de abajo',
+      [p(51, -279.8), p(79, -279.6), p(99, -285), p(112, -283), p(129, -273), p(131.8, -264)],
+    ],
+    ['las gradas del primer arco', [p(145, -224), p(137, -224)]],
+    ['la plaza de punta a punta', [p(129, -235.5), p(131.8, -243), p(131.8, -264), p(126, -266)]],
     [
       'la calle 2 hasta la Custodia',
-      [p(165, -215), p(152, -221), p(146, -226), p(151.8, -276), p(155.6, -289)],
+      [p(165, -215), p(152, -220), p(143, -227.5), p(141.2, -250), p(148, -274), p(155.6, -289)],
     ],
   ])('se baja y se sube por %s', (_, ruta) => {
     for (const puntos of [ruta, ruta.toReversed()]) {
@@ -133,7 +152,13 @@ describe('por debajo y alrededor', () => {
     }
   });
 
-  test('entre la rampa y el puente el pretil no deja caer a nadie', () => {
+  test('sobre la plataforma nadie atraviesa el muro ni salta a la plaza', () => {
+    for (const afuera of [p(126, -224), p(132.5, -235)]) {
+      expect(caminar([p(145, -224), p(137, -224), afuera]).llega).toBe(false);
+    }
+  });
+
+  test('entre la escalera ancha y el puente el pretil no deja caer a nadie', () => {
     for (const x of [122, 126, 129, 131, 133]) {
       expect(caminar([p(127, -198), p(x, -212), p(x, -226)]).llega, `en ${x}`).toBe(false);
     }
