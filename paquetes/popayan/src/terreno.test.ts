@@ -117,13 +117,14 @@ describe('a pie', () => {
     ['la calle 3, de la carrera 6 a la 5', 'via-36979218-mosquera'],
     ['la plazoleta de la biblioteca', 'via-32405492-plazoleta'],
   ])('se camina %s, por la calzada y por los dos andenes', (_, id) => {
-    const [a, b] = (popayan.vias.find((via) => via.id === id)?.trazado ?? []).map(
-      proyeccion.aMetros,
-    );
+    const { trazado = [], ancho = 0 } = popayan.vias.find((via) => via.id === id) ?? {};
+    const [a, b] = trazado.map(proyeccion.aMetros);
     if (!a || !b) throw new Error(`No está ${id}`);
     const largo = Math.hypot(b.x - a.x, b.z - a.z);
     const u = { x: (b.x - a.x) / largo, z: (b.z - a.z) / largo };
-    for (const lado of [-3.8, 0, 3.8]) {
+    // Junto al bordillo: en la esquina más apretada una casa deja medio metro.
+    const anden = ancho / 2 + 0.3;
+    for (const lado of [-anden, 0, anden]) {
       revisar(caminar([a, b].map(({ x, z }): Punto => ({ x: x + u.z * lado, z: z - u.x * lado }))));
     }
   });

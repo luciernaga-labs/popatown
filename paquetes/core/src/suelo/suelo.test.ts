@@ -1,7 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import type { Ciudad, Coordenada, Estilo } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
-import { type Anillo, giro, orientar, restar, triangular, unir } from '../malla/poligonos.ts';
+import {
+  type Anillo,
+  giro,
+  orientar,
+  restar,
+  rodea,
+  sinHilos,
+  triangular,
+  unir,
+} from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { NIVEL_CALZADA, type ParteDeSuelo, repartirSuelo } from './repartir.ts';
 import { ponerSuelo } from './suelo.ts';
@@ -164,6 +173,67 @@ describe('reparto del suelo', () => {
     ).toBeCloseTo(0);
   });
 
+  test('dos calles que se cruzan doblan la esquina en curva, sin salirse al frente', () => {
+    const cruce = repartirSuelo(
+      {
+        ...ciudad,
+        edificios: [],
+        suelos: [],
+        vias: [
+          { id: 'ancha', ancho: 8, trazado: [en(-50, 0), en(0, 0)] },
+          { id: 'angosta', ancho: 4, trazado: [en(0, -50), en(0, 0), en(0, 50)] },
+        ],
+      },
+      proyeccion,
+    );
+    const calzada = cruce.find(({ superficie }) => superficie === 'calzada')?.anillos ?? [];
+    const pisa = (x: number, z: number) => calzada.some((anillo) => rodea(anillo, { x, z }));
+    // El rincón entre las dos calles queda redondo.
+    expect(pisa(-2.3, -4.3)).toBe(true);
+    expect(pisa(-3.4, -5.4)).toBe(false);
+    // Una punta redonda de 8 m llegaría hasta x = 4.
+    expect(pisa(1.9, 0)).toBe(true);
+    expect(pisa(2.2, 0)).toBe(false);
+  });
+
+  test('donde una calle se angosta, el bordillo se cierra poco a poco', () => {
+    const calle = repartirSuelo(
+      {
+        ...ciudad,
+        edificios: [],
+        suelos: [],
+        vias: [
+          { id: 'ancha', ancho: 8, trazado: [en(-50, 0), en(0, 0)] },
+          { id: 'angosta', ancho: 6, trazado: [en(0, 0), en(50, 0)] },
+        ],
+      },
+      proyeccion,
+    );
+    const calzada = calle.find(({ superficie }) => superficie === 'calzada')?.anillos ?? [];
+    const pisa = (x: number, z: number) => calzada.some((anillo) => rodea(anillo, { x, z }));
+    // Pasa de 4 a 3 m de medio ancho en 28 m.
+    for (const lado of [1, -1]) {
+      expect(pisa(14, 3.4 * lado)).toBe(true);
+      expect(pisa(14, 3.6 * lado)).toBe(false);
+      expect(pisa(30, 3.1 * lado)).toBe(false);
+    }
+  });
+
+  test('el andén llega hasta la casa si falta poco', () => {
+    const calle = repartirSuelo(
+      {
+        ...ciudad,
+        edificios: [{ id: 'casa', contorno: cuadrado(-20, 7, 20, 20) }],
+        suelos: [],
+        vias: [{ id: 'calle', ancho: 6, trazado: [en(-50, 0), en(50, 0)] }],
+      },
+      proyeccion,
+    );
+    const anden = calle.find(({ superficie }) => superficie === 'anden')?.anillos ?? [];
+    expect(anden.some((anillo) => rodea(anillo, { x: 0, z: 6.9 }))).toBe(true);
+    expect(anden.some((anillo) => rodea(anillo, { x: 0, z: -6.9 }))).toBe(false);
+  });
+
   test('una ciudad sin suelos funciona', () => {
     const { suelos: _, ...sinSuelos } = ciudad;
     const tipos = repartirSuelo(sinSuelos, proyeccion).map(({ superficie }) => superficie);
@@ -304,4 +374,28 @@ test('cada vértice sabe qué dibujo lleva: el piso encima y la moldura en el co
   expect(queLleva((color) => color === '1,0,0')).toEqual([LISO]);
   expect(queLleva((color, arriba) => arriba && color === '0,1,0')).toEqual([LISO]);
   expect(queLleva((color, arriba) => !arriba && color === '0,1,0')).toEqual([MOLDURA]);
+});
+
+test('las púas y los anillos sin cuerpo se quitan, y lo demás queda igual', () => {
+  const cuadro = [
+    { x: 0, z: 0 },
+    { x: 4, z: 0 },
+    { x: 4, z: 4 },
+    { x: 0, z: 4 },
+  ];
+  const pua = [
+    { x: 4, z: 2 },
+    { x: 9, z: 2 },
+    { x: 4, z: 2.001 },
+  ];
+  const conPua = [...cuadro.slice(0, 2), ...pua, ...cuadro.slice(2)];
+  const hebra = [
+    { x: 0, z: 0 },
+    { x: 5, z: 0 },
+    { x: 5, z: 0.002 },
+  ];
+  const [limpio = [], ...sobran] = sinHilos([conPua, hebra]);
+  expect(sobran).toEqual([]);
+  expect(Math.max(...limpio.map(({ x }) => x))).toBe(4);
+  expect(sinHilos([cuadro])).toEqual([cuadro]);
 });

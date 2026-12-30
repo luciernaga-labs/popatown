@@ -1,4 +1,4 @@
-import { abrirCalles, type Ciudad } from '@popatown/core';
+import { abrirCalles, type Ciudad, enderezarCalles } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
 import { alumbrado } from './alumbrado.ts';
 import { animales } from './animales.ts';
@@ -36,10 +36,17 @@ const { edificios, vias, suelos } = centro as unknown as Required<
 const viasDeCarros = sinCarros(
   sinTapadas(aplicarRecetas(porCuadras([...vias, ...oriente.vias]), calles)),
 );
-const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
-
 /** Tienen detalles medidos sobre su muro. Las de las calles 4 y 5 no van: su contorno ya respeta la calle. */
 const casasFijas = new Set(Object.keys(parqueCaldas));
+
+const casas = abrirCalles(
+  aplicarRecetas([...edificios, ...oriente.edificios], juntarRecetas(cuadras)),
+  franjasDe(viasDeCarros),
+  ORIGEN,
+  casasFijas,
+);
+const viasRectas = enderezarCalles(viasDeCarros, casas, ORIGEN);
+const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
 
 export const popayan: Ciudad = {
   id: 'popayan',
@@ -68,16 +75,11 @@ export const popayan: Ciudad = {
   luz: { ...luz, alumbrado },
   viento,
   humo,
-  edificios: abrirCalles(
-    aplicarRecetas([...edificios, ...oriente.edificios], juntarRecetas(cuadras)),
-    franjasDe(viasDeCarros),
-    ORIGEN,
-    casasFijas,
-  ),
-  vias: [...viasDeCarros, ...caminos],
+  edificios: casas,
+  vias: [...viasRectas, ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
   suelos: [
-    ...andenesDe(viasDeCarros),
+    ...andenesDe(viasRectas),
     ...anillo,
     ...suelos,
     ...oriente.suelos,

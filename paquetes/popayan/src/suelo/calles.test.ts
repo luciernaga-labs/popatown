@@ -5,21 +5,28 @@ import {
   type Punto,
   repartirSuelo,
   rodea,
+  type Via,
 } from '@popatown/core';
 import { expect, test } from 'vitest';
 import centro from '../../datos/centro.json' with { type: 'json' };
 import oriente from '../../datos/oriente.json' with { type: 'json' };
+import { aplicarRecetas } from '../aplicar-recetas.ts';
 import { popayan } from '../index.ts';
-import { calles, cuadras, franjasDe } from './calles.ts';
+import { calles, cuadras, franjasDe, porCuadras } from './calles.ts';
 
 const { aMetros } = crearProyeccion(popayan.origen);
 const delMapa = [...centro.edificios, ...oriente.edificios] as unknown as readonly Edificio[];
 const originales = new Map(delMapa.map((edificio) => [edificio.id, edificio]));
 const enMetros = (puntos: readonly Coordenada[]) => puntos.map(aMetros);
-const franjas = franjasDe(popayan.vias).map((franja) => ({
-  ...franja,
-  eje: enMetros(franja.trazado),
-}));
+const conEje = (vias: readonly Via[]) =>
+  franjasDe(vias).map((franja) => ({ ...franja, eje: enMetros(franja.trazado) }));
+/** Con las que se recortan las casas: van por el eje medido, antes de enderezar las calles. */
+const franjas = conEje(
+  aplicarRecetas(
+    porCuadras([...centro.vias, ...oriente.vias] as unknown as readonly Via[]),
+    calles,
+  ),
+);
 const casas = popayan.edificios.map(({ id, contorno, patios = [], fachada }) => ({
   id,
   fachada,
@@ -40,6 +47,10 @@ const cambiadas = casas.filter(({ contorno, id, fachada }) => {
 
 /** Metros de cada punta que ya son del cruce o de la esquina de la otra calle. */
 const CRUCE = 9;
+/** Lo mismo, con el tramo en el que una calle se cierra sobre otra más angosta. */
+const CRUCE_CON_CIERRE = 30;
+/** Metros de calzada de más que deja el bordillo al doblar redondo en una esquina. */
+const ESQUINA_REDONDA = 1.8;
 
 test('las cuadras del parque tienen el ancho anotado, menos frente a las casas con receta', () => {
   const angostas = franjas.flatMap(({ id, eje, ancho }) =>
@@ -64,22 +75,22 @@ test('la calzada dibujada mide lo que pide la cuadra donde ningún muro la estre
   const otras = popayan.vias
     .filter(({ superficie = 'calzada' }) => superficie === 'calzada')
     .map(({ id, trazado, ancho }) => ({ id, eje: enMetros(trazado), ancho }));
-  const cortas = franjas.flatMap(({ id, eje }) => {
-    const { ancho = 0, superficie = 'calzada' } = calles[id] ?? {};
-    if (superficie !== 'calzada') return [];
-    return recorrer(eje).flatMap(({ punto, u }) =>
+  const deCuadra = new Set(conEje(popayan.vias).map(({ id }) => id));
+  const cortas = otras.flatMap(({ id, eje, ancho }) => {
+    if (!deCuadra.has(id)) return [];
+    return recorrer(eje, CRUCE_CON_CIERRE).flatMap(({ punto, u }) =>
       [1, -1].flatMap((lado) => {
         const alLado = (metros: number) =>
           avanzar(punto, { x: -u.z * lado, z: u.x * lado }, metros);
-        // La calzada se aleja 0,8 m de cualquier muro.
+        // La calzada se aleja 0,3 m de cualquier muro.
         const borde = alLado(ancho / 2);
         const estorba = vecinas.some(
-          ({ contorno }) => rodea(contorno, borde) || lejania(cerrar(contorno), borde) < 0.9,
+          ({ contorno }) => rodea(contorno, borde) || lejania(cerrar(contorno), borde) < 0.4,
         );
         const afuera = alLado(ancho / 2 + 0.1);
         // Allí solo puede haber calzada de otra calle que llega.
         const llega = otras.some(
-          (via) => via.id !== id && lejania(via.eje, afuera) < via.ancho / 2 + 0.2,
+          (via) => via.id !== id && lejania(via.eje, afuera) < via.ancho / 2 + ESQUINA_REDONDA,
         );
         const sobra = pisa(afuera) && !llega;
         const falta = !pisa(alLado(ancho / 2 - 0.1)) && !estorba;

@@ -2,6 +2,7 @@ import {
   type Coordenada,
   crearProyeccion,
   engrosar,
+  type Punto,
   type Suelo,
   type Transito,
   type Via,
@@ -218,64 +219,6 @@ export const calles: Readonly<Record<string, Partial<Via>>> = {
   // Calle 5, de la carrera 3 a la 2: la subida de la Ermita es solo para caminar, según Alejandro
   // (29-dic-2026). La piedra va hundida entre sus dos andenes: la pone `ermita.ts`.
   'via-566815061': { superficie: 'piedra' },
-  // Calle 3, hasta la carrera 7. Sin su penúltimo punto, que queda a 5 m de la esquina: los carros que bajan por la
-  // carrera 7 lo tomaban como parte de su camino y se montaban al andén.
-  'via-36979218-occidente': {
-    trazado: [
-      [-76.6080043, 2.4439157],
-      [-76.6078465, 2.4438606],
-      [-76.6077797, 2.4438461],
-      [-76.6071422, 2.4436079],
-      [-76.6062681, 2.4433094],
-    ],
-  },
-  // Calle 7, de la carrera 7 a la 3. En OpenStreetMap su primera media cuadra va pegada a las casas del sur.
-  'via-1597080136': {
-    trazado: [
-      [-76.607515, 2.4399721],
-      [-76.6074483, 2.4399719],
-      [-76.6069151, 2.4397787],
-      [-76.6067506, 2.4397042],
-      [-76.6066255, 2.4396613],
-      [-76.6062323, 2.4394911],
-      [-76.6057859, 2.4393294],
-      [-76.6052078, 2.4391199],
-      [-76.6049174, 2.4390146],
-      [-76.6048921, 2.4390054],
-      [-76.6040355, 2.438695],
-    ],
-  },
-  // Calle 6, de la carrera 2 a la 5. Rozaba la última casa del sur.
-  'via-1598009215': {
-    trazado: [
-      [-76.6029876, 2.439376],
-      [-76.6036869, 2.4396014],
-      [-76.6045686, 2.4398809],
-      [-76.6048014, 2.439954],
-      [-76.6054064, 2.4401605],
-      [-76.6054714, 2.4401661],
-    ],
-  },
-  // Calle 2, desde la carrera 5: rozaba las casas del norte.
-  'via-713170435': {
-    trazado: [
-      [-76.6041953, 2.4436406],
-      [-76.6043049, 2.4436505],
-      [-76.6045891, 2.4437349],
-      [-76.604713, 2.4437941],
-      [-76.6048937, 2.4438506],
-    ],
-  },
-  // Carrera 4, los primeros 12 m al sur de la calle 5. Entre sus muros no caben 6 m de calzada: se abría solo
-  // en la esquina y dejaba un escalón en el bordillo.
-  'via-939618107-esquina': {
-    ancho: 3.7,
-    trazado: [
-      [-76.6042648, 2.4407709],
-      [-76.6042886, 2.4407032],
-      [-76.6042919, 2.4406662],
-    ],
-  },
   // Entrada de carros a un lote de la calle 5 que hoy tapa el edificio de la esquina: sin su primer tramo,
   // que partía el andén.
   'via-746033720': {
@@ -322,8 +265,6 @@ interface Corte {
 const CORTES: Readonly<Record<string, readonly Corte[]>> = {
   // La carrera 4, en la calle 4: solo de ahí a la calle 5 está medida.
   'via-673991134': [{ en: [-76.6039544, 2.4416353], tras: 6, antes: 'via-673991134-norte' }],
-  // La que sigue al sur de la calle 5, a 12 m de la esquina.
-  'via-939618107': [{ en: [-76.6042919, 2.4406662], tras: 1, antes: 'via-939618107-esquina' }],
   // La calle 3, en las carreras 7, 6 y 5: solo esas dos cuadras están medidas.
   'via-36979218': [
     { en: [-76.6062681, 2.4433094], tras: 5, antes: 'via-36979218-occidente' },
@@ -356,25 +297,44 @@ export const porCuadras = (vias: readonly Via[]): Via[] =>
     ];
   });
 
-/** Las cuadras de muro a muro. */
+/** Las cuadras de muro a muro. Una partida por `enderezarCalles` sigue siendo la misma cuadra. */
 export const franjasDe = (vias: readonly Via[]) =>
   vias.flatMap(({ id, trazado }) => {
-    const cuadra = cuadras[id];
+    const cuadra = cuadras[id.replace(/\/\d+$/, '')];
     return cuadra ? [{ id, trazado, ancho: cuadra.entreMuros }] : [];
   });
 
-/** Metros que el andén sigue por debajo de los muros: donde una casa queda más atrás, no falta piso. */
-const BAJO_EL_MURO = 1.5;
+/** Metros que el andén sigue por debajo de los muros: donde una casa queda más atrás, o el eje se corrió, no falta piso. */
+const BAJO_EL_MURO = 2.5;
+
+/** Metros que se pasa de cada punta: así dos cuadras que casi siguen derecho no dejan una rendija. */
+const TRASLAPO = 0.4;
 
 /** Los andenes de esas cuadras, con las hiladas de losa a lo largo de la calle, como en la foto. */
 export function andenesDe(vias: readonly Via[]): Suelo[] {
   const { aMetros, aCoordenada } = crearProyeccion(ORIGEN);
   return franjasDe(vias).flatMap(({ id, trazado, ancho }) =>
-    engrosar([trazado.map(aMetros)], ancho + BAJO_EL_MURO * 2, 'rectas').map((anillo) => ({
-      id: `anden-${id}`,
-      superficie: 'anden' as const,
-      contorno: anillo.map(aCoordenada),
-      dibujo: { cual: 'losa', eje: trazado },
-    })),
+    engrosar([alargar(trazado.map(aMetros), TRASLAPO)], ancho + BAJO_EL_MURO * 2, 'rectas').map(
+      (anillo) => ({
+        id: `anden-${id}`,
+        superficie: 'anden' as const,
+        contorno: anillo.map(aCoordenada),
+        dibujo: { cual: 'losa', eje: trazado },
+      }),
+    ),
   );
+}
+
+function alargar(linea: readonly Punto[], metros: number): Punto[] {
+  const correr = (punta: Punto, vecino: Punto) => {
+    const largo = Math.hypot(punta.x - vecino.x, punta.z - vecino.z) || 1;
+    return {
+      x: punta.x + ((punta.x - vecino.x) / largo) * metros,
+      z: punta.z + ((punta.z - vecino.z) / largo) * metros,
+    };
+  };
+  return linea.map((punto, i) => {
+    const vecino = i === 0 ? linea[1] : i === linea.length - 1 ? linea[i - 1] : undefined;
+    return vecino ? correr(punto, vecino) : punto;
+  });
 }

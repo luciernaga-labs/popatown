@@ -88,6 +88,7 @@ export { armar } from './objetos/modelo.ts';
 export { escogerNivel, triangulosPorNivel } from './objetos/niveles.ts';
 export { ponerEn, solidosDe } from './objetos/solidos.ts';
 export { abrirCalles } from './suelo/abrir-calles.ts';
+export { enderezarCalles } from './suelo/enderezar.ts';
 export { nivelEn } from './suelo/nivel.ts';
 export { crearRelieve } from './suelo/relieve.ts';
 export { repartirSuelo } from './suelo/repartir.ts';
