@@ -1,6 +1,7 @@
 import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles, matas } from './adornos.ts';
 import { balconDeChaflan } from './balcon-de-chaflan.ts';
+import { costadoNorteDeLaCarrera8 } from './carrera-8-calle-4.ts';
 import {
   alNorte,
   alSur,
@@ -474,6 +475,7 @@ const casaDeLaEsquina: Receta = {
         bajantes(enLaDeLaEsquina([82.7]), 7.6),
         desagues(entre(DE_LA_ESQUINA, [0, 2]), 7.6),
       ],
+      occidente: costadoNorteDeLaCarrera8,
     },
   ),
   contorno: lote([

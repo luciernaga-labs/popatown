@@ -20,9 +20,9 @@ import { terreno } from '../terreno.ts';
 
 const proyeccion = crearProyeccion(ORIGEN);
 const { terrenoEn } = crearTerreno(terreno, proyeccion);
-type Metros = readonly [x: number, z: number];
+export type Metros = readonly [x: number, z: number];
 const punto = ([x, z]: Metros): Punto => ({ x, z });
-const coordenada = (en: Metros): Coordenada => proyeccion.aCoordenada(punto(en));
+export const coordenada = (en: Metros): Coordenada => proyeccion.aCoordenada(punto(en));
 
 /** La punta de un puente queda a ras de lo que hay afuera. */
 const aRas = (x: number, z: number) => [x, z, terrenoEn({ x, z })] as const;
@@ -193,17 +193,17 @@ const PRADO = 0x66703f;
 /** El muro de piedra oscura del costado oriental. */
 const MURO = 0x7a7367;
 
-const zona = (
+export const zona = (
   id: string,
   superficie: Suelo['superficie'],
   contorno: readonly Metros[],
   resto: Partial<Suelo> = {},
 ): Suelo => ({ id: `humilladero-${id}`, superficie, contorno: contorno.map(coordenada), ...resto });
 
-const CESPED = { color: PRADO, dibujo: { cual: 'cesped' } } as const;
+export const CESPED = { color: PRADO, dibujo: { cual: 'cesped' } } as const;
 
 /** Un camino de cantos de río, con sus hiladas a lo largo. */
-const camino = (id: string, eje: readonly Metros[], ancho: number): Suelo[] =>
+export const camino = (id: string, eje: readonly Metros[], ancho: number): Suelo[] =>
   engrosar([eje.map(punto)], ancho, 'rectas').map((anillo, i) => ({
     id: `humilladero-camino-${id}-${i + 1}`,
     superficie: 'piedra',
@@ -225,7 +225,7 @@ export interface Escalera {
 const SOLAPE = 0.1;
 
 /** De abajo hacia arriba, porque donde dos se cruzan gana la última. */
-function escalera(id: string, { desde, hasta, ancho, alturas, gradas }: Escalera): Suelo[] {
+export function escalera(id: string, { desde, hasta, ancho, alturas, gradas }: Escalera): Suelo[] {
   const largo = Math.hypot(hasta[0] - desde[0], hasta[1] - desde[1]);
   const u = [(hasta[0] - desde[0]) / largo, (hasta[1] - desde[1]) / largo] as const;
   const en = (avance: number, lado: number): Metros => [
@@ -315,10 +315,14 @@ const graderia = Array.from({ length: GRADERIA.terrazas }, (_, i) => {
   .toReversed()
   .flat();
 
-const AGUA = 0x5f6a58;
+export const AGUA = 0x5f6a58;
 const NIVEL_DEL_AGUA = -8.6;
+/** Al occidente llega hasta el puente de la carrera 7: de ahí sigue en `ladera-del-reloj.ts`. */
 export const RIO: readonly Metros[] = [
-  [76, -306.5],
+  [55.1, -304.1],
+  [57.6, -303.4],
+  [66, -305.8],
+  [76, -306.3],
   [84, -304],
   [97, -303],
   [116, -300.6],
@@ -330,16 +334,21 @@ export const RIO: readonly Metros[] = [
   [210, -288],
 ];
 export const ANCHO_DEL_RIO = 5;
-/** Se cierra en las dos puntas, entre los árboles: el río sigue, pero el juego no. */
+/** Se cierra al oriente, entre los árboles: el río sigue, pero el juego no. */
 const seCierra = [0.15, 0.7];
 
-function contornoDelRio(): Metros[] {
+/** La cinta de agua que sigue un eje. `partes` es qué tan ancha va en cada punta, de afuera hacia adentro. */
+export function orillas(
+  eje: readonly Metros[],
+  ancho: number,
+  partes: { readonly alComienzo?: readonly number[]; readonly alFinal?: readonly number[] } = {},
+): Metros[] {
   const orilla = (lado: 1 | -1) =>
-    RIO.map(([x, z], i): Metros => {
-      const [antes, despues] = [RIO[i - 1] ?? [x, z], RIO[i + 1] ?? [x, z]];
+    eje.map(([x, z], i): Metros => {
+      const [antes, despues] = [eje[i - 1] ?? [x, z], eje[i + 1] ?? [x, z]];
       const [dx, dz] = [despues[0] - antes[0], despues[1] - antes[1]];
-      const parte = seCierra[Math.min(i, RIO.length - 1 - i)] ?? 1;
-      const lejos = ((ANCHO_DEL_RIO / 2) * parte * lado) / Math.hypot(dx, dz);
+      const parte = (partes.alComienzo?.[i] ?? 1) * (partes.alFinal?.[eje.length - 1 - i] ?? 1);
+      const lejos = ((ancho / 2) * parte * lado) / Math.hypot(dx, dz);
       return [x - dz * lejos, z + dx * lejos];
     });
   return [...orilla(1), ...orilla(-1).toReversed()];
@@ -481,7 +490,10 @@ export const suelosDelHumilladero: readonly Suelo[] = [
   ...escalera('escalera-oriental', ESCALERA_ORIENTAL),
   ...rampa,
   ...graderia,
-  zona('rio-molino', 'agua', contornoDelRio(), { cota: NIVEL_DEL_AGUA, color: AGUA }),
+  zona('rio-molino', 'agua', orillas(RIO, ANCHO_DEL_RIO, { alFinal: seCierra }), {
+    cota: NIVEL_DEL_AGUA,
+    color: AGUA,
+  }),
 ];
 
 /** El pretil de piedra que cierra lo de arriba. Queda abierto en el puente y en la escalera. */
@@ -539,7 +551,7 @@ function caminoAlto(): Suelo[] {
 /** Metros del borde de una calle hasta donde llega el pasto: ahí van el bordillo y el andén. */
 const HASTA_EL_PASTO = 1.7;
 
-/** El prado que cubre todo lo que no es calle, de la carrera 7 a la 5 y hasta el barrio Bolívar. */
+/** El prado que cubre todo lo que no es calle, de la carrera 8 a la 5 y hasta el barrio Bolívar. */
 export function laderaDelMolino(vias: readonly Via[]): Suelo[] {
   const deCarros = vias.filter(({ superficie = 'calzada' }) => superficie === 'calzada');
   const calles = deCarros.flatMap(({ trazado, ancho }) =>
@@ -563,6 +575,19 @@ export function laderaDelMolino(vias: readonly Via[]): Suelo[] {
 
 const LADERA: readonly Metros[] = [
   [62, -196],
+  [62, -210],
+  [32, -245],
+  [8, -254],
+  [-24, -246],
+  [-66, -252],
+  [-66, -264],
+  [-50, -321],
+  [-62, -328],
+  [-78, -334],
+  [-140, -344],
+  [-146, -362],
+  [-60, -372],
+  [-40, -420],
   [62, -470],
   [262, -470],
   [262, -312],

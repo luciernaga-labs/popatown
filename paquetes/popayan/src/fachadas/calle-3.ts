@@ -1,6 +1,7 @@
 import type { Coordenada, Cuerpo, Detalle, Pieza } from '@popatown/core';
 import { desagues, faroles, matas } from './adornos.ts';
 import { ALTO_DE_ARTES, artesEnLaCarrera6 } from './carrera-6.ts';
+import { costadoDeLaCarrera7 } from './carrera-7-calle-3.ts';
 import {
   alNorte,
   alSur,
@@ -13,6 +14,7 @@ import {
   ventanas,
 } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
+import { ESQUINA_DE_LA_CALLE_3 } from './lotes-del-molino.ts';
 import {
   asomar,
   canal,
@@ -109,7 +111,14 @@ const casaBaja: readonly Detalle[] = [
   desagues(enLaBaja([32, 49.3]), BAJO),
 ];
 
-const aceraNorte = casona(ALTO, { muro: BLANCO, techo: TEJA, hierro: HIERRO }, { sur: casaAlta });
+const aceraNorte = casona(
+  ALTO,
+  { muro: BLANCO, techo: TEJA, hierro: HIERRO },
+  {
+    sur: casaAlta,
+    occidente: costadoDeLaCarrera7,
+  },
+);
 
 // --- Acera sur: la Facultad de Artes de la Universidad del Cauca ---
 
@@ -153,6 +162,7 @@ const facultadDeArtes = casona(
 export const calle3: Readonly<Record<string, Receta>> = {
   'conjunto-10302438': {
     ...aceraNorte,
+    contorno: ESQUINA_DE_LA_CALLE_3,
     fachada: {
       ...aceraNorte.fachada,
       cuerpos: [

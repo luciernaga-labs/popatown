@@ -194,7 +194,7 @@ function arco(taller: Taller, eje: Eje, cual: Arco, grueso: number, dovelas: num
 
 const FAROL = 0.62;
 /** La misma caja de los faroles de pared, parada sobre la baranda. */
-const farol = ([x, y, z]: Medida): Pieza[] => {
+export const farol = ([x, y, z]: Medida): Pieza[] => {
   const detalle = faroles([0], 0, FAROL);
   const piezas = detalle.tipo === 'adorno' ? detalle.piezas : [];
   return [

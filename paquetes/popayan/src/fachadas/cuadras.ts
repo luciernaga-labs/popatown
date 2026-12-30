@@ -19,7 +19,11 @@ import { carrera3 } from './carrera-3.ts';
 import { carrera4 } from './carrera-4.ts';
 import { carrera6 } from './carrera-6.ts';
 import { carrera7 } from './carrera-7.ts';
+import { carrera7Calle3 } from './carrera-7-calle-3.ts';
 import { carrera8 } from './carrera-8.ts';
+import { carrera8Calle2 } from './carrera-8-calle-2.ts';
+import { carrera8Calle3 } from './carrera-8-calle-3.ts';
+import { carrera8Calle4 } from './carrera-8-calle-4.ts';
 import { museoValencia } from './museo-valencia.ts';
 import { parqueCaldas } from './parque-caldas.ts';
 import type { Receta } from './receta.ts';
@@ -52,7 +56,11 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera4,
   carrera6,
   carrera7,
+  carrera7Calle3,
   carrera8,
+  carrera8Calle4,
+  carrera8Calle3,
+  carrera8Calle2,
   biblioteca,
   { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },
 ];
@@ -62,6 +70,12 @@ export const TOPE = 1500;
 
 /** Los que se acordaron con Rendimiento por encima de `TOPE`. Solo los usa la prueba: no viajan en el juego. */
 export const topes: Readonly<Record<string, number>> = {
+  // --- carrera 8, hacia el río ---
+  // Dan también a la calle 4 y a la calle 3.
+  'conjunto-9900474': 1900,
+  // Un portal de trece arcos y tres pisos de ventanas, en 51 m de frente.
+  'edificio-745996527': 2400,
+
   // --- parqueCaldas ---
   'edificio-197016003': 4500,
   'edificio-197016016': 2000,
@@ -76,8 +90,8 @@ export const topes: Readonly<Record<string, number>> = {
   'conjunto-9900473': 2200,
 
   // --- calle3 ---
-  // Cada uno junta una casa de dos pisos y una de uno. Artes da además a la carrera 6.
-  'conjunto-10302438': 2000,
+  // Cada uno junta una casa de dos pisos y una de uno. Artes da además a la carrera 6; la otra, a la 7.
+  'conjunto-10302438': 2500,
   'conjunto-7969311': 2800,
 
   // --- calle3Carrera4 ---

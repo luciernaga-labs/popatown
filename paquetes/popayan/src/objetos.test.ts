@@ -17,6 +17,7 @@ import { arboles } from './arboles/parque-caldas.ts';
 import { objetosDeBailes } from './bailes.ts';
 import { popayan } from './index.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
+import { objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
 import { objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
@@ -230,10 +231,13 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeBailes,
     ...objetosDelPalacio,
     ...objetosDeSemaforo,
+    ...objetosDeLaLadera,
   ].filter(
     // La brasa va dentro del asador, que ya ocupa su sitio, y los pilares son del suelo.
     ({ modelo }) =>
-      !['luces-de-piso', 'brasa-chuzos', 'pilar-del-palacio', 'reja-del-palacio'].includes(modelo),
+      !['luces-de-piso', 'brasa-chuzos', 'pilar-del-palacio', 'reja-del-palacio', 'mata'].includes(
+        modelo,
+      ),
   );
   expect(new Set(solidos.map(({ de }) => de)).size).toBe(conCuerpo.length);
   const rutas = trazarRutas(popayan, suelo, proyeccion);
