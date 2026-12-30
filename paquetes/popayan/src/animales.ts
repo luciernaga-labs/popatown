@@ -11,6 +11,9 @@ const AL_PARQUE = 19.2;
 /** Metros. Es la cornisa de su receta: 9,2 de base y 0,35 de alto. */
 const CORNISA = 9.55;
 
+/** Aclara a las 5:45 y a las 6:15 de la tarde se va la luz. */
+const DE_DIA = { desde: 5.9, hasta: 18.3 } as const;
+
 /** Cantidades y sitios estimados: hay fotos con palomas junto al maíz, pero no un conteo. */
 export const animales: readonly GrupoDeAnimales[] = [
   {
@@ -27,6 +30,7 @@ export const animales: readonly GrupoDeAnimales[] = [
       altura: CORNISA,
       giro: AL_PARQUE,
     },
+    horario: DE_DIA,
   },
   {
     especie: 'palomas',

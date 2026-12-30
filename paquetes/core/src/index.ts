@@ -1,8 +1,12 @@
 export { reunirFocos } from './alumbrado/focos.ts';
 export { encendido } from './alumbrado/horario.ts';
 export { crearVentanas } from './alumbrado/ventanas.ts';
+export { reunirAves } from './animales/aves.ts';
+export { duracionDelCruce, posarCruce } from './animales/cruce.ts';
 export { reunirAnimales } from './animales/manada.ts';
 export { bultosDe } from './animales/perro.ts';
+export { articulaciones } from './animales/plumaje.ts';
+export { cuantas, duracionDelSalto, posarAve } from './animales/posarse.ts';
 export { type Azar, crearAzar } from './azar/azar.ts';
 export { crearArriba } from './choques/arriba.ts';
 export { crearChoques } from './choques/choques.ts';
@@ -14,6 +18,7 @@ export type {
   Ambiente,
   Ambulante,
   Arbol,
+  Ave,
   Baile,
   Ciudad,
   Coordenada,
@@ -40,6 +45,7 @@ export type {
   ModeloDeVehiculo,
   Negocio,
   Objeto,
+  Parada,
   Paseo,
   Paso,
   Personaje,
@@ -47,6 +53,7 @@ export type {
   PiezasDeVehiculo,
   Piso,
   Porte,
+  Posadero,
   Prenda,
   Puente,
   Puesto,

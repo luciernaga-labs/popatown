@@ -28,7 +28,7 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   objetos: ['ciudad', 'mapa', 'malla', 'azar'],
   gente: ['ciudad', 'mapa', 'malla', 'azar', 'suelo', 'objetos'],
   animales: ['ciudad', 'mapa', 'malla', 'azar', 'suelo', 'gente'],
-  negocios: ['ciudad', 'mapa', 'edificio', 'luz'],
+  negocios: ['ciudad', 'mapa', 'edificio'],
   choques: ['ciudad', 'mapa', 'malla', 'edificio', 'objetos', 'suelo', 'gente', 'negocios'],
   transito: ['ciudad', 'mapa', 'azar'],
   mundo: ['ciudad', 'mapa', 'choques', 'luz', 'animales', 'negocios', 'transito'],

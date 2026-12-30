@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { reunirAves } from '../animales/aves.ts';
 import { reunirAnimales } from '../animales/manada.ts';
 import { aberturaAPie, campoAPie, campoDeToma } from '../camara/lente.ts';
 import { crearArriba } from '../choques/arriba.ts';
@@ -188,7 +189,8 @@ export async function crearEscena(
   const gente = crearGente(ciudad, relieve, proyeccion, tactil);
   await ceder('gente');
   const fauna = reunirAnimales(ciudad, relieve.partes, proyeccion, tactil);
-  const animales = crearAnimales(fauna, relieve);
+  const aves = reunirAves(ciudad, proyeccion, relieve);
+  const animales = crearAnimales({ ...fauna, aves }, relieve);
   const calles = crearCalles(ciudad, proyeccion);
   const transito = calles && crearTransito(ciudad, calles, relieve);
   await ceder('vida');
@@ -265,7 +267,7 @@ export async function crearEscena(
     ponerCamara();
     const llegaron = gente.acercar(camara);
     ponerLuz(paseo.hora);
-    animales.mover(paseo.animales, quietos ? 0 : paseo.segundos);
+    animales.mover(paseo, quietos ? 0 : paseo.segundos);
     const vistos = animales.seVe(camara);
     lucesDeNoche?.poner(paseo.hora);
     const { circulacion } = paseo;
@@ -314,6 +316,7 @@ export async function crearEscena(
       choques: crearChoques(estorbos),
       arriba: crearArriba(relieve),
       animales: fauna,
+      aves,
       negocios: estorbos.negocios,
       calles,
     },

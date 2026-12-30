@@ -1,3 +1,4 @@
+import { type Aves, type EstadoDeAves, moverAves, SIN_AVES } from '../animales/aves.ts';
 import {
   type Animales,
   type EstadoDeAnimales,
@@ -40,6 +41,7 @@ export interface Mundo {
   readonly hora: number;
   readonly jugador: Jugador;
   readonly animales: EstadoDeAnimales;
+  readonly aves: EstadoDeAves;
   /** Claves de los negocios abiertos. No sale solo de la hora: el que abre espera a que el jugador se quite. */
   readonly abiertos: readonly string[];
   /** Los carros en la calle. Falta si la ciudad no tiene tránsito. */
@@ -52,6 +54,7 @@ export interface Entorno {
   /** Falta si la ciudad no tiene puentes. */
   readonly arriba?: Arriba | undefined;
   readonly animales?: Animales;
+  readonly aves?: Aves;
   readonly negocios?: readonly NegocioPuesto[];
   readonly calles?: Calles | undefined;
 }
@@ -84,7 +87,12 @@ const SIN_ANIMALES: Animales = { bandadas: [], perros: [], inicio: {} };
 
 export function crearMundo(
   { origen, paseo, luz, trafico }: Pick<Ciudad, 'origen' | 'paseo' | 'luz' | 'trafico'>,
-  { animales = SIN_ANIMALES, negocios = [], calles }: Omit<Entorno, 'choques'> = {},
+  {
+    animales = SIN_ANIMALES,
+    aves = SIN_AVES,
+    negocios = [],
+    calles,
+  }: Omit<Entorno, 'choques'> = {},
 ): Mundo {
   const punto = crearProyeccion(origen).aMetros(paseo?.desde ?? origen);
   const hora = luz?.entrada ?? MEDIODIA;
@@ -93,6 +101,7 @@ export function crearMundo(
     hora,
     jugador: { ...punto, rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180 },
     animales: animales.inicio,
+    aves: aves.inicio,
     abiertos: abrirNegocios(negocios, [], hora, { ...punto, radio: RADIO_JUGADOR }),
     ...(calles && trafico ? { circulacion: crearCirculacion(calles, trafico, punto) } : {}),
   };
@@ -112,7 +121,7 @@ export function ponerHora(
 export function avanzar(
   mundo: Mundo,
   orden: Orden,
-  { choques, arriba, animales = SIN_ANIMALES, negocios = [], calles }: Entorno,
+  { choques, arriba, animales = SIN_ANIMALES, aves = SIN_AVES, negocios = [], calles }: Entorno,
   { ritmo, quietos = false, foco }: Condiciones = {},
 ): Mundo {
   const paso = mundo.paso + 1;
@@ -138,13 +147,14 @@ export function avanzar(
         );
   const jugador = arriba ? ubicar(movido, arriba) : movido;
   // Animales y carros van después: así miran dónde quedó de verdad quien camina, y nunca se le meten encima.
-  const visita = { ahora: jugador, radio: RADIO_JUGADOR, segundos: PASO, quietos };
+  const visita = { ahora: jugador, radio: RADIO_JUGADOR, segundos: PASO, quietos, hora };
   return {
     ...mundo,
     paso,
     hora,
     jugador,
     animales: moverAnimales(animales, mundo.animales, visita),
+    aves: moverAves(aves, mundo.aves, visita),
     abiertos,
     ...(calles &&
       circulacion &&

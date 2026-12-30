@@ -37,7 +37,7 @@ const pasar = (
   ahora: Punto,
   quietos = false,
 ): typeof animales.inicio =>
-  moverAnimales(animales, estados, { ahora, radio: 0.35, segundos: PASO, quietos });
+  moverAnimales(animales, estados, { ahora, radio: 0.35, segundos: PASO, quietos, hora: 12 });
 const palomasDe = (estados: typeof animales.inicio): EstadoAnimal => {
   const estado = estados[bandada.id];
   if (!estado) throw new Error('Faltan las palomas');
@@ -72,6 +72,31 @@ test('dar vueltas: no se sale del círculo, no salta y a ratos se queda', () => 
 });
 
 describe('palomas', () => {
+  test('de noche suben a la cornisa y no bajan hasta que amanece', () => {
+    const conHorario = {
+      ...animales,
+      bandadas: [{ ...bandada, horario: { desde: 6, hasta: 18 } }],
+    };
+    const esperar = (desde: typeof animales.inicio, hora: number, segundos: number) => {
+      let estados = desde;
+      for (let i = 0; i < segundos / PASO; i++) {
+        estados = moverAnimales(conHorario, estados, {
+          ahora: LEJOS,
+          radio: 0.35,
+          segundos: PASO,
+          quietos: false,
+          hora,
+        });
+      }
+      return estados;
+    };
+    const deDia = esperar(animales.inicio, 12, 5);
+    expect(palomasDe(deDia).vuelo).toBe(0);
+    const deNoche = esperar(deDia, 19, 120);
+    expect(palomasDe(deNoche).vuelo).toBe(ARRIBA);
+    expect(palomasDe(esperar(deNoche, 7, 45)).vuelo).toBe(0);
+  });
+
   test('en celular hay menos y son las mismas de siempre', () => {
     expect(bandada.palomas).toHaveLength(16);
     expect(reunir(true).bandadas[0]?.palomas).toHaveLength(5);

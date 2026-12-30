@@ -1,4 +1,5 @@
 import type { PerspectiveCamera } from 'three';
+import { type EstadoDeAves, entreAves } from '../animales/aves.ts';
 import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
 import { crearOjos } from '../camara/ojos.ts';
 import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
@@ -30,6 +31,7 @@ export interface Paseo {
   ponerHora(hora: number): void;
   /** Cómo se dibujan los animales en este cuadro. */
   readonly animales: EstadoDeAnimales;
+  readonly aves: EstadoDeAves;
   /** Claves de los negocios abiertos. Mientras no cambie, es la misma lista. */
   readonly abiertos: readonly string[];
   /** Los carros antes y después de su último paso, y cuánto va de uno a otro, de 0 a 1. */
@@ -93,6 +95,9 @@ export function crearPaseo(
     },
     get animales() {
       return entreAnimales(antes.animales, mundo.animales, guardado / PASO);
+    },
+    get aves() {
+      return entreAves(antes.aves, mundo.aves, guardado / PASO);
     },
     get abiertos() {
       return mundo.abiertos;
