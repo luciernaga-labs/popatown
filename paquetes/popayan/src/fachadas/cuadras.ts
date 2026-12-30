@@ -117,7 +117,9 @@ export const topes: Readonly<Record<string, number>> = {
   // --- calle4Carrera5 ---
   // Tres casas en un contorno.
   'conjunto-10302745': 3000,
-  'edificio-558019035': 3000,
+  // Santo Domingo: portada labrada con cuatro columnas, torre de dos cuerpos y 52 m de costado. Propuesto, falta
+  // acordarlo.
+  'edificio-558019035': 5200,
 
   // --- calle4Carrera6 ---
   'conjunto-9900464': 2000,
@@ -135,9 +137,9 @@ export const topes: Readonly<Record<string, number>> = {
   'edificio-746033736': 2600,
 
   // --- calle5Carrera5 ---
-  // El Paraninfo y sus dos alas en la calle 5, 94 m, 61 m sobre la carrera 4, 73 sobre la carrera 5 y la casa de la
-  // calle 4. Propuesto.
-  'conjunto-7969080': 6500,
+  // El Paraninfo y sus dos alas en la calle 5, 94 m, 61 m sobre la carrera 4, 73 sobre la carrera 5, 14 en la
+  // plazoleta y la casa de la calle 4. Propuesto.
+  'conjunto-7969080': 7000,
 
   // --- calle5Carrera6 ---
   // Da a dos calles: 74 y 44 m de balcones con ménsula. Propuesto.

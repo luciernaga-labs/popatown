@@ -17,6 +17,7 @@ import {
 import { HIERRO, TEJA } from './colores.ts';
 import { piedrasDeEsquina } from './piezas.ts';
 import type { Receta } from './receta.ts';
+import { claustroEnLaPlazoleta } from './santo-domingo.ts';
 
 // Calle 5, de la carrera 5 a la 4. Los puestos salen de catorce fotos seguidas de kaxtillo (29-07-2016),
 // ajustadas a los dos muros en OpenStreetMap: ±0,5 m. El Paraninfo se miró de frente en una foto de
@@ -322,6 +323,13 @@ const santoDomingo: Receta = {
       },
       { mira: 'oriente', pisos: [], detalles: claustroEnLaCarrera4 },
       { mira: 'occidente', pisos: [], detalles: claustroEnLaCarrera5(EN_LA_CARRERA_5) },
+      {
+        mira: 'norte',
+        // El más largo queda contra la iglesia.
+        muro: 0,
+        pisos: [],
+        detalles: claustroEnLaPlazoleta({ cinta, alero: ALERO, piso: PISO }),
+      },
     ],
     cuerpos: [
       casaDeUnPiso,

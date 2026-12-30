@@ -2,7 +2,7 @@ import type { Cuerpo, Detalle } from '@popatown/core';
 import { bajantes, faroles } from './adornos.ts';
 import { alSur, barandas, casona, desdeLaIzquierda, ventanas } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
-import { asomar, canal, relieve } from './piezas.ts';
+import { asomar, canal, piedrasDeEsquina, relieve } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Carrera 4, de la calle 4 a la 5. Los puestos se calcularon por perspectiva sobre trece fotos seguidas de
@@ -18,7 +18,6 @@ const MADERA_OSCURA = 0x2b2320;
 const ALERO = 7.5;
 const PISO = 4.5;
 const LADRILLO = 0x945f4e;
-const PIEDRA_VIEJA = 0x857d72;
 /** Puertas y nichos cerrados con tablas blancas. */
 const TAPIADO = 0xd6d3cb;
 
@@ -64,24 +63,14 @@ export const claustroEnLaCarrera4: readonly Detalle[] = [
   faroles(enLoLargo([70.6, 93.8]), 2.7, 0.75),
   bajantes(enLoLargo([61.3, 72, 80.3, 89]), ALERO, PISO + 0.1, HIERRO),
   // Bloques de piedra a la vista en la esquina de la calle 5.
-  ...(
-    [
-      [0.75, 0, 0.8],
-      [0.45, 0.8, 0.7],
-      [0.7, 1.5, 0.6],
-      [0.4, 2.1, 0.7],
-      [0.6, 2.8, 0.6],
-    ] as const
-  ).map(([ancho, base, alto]) =>
-    relieve(
-      [(QUIEBRE - CALLE_5) / 2 + ancho / 2],
-      ancho,
-      base,
-      alto,
-      0.04,
-      base === 0.8 || base === 2.1 ? 0x9a907f : PIEDRA_VIEJA,
-    ),
-  ),
+  ...piedrasDeEsquina((QUIEBRE - CALLE_5) / 2, 1, [
+    [0.75, 0.42],
+    [0.7, 0.4],
+    [0.45, 0.68],
+    [0.7, 0.6],
+    [0.4, 0.7],
+    [0.6, 0.6],
+  ]),
 ];
 
 const enLoHundido = enElClaustro(CLAUSTRO_DESDE, QUIEBRE);

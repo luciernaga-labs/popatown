@@ -26,6 +26,7 @@ import { modelosDeLaLadera, objetosDeLaLadera } from './objetos/ladera-del-reloj
 import { modelosDelPalacio, objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
+import { modelosDeSantoDomingo, objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
 import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
@@ -41,6 +42,7 @@ import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
 import { atrioDeSanJose } from './suelo/san-jose.ts';
+import { plazoletaDeSantoDomingo } from './suelo/santo-domingo.ts';
 import { terreno } from './terreno.ts';
 import { trafico, vehiculos } from './vehiculos.ts';
 import { viento } from './viento.ts';
@@ -112,6 +114,7 @@ export const popayan: Ciudad = {
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...franjasDeLaPlazoleta,
     ...atrioDeSanJose,
+    ...plazoletaDeSantoDomingo,
     ...plataformaDeLaBiblioteca,
     ...plazoletaDelPalacio,
     ...trazado,
@@ -132,6 +135,7 @@ export const popayan: Ciudad = {
     ...modelosDelPalacio,
     ...modelosDelHumilladero,
     ...modelosDeLaLadera,
+    ...modelosDeSantoDomingo,
     ...modelosDeSemaforo,
   },
   objetos: [
@@ -143,6 +147,7 @@ export const popayan: Ciudad = {
     ...objetosDelPalacio,
     ...objetosDelHumilladero,
     ...objetosDeLaLadera,
+    ...objetosDeSantoDomingo,
     ...objetosDeSemaforo,
   ],
   negocios: { ...negocios, ...horariosDeBaile },
