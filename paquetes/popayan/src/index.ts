@@ -4,6 +4,7 @@ import { alumbrado, conFocos } from './alumbrado.ts';
 import { animales } from './animales.ts';
 import { aplicarRecetas } from './aplicar-recetas.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
+import { calle5Carrera6 } from './fachadas/calle-5-carrera-6.ts';
 import { conDesgaste } from './fachadas/desgaste.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { gente } from './gente.ts';
@@ -27,7 +28,7 @@ const { edificios, vias, suelos } = centro as unknown as Required<
 >;
 
 const viasDeCarros = aplicarRecetas([...vias, ...oriente.vias], calles);
-/** Tienen detalles medidos sobre su muro. */
+/** Tienen detalles medidos sobre su muro. Las de la calle 5 no van: su contorno ya respeta la calle. */
 const casasFijas = new Set(Object.keys(parqueCaldas));
 
 export const popayan: Ciudad = {
@@ -55,8 +56,12 @@ export const popayan: Ciudad = {
   },
   luz: { ...luz, alumbrado },
   viento,
+  // Los faroles de la calle 5 van apagados: parte de ella queda fuera del mapa de luz.
   edificios: abrirCalles(
-    aplicarRecetas([...edificios, ...oriente.edificios], conFocos(conDesgaste(parqueCaldas))),
+    aplicarRecetas([...edificios, ...oriente.edificios], {
+      ...conFocos(conDesgaste(parqueCaldas)),
+      ...calle5Carrera6,
+    }),
     franjasDe(viasDeCarros),
     ORIGEN,
     casasFijas,

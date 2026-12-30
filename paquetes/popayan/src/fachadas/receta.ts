@@ -4,6 +4,8 @@ import type { Edificio, Fachada } from '@popatown/core';
 export interface Receta {
   /** Solo si el de OpenStreetMap no coincide con las fotos. */
   readonly contorno?: Edificio['contorno'];
+  /** Igual que el contorno. */
+  readonly patios?: NonNullable<Edificio['patios']>;
   readonly altura?: number;
   readonly fachada: Fachada;
 }
