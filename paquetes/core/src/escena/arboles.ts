@@ -15,7 +15,7 @@ import { levantarArbol } from '../objetos/arbol.ts';
 import { BORDE, repartirDetalle, triangulosVisibles } from '../objetos/detalle.ts';
 import type { Follaje } from '../objetos/follaje.ts';
 import type { Relieve } from '../suelo/relieve.ts';
-import { aLineal } from './geometria.ts';
+import { coloresCortos } from './geometria.ts';
 import { agregar } from './programa.ts';
 import { type Brisa, ONDAS } from './viento.ts';
 
@@ -86,26 +86,22 @@ export function crearArboles(
   return grupo;
 }
 
-/** Los formatos cortos ocupan la mitad: son cientos de miles de vértices. */
+/** Los formatos cortos ocupan la mitad. En las hojas, a la normal le bastan 8 bits: en un muro no. */
 function aGeometria({ posiciones, normales, colores, hojas }: Follaje): BufferGeometry {
   const geometria = new BufferGeometry();
   const vertices = posiciones.length / 3;
   geometria.setAttribute('position', new Float32BufferAttribute(posiciones, 3));
   const normal = new Int8Array(vertices * 4);
-  const color = new Uint16Array(vertices * 4);
   const hoja = new Int16Array(vertices * 4);
-  const { array: lineales } = aLineal(new Float32BufferAttribute(colores, 3));
   for (let i = 0; i < vertices; i++) {
     for (let k = 0; k < 3; k++) {
       normal[i * 4 + k] = Math.round((normales[i * 3 + k] ?? 0) * 127);
-      color[i * 4 + k] = Math.round((lineales[i * 3 + k] ?? 0) * 65535);
       hoja[i * 4 + k] = Math.round(((hojas[i * 4 + k] ?? 0) / HOJA_MAXIMA) * 32767);
     }
-    color[i * 4 + 3] = 65535;
     hoja[i * 4 + 3] = Math.round((hojas[i * 4 + 3] ?? 0) * 32767);
   }
   geometria.setAttribute('normal', new BufferAttribute(normal, 4, true));
-  geometria.setAttribute('color', new BufferAttribute(color, 4, true));
+  geometria.setAttribute('color', coloresCortos(colores));
   geometria.setAttribute('hoja', new BufferAttribute(hoja, 4, true));
   return geometria;
 }
