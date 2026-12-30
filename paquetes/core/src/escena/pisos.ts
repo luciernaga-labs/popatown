@@ -11,7 +11,7 @@ import {
   Vector4,
 } from 'three';
 import type { Dibujo } from '../ciudad/contrato.ts';
-import { NEUTRO, pintarDibujo } from '../suelo/dibujos.ts';
+import { type Muestra, NEUTRO, pintarDibujo } from '../suelo/dibujos.ts';
 import { agregar } from './programa.ts';
 import { pedirManchas } from './ruido.ts';
 
@@ -24,17 +24,23 @@ const REPETIR_MANCHAS = 13;
 
 /**
  * Pinta los dibujos del piso sin sumar triángulos ni llamadas: una textura con una capa por dibujo y
- * dos lecturas por píxel. `tendido` es lo que devuelve `ponerSuelo`.
+ * dos lecturas por píxel. `tendido` es lo que devuelve `ponerSuelo`. Entre un dibujo y otro llama a
+ * `ceder`, con la parte que lleva.
  */
-export function pintarPisos(
+export async function pintarPisos(
   geometria: BufferGeometry,
   material: MeshLambertMaterial,
   tendido: readonly number[],
   dibujos: readonly Dibujo[],
-): void {
+  ceder: (parte: number) => Promise<void>,
+): Promise<void> {
   if (dibujos.length === 0) return;
   geometria.setAttribute('piso', new Float32BufferAttribute(tendido, 3));
-  const muestras = dibujos.map((dibujo) => pintarDibujo(dibujo, LADO));
+  const muestras: Muestra[] = [];
+  for (const dibujo of dibujos) {
+    muestras.push(pintarDibujo(dibujo, LADO));
+    await ceder(muestras.length / dibujos.length);
+  }
   const manchas = pedirManchas();
   const uniformes = {
     dibujos: { value: apilar(muestras.map(({ datos }) => datos)) },

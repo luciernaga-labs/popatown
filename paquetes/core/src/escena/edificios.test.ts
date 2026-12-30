@@ -46,9 +46,18 @@ const enMetros: Proyeccion = {
   aCoordenada: ({ x, z }) => [x, z],
 };
 
-function crear(edificios: readonly Edificio[]): Mesh<BufferGeometry>[] {
+async function crear(
+  edificios: readonly Edificio[],
+  ceder: () => Promise<void> = async () => {},
+): Promise<Mesh<BufferGeometry>[]> {
   const plano = { terrenoEn: () => 0 };
-  const { children } = crearEdificios({ ...ciudad, edificios }, enMetros, plano, SIN_DESNIVEL);
+  const { children } = await crearEdificios(
+    { ...ciudad, edificios },
+    enMetros,
+    plano,
+    SIN_DESNIVEL,
+    ceder,
+  );
   return children.filter((parte) => parte instanceof Mesh);
 }
 
@@ -58,25 +67,43 @@ const cuantos = (mallas: readonly Mesh<BufferGeometry>[]) =>
 const cercanas = [casa('a', 20, 20), casa('b', 50, 50)];
 const lejana = casa('c', 200, 20);
 
-test('las casas vecinas comparten malla y las lejanas van en otra', () => {
-  expect(crear(cercanas)).toHaveLength(1);
-  expect(crear([...cercanas, lejana])).toHaveLength(2);
+test('las casas vecinas comparten malla y las lejanas van en otra', async () => {
+  expect(await crear(cercanas)).toHaveLength(1);
+  expect(await crear([...cercanas, lejana])).toHaveLength(2);
 });
 
-test('repartir no quita ni repite triángulos', () => {
-  const porSeparado = [...cercanas, lejana].map((una) => cuantos(crear([una])));
+test('repartir no quita ni repite triángulos', async () => {
+  const porSeparado = await Promise.all(
+    [...cercanas, lejana].map(async (una) => cuantos(await crear([una]))),
+  );
   const suma = porSeparado.reduce((total, uno) => total + uno, 0);
-  expect(cuantos(crear([...cercanas, lejana]))).toBe(suma);
+  expect(cuantos(await crear([...cercanas, lejana]))).toBe(suma);
 });
 
-test('un edificio sobre la línea va entero a un solo cuadro', () => {
-  expect(crear([casa('d', 76, 20)])).toHaveLength(1);
+test('un edificio sobre la línea va entero a un solo cuadro', async () => {
+  expect(await crear([casa('d', 76, 20)])).toHaveLength(1);
 });
 
-test('todos los cuadros comparten el material y llevan su desgaste', () => {
-  const mallas = crear([...cercanas, lejana]);
+test('todos los cuadros comparten el material y llevan su desgaste', async () => {
+  const mallas = await crear([...cercanas, lejana]);
   expect(new Set(mallas.map(({ material }) => material)).size).toBe(1);
   for (const { geometry } of mallas) {
     expect(geometry.getAttribute('muro')?.count).toBe(geometry.getAttribute('position')?.count);
   }
+});
+
+test('con pausas salen los mismos vértices y en el mismo orden', async () => {
+  const leer = (mallas: readonly Mesh<BufferGeometry>[]) =>
+    mallas.map(({ geometry }) =>
+      ['position', 'normal', 'color', 'muro'].map((cual) => [
+        ...(geometry.getAttribute(cual)?.array ?? []),
+      ]),
+    );
+  let pausas = 0;
+  const conPausas = await crear([lejana, ...cercanas], async () => {
+    pausas++;
+    await new Promise((listo) => setTimeout(listo));
+  });
+  expect(pausas).toBe(2);
+  expect(leer(conPausas)).toEqual(leer(await crear([lejana, ...cercanas])));
 });

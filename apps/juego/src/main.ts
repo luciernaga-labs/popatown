@@ -13,6 +13,8 @@ const creditos = buscar('#creditos');
 const palanca = buscar('#palanca');
 const pomo = buscar('#palanca span');
 const ayuda = buscar('#ayuda');
+const portada = buscar('#portada');
+const barra = buscar<HTMLProgressElement>('#portada progress');
 
 for (const { texto, enlace } of popayan.creditos) {
   const a = document.createElement('a');
@@ -26,15 +28,23 @@ for (const { texto, enlace } of popayan.creditos) {
 const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
-ayuda.hidden = mide;
-const escena = crearEscena(lienzo, popayan, {
+const escena = await crearEscena(lienzo, popayan, {
+  alAvanzar: (parte) => {
+    barra.value = parte;
+  },
   alArrancar: () => {
     ayuda.hidden = true;
   },
   alMoverPalanca: dibujarPalanca,
+}).catch((error: unknown) => {
+  barra.replaceWith('No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.');
+  throw error;
 });
+// Todo seguido: si no, con `?hora` se alcanzaría a ver la ciudad a otra hora.
+if (hora !== undefined && !mide) escena.fijarHora(hora);
+portada.remove();
+ayuda.hidden = mide;
 if (mide) medir(escena, popayan, lienzo);
-else if (hora !== undefined) escena.fijarHora(hora);
 
 function dibujarPalanca(donde: Palanca | undefined): void {
   palanca.hidden = !donde;

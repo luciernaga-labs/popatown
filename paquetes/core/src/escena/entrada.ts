@@ -36,6 +36,8 @@ const TECLAS: Readonly<Record<string, Tecla>> = {
 };
 
 export interface Entrada {
+  /** Empieza a oír teclas, ratón y dedos. Se llama una sola vez. */
+  escuchar(): void;
   /** Pasa el tiempo, para girar con las teclas. Dice si la mirada se sigue moviendo. */
   girar(segundos: number): boolean;
   orden(): Orden;
@@ -82,63 +84,69 @@ export function crearEntrada(
     pedido?.catch(() => undefined);
   };
 
-  addEventListener('keydown', (evento) => {
-    const { code, metaKey, ctrlKey, altKey } = evento;
-    if (!(code in TECLAS) || metaKey || ctrlKey || altKey) return;
-    evento.preventDefault();
-    if (abajo.has(code)) return;
-    abajo.add(code);
-    alCambiar();
-  });
-  addEventListener('keyup', ({ code, key }) => {
-    // Mac no avisa que se soltó una tecla si Cmd estaba oprimida.
-    if (key === 'Meta') abajo.clear();
-    abajo.delete(code);
-  });
-  addEventListener('blur', soltarTodo);
-  pagina.addEventListener('visibilitychange', soltarTodo);
+  const escuchar = () => {
+    addEventListener('keydown', (evento) => {
+      const { code, metaKey, ctrlKey, altKey } = evento;
+      if (!(code in TECLAS) || metaKey || ctrlKey || altKey) return;
+      evento.preventDefault();
+      if (abajo.has(code)) return;
+      abajo.add(code);
+      alCambiar();
+    });
+    addEventListener('keyup', ({ code, key }) => {
+      // Mac no avisa que se soltó una tecla si Cmd estaba oprimida.
+      if (key === 'Meta') abajo.clear();
+      abajo.delete(code);
+    });
+    addEventListener('blur', soltarTodo);
+    pagina.addEventListener('visibilitychange', soltarTodo);
 
-  // Un portátil o un tablet puede tener las dos cosas: manda lo que se use en cada toque.
-  lienzo.addEventListener('pointerdown', ({ button, pointerId, pointerType, clientX, clientY }) => {
-    if (button !== 0) return;
-    if (pointerType === 'mouse') {
-      arrastra = true;
-      tomar();
-      return;
+    // Un portátil o un tablet puede tener las dos cosas: manda lo que se use en cada toque.
+    lienzo.addEventListener(
+      'pointerdown',
+      ({ button, pointerId, pointerType, clientX, clientY }) => {
+        if (button !== 0) return;
+        if (pointerType === 'mouse') {
+          arrastra = true;
+          tomar();
+          return;
+        }
+        dedos.apoyar(pointerId, { x: clientX, y: clientY }, lienzo.clientWidth);
+        avisarDedos();
+      },
+    );
+    for (const tipo of ['pointerup', 'pointercancel'] as const) {
+      addEventListener(tipo, ({ pointerId, pointerType }) => {
+        if (pointerType === 'mouse') {
+          arrastra = false;
+          return;
+        }
+        dedos.soltar(pointerId);
+        avisarDedos();
+      });
     }
-    dedos.apoyar(pointerId, { x: clientX, y: clientY }, lienzo.clientWidth);
-    avisarDedos();
-  });
-  for (const tipo of ['pointerup', 'pointercancel'] as const) {
-    addEventListener(tipo, ({ pointerId, pointerType }) => {
+    addEventListener('pointermove', (evento) => {
+      const { pointerId, pointerType, clientX, clientY, movementX, movementY } = evento;
       if (pointerType === 'mouse') {
-        arrastra = false;
+        if (!arrastra && pagina.pointerLockElement !== lienzo) return;
+        mirar(movementX * SENSIBILIDAD, -movementY * SENSIBILIDAD);
+        alCambiar();
         return;
       }
-      dedos.soltar(pointerId);
+      // Un lápiz también avisa cuando pasa por encima sin tocar.
+      if (evento.buttons === 0) return;
+      const giro = dedos.mover(pointerId, { x: clientX, y: clientY });
+      if (giro) mirar(giro.x * SENSIBILIDAD_DEDO, -giro.y * SENSIBILIDAD_DEDO);
       avisarDedos();
     });
-  }
-  addEventListener('pointermove', (evento) => {
-    const { pointerId, pointerType, clientX, clientY, movementX, movementY } = evento;
-    if (pointerType === 'mouse') {
-      if (!arrastra && pagina.pointerLockElement !== lienzo) return;
-      mirar(movementX * SENSIBILIDAD, -movementY * SENSIBILIDAD);
-      alCambiar();
-      return;
-    }
-    // Un lápiz también avisa cuando pasa por encima sin tocar.
-    if (evento.buttons === 0) return;
-    const giro = dedos.mover(pointerId, { x: clientX, y: clientY });
-    if (giro) mirar(giro.x * SENSIBILIDAD_DEDO, -giro.y * SENSIBILIDAD_DEDO);
-    avisarDedos();
-  });
-  // Sin esto, en iPhone un toque largo abre la lupa y arrastrar desde el borde cambia de página.
-  lienzo.addEventListener('touchstart', (evento) => evento.preventDefault(), { passive: false });
+    // Sin esto, en iPhone un toque largo abre la lupa y arrastrar desde el borde cambia de página.
+    lienzo.addEventListener('touchstart', (evento) => evento.preventDefault(), { passive: false });
+  };
 
   const oprimida = (cual: Tecla) => [...abajo].some((code) => TECLAS[code] === cual);
   const eje = (mas: Tecla, menos: Tecla) => Number(oprimida(mas)) - Number(oprimida(menos));
   return {
+    escuchar,
     girar(segundos) {
       const pide = {
         x: eje('mirarDerecha', 'mirarIzquierda'),

@@ -12,6 +12,7 @@ import { crearRed } from '../transito/red.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 import { crearAnimales } from './animales.ts';
 import { crearArboles } from './arboles.ts';
+import { crearAvance } from './avance.ts';
 import { crearBucle } from './bucle.ts';
 import { crearDensidad, elegirCalidad } from './calidad.ts';
 import { crearEdificios } from './edificios.ts';
@@ -22,6 +23,7 @@ import { crearLetreros } from './letreros.ts';
 import { iluminar } from './luz.ts';
 import { crearObjetos } from './objetos.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
+import { crearPausas } from './pausas.ts';
 import { pesarMallas } from './peso.ts';
 import { crearSuelo } from './suelo.ts';
 import { crearTelas } from './telas.ts';
@@ -34,6 +36,20 @@ const AVANCE_MAXIMO = 0.1;
 const CERCA_EN_UNA_TOMA = 1;
 /** Metros. Una toma más alta ya no está en la calle. */
 const DESDE_EL_AIRE = 12;
+/** Los pasos de la carga, en orden, con los milisegundos que tarda cada uno en un computador. */
+const PASOS = {
+  relieve: 100,
+  apoyos: 10,
+  suelo: 220,
+  edificios: 205,
+  adornos: 10,
+  arboles: 35,
+  objetos: 15,
+  gente: 90,
+  vida: 15,
+  luces: 45,
+  pintar: 90,
+};
 
 /** Una cámara puesta a mano, sin ajustes. Las alturas se cuentan desde el terreno. */
 export interface Toma {
@@ -51,7 +67,7 @@ export interface Contadores {
   readonly texturas: number;
   /** Megas de las mallas. En un mismo equipo da siempre lo mismo. */
   readonly peso: number;
-  /** Milisegundos que tomó dejar la ciudad lista para el primer cuadro. */
+  /** Milisegundos de trabajo para dejar la ciudad lista para el primer cuadro, sin las pausas. */
   readonly generar: number;
   /** Tamaño del lienzo en píxeles reales. */
   readonly ancho: number;
@@ -61,6 +77,8 @@ export interface Contadores {
 
 /** Lo que la escena le cuenta a la página. */
 export interface Avisos {
+  /** De 0 a 1 mientras se arma la ciudad. Nunca baja, y llega a 1 cuando ya está pintada. */
+  readonly alAvanzar?: (parte: number) => void;
   /** Una sola vez, cuando la persona empieza a caminar. */
   readonly alArrancar?: () => void;
   /** Cada vez que la palanca de los dedos aparece, se mueve o se va. */
@@ -82,13 +100,21 @@ export interface Escena {
 /**
  * Dibuja la ciudad en el lienzo y deja caminar por ella, desde donde diga `Ciudad.paseo`. Pinta
  * seguido solo si alguien se mueve, y despacio mientras solo pasa el día, para no gastar batería.
+ *
+ * Arma la ciudad por partes, para no congelar la página, y la entrega ya pintada. Antes de eso no
+ * oye teclas ni dedos.
  */
-export function crearEscena(
+export async function crearEscena(
   lienzo: HTMLCanvasElement,
   ciudad: Ciudad,
   avisos: Avisos = {},
-): Escena {
-  const antes = performance.now();
+): Promise<Escena> {
+  const pausas = crearPausas();
+  const avanzar = crearAvance(PASOS, avisos.alAvanzar);
+  const ceder = (paso: keyof typeof PASOS, parte?: number) => {
+    avanzar(paso, parte);
+    return pausas.ceder();
+  };
   const proyeccion = crearProyeccion(ciudad.origen);
 
   const tactil = matchMedia('(pointer: coarse)').matches;
@@ -97,15 +123,23 @@ export function crearEscena(
   const mundo = new Scene();
   const brisa = crearBrisa(ciudad.viento);
   const relieve = crearRelieve(ciudad, proyeccion);
+  await ceder('relieve');
   const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn);
-  const suelo = crearSuelo(relieve, ciudad);
-  const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos);
+  await ceder('apoyos');
+  const suelo = await crearSuelo(relieve, ciudad, (parte) => ceder('suelo', parte));
+  const edificios = await crearEdificios(ciudad, proyeccion, relieve, apoyos, (parte) =>
+    ceder('edificios', parte),
+  );
   const letreros = crearLetreros(ciudad, proyeccion, apoyos);
-  const arboles = crearArboles(ciudad, relieve, proyeccion, tactil, brisa);
   const telas = crearTelas(ciudad, proyeccion, brisa, apoyos);
+  await ceder('adornos');
+  const arboles = crearArboles(ciudad, relieve, proyeccion, tactil, brisa);
+  await ceder('arboles');
   const humo = crearHumo(ciudad, relieve, proyeccion, brisa);
   const objetos = crearObjetos(ciudad, relieve, proyeccion, tactil);
+  await ceder('objetos');
   const gente = crearGente(ciudad, relieve, proyeccion, tactil);
+  await ceder('gente');
   const fauna = reunirAnimales(ciudad, relieve.partes, proyeccion, tactil);
   const animales = crearAnimales(fauna, relieve);
   const calles =
@@ -113,6 +147,7 @@ export function crearEscena(
       ? { red: crearRed(ciudad, proyeccion), vehiculos: ciudad.vehiculos }
       : undefined;
   const transito = calles && crearTransito(ciudad, calles, relieve);
+  await ceder('vida');
   const lucesDeNoche = crearLucesDeNoche(ciudad, relieve, proyeccion, apoyos);
   if (lucesDeNoche) {
     const alumbrados = [suelo, edificios, arboles, gente.grupo, animales.grupo];
@@ -237,15 +272,6 @@ export function crearEscena(
     avisos.alArrancar,
   );
 
-  menosMovimiento.addEventListener('change', ({ matches }) => {
-    gente.mover(segundos, matches);
-    bucle.pedir();
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) bucle.parar();
-    else bucle.pedir();
-  });
-
   let ultimaToma = 0;
   const ajustarLente = () => {
     const { clientWidth, clientHeight } = lienzo;
@@ -256,18 +282,40 @@ export function crearEscena(
     camara.aspect = aspecto;
     camara.updateProjectionMatrix();
   };
-
-  new ResizeObserver(() => {
+  /** Pone el lienzo a su tamaño y lo pinta. Si mide cero, no hay nada que pintar. */
+  const pintarEntero = () => {
     const { clientWidth, clientHeight } = lienzo;
     if (clientWidth === 0 || clientHeight === 0) return;
     ajustarLente();
     pintor.setPixelRatio(densidad.actual());
     pintor.setSize(clientWidth, clientHeight, false);
     pintar();
+  };
+
+  const generar = pausas.trabajado();
+  await ceder('luces');
+  // En los dos primeros cuadros la tarjeta arma sus programas: que sea aquí y no al empezar a caminar.
+  pintarEntero();
+  await ceder('pintar', 0.5);
+  pintarEntero();
+  await ceder('pintar');
+
+  // Después de la última pausa: antes la ciudad no está lista para responder.
+  entrada.escuchar();
+  menosMovimiento.addEventListener('change', ({ matches }) => {
+    gente.mover(segundos, matches);
+    bucle.pedir();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) bucle.parar();
+    else bucle.pedir();
+  });
+
+  new ResizeObserver(() => {
+    pintarEntero();
     bucle.pedir();
   }).observe(lienzo);
 
-  const generar = performance.now() - antes;
   return {
     mover(nueva) {
       const primera = !toma;
