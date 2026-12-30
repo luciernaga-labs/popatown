@@ -1,6 +1,6 @@
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Circulacion } from './avanzar.ts';
-import { dondeVa, type Pose, type Vehiculos } from './carro.ts';
+import { dondeVa, type Pose, quedaLejos, type Vehiculos } from './carro.ts';
 import type { Red } from './red.ts';
 
 /** Lo que ocupa un carro en la calle, con las puntas redondas. */
@@ -19,15 +19,17 @@ export interface Calles {
 export function bultosCerca(
   { carros }: Circulacion,
   { red, vehiculos }: Calles,
-  { x, z }: Punto,
+  punto: Punto,
   metros: number,
 ): Bulto[] {
   return carros.flatMap(({ vehiculo, ruta, avance, espera }) => {
     const medidas = vehiculos[vehiculo];
     if (!medidas || espera > 0) return [];
-    const pose = dondeVa(red, ruta, avance);
     const { largo, ancho } = medidas;
-    if (Math.hypot(pose.x - x, pose.z - z) > metros + largo / 2) return [];
+    const alcance = metros + largo / 2;
+    if (quedaLejos(red, ruta, avance, punto, alcance)) return [];
+    const pose = dondeVa(red, ruta, avance);
+    if (Math.hypot(pose.x - punto.x, pose.z - punto.z) > alcance) return [];
     return [{ ...pose, largo, ancho }];
   });
 }

@@ -2,7 +2,15 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Trafico } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { type Carro, dondeVa, largoDe, pasosEntre, trazarViaje, type Vehiculos } from './carro.ts';
+import {
+  type Carro,
+  dondeVa,
+  largoDe,
+  pasosEntre,
+  quedaLejos,
+  trazarViaje,
+  type Vehiculos,
+} from './carro.ts';
 import type { Red } from './red.ts';
 
 type Medidas = Vehiculos[string];
@@ -36,6 +44,13 @@ interface CruceCercano {
   /** Metros de la ruta en que el centro del carro debe parar, y en que ya lo dejó libre. */
   readonly parada: number;
   readonly salida: number;
+}
+
+/** Un carro que ya entró al mapa y los cruces que tiene cerca: se buscan una sola vez por paso. */
+interface EnLaCalle {
+  readonly carro: Carro;
+  readonly largo: number;
+  readonly cruces: readonly CruceCercano[];
 }
 
 /** Todo en metros. */
@@ -112,7 +127,16 @@ export function avanzarTrafico(
   dt: number,
 ): Circulacion {
   const cuerpos = ubicarCuerpos(red, vehiculos, carros);
-  const turnos = repartirTurnos(red, vehiculos, carros, cuerpos, cruces);
+  const enLaCalle = carros
+    .filter(({ espera }) => espera <= 0)
+    .map((carro): EnLaCalle => {
+      const largo = vehiculos[carro.vehiculo]?.largo ?? 0;
+      return { carro, largo, cruces: crucesDe(red, carro, largo) };
+    });
+  const turnos = repartirTurnos(red, enLaCalle, cuerpos, cruces);
+  const paradas = new Map(
+    enLaCalle.map(({ carro, cruces }) => [carro.id, paradaDe(carro, cruces, turnos)]),
+  );
   // Quien entra al mapa ocupa su sitio enseguida: si no, dos entrarían encima.
   const siguientes = carros.map((carro): Carro => {
     const { id, viaje, ruta, avance, marcha, quieto, espera } = carro;
@@ -127,7 +151,7 @@ export function avanzarTrafico(
     if (!vehiculo) return carro;
     const libre = alEstorbo(red, carro, vehiculo, estorbos);
     const tope = Math.min(
-      topeDe(red, carro, vehiculo, cuerpos, turnos),
+      topeDe(red, carro, vehiculo, cuerpos, paradas.get(id)),
       aproximacion(libre - FRENTE_AL_ESTORBO),
     );
     const nueva = Math.min(
@@ -218,16 +242,15 @@ const esSuyo = (turno: Reserva | undefined, { id, viaje }: Carro, { salida }: Cr
 /** Da los cruces libres. Pasa primero quien lleva más tiempo esperando. */
 function repartirTurnos(
   red: Red,
-  vehiculos: Vehiculos,
-  carros: readonly Carro[],
+  enLaCalle: readonly EnLaCalle[],
   cuerpos: Cuerpos,
   antes: Turnos,
 ): Turnos {
   const turnos: Record<number, Reserva> = { ...antes };
-  const enLaCalle = carros.filter(({ espera }) => espera <= 0);
-  for (const carro of enLaCalle.toSorted((a, b) => b.quieto - a.quieto || a.id - b.id)) {
-    const largo = vehiculos[carro.vehiculo]?.largo ?? 0;
-    const cruces = crucesDe(red, carro, largo);
+  const enOrden = enLaCalle.toSorted(
+    ({ carro: a }, { carro: b }) => b.quieto - a.quieto || a.id - b.id,
+  );
+  for (const { carro, largo, cruces } of enOrden) {
     const primero = cruces.findIndex((cruce) => !esSuyo(turnos[cruce.nodo], carro, cruce));
     const pedido = cruces[primero];
     if (!pedido || pedido.parada - carro.avance > PEDIR_TURNO) continue;
@@ -262,13 +285,17 @@ function soltarTurnos(turnos: Turnos, carros: readonly Carro[]): Turnos {
   );
 }
 
+/** Dónde debe parar el carro: en su primer cruce sin turno. */
+const paradaDe = (carro: Carro, cruces: readonly CruceCercano[], turnos: Turnos) =>
+  cruces.find((cruce) => !esSuyo(turnos[cruce.nodo], carro, cruce))?.parada;
+
 /** Lo más rápido que puede ir el carro con lo que tiene adelante. */
 function topeDe(
   red: Red,
   carro: Carro,
   { largo, velocidad }: Medidas,
   cuerpos: Cuerpos,
-  turnos: Turnos,
+  parada: number | undefined,
 ): number {
   const { ruta, avance } = carro;
   const trompa = avance + largo / 2;
@@ -281,9 +308,6 @@ function topeDe(
     const alLlegar = recto < CURVA_SUAVE ? Math.min(AL_DOBLAR, b.velocidad) : b.velocidad;
     return aproximacion(fin - avance, alLlegar);
   });
-  const parada = crucesDe(red, carro, largo).find(
-    (cruce) => !esSuyo(turnos[cruce.nodo], carro, cruce),
-  )?.parada;
   return Math.min(
     velocidad,
     enLaCalle,
@@ -300,6 +324,9 @@ function alEstorbo(
   { largo, ancho }: Medidas,
   estorbos: readonly Punto[],
 ): number {
+  if (estorbos.every((punto) => quedaLejos(red, ruta, avance, punto, VISTA_DE_ESTORBO))) {
+    return Number.POSITIVE_INFINITY;
+  }
   const aqui = dondeVa(red, ruta, avance);
   const cerca = estorbos.filter(
     ({ x, z }) => Math.hypot(x - aqui.x, z - aqui.z) < VISTA_DE_ESTORBO,

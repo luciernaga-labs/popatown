@@ -2,7 +2,7 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Vehiculo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import type { Red } from './red.ts';
+import type { Red, Tramo } from './red.ts';
 
 /** Para mover los carros no hace falta saber cómo se ven. */
 export type Vehiculos = Readonly<Record<string, Omit<Vehiculo, 'modelo'>>>;
@@ -111,6 +111,34 @@ export function dondeVa(red: Red, ruta: readonly number[], avance: number): Pose
     z: (antes.z + 2 * centro.z + despues.z) / 4 + carril * Math.sin(rumbo),
     rumbo,
   };
+}
+
+/**
+ * Si seguro está a más de esos metros del punto. Mira solo el eje de la calle: así se descarta casi
+ * toda la ciudad sin calcular dónde va cada carro.
+ */
+export function quedaLejos(
+  red: Red,
+  ruta: readonly number[],
+  avance: number,
+  punto: Punto,
+  metros: number,
+): boolean {
+  let tramo: Tramo | undefined;
+  let inicio = 0;
+  let fin = 0;
+  for (const indice of ruta) {
+    if (tramo && avance <= fin) break;
+    tramo = red.tramos[indice];
+    inicio = fin;
+    fin += tramo?.largo ?? 0;
+  }
+  const nodo = red.nodos[tramo?.desde ?? -1];
+  if (!tramo || !nodo) return false;
+  const dx = nodo.x + tramo.rumbo.x * (avance - inicio) - punto.x;
+  const dz = nodo.z + tramo.rumbo.z * (avance - inicio) - punto.z;
+  // Al doblar, `dondeVa` se sale del eje menos de lo que mide la curva, más el carril.
+  return Math.hypot(dx, dz) > metros + CURVA + red.carrilMayor;
 }
 
 /** Sobre el eje de la calle. Antes del primer tramo y después del último sigue derecho. */
