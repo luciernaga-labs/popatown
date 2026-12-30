@@ -28,6 +28,7 @@ import { crearHumo } from './humo.ts';
 import { crearLetreros } from './letreros.ts';
 import { crearLivianas, type LivianasEnEscena } from './livianas.ts';
 import { iluminar } from './luz.ts';
+import { crearMonopatin } from './monopatin.ts';
 import { crearObjetos } from './objetos.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
 import { crearPausas, SEGUIDO_A_LA_VISTA } from './pausas.ts';
@@ -119,6 +120,8 @@ export interface Avisos {
   readonly alArrancar?: () => void;
   /** Cada vez que la palanca de los dedos aparece, se mueve o se va. */
   readonly alMoverPalanca?: (palanca: Palanca | undefined) => void;
+  /** Cada vez que la persona se sube al monopatín o se baja. */
+  readonly alMontar?: (montado: boolean) => void;
 }
 
 export type { Palanca };
@@ -128,6 +131,8 @@ export interface Escena {
   mover(toma: Toma): void;
   /** Quita la toma y devuelve la cámara a quien camina. */
   soltar(): void;
+  /** Sube a la persona al monopatín, o la baja. */
+  montar(): void;
   contar(): Contadores;
   /** Lleva la ciudad a esa hora y la deja ahí. Sin hora, la detiene donde va. */
   fijarHora(hora?: number): void;
@@ -231,6 +236,19 @@ export async function crearEscena(
     paradasDelSol,
   });
 
+  const monopatin = crearMonopatin();
+  for (const material of materialesConLuz([monopatin.grupo])) lucesDeNoche?.alumbrar(material);
+  /** Solo está en la escena mientras se usa: a pie no cuesta nada. */
+  const ponerMonopatin = () => {
+    const montura = toma ? undefined : paseo.monopatin;
+    if (!montura) {
+      monopatin.grupo.removeFromParent();
+      return;
+    }
+    mundo.add(monopatin.grupo);
+    monopatin.poner(paseo.en, montura.piso, montura.rumbo, montura.dobla);
+  };
+
   const alVientoCerca = crearCercania([...esferasDe(arboles), ...(telas?.esferas ?? [])]);
 
   const camara = new PerspectiveCamera();
@@ -275,6 +293,7 @@ export async function crearEscena(
       gente.abrir(abiertos);
     }
     ponerCamara();
+    ponerMonopatin();
     const llegaron = gente.acercar(camara);
     ponerLuz(paseo.hora);
     animales.mover(paseo, quietos ? 0 : paseo.segundos);
@@ -296,7 +315,10 @@ export async function crearEscena(
     // Sin avance también: la cámara pudo girar, y solo está puesta la gente que se veía.
     // Al cerrar un negocio hay que quitar a los suyos aunque ya no quede nadie más a la vista. Igual con los de los andenes que se alejan.
     if (cambiaron || llegaron || (hayGente && (anda || !quietos)))
-      gente.mover(segundos, quietos, { camara, ...(toma ? {} : { jugador: paseo.en }) });
+      gente.mover(segundos, quietos, {
+        camara,
+        ...(toma ? {} : { jugador: paseo.en, rapidez: paseo.monopatin?.rapidez }),
+      });
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
     if ((hayGente || hayCarros || vistos.alguno) && !quietos) return calidad.cuadros;
     if (ruedan || (sopla && alVientoCerca(camara)) || (hayHumo && humo?.seVe(camara))) {
@@ -319,7 +341,11 @@ export async function crearEscena(
   });
   const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
   const choques = crearChoques(estorbos);
-  const entrada = crearEntrada(lienzo, rumbo, bucle.pedir, avisos.alMoverPalanca);
+  const entrada = crearEntrada(lienzo, rumbo, {
+    alCambiar: bucle.pedir,
+    alMoverPalanca: avisos.alMoverPalanca,
+    alMontar: avisos.alMontar,
+  });
   const conVaiven = !menosMovimiento.matches;
   const paseo = crearPaseo(
     ciudad,
@@ -379,6 +405,8 @@ export async function crearEscena(
     await pausas.ceder();
     const completar = await cronometrar(() => edificios.levantar(cortas.ceder));
     regarLivianas();
+    // Su programa se arma desde ya: si esperara al primer uso, ese cuadro se trabaría.
+    pintor.compileAsync(monopatin.grupo, camara, mundo).catch(() => undefined);
     const pintarOtra = await cronometrar(() => mide && pintar());
     return { programas, subir, completar, pintar: pintarOtra };
   }
@@ -402,6 +430,9 @@ export async function crearEscena(
     if (document.hidden) bucle.parar();
     else bucle.pedir();
   });
+  // Sin esto, al volver seguiría rodando con el impulso que traía.
+  addEventListener('blur', paseo.frenar);
+  document.addEventListener('visibilitychange', paseo.frenar);
 
   new ResizeObserver(() => {
     if (ajustarLienzo()) pintar();
@@ -427,6 +458,7 @@ export async function crearEscena(
       paseo.ponerHora(hora);
       bucle.pedir();
     },
+    montar: entrada.montar,
     contar: () => ({
       llamadas: pintor.info.render.calls,
       triangulos: pintor.info.render.triangles,

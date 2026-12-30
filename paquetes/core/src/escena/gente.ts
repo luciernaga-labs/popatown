@@ -64,6 +64,8 @@ export interface Mirada {
   readonly camara?: PerspectiveCamera;
   /** Quien camina lo esquiva, y quien aun así le quede en la cara no se dibuja. */
   readonly jugador?: Punto;
+  /** Metros por segundo del jugador si va en monopatín: se le quitan desde más lejos. */
+  readonly rapidez?: number | undefined;
 }
 
 export interface GenteEnEscena {
@@ -314,6 +316,7 @@ export function crearGente(
     quietos: boolean,
     lejos: number,
     jugador?: Punto,
+    rapidez?: number,
   ) => {
     const { persona, aspecto, esfera } = alguien;
     const postura = posar(persona, aspecto, segundos, quietos);
@@ -321,7 +324,7 @@ export function crearGente(
     alguien.puesto = segundos;
     const [x, y, z] = postura.tronco.origen;
     const { frente } = postura.tronco;
-    const apartado = jugador ? correrse(alguien, jugador, pasaron, frente) : SIN_CORRERSE;
+    const apartado = jugador ? correrse(alguien, jugador, pasaron, frente, rapidez) : SIN_CORRERSE;
     if (!jugador) alguien.apartado = 0;
     alguien.seDibuja = apartado !== undefined;
     if (!apartado) return;
@@ -376,7 +379,7 @@ export function crearGente(
       abiertos = cuales;
     },
     acercar: ({ position: { x, z } }) => acercarA({ x, z }),
-    mover(segundos, quietos, { camara: desde, jugador } = {}) {
+    mover(segundos, quietos, { camara: desde, jugador, rapidez } = {}) {
       // Quietos, nadie vuelve a calcularlos cuando la cámara gira: hay que ponerlos a todos.
       const camara = quietos ? undefined : desde;
       cuadro++;
@@ -399,7 +402,7 @@ export function crearGente(
         const lejos = camara ? esfera.center.distanceTo(camara.position) : 0;
         const cada = TURNOS.find(({ desde }) => lejos > desde)?.cada ?? 1;
         const leToca = alguien.puesto === undefined || cambio || (cuadro + i) % cada === 0;
-        if (leToca) poner(alguien, segundos, quietos, lejos, jugador);
+        if (leToca) poner(alguien, segundos, quietos, lejos, jugador, rapidez);
         return alguien.seDibuja;
       });
       const mismos =
@@ -510,13 +513,14 @@ function correrse(
   jugador: Punto,
   pasaron: number,
   [fx, , fz]: Vector,
+  rapidez?: number,
 ): Punto | undefined {
   const { recorrido } = alguien.persona;
   const { x, z } = alguien.esfera.center;
   let corrido = SIN_CORRERSE;
   if (recorrido.tipo === 'ruta') {
     const { desde, hasta, largo } = recorrido;
-    const metros = esquivar(recorrido, { x, z }, jugador, alguien.apartado, pasaron);
+    const metros = esquivar(recorrido, { x, z }, jugador, alguien.apartado, pasaron, rapidez);
     alguien.apartado = metros;
     corrido = {
       x: ((desde.z - hasta.z) / largo) * metros,

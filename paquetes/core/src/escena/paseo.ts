@@ -4,16 +4,19 @@ import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
 import { crearOjos } from '../camara/ojos.ts';
 import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
+import { doblarManubrio, girarHacia } from '../mundo/monopatin.ts';
 import {
   avanzar,
   type Condiciones,
   crearMundo,
   type Entorno,
+  frenar,
   type Orden,
   PASO,
   PASOS_POR_CARRO,
   ponerHora,
   repartirTiempo,
+  seMueve,
 } from '../mundo/mundo.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
@@ -22,6 +25,8 @@ import type { Entrada } from './entrada.ts';
 
 /** Metros. Así ni la esquina de la imagen alcanza el muro en el que uno se recuesta. */
 export const CERCA_A_PIE = 0.1;
+/** Metros. Lo que levanta la tabla del monopatín. */
+const ALTO_DE_LA_TABLA = 0.15;
 
 export interface Paseo {
   /** Dónde se dibuja al jugador en este cuadro. */
@@ -45,6 +50,20 @@ export interface Paseo {
   /** Pasa el tiempo sin que nadie camine ni cambie la hora, como cuando la cámara la lleva una toma. */
   esperar(segundos: number, quietos: boolean, foco: Foco): void;
   ponerCamara(camara: PerspectiveCamera): void;
+  /** Cómo se dibuja el monopatín en este cuadro. Falta si va a pie. */
+  readonly monopatin: Montura | undefined;
+  /** Lo detiene en seco. */
+  frenar(): void;
+}
+
+export interface Montura {
+  /** Altura de la tabla. Sube y baja con los ojos, para que no tiemble frente a ellos. */
+  readonly piso: number;
+  readonly rumbo: number;
+  /** Radianes que gira el manubrio. */
+  readonly dobla: number;
+  /** Metros por segundo. */
+  readonly rapidez: number;
 }
 
 interface Ajustes {
@@ -90,6 +109,24 @@ export function crearPaseo(
     get hora() {
       return mundo.hora;
     },
+    get monopatin() {
+      const { rumbo: ahora, monopatin } = mundo.jugador;
+      if (!monopatin) return undefined;
+      const { rumbo } = antes.jugador;
+      const apunta = antes.jugador.monopatin
+        ? rumbo + girarHacia(rumbo, ahora) * (guardado / PASO)
+        : ahora;
+      return {
+        piso: altura - ojos.alto,
+        rumbo: apunta,
+        dobla: doblarManubrio(apunta, entrada.orden().rumbo),
+        rapidez: Math.abs(monopatin.velocidad),
+      };
+    },
+    frenar() {
+      mundo = frenar(mundo);
+      antes = { ...antes, jugador: mundo.jugador };
+    },
     ponerHora(hora) {
       mundo = ponerHora(mundo, hora, entorno.negocios);
     },
@@ -118,7 +155,7 @@ export function crearPaseo(
       const gira = entrada.girar(segundos);
       const orden = entrada.orden();
       pasar(segundos, orden, { quietos, ritmo });
-      const parado = orden.adelante === 0 && orden.lado === 0;
+      const parado = !seMueve(mundo.jugador, orden);
       // Al parar se dibuja donde quedó de verdad: entre dos pasos se vería un temblor al volver a arrancar.
       if (parado) antes = { ...antes, jugador: mundo.jugador };
       const parte = guardado / PASO;
@@ -130,7 +167,9 @@ export function crearPaseo(
         alArrancar?.();
       }
       en = nueva;
-      altura = ojos.mover(alturaEn(en, mundo.jugador.arriba), andado, segundos);
+      const rueda = mundo.jugador.monopatin !== undefined;
+      const piso = alturaEn(en, mundo.jugador.arriba) + (rueda ? ALTO_DE_LA_TABLA : 0);
+      altura = ojos.mover(piso, rueda ? 0 : andado, segundos);
       return gira || !parado || !ojos.quietos();
     },
     ponerCamara(camara) {

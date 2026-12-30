@@ -25,6 +25,7 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 |---|---|
 | Pulgar en la mitad izquierda | Caminar; empujado hasta el borde, correr |
 | Pulgar en la mitad derecha | Mirar |
+| Botón de abajo | Subirse al monopatín o bajarse; ahí la palanca de lado dobla |
 
 | Con teclado y ratón | Qué hace |
 |---|---|
@@ -32,6 +33,7 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Flechas | Mirar |
 | Clic en la ciudad y mover el ratón | Mirar |
 | `Shift` | Correr |
+| `E` | Subirse al monopatín o bajarse; ahí `A` y `D` doblan, `S` frena y `Shift` acelera más |
 | `Esc` | Soltar el ratón |
 
 ## Ver una hora
