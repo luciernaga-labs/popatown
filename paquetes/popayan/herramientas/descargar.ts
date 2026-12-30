@@ -18,6 +18,8 @@ const ZONAS = {
   centro: '2.4389,-76.6093,2.4449,-76.6033',
   /** Las calles 4 y 5 hasta la Licorera del Cauca. */
   oriente: '2.4390,-76.6033,2.4426,-76.5984',
+  /** Al otro lado del río Molino, donde llega el Puente del Humilladero. */
+  norte: '2.4449,-76.6062,2.4462,-76.6035',
 };
 const nombres = Object.keys(ZONAS) as (keyof typeof ZONAS)[];
 const zona = nombres.find((nombre) => nombre === process.argv[2]);

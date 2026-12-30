@@ -17,7 +17,7 @@ import { agrupar } from './agrupar.ts';
 import { type CotaPuesta, ponerCota } from './cota.ts';
 
 export interface ParteDeSuelo {
-  readonly superficie: Superficie | 'bordillo' | 'base';
+  readonly superficie: Suelo['superficie'] | 'bordillo' | 'base';
   /** Contornos y huecos, como los devuelve `malla/poligonos.ts`. */
   readonly anillos: readonly Anillo[];
   /** Metros sobre el terreno. Cero si tiene `cota`. */

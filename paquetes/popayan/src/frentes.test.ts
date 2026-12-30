@@ -1,6 +1,7 @@
 import { crearProyeccion, elMasLargo, frentesDe, partir, type Rumbo } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from './index.ts';
+import { norte } from './norte.ts';
 
 /** Metros. Más que eso ya se nota en los detalles, que se miden desde el centro del frente. */
 const HOLGURA = 0.02;
@@ -306,7 +307,10 @@ test('cada frente medido sigue teniendo receta', () => {
 });
 
 test('ningún frente con receta se mueve', () => {
-  const corridos = edificios.flatMap((edificio) =>
+  // Las ventanas del otro lado del río van repartidas, sin un sitio medido.
+  const repartidos = new Set(norte.edificios.map(({ id }) => id));
+  const medidos = edificios.filter(({ id }) => !repartidos.has(id));
+  const corridos = medidos.flatMap((edificio) =>
     partir(edificio, estilo, proyeccion).flatMap((parte, numero) =>
       (parte.acabado?.frentes ?? []).flatMap(({ mira }) => {
         const nombre = `${edificio.id}, parte ${numero}, al ${mira}`;

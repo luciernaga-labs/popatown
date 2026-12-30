@@ -281,8 +281,12 @@ function prepararZonas(
   suelo: readonly ParteDeSuelo[],
   proyeccion: Proyeccion,
 ): (area: Caja) => Zona[] {
-  const { edificios, vias } = ciudad;
-  const muros = edificios.flatMap(({ contorno }) =>
+  const { edificios, vias, puentes = [] } = ciudad;
+  const macizos = [
+    ...edificios.map(({ contorno }) => contorno),
+    ...puentes.flatMap(({ apoyos = [] }) => apoyos),
+  ];
+  const muros = macizos.flatMap((contorno) =>
     orientar([contorno.map(proyeccion.aMetros)]).map(conCaja),
   );
   const carros = vias

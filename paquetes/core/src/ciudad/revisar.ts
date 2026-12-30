@@ -136,9 +136,30 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       problemas.push(`${id}: las dos puntas de la rampa están en el mismo sitio.`);
     }
   };
+  for (const { id, eje, ancho, apoyos = [], color, dibujo } of ciudad.puentes ?? []) {
+    revisarId(id);
+    revisarPuntos(
+      id,
+      eje.map(({ en }) => en),
+      2,
+    );
+    if (eje.some(({ en }, i) => en.join() === eje[i - 1]?.en.join())) {
+      problemas.push(`${id}: el eje repite un punto.`);
+    }
+    if (!eje.every(({ altura }) => Number.isFinite(altura))) {
+      problemas.push(`${id}: la altura debe ser un número.`);
+    }
+    revisarMedida(id, 'ancho', ancho);
+    for (const apoyo of apoyos) revisarPuntos(id, apoyo, 3);
+    if (colorMalo(color)) problemas.push(`${id}: el color debe estar entre 0 y 0xffffff.`);
+    if (dibujo !== undefined) revisarDibujo(id, { cual: dibujo });
+  }
   for (const suelo of ciudad.suelos ?? []) {
     const { id, contorno, huecos = [], nivel = 0, cota, color = 0, dibujo } = suelo;
     revisarId(id);
+    if (suelo.superficie === 'agua' && typeof cota !== 'number') {
+      problemas.push(`${id}: el agua necesita una cota pareja.`);
+    }
     if (cota !== undefined) {
       if (suelo.nivel !== undefined) problemas.push(`${id}: lleva cota o nivel, no los dos.`);
       revisarCota(id, cota);

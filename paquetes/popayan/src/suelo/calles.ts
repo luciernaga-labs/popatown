@@ -272,8 +272,11 @@ export const sinCarros = (vias: readonly Via[]): Via[] =>
 /** La entrada del parqueadero de la calle 5: hoy queda bajo la casa roja, y su rampa partía el andén. */
 const BAJO_UNA_CASA = new Set(['via-712155050', 'via-712155051']);
 
+/** El sendero del Puente de la Custodia: ahora lo dibujan el puente y sus dos entradas. */
+const BAJO_UN_PUENTE = new Set(['via-201169459', 'via-201169460']);
+
 export const sinTapadas = (vias: readonly Via[]): Via[] =>
-  vias.filter(({ id }) => !BAJO_UNA_CASA.has(id));
+  vias.filter(({ id }) => !BAJO_UNA_CASA.has(id) && !BAJO_UN_PUENTE.has(id));
 
 interface Corte {
   readonly en: Coordenada;

@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { reunirAnimales } from '../animales/manada.ts';
 import { campoAPie, campoDeToma } from '../camara/lente.ts';
+import { crearArriba } from '../choques/arriba.ts';
 import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
@@ -262,7 +263,13 @@ export async function crearEscena(
   const paseo = crearPaseo(
     ciudad,
     relieve,
-    { choques: crearChoques(estorbos), animales: fauna, negocios: estorbos.negocios, calles },
+    {
+      choques: crearChoques(estorbos),
+      arriba: crearArriba(relieve),
+      animales: fauna,
+      negocios: estorbos.negocios,
+      calles,
+    },
     entrada,
     { conVaiven, alArrancar: avisos.alArrancar },
   );

@@ -4,6 +4,7 @@ export { crearVentanas } from './alumbrado/ventanas.ts';
 export { reunirAnimales } from './animales/manada.ts';
 export { bultosDe } from './animales/perro.ts';
 export { type Azar, crearAzar } from './azar/azar.ts';
+export { crearArriba } from './choques/arriba.ts';
 export { crearChoques } from './choques/choques.ts';
 export { reunirEstorbos, SUBIDA_MAXIMA } from './choques/reunir.ts';
 export { alturaDe } from './ciudad/altura.ts';
@@ -47,6 +48,7 @@ export type {
   Piso,
   Porte,
   Prenda,
+  Puente,
   Puesto,
   PuntaDeRampa,
   Rampa,
@@ -83,7 +85,7 @@ export { type Ocupante, ocupar } from './gente/sitio.ts';
 export { duracionDelDia, fuerzaDelSol, mezclarAmbientes, pasarHora } from './luz/dia.ts';
 export { ubicarSol } from './luz/sol.ts';
 export { Malla, type Vector } from './malla/malla.ts';
-export { engrosar, rodea } from './malla/poligonos.ts';
+export { engrosar, restar, rodea } from './malla/poligonos.ts';
 export { crearProyeccion, type Punto } from './mapa/proyeccion.ts';
 export { avanzar, crearMundo, type Mundo, PASO, ponerHora, RADIO_JUGADOR } from './mundo/mundo.ts';
 export { armar } from './objetos/modelo.ts';
@@ -94,6 +96,7 @@ export { enderezarCalles } from './suelo/enderezar.ts';
 export { nivelEn } from './suelo/nivel.ts';
 export { crearRelieve } from './suelo/relieve.ts';
 export { repartirSuelo } from './suelo/repartir.ts';
+export { crearTerreno } from './suelo/terreno.ts';
 export { avanzarTrafico, crearCirculacion } from './transito/avanzar.ts';
 export { dondeVa, type Pose } from './transito/carro.ts';
 export { crearRed } from './transito/red.ts';

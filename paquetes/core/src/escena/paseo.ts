@@ -124,7 +124,7 @@ export function crearPaseo(
         alArrancar?.();
       }
       en = nueva;
-      altura = ojos.mover(alturaEn(en), andado, segundos);
+      altura = ojos.mover(alturaEn(en, mundo.jugador.arriba), andado, segundos);
       return gira || !parado || !ojos.quietos();
     },
     ponerCamara(camara) {

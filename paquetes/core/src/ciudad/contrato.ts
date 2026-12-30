@@ -231,7 +231,8 @@ export type Superficie = 'calzada' | 'anden' | 'piedra' | 'pasto' | 'tierra';
  */
 export interface Suelo {
   readonly id: string;
-  readonly superficie: Superficie;
+  /** El agua necesita una `cota` pareja, y es la única que puede ir por debajo del terreno: sus orillas bajan hasta ella y no se puede entrar. */
+  readonly superficie: Superficie | 'agua';
   readonly contorno: readonly Coordenada[];
   readonly huecos?: readonly (readonly Coordenada[])[];
   /** Altura en metros respecto al andén, que va a ras del terreno. Negativa para una calle hundida, positiva para una grada. */
@@ -246,6 +247,24 @@ export interface Suelo {
   readonly color?: number;
   /** Si falta, queda liso. */
   readonly dibujo?: DibujoPuesto;
+}
+
+/**
+ * Un piso en el aire. Por encima se camina y por debajo sigue la ciudad. Aquí solo va lo que se pisa: sus
+ * arcos, muros y barandas son un modelo.
+ */
+export interface Puente {
+  readonly id: string;
+  /** La mitad de su piso, de una punta a la otra. Se entra por las dos puntas, que quedan a ras de lo que hay afuera. */
+  readonly eje: readonly PuntaDeRampa[];
+  /** Metros entre las dos barandas. */
+  readonly ancho: number;
+  /** Lo que ocupan sus pilas y estribos en el suelo. Quien va por debajo no los atraviesa. */
+  readonly apoyos?: readonly (readonly Coordenada[])[];
+  /** sRGB. */
+  readonly color: number;
+  /** Clave en `Ciudad.dibujos`. Va a lo largo del puente. Si falta, queda liso. */
+  readonly dibujo?: string;
 }
 
 /** Un plano que sube parejo de una punta a la otra y sigue igual de inclinado más allá. No cambia a lo ancho. */
@@ -506,6 +525,8 @@ export interface Objeto {
   readonly en: Coordenada;
   /** Hacia dónde mira el frente, en grados: 0 es el norte y 90 el oriente. Si falta, es 0. */
   readonly giro?: number;
+  /** Se para en el puente que tenga encima, y no debajo. */
+  readonly enPuente?: boolean;
   /** Clave en `Ciudad.negocios`: solo está mientras abre. Si falta, está siempre. */
   readonly negocio?: string;
 }
@@ -697,7 +718,7 @@ export interface Estilo {
     /** La cara del bordillo que baja a la calle. Si falta, es como el bordillo. */
     readonly caraDeBordillo?: number;
     /** El color de cada piso. Las que falten usan el de la vía, la piedra o el suelo. */
-    readonly superficies?: Readonly<Partial<Record<Superficie, number>>>;
+    readonly superficies?: Readonly<Partial<Record<Suelo['superficie'], number>>>;
   };
   /** Cómo envejecen los muros claros. Si falta, quedan lisos. */
   readonly desgaste?: Desgaste;
@@ -898,6 +919,7 @@ export interface Ciudad {
    * de un piso duro y encima del pasto y la tierra.
    */
   readonly suelos?: readonly Suelo[];
+  readonly puentes?: readonly Puente[];
   /** Los dibujos de piso. */
   readonly dibujos?: Readonly<Record<string, Dibujo>>;
   readonly especies?: Readonly<Record<string, Especie>>;

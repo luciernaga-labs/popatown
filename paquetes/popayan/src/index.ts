@@ -3,6 +3,7 @@ import centro from '../datos/centro.json' with { type: 'json' };
 import { alumbrado } from './alumbrado.ts';
 import { animales } from './animales.ts';
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
+import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
 import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
@@ -11,8 +12,10 @@ import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { poblarCalles } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
+import { norte } from './norte.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
+import { modelosDelHumilladero, objetosDelHumilladero } from './objetos/humilladero.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
 import { modelosDelPalacio, objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
@@ -25,6 +28,7 @@ import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
 import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
+import { laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
@@ -38,13 +42,13 @@ const { edificios, vias, suelos } = centro as unknown as Required<
 >;
 
 const viasDeCarros = sinCarros(
-  sinTapadas(aplicarRecetas(porCuadras([...vias, ...oriente.vias]), calles)),
+  sinTapadas(aplicarRecetas(porCuadras([...vias, ...oriente.vias, ...norte.vias]), calles)),
 );
 /** Tienen detalles medidos sobre su muro. Las de las calles 4 y 5 no van: su contorno ya respeta la calle. */
 const casasFijas = new Set(Object.keys(parqueCaldas));
 
 const casas = abrirCalles(
-  aplicarRecetas([...edificios, ...oriente.edificios], juntarRecetas(cuadras)),
+  aplicarRecetas([...edificios, ...oriente.edificios, ...norte.edificios], juntarRecetas(cuadras)),
   franjasDe(viasDeCarros),
   ORIGEN,
   casasFijas,
@@ -71,7 +75,8 @@ export const popayan: Ciudad = {
       piedra: 0xcfc6b6,
       bordillo: 0x6b6864,
       caraDeBordillo: 0x4a4845,
-      superficies: { anden: 0x8f8a80, piedra: 0x8b8985, pasto: 0x6d7049 },
+      // La tierra solo se ve en la orilla del río: la de los jardines trae su color.
+      superficies: { anden: 0x8f8a80, piedra: 0x8b8985, pasto: 0x6d7049, tierra: 0x6f634f },
     },
     // Beige rosado, medido por Arte al pie de la Torre. La fuerza es la de la foto.
     desgaste: { color: 0xe0d3bf, alto: 1.35, fuerza: 1 },
@@ -87,17 +92,20 @@ export const popayan: Ciudad = {
     ...anillo,
     ...suelos,
     ...oriente.suelos,
+    ...laderaDelMolino(viasRectas),
+    ...suelosDelHumilladero,
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...franjasDeLaPlazoleta,
     ...plataformaDeLaBiblioteca,
     ...plazoletaDelPalacio,
     ...trazado,
   ],
+  puentes,
   vehiculos,
   trafico,
   dibujos,
   especies,
-  arboles,
+  arboles: [...arboles, ...arbolesDelMolino],
   modelos: {
     ...modelos,
     ...modelosDePuestos,
@@ -105,6 +113,7 @@ export const popayan: Ciudad = {
     ...modelosDeJardin,
     ...modelosDeLaErmita,
     ...modelosDelPalacio,
+    ...modelosDelHumilladero,
   },
   objetos: [
     ...objetos,
@@ -113,6 +122,7 @@ export const popayan: Ciudad = {
     ...objetosDeJardin,
     ...objetosDeLaErmita,
     ...objetosDelPalacio,
+    ...objetosDelHumilladero,
   ],
   negocios: { ...negocios, ...horariosDeBaile },
   gente: poblarCalles(viasRectas),

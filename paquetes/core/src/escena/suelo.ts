@@ -16,7 +16,7 @@ export async function crearSuelo(
   ceder: (parte: number) => Promise<void>,
 ): Promise<Mesh> {
   const malla = new Malla();
-  const tendido = ponerSuelo(malla, relieve.partes, estilo, dibujos, relieve);
+  const tendido = ponerSuelo(malla, relieve.partes, estilo, dibujos, relieve, relieve.puentes);
   await ceder(ARMADO);
   const [geometria, material] = [aGeometria(malla), crearMaterial()];
   await pintarPisos(geometria, material, tendido, Object.values(dibujos), (parte) =>
