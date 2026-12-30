@@ -18,9 +18,12 @@ const { aMetros, aCoordenada } = crearProyeccion(ORIGEN);
 
 /** Los cantos. A ojo: con el mortero dan, de lejos, el gris de las fotos. */
 const PIEDRA = 0x6a6a67;
-/** Medidos en los píxeles de una foto de Jimmy Suárez Campo (2015), con sol de tarde. */
+/** Medido en los píxeles de una foto de Jimmy Suárez Campo (2015), con sol de tarde. */
 const GRADA = 0x6d6b66;
-const MURO = 0x59534b;
+/** Las piedras de los muros, más oscuras que las del piso. A ojo, contando con la junta clara. */
+const MURO = 0x5f5952;
+/** Los ladrillos parados que rematan la grada más baja de la puerta. A ojo, en las mismas fotos. */
+const LADRILLO = 0x867063;
 /** La línea que sube por la calle: una junta más honda. Estimado. */
 const LINEA = 0x4b473f;
 /** Las lajas del paso inclinado. Estimado. */
@@ -38,9 +41,13 @@ export const PISO_DE_LA_IGLESIA = 3.58;
 const PUERTA = { huella: 0.35, alto: 0.16, descanso: 1, sur: 13 };
 const ATRIO = { desde: 1.7, hasta: 11, sube: 0.45 };
 const GRADAS = { cuantas: 7, huella: 0.33, alto: 0.175, sur: 10.2 };
+/** La franja de lajas que cruza el atrio hacia las puertas. Se ve en la foto de 2015; el sitio es estimado. */
+const LAJAS = { norte: 7, sur: 9.2 };
 const PASO = { desde: 4.5, hasta: 13.2, norte: 10.6, sur: 12.6, pie: 1.44 };
 const GRUESO_DEL_MURO = 0.4;
 const ALTO_DEL_MURO = 0.5;
+/** El del sur, frente a la casa cural, es más alto y lleva pilares que le salen por encima. */
+const MURO_SUR = { alto: 0.9, pilar: 1.25, pilares: [2, 4.2, 6.4, 8.6, 10.8, 13] };
 const PIE = ATRIO.hasta + GRADAS.huella * (GRADAS.cuantas - 1);
 const ALTURA_DEL_ATRIO = PISO_DE_LA_IGLESIA - PUERTA.alto * 3;
 
@@ -97,6 +104,17 @@ const franja = (
 const adentroDelMuro = (alejado: number) => norteEn(alejado) + GRUESO_DEL_MURO;
 const empedrado = (eje: readonly Coordenada[]) => ({ cual: 'empedrado', eje });
 const HACIA_LA_CALLE = [frente(0, 5), frente(20, 5)].map(aCoordenada);
+/** Muro de la misma piedra redonda, pegada con mortero. */
+const DE_PIEDRA = {
+  color: MURO,
+  dibujo: { ...empedrado(HACIA_LA_CALLE), costados: true },
+} as const;
+
+/** Los ladrillos van parados en el canto de la grada y de frente por encima. */
+const SARDINEL = {
+  color: LADRILLO,
+  dibujo: { cual: 'ladrillito', eje: HACIA_LA_CALLE, costados: true },
+} as const;
 
 const calle = [EN.calle5k3, EN.calle5k2].map(aMetros);
 const BAJO_EL_ANDEN = -0.15;
@@ -182,23 +200,46 @@ function curva(desde: Punto, hasta: Punto): readonly Punto[] {
 }
 
 /** Las largas del costado norte, desde donde acaban las de la puerta. La calle sube junto a ellas y las va enterrando, de abajo hacia arriba. */
-const DEL_COSTADO = { huella: 0.3, alto: 0.17, hasta: [36.1, 30, 24.5, 20.5] };
+const DEL_COSTADO = { huella: 0.32, alto: 0.158, hasta: [36.1, 30, 24.5, 20.5] };
+const LARGO_DEL_COSTADO = 36.1;
+/**
+ * Entre el muro y la primera grada queda un descanso empedrado. Se ve en una foto de 2025; mide a ojo un
+ * metro junto al atrio y se va cerrando hacia arriba, para no salirse a la mitad de la calle.
+ */
+const descansoEn = (alOriente: number) => 0.95 - 0.65 * (alOriente / LARGO_DEL_COSTADO);
 
-const gradasDelCostado = DEL_COSTADO.hasta.map((hasta, i): Suelo => {
-  const [cerca, lejos] = [i * DEL_COSTADO.huella, (i + 1) * DEL_COSTADO.huella];
-  return {
-    id: `ermita-costado-${i + 1}`,
+/** Una franja del costado: hasta dónde sale desde el descanso y hasta dónde llega hacia el oriente. */
+const franjaDelCostado = (desde: number, sale: number, hasta: number) =>
+  [
+    costado(0, desde),
+    costado(0, hasta),
+    costado(descansoEn(hasta) + sale, hasta),
+    costado(descansoEn(desde) + sale, desde),
+  ].map(aCoordenada);
+
+const ALTO_DEL_DESCANSO = PISO_DE_LA_IGLESIA - 0.05;
+/** De la más baja a la más alta: cada una sigue por debajo de la siguiente y no quedan rendijas. */
+const gradasDelCostado: readonly Suelo[] = [
+  ...DEL_COSTADO.hasta
+    .map(
+      (hasta, i): Suelo => ({
+        id: `ermita-costado-${i + 1}`,
+        superficie: 'piedra',
+        contorno: franjaDelCostado(-ATRIO.desde, DEL_COSTADO.huella * (i + 1), hasta),
+        cota: ALTO_DEL_DESCANSO - DEL_COSTADO.alto * (i + 1),
+        color: GRADA,
+      }),
+    )
+    .toReversed(),
+  {
+    id: 'ermita-descanso-del-costado',
     superficie: 'piedra',
-    contorno: [
-      costado(cerca, -ATRIO.desde),
-      costado(cerca, hasta),
-      costado(lejos, hasta),
-      costado(lejos, -ATRIO.desde),
-    ].map(aCoordenada),
-    cota: PISO_DE_LA_IGLESIA - DEL_COSTADO.alto * (i + 1),
-    color: GRADA,
-  };
-});
+    contorno: franjaDelCostado(0, 0, LARGO_DEL_COSTADO),
+    cota: ALTO_DEL_DESCANSO,
+    color: PIEDRA,
+    dibujo: empedrado([costado(0, 0), costado(0, LARGO_DEL_COSTADO)].map(aCoordenada)),
+  },
+];
 
 const gradasDelFrente = Array.from({ length: GRADAS.cuantas - 1 }, (_, i) =>
   franja(
@@ -214,14 +255,37 @@ const muro = (
   tramo: readonly [number, number],
   bordes: readonly [Borde, Borde],
   cota: Rampa,
-) => franja(`muro-${id}`, tramo, bordes, { cota, color: MURO });
+) => franja(`muro-${id}`, tramo, bordes, { cota, ...DE_PIEDRA });
 
 /** Los pilares bajos donde arrancan los dos muros de las gradas. */
 const pilar = (id: string, norte: number) =>
   franja(`pilar-${id}`, [PIE - 0.05, PIE + 0.45], [norte - 0.05, norte + 0.45], {
     cota: PASO.pie + 0.95,
-    color: MURO,
+    ...DE_PIEDRA,
   });
+
+/** Donde se juntan el muro del norte, las gradas de la puerta y las del costado. En las fotos es el más alto. */
+const pilarDeLaEsquina = franja('pilar-esquina', [1.25, 2], [-0.2, 0.55], {
+  cota: PISO_DE_LA_IGLESIA + 0.4,
+  ...DE_PIEDRA,
+});
+
+const pilaresDelSur = MURO_SUR.pilares.map((alejado, i) =>
+  franja(
+    `pilar-sur-${i + 1}`,
+    [alejado - 0.25, alejado + 0.25],
+    [PASO.sur - 0.06, PUERTA.sur + 0.06],
+    {
+      cota: alejado > PASO.desde ? conElPaso(MURO_SUR.pilar) : conElAtrio(MURO_SUR.pilar),
+      ...DE_PIEDRA,
+    },
+  ),
+);
+
+/** Dos mojones de piedra con cabeza redonda, juntos al pie de las gradas. */
+export const SITIOS_DE_LOS_MOJONES = [0.75, 1.3].map((alSur) =>
+  aCoordenada(frente(PIE + 0.25, norteEn(PIE) + alSur)),
+);
 
 /** El farol negro que está sobre el muro del norte, junto a las gradas. */
 export const SITIO_DEL_FAROL = aCoordenada(
@@ -244,6 +308,11 @@ export const subidaDeLaErmita = (iglesia: readonly Coordenada[]): readonly Suelo
     ...piedra,
     cota: conElAtrio(),
   }),
+  franja('lajas', [ATRIO.desde, ATRIO.hasta], [LAJAS.norte, LAJAS.sur], {
+    cota: conElAtrio(),
+    color: LAJA,
+    dibujo: { cual: 'losa', eje: HACIA_LA_CALLE },
+  }),
   ...gradasDelFrente,
   franja('paso', [PASO.desde, PASO.hasta], [PASO.norte, PASO.sur], {
     cota: conElPaso(),
@@ -254,8 +323,9 @@ export const subidaDeLaErmita = (iglesia: readonly Coordenada[]): readonly Suelo
   muro('norte-gradas', [ATRIO.hasta, PIE], NORTE, conLasGradas(ALTO_DEL_MURO)),
   muro('centro', [PASO.desde, ATRIO.hasta], CENTRO, conElAtrio(ALTO_DEL_MURO)),
   muro('centro-gradas', [ATRIO.hasta, PIE], CENTRO, conLasGradas(ALTO_DEL_MURO)),
-  muro('sur', [ATRIO.desde, PASO.desde], SUR, conElAtrio(ALTO_DEL_MURO)),
-  muro('sur-paso', [PASO.desde, PASO.hasta], SUR, conElPaso(ALTO_DEL_MURO)),
+  muro('sur', [ATRIO.desde, PASO.desde], SUR, conElAtrio(MURO_SUR.alto)),
+  muro('sur-paso', [PASO.desde, PASO.hasta], SUR, conElPaso(MURO_SUR.alto)),
+  ...pilaresDelSur,
   pilar('norte', norteEn(PIE)),
   pilar('centro', GRADAS.sur),
   ...gradasDelCostado,
@@ -266,10 +336,11 @@ export const subidaDeLaErmita = (iglesia: readonly Coordenada[]): readonly Suelo
       [-SOLAPE, PUERTA.sur],
       {
         cota: PISO_DE_LA_IGLESIA - PUERTA.alto * baja,
-        color: GRADA,
+        ...(baja === 2 ? SARDINEL : { color: GRADA }),
       },
     ),
   ),
+  pilarDeLaEsquina,
   {
     id: 'ermita-piso',
     superficie: 'piedra',

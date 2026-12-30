@@ -123,7 +123,9 @@ export function ponerSuelo(
         ponerMuro(malla, pedazo, [0, nivel], propio ?? bordillo);
       }
       if (cota) subidos = posiciones.length;
-      if (deCostado && !cota) anotar(cual, (x, y, z) => [Math.hypot(x - a.x, z - a.z), nivel - y]);
+      const alLado = (x: number, z: number) => Math.hypot(x - a.x, z - a.z);
+      if (deCostado && !cota) anotar(cual, (x, y, z) => [alLado(x, z), nivel - y]);
+      else if (cota && dibujo?.costados) anotar(cual, (x, y, z) => [y, alLado(x, z)]);
       else anotar();
     }
     subir();

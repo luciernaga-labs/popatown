@@ -358,6 +358,8 @@ export interface DibujoPuesto {
    * dar la vuelta, termina donde empezó. Si falta, corre hacia el oriente.
    */
   readonly eje?: readonly Coordenada[];
+  /** En una zona con `cota`, sigue también por los costados, con las piezas paradas: un muro de piedra, un sardinel. */
+  readonly costados?: boolean;
 }
 
 /**

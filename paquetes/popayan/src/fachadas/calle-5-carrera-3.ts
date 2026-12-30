@@ -1,5 +1,5 @@
-import type { Coordenada, Detalle } from '@popatown/core';
-import { bajantes, desagues, faroles } from './adornos.ts';
+import type { Coordenada, Cuerpo, Detalle } from '@popatown/core';
+import { bajantes, desagues, faroles, matas } from './adornos.ts';
 import { esquinaDeLaCalle5 } from './carrera-3.ts';
 import {
   alNorte,
@@ -12,7 +12,8 @@ import {
   ventanasDeReja,
 } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
-import { asomar, canal, relieve, sobreLaCalle } from './piezas.ts';
+import { BLANCO, ermita, MOLDURA } from './ermita.ts';
+import { asomar, canal, plano, relieve, rosca, sobreLaCalle, tabla } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 5, de la carrera 3 a la 2, y La Ermita. OpenStreetMap solo trae la iglesia: las casas eran
@@ -20,439 +21,9 @@ import type { Receta } from './receta.ts';
 // augusto_ibarra en la esquina de la carrera 3 (06-08-2016), con ±2 m en los linderos y ±1 m entre
 // vanos. Junto a la iglesia las casas se ven de lado: lo que es estimado lo dice cada una.
 
-const BLANCO = 0xf4f3ef;
 const MADERA = 0x33251e;
 const HOJA_CAFE = 0x5f4a35;
 const CREMA = 0xd9c39a;
-
-// --- La Ermita ---
-
-// Medida sobre dos fotos de Bernard Gagnon (19-01-2020) y una de Jimmy Suárez Campo (2015). La escala
-// sale del frente de OpenStreetMap: 14 m con la capilla. Las alturas van con ±10 %, desde el piso de la
-// puerta. El costado norte se miró en una de DavidSMSilva (2025) y en dos de kaxtillo (17-10-2015).
-
-const IGLESIA: readonly Coordenada[] = [
-  [-76.6027984, 2.4403085],
-  [-76.602482, 2.4402295],
-  [-76.6024995, 2.4401441],
-  [-76.602512, 2.4400865],
-  [-76.6026976, 2.4401317],
-  [-76.6027175, 2.4400445],
-  [-76.6027746, 2.4400577],
-  [-76.6027638, 2.4401069],
-  [-76.6027876, 2.4401124],
-  [-76.6027774, 2.4401536],
-  [-76.6027967, 2.4401581],
-  [-76.6027925, 2.4401777],
-  [-76.6028268, 2.4401856],
-  [-76.6028173, 2.4402266],
-];
-
-/** El muro del frente, aparte de la nave: tapa el alero, que en la foto no cruza la fachada. */
-const FRENTE: readonly Coordenada[] = [
-  [-76.6027984, 2.4403085],
-  [-76.6027901, 2.4403065],
-  [-76.602809, 2.4402247],
-  [-76.6028173, 2.4402266],
-];
-const CAPILLA: readonly Coordenada[] = [
-  [-76.6028173, 2.4402266],
-  [-76.602809, 2.4402247],
-  [-76.6028185, 2.4401836],
-  [-76.6028268, 2.4401856],
-];
-const ESPADANA: readonly Coordenada[] = [
-  [-76.6028031, 2.4402881],
-  [-76.6027948, 2.4402862],
-  [-76.6028043, 2.4402451],
-  [-76.6028126, 2.440247],
-];
-const NAVE_LATERAL: readonly Coordenada[] = [
-  [-76.602809, 2.4402247],
-  [-76.6024995, 2.4401441],
-  [-76.602512, 2.4400865],
-  [-76.6026976, 2.4401317],
-  [-76.6027774, 2.4401536],
-  [-76.6027967, 2.4401581],
-  [-76.6027925, 2.4401777],
-  [-76.6028185, 2.4401836],
-];
-const SACRISTIA: readonly Coordenada[] = [
-  [-76.6027774, 2.4401536],
-  [-76.6026976, 2.4401317],
-  [-76.6027175, 2.4400445],
-  [-76.6027746, 2.4400577],
-  [-76.6027638, 2.4401069],
-  [-76.6027876, 2.4401124],
-];
-
-/** Lo grueso del muro del frente. Estimado. */
-const GRUESO = 0.95;
-const ALERO_NAVE = 7.9;
-const PIE_ESPADANA = 10.35;
-const TOPE_ESPADANA = 13.95;
-const PORTON = 0x5e3c33;
-/** El frente mira al occidente y casi siempre está en sombra: sin otro tono, lo que sale del muro no se lee. */
-const MOLDURA = 0xdcd7cd;
-const BAJO_MOLDURA = 0xb3aca0;
-
-/** Cornisa con su sombra por debajo. */
-const cornisa = (
-  en: readonly number[],
-  ancho: number,
-  base: number,
-  alto: number,
-  vuelo: number,
-): readonly Detalle[] => [
-  relieve(en, ancho, base, alto, vuelo, MOLDURA),
-  relieve(en, ancho - 0.16, base - 0.07, 0.07, vuelo - 0.08, BAJO_MOLDURA),
-];
-
-/** Ventana de cuadrícula: marco de madera y vidrios pequeños. */
-const deCuadricula = (
-  en: number,
-  base: number,
-  [ancho, alto]: readonly [number, number],
-  [columnas, filas]: readonly [number, number],
-): Detalle => {
-  const reparte = (largo: number, partes: number) =>
-    Array.from({ length: partes - 1 }, (_, i) => (largo * (i + 1)) / partes);
-  return {
-    tipo: 'vano',
-    en: [en],
-    ancho,
-    base,
-    alto,
-    fondo: 0.2,
-    color: 0x55604f,
-    dentro: [
-      { tipo: 'relieve', en: [0], ancho, base, alto, vuelo: 0.07, borde: 0.1, color: 0x5a463a },
-      relieve(
-        reparte(ancho, columnas).map((puesto) => puesto - ancho / 2),
-        0.045,
-        base,
-        alto,
-        0.05,
-        0x8a7355,
-      ),
-      ...reparte(alto, filas).map((puesto) =>
-        relieve([0], ancho, base + puesto - 0.022, 0.045, 0.04, 0x8a7355),
-      ),
-    ],
-  };
-};
-
-const PILASTRAS = [-1.95, 1.95] as const;
-
-/** Arco entre pilastras, con cornisa y un frontón que se abre para dejar subir la ventana. */
-const portada: readonly Detalle[] = [
-  {
-    tipo: 'vano',
-    en: [0],
-    ancho: 2.4,
-    base: 0,
-    alto: 4.3,
-    forma: 'arco',
-    fondo: 0.5,
-    color: PORTON,
-    marco: { ancho: 0.3, color: MOLDURA },
-    // La junta de las dos hojas.
-    dentro: [relieve([0], 0.06, 0, 4.2, 0.02, 0x33211c)],
-  },
-  relieve(PILASTRAS, 0.8, 0, 5.5, 0.26, MOLDURA),
-  relieve(PILASTRAS, 0.98, 0, 0.45, 0.34, MOLDURA),
-  // Las impostas donde nace el arco.
-  ...cornisa(PILASTRAS, 1.05, 3, 0.18, 0.38),
-  ...cornisa(PILASTRAS, 1.05, 4.75, 0.2, 0.38),
-  ...cornisa([0], 5.1, 5.5, 0.32, 0.56),
-  // Cada mitad del frontón: el fondo, la moldura inclinada y su sombra.
-  ...([-1, 1] as const).flatMap((lado): readonly Detalle[] => [
-    {
-      tipo: 'silueta',
-      en: [0],
-      base: 5.82,
-      puntos: [
-        [lado * 2.5, 0],
-        [lado * 1.15, 0.85],
-        [lado * 1.15, 0],
-      ],
-      vuelo: 0.16,
-      fondo: 0,
-      color: MOLDURA,
-    },
-    {
-      tipo: 'silueta',
-      en: [0],
-      base: 5.82,
-      puntos: [
-        [lado * 2.3, 0],
-        [lado * 1.15, 0.73],
-        [lado * 1.15, 0.84],
-        [lado * 2.45, 0.02],
-      ],
-      vuelo: 0.34,
-      fondo: 0,
-      color: BAJO_MOLDURA,
-    },
-    {
-      tipo: 'silueta',
-      en: [0],
-      base: 5.82,
-      puntos: [
-        [lado * 2.7, 0],
-        [lado * 2.7, 0.12],
-        [lado * 1.08, 1.12],
-        [lado * 1.08, 0.86],
-        [lado * 2.42, 0],
-      ],
-      vuelo: 0.46,
-      fondo: 0,
-      color: MOLDURA,
-    },
-  ]),
-  {
-    tipo: 'torneado',
-    en: [-1.8, 1.8],
-    base: 6.85,
-    separacion: 0.16,
-    perfil: [
-      [0.1, 0],
-      [0.06, 0.2],
-      [0.11, 0.35],
-      [0, 0.6],
-    ],
-    color: MOLDURA,
-  },
-  deCuadricula(0, 5.87, [1.55, 2.35], [4, 6]),
-];
-
-/** Lo que sube del muro: las dos aguas y el pie de la espadaña. */
-const hastial: readonly Detalle[] = [
-  {
-    tipo: 'silueta',
-    en: [0],
-    base: ALERO_NAVE,
-    puntos: [
-      [-4.67, 0],
-      [-5.6, 0.15],
-      [-5.6, 0.55],
-      [-2.35, 1.9],
-      [-2.35, PIE_ESPADANA - ALERO_NAVE],
-      [2.35, PIE_ESPADANA - ALERO_NAVE],
-      [2.35, 1.9],
-      [5.6, 0.55],
-      [5.6, 0.15],
-      [4.67, 0],
-    ],
-    vuelo: 0.01,
-    fondo: GRUESO,
-  },
-  // El borde de la teja sobre cada agua.
-  ...([-1, 1] as const).map(
-    (lado): Detalle => ({
-      tipo: 'silueta',
-      en: [0],
-      base: ALERO_NAVE,
-      puntos: [
-        [lado * 5.7, 0.5],
-        [lado * 5.7, 0.66],
-        [lado * 2.35, 2.05],
-        [lado * 2.35, 1.89],
-      ],
-      vuelo: 0.12,
-      fondo: GRUESO,
-      color: TEJA,
-    }),
-  ),
-];
-
-const ARCOS = [-1.35, 0, 1.35] as const;
-
-const campana = (base: number): Detalle => ({
-  tipo: 'torneado',
-  en: [0],
-  base,
-  separacion: 0,
-  perfil: [
-    [0, 0],
-    [0.24, 0],
-    [0.15, 0.2],
-    [0.12, 0.42],
-    [0, 0.52],
-  ],
-  color: 0x4a4c46,
-});
-
-/** Tres arcos abiertos entre cuatro pilastras. Por detrás se repite: no hay foto de ese lado. */
-const espadana = (mira: 'occidente' | 'oriente', campanas: boolean) => ({
-  mira,
-  pisos: [],
-  detalles: [
-    {
-      tipo: 'vano',
-      en: [ARCOS[0], ARCOS[2]],
-      ancho: 0.58,
-      base: PIE_ESPADANA + 0.1,
-      alto: 1.5,
-      forma: 'arco',
-      abierto: true,
-      ...(campanas && { dentro: [campana(PIE_ESPADANA + 0.75)] }),
-    },
-    {
-      tipo: 'vano',
-      en: [ARCOS[1]],
-      ancho: 0.8,
-      base: PIE_ESPADANA + 0.1,
-      alto: 2.55,
-      forma: 'arco',
-      abierto: true,
-      ...(campanas && { dentro: [campana(PIE_ESPADANA + 1.6)] }),
-    },
-    relieve([-2.1, -0.72, 0.72, 2.1], 0.4, PIE_ESPADANA + 0.1, 2.85, 0.09),
-    { tipo: 'relieve', base: PIE_ESPADANA, alto: 0.1, vuelo: 0.12 },
-    { tipo: 'relieve', base: 13.3, alto: 0.15, vuelo: 0.14 },
-    { tipo: 'relieve', base: 13.6, alto: 0.15, vuelo: 0.24 },
-    { tipo: 'relieve', base: 13.75, alto: 0.2, vuelo: 0.38 },
-  ] satisfies Detalle[],
-});
-
-/** Medio punto que corona la espadaña. */
-const remate: Detalle = {
-  tipo: 'silueta',
-  en: [0],
-  base: TOPE_ESPADANA,
-  puntos: Array.from({ length: 9 }, (_, i) => {
-    const giro = Math.PI - (i * Math.PI) / 8;
-    return [Math.cos(giro) * 1.25, Math.sin(giro) * 1.05] as const;
-  }),
-  vuelo: -0.1,
-  fondo: 0.7,
-};
-
-const LARGO_COSTADO = 35.3;
-/** De metros desde la esquina del frente, que queda a la derecha, a metros desde el centro. */
-const enElCostado = (puestos: readonly number[]) =>
-  puestos.map((puesto) => LARGO_COSTADO / 2 + GRUESO - puesto);
-
-const colores = {
-  muro: BLANCO,
-  techo: TEJA,
-  carpinteria: 0x2b2d2e,
-  hierro: HIERRO,
-  piedra: BLANCO,
-} as const;
-
-const ermita: Receta = {
-  contorno: IGLESIA,
-  altura: ALERO_NAVE,
-  fachada: {
-    techo: 'teja',
-    colores,
-    frentes: [
-      {
-        mira: 'norte',
-        pisos: [],
-        detalles: [
-          {
-            tipo: 'vano',
-            en: enElCostado([7.7]),
-            ancho: 1.1,
-            base: 0,
-            alto: 3.1,
-            forma: 'arco',
-            fondo: 0.45,
-            color: PORTON,
-          },
-          ventanas(enElCostado([4.4, 9, 14]), 4, 1.7, 0.8),
-          ventanas(enElCostado([23, 28.5]), 3.1, 1.6, 0.9),
-          // Dos ventanas, una sobre otra, junto a la carrera 2.
-          ventanas(enElCostado([33.7]), 1.1, 1.7, 1),
-          ventanas(enElCostado([33.7]), 3.2, 1.7, 1),
-        ],
-      },
-    ],
-    cuerpos: [
-      {
-        contorno: FRENTE,
-        altura: 8.4,
-        techo: 'plano',
-        colores: { ...colores, techo: BLANCO },
-        frentes: [{ mira: 'occidente', pisos: [], detalles: [...portada, ...hastial] }],
-      },
-      {
-        contorno: ESPADANA,
-        desde: PIE_ESPADANA,
-        altura: TOPE_ESPADANA,
-        techo: 'plano',
-        colores: { ...colores, techo: BLANCO },
-        frentes: [
-          (({ detalles, ...resto }) => ({ ...resto, detalles: [...detalles, remate] }))(
-            espadana('occidente', true),
-          ),
-          espadana('oriente', false),
-        ],
-      },
-      {
-        contorno: CAPILLA,
-        altura: 5.9,
-        techo: 'plano',
-        colores: { ...colores, techo: BLANCO },
-        frentes: [
-          {
-            mira: 'occidente',
-            pisos: [],
-            detalles: [
-              {
-                tipo: 'vano',
-                en: [-0.5],
-                ancho: 1.7,
-                base: 0,
-                alto: 2.75,
-                fondo: 0.3,
-                color: PORTON,
-                marco: { ancho: 0.35, color: MOLDURA },
-              },
-              deCuadricula(-0.45, 4.05, [1.25, 1.75], [3, 5]),
-              // Una sola agua, que baja hacia el sur.
-              {
-                tipo: 'silueta',
-                en: [0],
-                base: 5.75,
-                puntos: [
-                  [-2.34, 0.15],
-                  [-2.34, 1.6],
-                  [3, 0.2],
-                  [3, 0],
-                  [2.34, 0],
-                  [2.34, 0.15],
-                ],
-                vuelo: 0.01,
-                fondo: GRUESO,
-              },
-              {
-                tipo: 'silueta',
-                en: [0],
-                base: 5.75,
-                puntos: [
-                  [-2.34, 1.6],
-                  [-2.34, 1.76],
-                  [3.1, 0.33],
-                  [3.1, 0.17],
-                ],
-                vuelo: 0.12,
-                fondo: GRUESO,
-                color: TEJA,
-              },
-            ],
-          },
-        ],
-      },
-      // Las alturas de estas dos son estimadas: de lejos solo asoman sus techos.
-      { contorno: NAVE_LATERAL, altura: 5.7, techo: 'teja', colores, frentes: [] },
-      { contorno: SACRISTIA, altura: 6.4, techo: 'teja', colores, frentes: [] },
-    ],
-  },
-};
 
 // --- Casa cural, al sur del atrio ---
 
@@ -557,6 +128,19 @@ const TAPIA: readonly Coordenada[] = [
   [-76.6029787, 2.4402476],
   [-76.6029751, 2.4402503],
 ];
+
+/** Dos arcos ciegos y la enredadera que cae por encima, vistos en la foto de 2015. Sus medidas son estimadas. */
+const TAPIA_DEL_ATRIO: Cuerpo['frentes'][number] = {
+  mira: 'oriente',
+  pisos: [],
+  detalles: [
+    plano([-1.6, 1.4], 1.15, 0.03, rosca(1.12, 0.92, 8), 0x7d5f50),
+    plano([-1.6 - 1.02, -1.6 + 1.02, 1.4 - 1.02, 1.4 + 1.02], 0, 0.03, tabla(0.2, 1.15), 0x7d5f50),
+    { tipo: 'relieve', base: 0, alto: 0.3, vuelo: 0.05, color: 0x8b8379 },
+    matas([-1.7, 0.7], 3.02, { ancho: 2.6, caida: 1 }),
+    matas([-0.5, 1.9], 3.1, { ancho: 1.9, caida: 0.55 }),
+  ],
+};
 
 // --- Acera sur ---
 
@@ -1030,13 +614,12 @@ const conTapia = (
   contorno: readonly Coordenada[],
   altura: number,
   color: number,
+  frentes: Cuerpo['frentes'] = [],
 ): Receta => ({
   ...receta,
   fachada: {
     ...receta.fachada,
-    cuerpos: [
-      { contorno, altura, techo: 'plano', colores: { muro: color, techo: TEJA }, frentes: [] },
-    ],
+    cuerpos: [{ contorno, altura, techo: 'plano', colores: { muro: color, techo: TEJA }, frentes }],
   },
 });
 
@@ -1052,5 +635,5 @@ export const calle5Carrera3: Readonly<Record<string, Receta>> = {
   'estimada-calle-5-sur-k3-1': casaDelPilar,
   'estimada-calle-5-sur-k3-2': casaDelMedio,
   'estimada-calle-5-sur-k3-3': casaDelAtrio,
-  'estimada-calle-5-sur-k3-4': conTapia(casaCural, TAPIA, 3, 0xa07d68),
+  'estimada-calle-5-sur-k3-4': conTapia(casaCural, TAPIA, 3, 0xa07d68, [TAPIA_DEL_ATRIO]),
 };

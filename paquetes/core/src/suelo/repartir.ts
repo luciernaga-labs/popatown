@@ -1,4 +1,4 @@
-import type { Ciudad, Suelo, Superficie } from '../ciudad/contrato.ts';
+import type { Ciudad, DibujoPuesto, Suelo, Superficie } from '../ciudad/contrato.ts';
 import { cajaDe, seTocan } from '../malla/cajas.ts';
 import {
   type Anillo,
@@ -26,7 +26,7 @@ export interface ParteDeSuelo {
   readonly cota?: CotaPuesta;
   /** Si falta, es el de su superficie. */
   readonly color?: number;
-  readonly dibujo?: { readonly cual: string; readonly eje: readonly Punto[] };
+  readonly dibujo?: Omit<DibujoPuesto, 'eje'> & { readonly eje: readonly Punto[] };
 }
 
 /** Una zona de la ciudad con el dibujo como llega en los datos. */
@@ -81,7 +81,7 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
     ...(dibujo
       ? {
           dibujo: {
-            cual: dibujo.cual,
+            ...dibujo,
             eje: dibujo.eje?.map(proyeccion.aMetros) ?? HACIA_EL_ORIENTE,
           },
         }
