@@ -70,6 +70,59 @@ export const relieve = (
   ...(color !== undefined && { color }),
 });
 
+/** Un rectángulo a ras, de un solo color. */
+export const cuadro = (
+  x: number,
+  y: number,
+  ancho: number,
+  alto: number,
+  color: number,
+): Pieza => ({
+  forma: 'lamina',
+  filas: [y, y + alto].map((altura) => [
+    [x - ancho / 2, altura, 0],
+    [x + ancho / 2, altura, 0],
+  ]),
+  color,
+});
+
+/** Los de la arenisca vieja: seguidos, dejan ver dónde acaba cada piedra. */
+export const TONOS_DE_ARENISCA = [0x8f7a5c, 0x7c6c58, 0xa08a66, 0x6f6455] as const;
+
+/**
+ * Piedras de una esquina que asoman bajo el revoque, en hiladas de abajo hacia arriba: ancho y alto de cada
+ * una. La junta es el relieve de atrás, que se ve entre las piedras.
+ */
+export const piedrasDeEsquina = (
+  orilla: number,
+  hacia: 1 | -1,
+  hiladas: readonly (readonly [ancho: number, alto: number])[],
+): readonly Detalle[] => {
+  const junta = 0.012;
+  let base = 0;
+  return hiladas.flatMap(([ancho, alto], i): Detalle[] => {
+    const cuantas = Math.max(1, Math.round(ancho / 0.55));
+    // Una hilada empieza con piedra corta y la otra con larga, para que las juntas no queden en fila.
+    const primera = cuantas === 1 ? ancho : (ancho / cuantas) * (i % 2 === 0 ? 1.2 : 0.8);
+    const resto = (ancho - primera) / Math.max(1, cuantas - 1);
+    let desde = 0;
+    const piezas = Array.from({ length: cuantas }, (_, j): Pieza => {
+      const largo = j === 0 ? primera : resto;
+      const x = hacia * (desde + largo / 2 - ancho / 2);
+      desde += largo;
+      const tono = TONOS_DE_ARENISCA[(i * 3 + j) % TONOS_DE_ARENISCA.length] ?? PIEDRA_CAFE;
+      return cuadro(x, junta, largo - junta * 2, alto - junta * 2, tono);
+    });
+    const en = [orilla + (hacia * ancho) / 2];
+    const hilada: Detalle[] = [
+      relieve(en, ancho, base, alto, 0.03, 0x574d43),
+      { tipo: 'adorno', en, base, separacion: 0.04, piezas },
+    ];
+    base += alto;
+    return hilada;
+  });
+};
+
 /** La franja pintada o de piedra al pie del muro. */
 export const zocalo = (color: number, alto = 0.9): Detalle => ({
   tipo: 'relieve',

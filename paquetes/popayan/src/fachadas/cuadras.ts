@@ -17,6 +17,7 @@ import { calle5Carrera6 } from './calle-5-carrera-6.ts';
 import { calle5Carrera7 } from './calle-5-carrera-7.ts';
 import { carrera3 } from './carrera-3.ts';
 import { carrera4 } from './carrera-4.ts';
+import { carrera5 } from './carrera-5.ts';
 import { carrera6 } from './carrera-6.ts';
 import { carrera7 } from './carrera-7.ts';
 import { carrera7Calle3 } from './carrera-7-calle-3.ts';
@@ -54,6 +55,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle5Carrera7,
   carrera3,
   carrera4,
+  carrera5,
   carrera6,
   carrera7,
   carrera7Calle3,
@@ -81,8 +83,8 @@ export const topes: Readonly<Record<string, number>> = {
   'edificio-197016003': 5200,
   'edificio-197016016': 2000,
   'conjunto-9820285': 3000,
-  // La Alcaldía, con sus dos frentes, y la casa larga que la sigue.
-  'conjunto-7969079': 6700,
+  // La Alcaldía, con sus dos frentes, y la casa larga que la sigue, que dobla 47 m por la carrera 5. Propuesto.
+  'conjunto-7969079': 7700,
   'conjunto-9900490': 2000,
   // Cuatro pisos y dos frentes.
   'edificio-712154931': 2400,
@@ -133,11 +135,13 @@ export const topes: Readonly<Record<string, number>> = {
   'edificio-746033736': 2600,
 
   // --- calle5Carrera5 ---
-  // El Paraninfo y sus dos alas en la calle 5, 94 m, 61 m sobre la carrera 4 y la casa de la calle 4.
-  'conjunto-7969080': 5700,
+  // El Paraninfo y sus dos alas en la calle 5, 94 m, 61 m sobre la carrera 4, 73 sobre la carrera 5 y la casa de la
+  // calle 4. Propuesto.
+  'conjunto-7969080': 6500,
 
   // --- calle5Carrera6 ---
-  'edificio-558077068': 3000,
+  // Da a dos calles: 74 y 44 m de balcones con ménsula. Propuesto.
+  'edificio-558077068': 3700,
   'edificio-558082364': 3000,
 
   // --- calle5Carrera7 ---
