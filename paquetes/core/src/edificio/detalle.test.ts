@@ -126,8 +126,8 @@ test('la silueta tiene cuerpo a los dos lados del muro', () => {
 
 test('el reloj marca las 3, no las 9', () => {
   const reloj = dibujar('norte', [{ tipo: 'reloj', en: [0], base: 5, radio: 1 }]);
-  // El aro y las marcas son simétricos; lo que carga el promedio hacia un lado es la aguja de la hora.
-  const x = reloj.filter(({ color }) => color === HIERRO).map((punto) => punto.x);
+  // Las agujas van por delante de los números, y la de la hora carga el promedio hacia un lado.
+  const x = reloj.filter(({ color, z }) => color === HIERRO && z < -5.17).map((punto) => punto.x);
   expect(promedio(x)).toBeLessThan(-0.001);
 });
 

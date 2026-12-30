@@ -95,6 +95,17 @@ const losas: readonly Suelo[] = [
       [-76.6060944, 2.4412342],
     ],
   },
+  // El atrio: el muro de la Catedral va unos 2 m detrás del que trae OpenStreetMap.
+  {
+    id: 'atrio-catedral',
+    superficie: 'piedra',
+    contorno: [
+      [-76.606377, 2.4413276],
+      [-76.606606, 2.4414032],
+      [-76.6066245, 2.4413464],
+      [-76.6063962, 2.4412717],
+    ],
+  },
   {
     id: 'anden-occidente',
     superficie: 'piedra',

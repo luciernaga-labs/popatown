@@ -157,7 +157,7 @@ Un edificio va en una sola cuadra: si está en dos, el juego no abre y la prueba
 | `desagues(en, alero)` | Tubo corto que sale del canal y se mete en el muro, sin bajante. |
 | `banderas(en, piso, bandera, asta)` | Bandera caída en un asta de balcón. Solo donde una foto la muestre. `COLOMBIA` y `CAUCA` ya traen sus franjas y sus cortes. El viento la mueve sola: sus láminas llevan `alViento` y van cosidas por el primer punto de cada fila. |
 | `balconEsquinero({ ... })` | Balcón que dobla la esquina. Solo por la **derecha** del frente donde se pone: si dobla por la izquierda, se escribe en el otro frente. Con `tejadillo` lleva pies derechos y calado; con `equis`, una franja de equis bajo el pasamanos. |
-| `escudos`, `estatuas` | Escudo sin talla y figura genérica. |
+| `escudos`, `estatua` | Escudo sin talla y figura genérica con un brazo en alto. |
 | Un letrero | El nombre de un local, en letras sobre el muro. Ver «Letreros». |
 
 De `casona` a `portada` están en `casona.ts`; de `relieve` a `asomar`, en `piezas.ts`; `balconEsquinero`, en `balcon-esquinero.ts`; las demás, en `adornos.ts`.
