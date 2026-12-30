@@ -1040,18 +1040,26 @@ function caminoAlto(): Suelo[] {
 const HASTA_EL_PASTO = 1.7;
 
 /** El prado que cubre todo lo que no es calle, de la carrera 8 a la 5 y hasta el barrio Bolívar. */
-export function laderaDelMolino(vias: readonly Via[]): Suelo[] {
+export const laderaDelMolino = (vias: readonly Via[]): Suelo[] =>
+  prado('ladera', vias, [LADERA.map(punto)]);
+
+/** Pasto en esos contornos, menos las calles con su andén. */
+export function prado(
+  id: string,
+  vias: readonly Via[],
+  contornos: readonly (readonly Punto[])[],
+): Suelo[] {
   const deCarros = vias.filter(({ superficie = 'calzada' }) => superficie === 'calzada');
   const calles = deCarros.flatMap(({ trazado, ancho }) =>
     engrosar([trazado.map(proyeccion.aMetros)], ancho + HASTA_EL_PASTO * 2),
   );
-  const anillos = restar([LADERA.map(punto)], calles);
+  const anillos = restar(contornos, calles);
   const adentroDe = (hueco: readonly Punto[]) =>
     anillos.filter((otro) => otro !== hueco && hueco[0] && rodea(otro, hueco[0]));
   return anillos
     .filter((anillo) => adentroDe(anillo).length === 0)
     .map((anillo, i) => ({
-      id: `humilladero-ladera-${i + 1}`,
+      id: `humilladero-${id}-${i + 1}`,
       superficie: 'pasto',
       contorno: anillo.map(proyeccion.aCoordenada),
       huecos: anillos

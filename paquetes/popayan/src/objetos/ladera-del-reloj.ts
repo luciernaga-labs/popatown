@@ -12,7 +12,7 @@ import { JARDIN_DEL_RELOJ, SITIO_DEL_RELOJ } from '../suelo/ladera-del-reloj.ts'
 import { terreno } from '../terreno.ts';
 import { farol } from './humilladero.ts';
 
-// El Reloj de Sol y los puentes de las carreras 7 y 8 sobre el río Molino. Las fotos están en CREDITOS.md. Las formas
+// El Reloj de Sol y los puentes de las carreras 7, 8, 9 y 11 sobre el río Molino. Las fotos están en CREDITOS.md. Las formas
 // y los colores son vistos; las medidas son estimadas, por comparación con la gente y los carros.
 
 type Metros = readonly [x: number, z: number];
@@ -181,7 +181,7 @@ function reloj(fino: boolean): Pieza[] {
   ];
 }
 
-// --- Los dos puentes ---
+// --- Los puentes de las calles ---
 
 const BLANCO = 0xe9e7e1;
 const BOCA = 0x2b2a27;
@@ -314,6 +314,29 @@ const PUENTES: Readonly<Record<string, PuenteDeCalle>> = {
     lejos: 5.15,
     mitad: 9,
     agua: [-8.6, -9.2],
+    balaustres: false,
+  },
+  // De estos dos no hay foto: cómo es la baranda es estimado.
+  'carrera-9': {
+    eje: [
+      [-147.5, -341.7],
+      [-139.7, -364.9],
+    ],
+    rio: 11.8,
+    lejos: 5.25,
+    mitad: 9,
+    agua: [-11.2, -11.8],
+    balaustres: false,
+  },
+  'carrera-11': {
+    eje: [
+      [-324.4, -428.1],
+      [-316.1, -456.1],
+    ],
+    rio: 14.5,
+    lejos: 4.25,
+    mitad: 9,
+    agua: [-11.8, -12.6],
     balaustres: false,
   },
 };

@@ -3,7 +3,6 @@ import {
   DirectionalLight,
   FogExp2,
   HemisphereLight,
-  type Mesh,
   NeutralToneMapping,
   type Object3D,
   PCFShadowMap,
@@ -26,7 +25,7 @@ const LADO_DE_LOS_MARGENES = 2048;
 interface Piezas {
   readonly mundo: Scene;
   readonly pintor: WebGLRenderer;
-  readonly suelo: Mesh;
+  readonly suelo: Object3D;
   readonly edificios: Object3D;
   /** Lado del mapa de sombra, en puntos. */
   readonly ladoSombra: number;
@@ -62,12 +61,12 @@ function iluminarPorHoras(
   mundo.fog = niebla;
   mundo.add(cielo.malla, relleno, reflejo, ...soles.map(({ directa }) => directa));
 
-  edificios.traverse((cuadro) => {
-    cuadro.castShadow = true;
-    cuadro.receiveShadow = true;
-  });
-  suelo.castShadow = true;
-  suelo.receiveShadow = true;
+  for (const grupo of [suelo, edificios]) {
+    grupo.traverse((malla) => {
+      malla.castShadow = true;
+      malla.receiveShadow = true;
+    });
+  }
   pintor.shadowMap.enabled = true;
   pintor.shadowMap.type = PCFShadowMap;
   // La ciudad no se mueve y el sol va por paradas: el mapa no se rehace en cada cuadro.

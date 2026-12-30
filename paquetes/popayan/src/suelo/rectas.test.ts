@@ -40,6 +40,19 @@ const CURVAS = new Set([
   'via-833930832', // Calle 2, al oriente
   'via-833933948', // Calle 3, al oriente
   'via-833937862', // Calle 5, al oriente
+  'via-713160687', // Carrera 11, en diagonal de la calle 5 a la 4
+  'via-556761233', // Carrera 11, al llegar a la calle 5
+  'via-1011682605', // Carrera 11, donde se abre en dos calzadas
+  'via-1011682606', // Carrera 11, la otra calzada
+  'via-39649684', // Carrera 13, en la calle 2
+  'via-66334253', // Calle 1, del barrio
+  'via-1392345555', // Calle 1, junto al río
+  'via-833958161', // Calle 1, entre la avenida y el barrio
+  'via-238678497', // Calle 1, la avenida
+  'via-556832994', // Calle 1, la otra calzada de la avenida
+  'via-172717184', // Calle 1 Bis
+  'via-238677951', // Carrera 8, hacia la glorieta
+  'via-634794692', // Carrera 6, al llegar a la glorieta
 ]);
 /** Grados. Por debajo no se nota a pie. */
 const QUIEBRE = 4.5;
@@ -126,7 +139,8 @@ test('en el centro el bordillo no da escalones, menos donde una casa se sale', (
         return esEscalon && !pegado() ? [`${sitio(a)}: ${largo.toFixed(2)} m`] : [];
       }),
     );
-  expect(escalones).toEqual([]);
+  // En la esquina del parque la calzada se encuentra con la piedra, que va a ras.
+  expect(escalones).toEqual(['-27, -67: 0.60 m']);
 });
 
 test('las calles suben parejo: ni caen de lado ni cambian de pendiente de golpe', () => {

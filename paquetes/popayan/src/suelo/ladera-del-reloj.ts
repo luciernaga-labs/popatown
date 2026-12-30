@@ -46,7 +46,8 @@ const TRAMOS: readonly { readonly eje: readonly Metros[]; readonly cota: number 
       [-61.8, -334.1],
       [-96, -341.6],
       [-120, -346.8],
-      [-133, -349.6],
+      [-133.2, -349.6],
+      [-137.2, -351],
     ],
     cota: -11.2,
   },
@@ -204,11 +205,6 @@ export const suelosDeLaLadera: readonly Suelo[] = [
   ),
   ...escalera('gradas-de-la-calle-2', GRADAS_DE_LA_CALLE_2),
   ...TRAMOS.map(({ eje, cota }, i) =>
-    zona(
-      `rio-molino-${i + 2}`,
-      'agua',
-      orillas(eje, ANCHO, i === TRAMOS.length - 1 ? { alFinal: [0.15, 0.7] } : {}),
-      { cota, color: AGUA },
-    ),
+    zona(`rio-molino-${i + 2}`, 'agua', orillas(eje, ANCHO), { cota, color: AGUA }),
   ),
 ];

@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { type Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { reunirAves } from '../animales/aves.ts';
 import { reunirAnimales } from '../animales/manada.ts';
 import { aberturaAPie, campoAPie, campoDeToma } from '../camara/lente.ts';
@@ -81,7 +81,7 @@ export interface Carga {
   readonly programas: number;
   /** El primer cuadro: ahí suben las mallas y las texturas. */
   readonly subir: number;
-  /** Levantar los edificios que no se ven al entrar, con la ciudad ya en la pantalla. */
+  /** Poner el piso y los edificios que no se ven al entrar, con la ciudad ya en la pantalla. */
   readonly completar: number;
   /** El segundo cuadro, ya con toda la ciudad. */
   readonly pintar: number;
@@ -176,16 +176,25 @@ export async function crearEscena(
   const estimar = crearEstimador(ciudad, proyeccion, relieve.terrenoEn);
   const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn, estimar);
   await ceder('apoyos');
-  const suelo = await crearSuelo(relieve, ciudad, proyeccion, (parte) => ceder('suelo', parte));
   const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos, estimar);
   const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
-  const alaVista = () =>
+  const aspectoAhora = () => lienzo.clientWidth / lienzo.clientHeight || 1;
+  const alaVista = (aspecto = aspectoAhora()) =>
     crearALaVista(
       proyeccion.aMetros(ciudad.paseo?.desde ?? ciudad.origen),
       rumbo,
-      aberturaAPie(lienzo.clientWidth / lienzo.clientHeight || 1),
+      aberturaAPie(aspecto),
       DAN_SOMBRA,
     );
+  // Como si la pantalla estuviera acostada: si giran el celular durante la carga, el piso ya alcanza.
+  const acostada = Math.max(aspectoAhora(), 1 / aspectoAhora());
+  const suelo = await crearSuelo(
+    relieve,
+    ciudad,
+    proyeccion,
+    (parte) => ceder('suelo', parte),
+    alaVista(acostada),
+  );
   await edificios.levantar((parte) => ceder('edificios', parte), alaVista());
   const letreros = crearLetreros(ciudad, proyeccion, apoyos);
   const telas = crearTelas(ciudad, proyeccion, brisa, apoyos);
@@ -210,7 +219,13 @@ export async function crearEscena(
   };
   const lucesDeNoche = crearLucesDeNoche(alumbrada, relieve, proyeccion, apoyos);
   if (lucesDeNoche) {
-    const alumbrados = [suelo, edificios.grupo, arboles, gente.grupo, animales.grupo];
+    const alumbrados: Object3D[] = [
+      suelo.grupo,
+      edificios.grupo,
+      arboles,
+      gente.grupo,
+      animales.grupo,
+    ];
     if (objetos) alumbrados.push(objetos.malla);
     if (telas) alumbrados.push(telas.malla);
     if (humo) alumbrados.push(humo.malla);
@@ -220,7 +235,7 @@ export async function crearEscena(
     }
     mundo.add(lucesDeNoche.grupo);
   }
-  mundo.add(suelo, edificios.grupo, arboles, gente.grupo, animales.grupo);
+  mundo.add(suelo.grupo, edificios.grupo, arboles, gente.grupo, animales.grupo);
   if (letreros) mundo.add(letreros);
   if (objetos) mundo.add(objetos.malla);
   if (telas) mundo.add(telas.malla);
@@ -230,7 +245,7 @@ export async function crearEscena(
   const ponerLuz = iluminar(ciudad, {
     mundo,
     pintor,
-    suelo,
+    suelo: suelo.grupo,
     edificios: edificios.grupo,
     ladoSombra,
     paradasDelSol,
@@ -404,7 +419,10 @@ export async function crearEscena(
     avisos.alPintar?.();
     const cortas = crearPausas(undefined, SEGUIDO_A_LA_VISTA);
     await pausas.ceder();
-    const completar = await cronometrar(() => edificios.levantar(cortas.ceder));
+    const completar = await cronometrar(async () => {
+      await suelo.completar(cortas.ceder);
+      await edificios.levantar(cortas.ceder);
+    });
     regarLivianas();
     // Su programa se arma desde ya: si esperara al primer uso, ese cuadro se trabaría.
     pintor.compileAsync(monopatin.grupo, camara, mundo).catch(() => undefined);

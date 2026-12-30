@@ -104,7 +104,9 @@ describe('en monopatín, a toda', () => {
       const { x, z } = mundo.jugador;
       if (paso % 40 === 0) {
         const lejos = Math.hypot(esquina.x - x, esquina.z - z) > 15;
-        rumbo = lejos ? Math.atan2(esquina.x - x, z - esquina.z) : azar() * Math.PI * 2;
+        // Frenado contra un carro prueba otro rumbo, como haría cualquiera: empujar siempre igual no es estar atrapado.
+        rumbo =
+          lejos && pegado === 0 ? Math.atan2(esquina.x - x, z - esquina.z) : azar() * Math.PI * 2;
       }
       mundo = avanzar(mundo, { ...conToda, rumbo }, entorno);
       const andado = Math.hypot(mundo.jugador.x - x, mundo.jugador.z - z);

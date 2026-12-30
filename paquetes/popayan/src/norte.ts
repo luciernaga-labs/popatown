@@ -5,6 +5,9 @@ import { ORIGEN } from './origen.ts';
 // TypeScript lee las coordenadas del JSON como listas sin tamaño fijo; la prueba revisa que estén bien.
 const { edificios, vias } = datos as unknown as Required<Pick<Ciudad, 'edificios' | 'vias'>>;
 
+/** Como están en OpenStreetMap, con su sentido. */
+export const viasDelNorte = vias;
+
 /** Las calles que se alcanzan a ver desde el puente. Las demás siguen hasta donde ya no hay casas. */
 const A_LA_VISTA = new Set(['via-65583235', 'via-172717191', 'via-1007193215', 'via-1007549378']);
 

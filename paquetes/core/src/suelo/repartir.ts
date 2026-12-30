@@ -109,6 +109,7 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
       const anillos = restarCercanos(parte.anillos, ocupado);
       return anillos.length > 0 ? [{ ...parte, anillos }] : [];
     });
+    if (libres.length === 0) return;
     partes.push(...libres);
     ocupado = unir([...ocupado, ...libres.flatMap(({ anillos }) => anillos)]);
   };
@@ -158,7 +159,7 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
     const angulo = (i / LADOS_BASE) * Math.PI * 2;
     return { x: Math.cos(angulo) * RADIO_BASE, z: Math.sin(angulo) * RADIO_BASE };
   });
-  poner({ superficie: 'base', nivel: 0, anillos: [base] });
+  partes.push({ superficie: 'base', nivel: 0, anillos: restar([base], ocupado) });
   return partes;
 }
 
