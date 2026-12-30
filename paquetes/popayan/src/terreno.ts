@@ -108,8 +108,43 @@ function alturaEn(punto: Punto): number {
   return alturaDeCalles(punto) * alOriente * suavizar(1 - fuera / DESVANECE);
 }
 
-const ESQUINA = { x: PLANO.oriente, z: -240 };
-const [COLUMNAS, FILAS] = [46, 36];
+/** Hasta aquí llega el relieve de las calles. En su borde ya es cero. */
+const CALLES = { x0: PLANO.oriente, x1: 1060, z0: -240, z1: 460 };
+
+/**
+ * El valle del río Molino, al norte de la biblioteca: metros que baja, cada `PASO` desde su esquina. Nadie ha
+ * publicado una medida, y los modelos de satélite no lo distinguen: el muro junto al puente tiene 6 m en
+ * OpenStreetMap, y de ahí sale lo demás, por comparación en fotos. Las carreras 5 y 7 quedan en cero, como estaban.
+ */
+const VALLE = {
+  x: 60,
+  z: -440,
+  bajan: [
+    [0, 0, 0.1, 0.3, 0.5, 0.6, 0.5, 0.4, 0.1, 0, 0],
+    [0, 0, 0.4, 1, 1.4, 1.5, 1.4, 1.1, 0.5, 0.1, 0],
+    [0, 0.1, 0.8, 1.8, 2.4, 2.6, 2.5, 1.9, 1.1, 0.4, 0],
+    [0, 0.3, 1.5, 3, 3.8, 4, 3.9, 3.1, 2, 0.8, 0.1],
+    [0, 0.6, 2.5, 4.3, 5, 5.2, 5.2, 4.2, 3, 1.5, 0.3],
+    [0, 1, 3.4, 5.4, 6, 6.1, 5.9, 4.9, 3.5, 1.9, 0.6],
+    [0, 1.2, 3.4, 5.7, 6.8, 7, 6.4, 5.2, 3.7, 2, 0.7],
+    [0, 3.5, 7.8, 7.8, 7.8, 7.8, 7.8, 7.8, 4.5, 1.2, 0],
+    [0, 1, 2.5, 6.3, 6.6, 6.6, 6.4, 5.6, 2.8, 0, 0],
+    [0, 0, 0.8, 5.8, 6, 6.1, 5.5, 4.3, 2.2, 0, 0],
+    [0, 0, 0.8, 5.8, 6, 6, 5.2, 3.8, 1.8, 0, 0],
+    [0, 0, 0.8, 5.8, 6, 6, 5, 3.4, 1.4, 0, 0],
+    [0, 0, 0, 0, 0, 5.8, 4.4, 2.6, 0.8, 0, 0],
+  ],
+} as const;
+
+const alturaDelValle = ({ x, z }: Punto) =>
+  -(VALLE.bajan[(z - VALLE.z) / PASO]?.[(x - VALLE.x) / PASO] ?? 0);
+
+const enLasCalles = ({ x, z }: Punto) =>
+  x > CALLES.x0 && x < CALLES.x1 && z > CALLES.z0 && z < CALLES.z1;
+
+const ESQUINA = { x: VALLE.x - PASO, z: VALLE.z - PASO };
+const COLUMNAS = (CALLES.x1 - ESQUINA.x) / PASO + 1;
+const FILAS = (CALLES.z1 - ESQUINA.z) / PASO + 1;
 
 /** Se calcula al cargar con las alturas de arriba, que son las que se corrigen a mano. */
 export const terreno: Terreno = {
@@ -117,8 +152,8 @@ export const terreno: Terreno = {
   paso: PASO,
   alturas: Array.from({ length: FILAS }, (_, j) =>
     Array.from({ length: COLUMNAS }, (_, i) => {
-      if (i === 0 || j === 0 || i === COLUMNAS - 1 || j === FILAS - 1) return 0;
-      const altura = alturaEn({ x: ESQUINA.x + i * PASO, z: ESQUINA.z + j * PASO });
+      const punto = { x: ESQUINA.x + i * PASO, z: ESQUINA.z + j * PASO };
+      const altura = (enLasCalles(punto) ? alturaEn(punto) : 0) + alturaDelValle(punto);
       // Al centímetro: así lo casi plano queda plano, y el piso no se corta de más.
       return Math.round(altura * 100) / 100;
     }),

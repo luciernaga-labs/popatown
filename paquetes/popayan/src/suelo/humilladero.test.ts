@@ -1,0 +1,146 @@
+import {
+  avanzar,
+  crearArriba,
+  crearChoques,
+  crearMundo,
+  crearProyeccion,
+  crearRelieve,
+  type Mundo,
+  type Punto,
+  reunirEstorbos,
+} from '@popatown/core';
+import { describe, expect, test } from 'vitest';
+import { popayan } from '../index.ts';
+import {
+  ARCOS,
+  CUSTODIA,
+  type Eje,
+  ESCALERA_OCCIDENTAL,
+  ESCALERA_ORIENTAL,
+  HUMILLADERO,
+  medirEje,
+  RIO,
+} from './humilladero.ts';
+
+const proyeccion = crearProyeccion(popayan.origen);
+const relieve = crearRelieve(popayan, proyeccion);
+const entorno = {
+  choques: crearChoques(reunirEstorbos(popayan, relieve, proyeccion)),
+  arriba: crearArriba(relieve),
+};
+const inicio = crearMundo(popayan);
+
+/** Va derecho de punto en punto, corriendo. Devuelve cada paso hasta llegar o hasta quedarse atascado. */
+function caminar([salida, ...paradas]: readonly Punto[]) {
+  if (!salida) throw new Error('Falta de dónde sale');
+  let mundo: Mundo = { ...inicio, jugador: { ...salida, rumbo: 0 } };
+  const pasos = [mundo.jugador];
+  for (const parada of paradas) {
+    const falta = () => Math.hypot(parada.x - mundo.jugador.x, parada.z - mundo.jugador.z);
+    const tope = (falta() / 5.25) * 60 * 1.6 + 120;
+    for (let i = 0; i < tope && falta() > 0.4; i++) {
+      const { x, z } = mundo.jugador;
+      const rumbo = Math.atan2(parada.x - x, z - parada.z);
+      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: true }, entorno);
+      pasos.push(mundo.jugador);
+    }
+    if (falta() > 0.4) return { llega: false, pasos };
+  }
+  return { llega: true, pasos };
+}
+const pies = (jugador: Mundo['jugador']) => relieve.alturaEn(jugador, jugador.arriba);
+const saltoMayor = (pasos: readonly Mundo['jugador'][]) =>
+  Math.max(...pasos.slice(1).map((paso, i) => Math.abs(pies(paso) - pies(pasos[i] ?? paso))));
+const p = (x: number, z: number): Punto => ({ x, z });
+
+const sobre = (eje: Eje, afuera: readonly [Punto, Punto]) => [
+  afuera[0],
+  ...eje.map(([x, z]) => p(x, z)),
+  afuera[1],
+];
+const PUENTES = {
+  Humilladero: { eje: HUMILLADERO, ruta: sobre(HUMILLADERO, [p(127, -198), p(150, -351)]) },
+  Custodia: { eje: CUSTODIA, ruta: sobre(CUSTODIA, [p(153.6, -283), p(154.4, -314)]) },
+};
+
+describe.each(Object.entries(PUENTES))('el puente: %s', (_, { eje, ruta }) => {
+  test.each([
+    ['hacia el norte', ruta],
+    ['hacia el sur', ruta.toReversed()],
+  ])('se cruza de punta a punta %s', (_, puntos) => {
+    const { llega, pasos } = caminar(puntos);
+    expect(llega).toBe(true);
+    expect(saltoMayor(pasos)).toBeLessThan(0.3);
+    const { largo } = medirEje(eje);
+    const encima = pasos.filter(({ arriba }) => arriba);
+    expect(encima.length / 60).toBeGreaterThan((largo / 5.25) * 0.8);
+  });
+
+  test('la baranda no deja caer a nadie', () => {
+    const { largo, en } = medirEje(eje);
+    for (const parte of [0.25, 0.5, 0.75]) {
+      for (const lado of [-15, 15]) {
+        const [punta] = ruta;
+        const { llega, pasos } = caminar([
+          punta ?? p(0, 0),
+          ...ruta.slice(1, 2),
+          en(largo * parte),
+        ]);
+        expect(llega).toBe(true);
+        expect(pasos.at(-1)?.arriba).toBe(true);
+        const afuera = en(largo * parte, lado);
+        const salto = caminar([punta ?? p(0, 0), ...ruta.slice(1, 2), en(largo * parte), afuera]);
+        expect(salto.llega).toBe(false);
+        expect(salto.pasos.at(-1)?.arriba).toBe(true);
+      }
+    }
+  });
+
+  test('sus dos puntas quedan a ras de lo que hay afuera', () => {
+    for (const [x, z, altura] of [eje[0], eje.at(-1)].flatMap((punta) => (punta ? [punta] : []))) {
+      expect(Math.abs(relieve.alturaEn(p(x, z)) - altura)).toBeLessThan(0.1);
+    }
+  });
+});
+
+describe('por debajo y alrededor', () => {
+  test('se pasa por los arcos que no tienen el río ni la rampa', () => {
+    const { en, enZ } = medirEje(HUMILLADERO);
+    // El noveno es del río. El último es tan bajo que nadie cabe.
+    const libres = ARCOS.filter((_, i) => i !== 8 && i !== 11);
+    const cerrados = libres.filter(({ desde, hasta }) => {
+      const s = (enZ(desde) + enZ(hasta)) / 2;
+      const { llega, pasos } = caminar([en(s, -6), en(s, 6)]);
+      return !llega || pasos.some(({ arriba }) => arriba);
+    });
+    expect(cerrados).toEqual([]);
+  });
+
+  test.each([
+    [
+      'la escalera del occidente',
+      [p(127, -198), p(131.1, -213.5), p(...ESCALERA_OCCIDENTAL.hasta), p(127, -235)],
+    ],
+    [
+      'la escalera del oriente',
+      [p(136, -211), p(141, -215.4), p(...ESCALERA_ORIENTAL.hasta), p(160, -216)],
+    ],
+    ['la rampa ancha', [p(112, -217.5), p(95, -221), p(85, -227), p(98, -229), p(126, -229)]],
+    [
+      'la calle 2 hasta la Custodia',
+      [p(165, -215), p(152, -221), p(146, -226), p(151.8, -276), p(155.6, -289)],
+    ],
+  ])('se baja y se sube por %s', (_, ruta) => {
+    for (const puntos of [ruta, ruta.toReversed()]) {
+      const { llega, pasos } = caminar(puntos);
+      expect(llega, JSON.stringify(pasos.at(-1))).toBe(true);
+      expect(saltoMayor(pasos)).toBeLessThan(0.4);
+    }
+  });
+
+  test('nadie entra al río', () => {
+    for (const [x, z] of RIO.slice(2, -3)) {
+      expect(caminar([p(x + 4, z + 9), p(x + 4, z - 9)]).llega).toBe(false);
+    }
+  });
+});

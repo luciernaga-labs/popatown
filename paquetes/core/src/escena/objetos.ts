@@ -51,12 +51,12 @@ export function crearObjetos(
 
   const matriz = new Matrix4();
   const tono = new Vector4();
-  const copias = objetos.flatMap(({ id, modelo: clave, en, giro, negocio }) => {
+  const copias = objetos.flatMap(({ id, modelo: clave, en, giro, enPuente, negocio }) => {
     const guardado = porClave.get(clave);
     if (!guardado) return [];
     const { modelo, geometrias } = guardado;
     const punto = proyeccion.aMetros(en);
-    const sitio = new Vector3(punto.x, relieve.alturaEn(punto), punto.z);
+    const sitio = new Vector3(punto.x, relieve.alturaEn(punto, enPuente), punto.z);
     const copia = grupo.addInstance(geometrias[0] ?? 0);
     grupo.setMatrixAt(copia, matriz.makeRotationY(giroDe(giro)).setPosition(sitio));
     tono.setScalar(1 + (crearAzar(0, 'tono', id)() * 2 - 1) * VARIACION);

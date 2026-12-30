@@ -5,6 +5,7 @@ import { sinHilos, triangular, unir } from '../malla/poligonos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { CotaPuesta } from './cota.ts';
 import { type Tramo, tramosDe } from './eje.ts';
+import type { PuentePuesto } from './puentes.ts';
 import type { ParteDeSuelo } from './repartir.ts';
 import { crearTerreno, type TerrenoPuesto } from './terreno.ts';
 
@@ -16,6 +17,9 @@ const clave = (lado: Lado): string =>
 const BAJO_EL_SUELO = 0.25;
 
 const PLANO = crearTerreno();
+
+/** Verde pardo, como baja un río de montaña. */
+const AGUA = 0x67705c;
 
 /** Para los vértices sin dibujo. */
 const LISO = -1;
@@ -32,6 +36,7 @@ export function ponerSuelo(
   { colores }: Estilo,
   dibujos: NonNullable<Ciudad['dibujos']> = {},
   { terrenoEn, fondo, cortar, cortarLado }: TerrenoPuesto = PLANO,
+  puentes: readonly PuentePuesto[] = [],
 ): number[] {
   const { posiciones } = malla;
   const verticeEn = (i: number) =>
@@ -61,6 +66,7 @@ export function ponerSuelo(
     piedra: colores.piedra,
     pasto: colores.suelo,
     tierra: colores.suelo,
+    agua: AGUA,
     ...superficies,
     bordillo,
     base: colores.suelo,
@@ -95,6 +101,14 @@ export function ponerSuelo(
     }
     subir(cota);
     if (!cota && nivel <= 0) continue;
+    if (cota && superficie === 'agua') {
+      for (const lado of anillos.flatMap(ladosDe).flatMap(cortarLado)) {
+        ponerOrilla(malla, lado, terrenoEn, cota, color.tierra);
+      }
+      subidos = posiciones.length;
+      anotar();
+      continue;
+    }
     for (const lado of anillos.flatMap(ladosDe)) {
       const [a, b] = lado;
       // Un vecino igual o más alto tapa este costado.
@@ -133,13 +147,29 @@ export function ponerSuelo(
   }
 
   subir();
+  anotar();
+
+  for (const { eje, losas, color: propio, dibujo = '' } of puentes) {
+    const cual = claves.indexOf(dibujo);
+    for (const [i, tramo] of tramosDe(eje).entries()) {
+      const losa = losas[i];
+      if (!losa) continue;
+      ponerPedazo(malla, losa.contorno, 0, propio);
+      anotar(cual, (x, _, z) => tramo.medir({ x, z }));
+      subir(losa.altura);
+    }
+  }
 
   // Donde se tocan dos partes puede quedar una rendija de menos de un píxel; esto evita que se vea el cielo.
   // Va plano, por debajo de todo: doblarlo con el terreno costaría miles de triángulos que nadie ve.
   const base = partes.find(({ superficie }) => superficie === 'base');
   const [contorno] = base?.anillos ?? [];
   if (contorno) {
-    ponerPlano(malla, [contorno], fondo + Math.min(...niveles) - BAJO_EL_SUELO, color.base);
+    const aguas = partes.flatMap(({ superficie, cota }) =>
+      superficie === 'agua' && cota ? [cota({ x: 0, z: 0 })] : [],
+    );
+    const hondo = Math.min(fondo + Math.min(...niveles), ...aguas) - BAJO_EL_SUELO;
+    ponerPlano(malla, [contorno], hondo, color.base);
   }
   anotar();
   return tendido;
@@ -163,6 +193,25 @@ function ponerCostado(
     [b.x, arribaB, b.z],
     [b.x, abajoB, b.z],
     [b.z - a.z, 0, a.x - b.x],
+    color,
+  );
+}
+
+/** La orilla que baja del terreno al agua, vista desde el agua. */
+function ponerOrilla(
+  malla: Malla,
+  [a, b]: Lado,
+  terrenoEn: CotaPuesta,
+  cota: CotaPuesta,
+  color: number,
+) {
+  const [arribaA, arribaB] = [terrenoEn(a), terrenoEn(b)];
+  malla.cuadro(
+    [a.x, cota(a), a.z],
+    [a.x, arribaA, a.z],
+    [b.x, arribaB, b.z],
+    [b.x, cota(b), b.z],
+    [a.z - b.z, 0, b.x - a.x],
     color,
   );
 }

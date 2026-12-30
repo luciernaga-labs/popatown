@@ -4,6 +4,7 @@ import {
   estorbosDeAnimales,
   moverAnimales,
 } from '../animales/manada.ts';
+import type { Arriba } from '../choques/arriba.ts';
 import type { Choques } from '../choques/choques.ts';
 import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import { pasarHora } from '../luz/dia.ts';
@@ -26,6 +27,8 @@ export interface Orden {
 export interface Jugador extends Punto {
   /** Hacia dónde va su cuerpo. Puede no ser hacia donde mira. */
   readonly rumbo: number;
+  /** Si va por encima de un puente. Falta si va por el suelo. */
+  readonly arriba?: true;
 }
 
 /** Todo lo que cambia mientras se juega. Son solo datos: se puede guardar y seguir después. */
@@ -44,6 +47,8 @@ export interface Mundo {
 /** Lo que rodea al jugador. No cambia al jugar: lo que cambia está en `Mundo`. */
 export interface Entorno {
   readonly choques: Choques;
+  /** Falta si la ciudad no tiene puentes. */
+  readonly arriba?: Arriba | undefined;
   readonly animales?: Animales;
   readonly negocios?: readonly NegocioPuesto[];
   readonly calles?: Calles | undefined;
@@ -105,7 +110,7 @@ export function ponerHora(
 export function avanzar(
   mundo: Mundo,
   orden: Orden,
-  { choques, animales = SIN_ANIMALES, negocios = [], calles }: Entorno,
+  { choques, arriba, animales = SIN_ANIMALES, negocios = [], calles }: Entorno,
   { ritmo, quietos = false }: Condiciones = {},
 ): Mundo {
   const paso = mundo.paso + 1;
@@ -116,11 +121,20 @@ export function avanzar(
   const { circulacion } = mundo;
   const tocaMoverlos = paso % PASOS_POR_CARRO === 0 && !quietos;
   const enLaCalle =
-    calles && circulacion && (orden.adelante !== 0 || orden.lado !== 0)
+    calles && circulacion && !mundo.jugador.arriba && (orden.adelante !== 0 || orden.lado !== 0)
       ? bultosCerca(circulacion, calles, mundo.jugador, CARROS_CERCA)
       : [];
-  const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos];
-  const jugador = moverJugador(mundo.jugador, orden, choques, estorbos, enLaCalle);
+  const movido =
+    arriba && mundo.jugador.arriba
+      ? moverJugador(mundo.jugador, orden, arriba.choques, [], enLaCalle)
+      : moverJugador(
+          mundo.jugador,
+          orden,
+          choques,
+          [...estorbosDeAnimales(animales, mundo.animales), ...puestos],
+          enLaCalle,
+        );
+  const jugador = arriba ? ubicar(movido, arriba) : movido;
   // Animales y carros van después: así miran dónde quedó de verdad quien camina, y nunca se le meten encima.
   const visita = { ahora: jugador, radio: RADIO_JUGADOR, segundos: PASO, quietos };
   return {
@@ -137,11 +151,16 @@ export function avanzar(
           circulacion,
           calles.red,
           calles.vehiculos,
-          [jugador],
+          jugador.arriba ? [] : [jugador],
           PASO * PASOS_POR_CARRO,
         ),
       }),
   };
+}
+
+/** Anota si quedó por encima de un puente o por el suelo. */
+function ubicar({ arriba: iba, ...jugador }: Jugador, arriba: Arriba): Jugador {
+  return arriba.quedaArriba(jugador, iba === true) ? { ...jugador, arriba: true } : jugador;
 }
 
 function moverJugador(
@@ -165,7 +184,7 @@ function moverJugador(
   // Un muro puede desviarlo hacia el carro que rodea. Entre los dos no cabe: se queda.
   const cabe = llega === rodear({ x, z }, llega, RADIO_JUGADOR, carros);
   const { x: enX, z: enZ } = cabe ? llega : jugador;
-  return { x: enX, z: enZ, rumbo: Math.atan2(dx, -dz) };
+  return { ...jugador, x: enX, z: enZ, rumbo: Math.atan2(dx, -dz) };
 }
 
 /** Cuántos pasos caben en el tiempo que pasó y cuánto sobra para el próximo cuadro. */

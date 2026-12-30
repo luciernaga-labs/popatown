@@ -30,11 +30,11 @@ export interface EstorbosDeCiudad extends Estorbos {
 /** Todo lo que no deja pasar a pie en la ciudad. Quien camina no está: él es el que se corre. */
 export function reunirEstorbos(
   ciudad: Ciudad,
-  relieve: Pick<Relieve, 'partes' | 'alturaEn'>,
+  relieve: Pick<Relieve, 'partes' | 'puentes' | 'alturaEn'>,
   proyeccion: Proyeccion,
 ): EstorbosDeCiudad {
   const { edificios, estilo, arboles = [], gente, paseo } = ciudad;
-  const { partes: suelo } = relieve;
+  const { partes: suelo, puentes } = relieve;
   const deEdificios = edificios.map((edificio) => estorbosDe(edificio, estilo, proyeccion));
   const gradas = suelo.filter(({ nivel }) => nivel > SUBIDA_MAXIMA);
   const limite = paseo?.limite?.map(proyeccion.aMetros) ?? [];
@@ -52,6 +52,10 @@ export function reunirEstorbos(
       ...deEdificios.flatMap(({ muros }) => muros),
       ...gradas.flatMap(({ anillos }) => anillos).flatMap(ladosDe),
       ...saltosDe(relieve),
+      ...suelo
+        .filter(({ superficie }) => superficie === 'agua')
+        .flatMap(({ anillos }) => anillos.flatMap(ladosDe)),
+      ...puentes.flatMap(({ apoyos }) => apoyos.flatMap(ladosDe)),
       ...ladosDe(limite),
     ],
     postes: [

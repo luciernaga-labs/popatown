@@ -8,6 +8,11 @@ export const paseo: Paseo = {
   // Un poco adentro de donde se acaban los datos.
   limite: [
     [-76.60968, 2.44501],
+    // Hasta donde termina el Puente del Humilladero, al otro lado del río.
+    [-76.60523, 2.44501],
+    [-76.60523, 2.44533],
+    [-76.60466, 2.44533],
+    [-76.60466, 2.44501],
     [-76.60294, 2.44501],
     [-76.60294, 2.44234],
     // Las calles 4 y 5 hasta la Licorera del Cauca.
