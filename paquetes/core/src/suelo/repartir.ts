@@ -1,15 +1,19 @@
 import type { Ciudad, Suelo, Superficie } from '../ciudad/contrato.ts';
+import { cajaDe, seTocan } from '../malla/cajas.ts';
 import {
   type Anillo,
   alinear,
+  cruzar,
   desplazar,
   engrosar,
+  giro,
   orientar,
   restar,
   restarCercanos,
   unir,
 } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { agrupar } from './agrupar.ts';
 import { type CotaPuesta, ponerCota } from './cota.ts';
 
 export interface ParteDeSuelo {
@@ -37,10 +41,24 @@ const ANCHO_BORDILLO = 0.2;
 const ANCHO_ANDEN = 1.5;
 /** Una rendija más angosta entre dos calles es un descuadre del mapa, no un separador. */
 const RENDIJA = 0.6;
+/** Si hasta el muro falta menos que esto, el andén llega a él. */
+const HUECO_HASTA_EL_MURO = 2.8;
 /** Para que una calle hundida no deje muros flotando. */
 const LEJOS_DEL_MURO = 0.8;
+/** La calzada se acerca más: si se apartara, su bordillo copiaría cada diente de las casas. */
+const CALZADA_AL_MURO = 0.3;
+/** Metros que tarda una calle en angostarse un metro. Con menos, a pie se ve como una panza del andén. */
+const CIERRE = 14;
+/** El bordillo dobla la esquina en curva. */
+const RADIO_DE_ESQUINA = 1.5;
+/** Metros cuadrados. Un rincón más pequeño es el de una curva abierta: redondearlo solo suma triángulos. */
+const RINCON_MINIMO = 0.15;
+/** Metros. Más ancho que lo que se pierde al redondear las cuentas de los polígonos. */
+const HILO = 0.02;
 /** Quiebres más pequeños no se notan y suman un tercio de los triángulos. */
 const DETALLE_CALZADA = 0.05;
+/** El borde de afuera del andén da contra las casas o los lotes: ahí se nota menos. */
+const DETALLE_ANDEN = 0.12;
 const RADIO_BASE = 1500;
 const LADOS_BASE = 48;
 const HACIA_EL_ORIENTE: readonly Punto[] = [
@@ -99,16 +117,19 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   poner(...zonas.filter(tieneAlturaPropia));
   // Un andén puede cubrir la calle entera: la calzada se abre paso por él.
   const cerradas = zonas.filter(({ superficie }) => superficie !== 'anden');
-  const reservado = unir([...cercaDeMuros, ...cerradas.flatMap(({ anillos }) => anillos)]);
-  const calzada = restar(franjas('calzada'), reservado).map((anillo) =>
-    alinear(anillo, DETALLE_CALZADA),
+  const muros = desplazar(contornos, CALZADA_AL_MURO);
+  const reservado = unir([...muros, ...cerradas.flatMap(({ anillos }) => anillos)]);
+  const calzada = restar(redondearEsquinas(trazarCalzada(vias, aAnillo), muros), reservado).map(
+    (anillo) => alinear(anillo, DETALLE_CALZADA),
   );
   poner({
     superficie: 'calzada',
     nivel: NIVEL_CALZADA,
     anillos: cerrarRendijas(calzada, unir(hundidas()), reservado),
   });
-  const alrededor = (metros: number) => desplazar(unir(hundidas()), metros);
+  // De aquí en adelante todo va a ras: lo hundido ya no cambia.
+  const hondo = unir(hundidas());
+  const alrededor = (metros: number) => desplazar(hondo, metros);
   poner({ superficie: 'bordillo', nivel: 0, anillos: alrededor(ANCHO_BORDILLO) });
 
   const aRas = zonas.filter((zona) => !tieneAlturaPropia(zona));
@@ -119,13 +140,134 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
     poner({ superficie, nivel: 0, anillos: franjas(superficie) });
   }
   poner(...aRas.filter(esBlanda));
-  poner({ superficie: 'anden', nivel: 0, anillos: alrededor(ANCHO_BORDILLO + ANCHO_ANDEN) });
+  const andenes = alrededor(ANCHO_BORDILLO + ANCHO_ANDEN);
+  const cerrados = desplazar(
+    desplazar([...andenes, ...contornos], HUECO_HASTA_EL_MURO / 2),
+    -HUECO_HASTA_EL_MURO / 2,
+  );
+  // Entre dos casas también cierra huecos, pero esos no son andén.
+  const cercaDeLaCalle = alrededor(ANCHO_BORDILLO + ANCHO_ANDEN + HUECO_HASTA_EL_MURO);
+  poner({
+    superficie: 'anden',
+    nivel: 0,
+    anillos: cruzar([...cerrados, ...andenes], cercaDeLaCalle).map((anillo) =>
+      alinear(anillo, DETALLE_ANDEN),
+    ),
+  });
   const base = Array.from({ length: LADOS_BASE }, (_, i) => {
     const angulo = (i / LADOS_BASE) * Math.PI * 2;
     return { x: Math.cos(angulo) * RADIO_BASE, z: Math.sin(angulo) * RADIO_BASE };
   });
   poner({ superficie: 'base', nivel: 0, anillos: [base] });
   return partes;
+}
+
+/** Una calle que sale de un punto, y hacia dónde. */
+interface Salida {
+  readonly hacia: Punto;
+  readonly ancho: number;
+  /** Metros hasta donde vuelve a doblar. */
+  readonly largo: number;
+}
+
+interface Encuentro {
+  readonly en: Punto;
+  readonly salidas: Salida[];
+  /** Si ahí empieza o termina alguna calle. Si no, es solo una curva. */
+  termina: boolean;
+}
+
+/**
+ * La calzada de todas las calles. Donde varias se encuentran, cada una termina recta en el cruce y un
+ * círculo del ancho de la más angosta llena la esquina: una punta redonda más ancha se saldría al frente.
+ */
+function trazarCalzada(vias: Ciudad['vias'], aAnillo: (puntos: Suelo['contorno']) => Anillo) {
+  const calles = vias
+    .filter(({ superficie = 'calzada' }) => superficie === 'calzada')
+    .map(({ trazado, ancho }) => ({ linea: aAnillo(trazado), ancho }));
+  const encuentros = new Map<string, Encuentro>();
+  for (const { linea, ancho } of calles) {
+    for (const [i, en] of linea.entries()) {
+      const clave = `${Math.round(en.x * 10)},${Math.round(en.z * 10)}`;
+      const encuentro = encuentros.get(clave) ?? { en, salidas: [], termina: false };
+      encuentros.set(clave, encuentro);
+      encuentro.termina ||= i === 0 || i === linea.length - 1;
+      for (const otro of [linea[i - 1], linea[i + 1]]) {
+        const largo = otro ? Math.hypot(otro.x - en.x, otro.z - en.z) : 0;
+        if (!otro || largo === 0) continue;
+        const hacia = { x: (otro.x - en.x) / largo, z: (otro.z - en.z) / largo };
+        encuentro.salidas.push({ hacia, ancho, largo });
+      }
+    }
+  }
+  const puntas = [...encuentros.values()].flatMap(({ en, termina, salidas: [una, ...otras] }) => {
+    if (!una || (otras.length === 1 && !termina)) return [];
+    const { hacia, ancho } = otras.reduce((a, b) => (b.ancho < a.ancho ? b : a), una);
+    // Un metro hacia la calle y no solo el punto: así el arco nace justo donde terminan sus bordes.
+    return [{ linea: [en, { x: en.x + hacia.x, z: en.z + hacia.z }], ancho }];
+  });
+  const engrosarTodas = (lineas: readonly { linea: Anillo; ancho: number }[], rectas?: 'rectas') =>
+    [...agrupar(lineas, ({ ancho }) => ancho)].flatMap(([ancho, suyas]) =>
+      engrosar(
+        suyas.map(({ linea }) => linea),
+        ancho,
+        rectas,
+      ),
+    );
+  return unir([
+    ...engrosarTodas(calles, 'rectas'),
+    ...engrosarTodas(puntas),
+    ...[...encuentros.values()].flatMap(angostar),
+  ]);
+}
+
+/**
+ * Donde una calle cambia de ancho sin que otra la cruce de lado a lado, el bordillo de enfrente daría un
+ * escalón: la más ancha se va cerrando sobre la otra. Del lado por donde llega otra calle no hace falta.
+ */
+function angostar({ en, salidas }: Encuentro): Anillo[] {
+  return salidas.flatMap(({ hacia, ancho, largo: cuadra }) => {
+    const deFrente = salidas.find((otra) => punto(hacia, otra.hacia) < -0.97);
+    if (!deFrente || deFrente.ancho <= ancho) return [];
+    const alLado = { x: -hacia.z, z: hacia.x };
+    const largo = Math.min((deFrente.ancho - ancho) * CIERRE, cuadra);
+    return [1, -1].flatMap((lado) => {
+      if (salidas.some((otra) => punto(alLado, otra.hacia) * lado > 0.5)) return [];
+      const orilla = (deFrente.ancho / 2) * lado;
+      return orientar([
+        [
+          en,
+          // La esquina exacta de la más ancha: con el rumbo de la angosta quedaría una rendija entre las dos.
+          { x: en.x + deFrente.hacia.z * orilla, z: en.z - deFrente.hacia.x * orilla },
+          {
+            x: en.x + hacia.x * largo + (alLado.x * ancho * lado) / 2,
+            z: en.z + hacia.z * largo + (alLado.z * ancho * lado) / 2,
+          },
+          { x: en.x + hacia.x * largo, z: en.z + hacia.z * largo },
+        ],
+      ]);
+    });
+  });
+}
+
+const punto = (a: Punto, b: Punto) => a.x * b.x + a.z * b.z;
+
+/**
+ * Llena en curva los rincones de la calzada, que son las esquinas de los andenes. Si la curva se mete en
+ * una casa, esa esquina queda recta: cortada contra el muro dejaría una punta.
+ */
+function redondearEsquinas(calzada: Anillo[], muros: readonly Anillo[]): Anillo[] {
+  const redonda = desplazar(desplazar(calzada, RADIO_DE_ESQUINA), -RADIO_DE_ESQUINA, 'redondas');
+  const cajas = muros.map(cajaDe);
+  // Los rincones de una manzana quedan unidos por hilos de un centímetro: así se sueltan.
+  const rincones = restar(redonda, desplazar(calzada, HILO));
+  const caben = rincones.filter((rincon) => {
+    if (Math.abs(giro(rincon)) / 2 < RINCON_MINIMO) return false;
+    const caja = cajaDe(rincon);
+    const cerca = muros.filter((_, i) => seTocan(cajas[i] ?? caja, caja));
+    return cerca.length === 0 || cruzar([rincon], cerca).length === 0;
+  });
+  return unir([...calzada, ...desplazar(caben, HILO * 1.5)]);
 }
 
 /** Deja a cada zona solo lo que se ve de ella. Las hundidas no llegan hasta los muros. */

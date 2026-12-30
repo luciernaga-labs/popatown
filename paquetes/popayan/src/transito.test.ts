@@ -94,7 +94,7 @@ const { vehiculos = {} } = popayan;
 const proyeccion = crearProyeccion(popayan.origen);
 const relieve = crearRelieve(popayan, proyeccion);
 
-test('todas las calles con carros van a ras de la calzada, menos la punta de la calle 7', () => {
+test('todas las calles con carros van a ras de la calzada', () => {
   // El dibujo pone los carros en el terreno menos el escalón: mirar cada zona sería lento.
   const altos = red.tramos.flatMap(({ nombre, desde, rumbo, largo }) => {
     const { x = 0, z = 0 } = red.nodos[desde] ?? {};
@@ -103,8 +103,7 @@ test('todas las calles con carros van a ras de la calzada, menos la punta de la 
       return { nombre, alto: relieve.alturaEn(punto) - relieve.terrenoEn(punto) };
     }).filter(({ alto }) => Math.abs(alto + 0.15) > 0.01);
   });
-  expect(new Set(altos.map(({ nombre }) => nombre))).toEqual(new Set(['Calle 7']));
-  expect(altos.length).toBeLessThan(3);
+  expect(altos).toEqual([]);
 });
 
 test('los modelos caben en el presupuesto y en sus medidas', () => {

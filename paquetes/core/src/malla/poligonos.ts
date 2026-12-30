@@ -25,6 +25,9 @@ const TOLERANCIA_RECTA = 0.02;
 /** Metros que una curva puede apartarse del círculo: más fino solo suma triángulos. */
 const TOLERANCIA_ARCO = 0.15;
 
+/** Lo mismo en una esquina redondeada, que se ve de cerca. */
+const TOLERANCIA_ESQUINA = 0.06;
+
 /** Doble del área con signo: positiva si el anillo gira como los contornos del core. */
 export function giro(anillo: Anillo): number {
   return anillo.reduce((suma, a, i) => {
@@ -42,14 +45,19 @@ export function orientar([contorno = [], ...patios]: readonly Anillo[]): Anillo[
 }
 
 /** Agranda (positivo) o encoge (negativo) los anillos. Queda vacío si ya no caben. */
-export function desplazar(anillos: readonly Anillo[], metros: number): Anillo[] {
+export function desplazar(
+  anillos: readonly Anillo[],
+  metros: number,
+  esquinas: 'en punta' | 'redondas' = 'en punta',
+): Anillo[] {
   const rutas = inflatePathsD(
     aRutas(anillos),
     metros,
-    JoinType.Miter,
+    esquinas === 'redondas' ? JoinType.Round : JoinType.Miter,
     EndType.Polygon,
     2,
     DECIMALES,
+    TOLERANCIA_ESQUINA,
   );
   return aAnillos(rutas);
 }
@@ -58,6 +66,44 @@ export function desplazar(anillos: readonly Anillo[], metros: number): Anillo[] 
 export function alinear(anillo: Anillo, tolerancia = TOLERANCIA_RECTA): Anillo {
   const [ruta = []] = aRutas([anillo]);
   return aAnillos([simplifyPathD(ruta, tolerancia, true)])[0] ?? anillo;
+}
+
+/** Metros. Más angosto que esto no es una zona: son dos bordes que no cayeron en el mismo centímetro. */
+const HILO = 0.01;
+
+/**
+ * Quita los anillos sin cuerpo y las púas, donde el borde va y se devuelve por el mismo sitio. No se ven
+ * desde arriba, pero el costado que nace de ellos sí.
+ */
+export function sinHilos(anillos: readonly Anillo[]): Anillo[] {
+  return anillos
+    .map((anillo) => {
+      const limpio = [...anillo];
+      for (let i = 0; i < limpio.length && limpio.length > 2; ) {
+        const [a, b, c] = [limpio.at(i - 1), limpio[i], limpio[(i + 1) % limpio.length]];
+        if (!a || !b || !c || !seDevuelve(a, b, c)) {
+          i++;
+          continue;
+        }
+        limpio.splice(i, 1);
+        // Sin la punta, el punto de antes puede ser ahora la punta de lo que queda de la púa.
+        i = Math.max(0, i - 2);
+      }
+      return limpio;
+    })
+    .filter((anillo) => {
+      const borde = anillo.reduce((suma, a, i) => {
+        const b = anillo[(i + 1) % anillo.length] ?? a;
+        return suma + Math.hypot(b.x - a.x, b.z - a.z);
+      }, 0);
+      return Math.abs(giro(anillo)) > borde * HILO;
+    });
+}
+
+function seDevuelve(a: Punto, b: Punto, c: Punto): boolean {
+  const [ux, uz, vx, vz] = [a.x - b.x, a.z - b.z, c.x - b.x, c.z - b.z];
+  const lejos = Math.max(Math.hypot(ux, uz), Math.hypot(vx, vz));
+  return ux * vx + uz * vz >= 0 && Math.abs(ux * vz - uz * vx) <= lejos * (HILO / 2);
 }
 
 /**
@@ -120,6 +166,11 @@ export function restarCercanos(mayor: readonly Anillo[], menor: readonly Anillo[
 /** La parte de la zona que cae dentro de un contorno. */
 export function recortar(zona: readonly Anillo[], contorno: Anillo): Anillo[] {
   return aAnillos(intersectD(aRutas(zona), aRutas([contorno]), FillRule.NonZero, DECIMALES));
+}
+
+/** Lo que las dos zonas tienen en común. */
+export function cruzar(una: readonly Anillo[], otra: readonly Anillo[]): Anillo[] {
+  return aAnillos(intersectD(aRutas(una), aRutas(otra), FillRule.NonZero, DECIMALES));
 }
 
 /** Triángulos que cubren la zona de `mayor` que no está en `menor`. */

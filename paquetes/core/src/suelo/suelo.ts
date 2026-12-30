@@ -1,7 +1,7 @@
 import type { Ciudad, Estilo } from '../ciudad/contrato.ts';
 import type { Malla } from '../malla/malla.ts';
 import { type Lado, ladosDe, ponerMuro, ponerPlano } from '../malla/planos.ts';
-import { triangular, unir } from '../malla/poligonos.ts';
+import { sinHilos, triangular, unir } from '../malla/poligonos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { CotaPuesta } from './cota.ts';
 import { type Tramo, tramosDe } from './eje.ts';
@@ -122,7 +122,9 @@ export function ponerSuelo(
   for (const [i, arriba] of niveles.entries()) {
     const abajo = niveles[i - 1];
     if (abajo === undefined) continue;
-    const hondo = unir(partes.filter(({ nivel }) => nivel <= abajo).flatMap((p) => p.anillos));
+    const hondo = sinHilos(
+      unir(partes.filter(({ nivel }) => nivel <= abajo).flatMap((p) => p.anillos)),
+    );
     for (const lado of hondo
       .flatMap((anillo) => ladosDe(anillo.toReversed()))
       .flatMap(cortarLado)) {

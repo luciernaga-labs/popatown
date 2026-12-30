@@ -98,11 +98,12 @@ const losas: readonly Suelo[] = [
   {
     id: 'anden-occidente',
     superficie: 'piedra',
+    // Su punta sur termina en la línea del bordillo de la calle 5.
     contorno: [
-      [-76.6069312, 2.4416236],
+      [-76.6069279, 2.4416323],
       [-76.6066265, 2.4424264],
       [-76.6066769, 2.4424455],
-      [-76.6069816, 2.4416427],
+      [-76.6069787, 2.4416502],
     ],
   },
   // Gradas de la Gobernación: con el bordillo son tres escalones. Hacia el oriente se acaban una por
