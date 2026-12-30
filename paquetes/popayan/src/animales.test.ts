@@ -107,10 +107,10 @@ function alturasEn(posiciones: readonly number[], { x, z }: Punto): number[] {
 }
 
 test('corriendo diez minutos alrededor del perro, ni se tocan ni se atraviesan', () => {
-  const choques = crearChoques(estorbos);
+  const entorno = { choques: crearChoques(estorbos), animales };
   const [perro] = animales.perros;
   if (!perro) throw new Error('Falta el perro');
-  let mundo = crearMundo(popayan, animales);
+  let mundo = crearMundo(popayan, entorno);
   const { centro } = perro.andanza;
   mundo = { ...mundo, jugador: { x: centro.x - 3, z: centro.z + 0.5, rumbo: 0 } };
   let cerca = Number.POSITIVE_INFINITY;
@@ -123,7 +123,7 @@ test('corriendo diez minutos alrededor del perro, ni se tocan ni se atraviesan',
     const seVa = i % 1800 > 900;
     const rumbo = hacia + (seVa && lejos(centro, mundo.jugador) < 6 ? Math.PI : 0);
     const orden = { adelante: i % 700 < 500 ? 1 : 0, lado: 0, rumbo, correr: i % 1400 < 700 };
-    mundo = avanzar(mundo, orden, choques, undefined, { animales, quietos: false });
+    mundo = avanzar(mundo, orden, entorno);
     const reloj = mundo.animales[perro.id]?.reloj ?? 0;
     if (reloj > antes) anduvo++;
     antes = reloj;

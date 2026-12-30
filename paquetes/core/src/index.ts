@@ -102,8 +102,9 @@ export { engrosar, rodea } from './malla/poligonos.ts';
 export { crearProyeccion, type Proyeccion, type Punto } from './mapa/proyeccion.ts';
 export {
   avanzar,
+  type Condiciones,
   crearMundo,
-  type Fauna,
+  type Entorno,
   type Jugador,
   type Mundo,
   type Orden,

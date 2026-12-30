@@ -1,22 +1,20 @@
 import type { PerspectiveCamera } from 'three';
-import { type Animales, type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
+import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
 import { crearOjos } from '../camara/ojos.ts';
-import type { Choques } from '../choques/choques.ts';
 import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import {
   avanzar,
   crearMundo,
+  type Entorno,
   type Orden,
   PASO,
   PASOS_POR_CARRO,
   ponerHora,
   repartirTiempo,
 } from '../mundo/mundo.ts';
-import type { NegocioPuesto } from '../negocios/negocios.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
-import type { Calles } from '../transito/esquivar.ts';
 import type { Entrada } from './entrada.ts';
 
 /** Metros. Así ni la esquina de la imagen alcanza el muro en el que uno se recuesta. */
@@ -45,21 +43,24 @@ export interface Paseo {
   ponerCamara(camara: PerspectiveCamera): void;
 }
 
+interface Ajustes {
+  /** Si la cámara sube y baja un poco con cada paso. */
+  readonly conVaiven: boolean;
+  /** Una sola vez, cuando la persona empieza a caminar. */
+  readonly alArrancar?: (() => void) | undefined;
+}
+
 const QUIETO: Orden = { adelante: 0, lado: 0, rumbo: 0, correr: false };
 
 /** Un paseo a pie: junta lo que pide la persona, las reglas del mundo y los ojos. */
 export function crearPaseo(
   ciudad: Ciudad,
   { alturaEn }: Pick<Relieve, 'alturaEn'>,
-  choques: Choques,
-  animales: Animales,
-  negocios: readonly NegocioPuesto[],
-  calles: Calles | undefined,
+  entorno: Entorno,
   entrada: Entrada,
-  conVaiven: boolean,
-  alArrancar?: () => void,
+  { conVaiven, alArrancar }: Ajustes,
 ): Paseo {
-  let mundo = crearMundo(ciudad, animales, negocios, calles);
+  let mundo = crearMundo(ciudad, entorno);
   let antes = mundo;
   let carrosAntes = mundo.circulacion;
   let guardado = 0;
@@ -71,9 +72,10 @@ export function crearPaseo(
   const pasar = (segundos: number, orden: Orden, quietos: boolean, ritmo?: readonly Ritmo[]) => {
     const reparto = repartirTiempo(guardado, segundos);
     guardado = reparto.guardado;
+    const condiciones = { ritmo, quietos };
     for (let i = 0; i < reparto.pasos; i++) {
       antes = mundo;
-      mundo = avanzar(mundo, orden, choques, ritmo, { animales, quietos }, negocios, calles);
+      mundo = avanzar(mundo, orden, entorno, condiciones);
       if (mundo.circulacion !== antes.circulacion) carrosAntes = antes.circulacion;
     }
   };
@@ -86,7 +88,7 @@ export function crearPaseo(
       return mundo.hora;
     },
     ponerHora(hora) {
-      mundo = ponerHora(mundo, hora, negocios);
+      mundo = ponerHora(mundo, hora, entorno.negocios);
     },
     get animales() {
       return entreAnimales(antes.animales, mundo.animales, guardado / PASO);

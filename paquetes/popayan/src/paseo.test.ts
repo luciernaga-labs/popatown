@@ -51,7 +51,7 @@ function recorrer(
     while (Math.hypot(punto.x - mundo.jugador.x, punto.z - mundo.jugador.z) > 0.5) {
       const { x, z } = mundo.jugador;
       const rumbo = Math.atan2(punto.x - x, z - punto.z);
-      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr }, con);
+      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr }, { choques: con });
       pisadas.push(mundo.jugador);
       if ((mundo.paso - antes) * PASO > directo * 2 + 3) return Number.POSITIVE_INFINITY;
     }
@@ -229,14 +229,10 @@ describe('caminar por el parque', () => {
     for (const { centro } of chuzos.postes) {
       const encima = { ...centro, rumbo: 0 };
       expect(alas(17, encima)).toEqual([]);
-      const espera = avanzar(
-        { ...inicio, jugador: encima, hora: 17 },
-        quieto,
-        cerrados,
-        undefined,
-        undefined,
+      const espera = avanzar({ ...inicio, jugador: encima, hora: 17 }, quieto, {
+        choques: cerrados,
         negocios,
-      );
+      });
       expect(espera).toMatchObject({ jugador: encima, abiertos: [] });
     }
   });
@@ -248,7 +244,7 @@ describe('caminar por el parque', () => {
     for (let i = 0; i < 36_000; i++) {
       // Un giro cada segundo, siempre el mismo recorrido.
       if (i % 60 === 0) rumbo += Math.sin(i * 12.9898) * 2;
-      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: true }, choques);
+      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: true }, { choques });
       const { x, z } = mundo.jugador;
       visitados.add(`${Math.round(x / 10)},${Math.round(z / 10)}`);
       if (i % 100 === 0) expect(metidoEn(mundo.jugador)).toBeLessThan(0.01);

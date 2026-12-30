@@ -5,6 +5,7 @@ import { crearChoques } from '../choques/choques.ts';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearAnimales } from './animales.ts';
+import type { Entrada } from './entrada.ts';
 import { crearPaseo } from './paseo.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
@@ -54,16 +55,13 @@ test.each([30, 60, 75, 90, 144])(
       girar: () => false,
       orden: () => ({ adelante: 0, lado: 0, rumbo: 0, correr: false }),
       inclinacion: () => 0,
-    } as unknown as Parameters<typeof crearPaseo>[6];
+    } as unknown as Entrada;
     const paseo = crearPaseo(
       ciudad,
       { alturaEn: () => 0 },
-      crearChoques({ muros: [], postes: [] }),
-      animales,
-      [],
-      undefined,
+      { choques: crearChoques({ muros: [], postes: [] }), animales },
       entrada,
-      false,
+      { conVaiven: false },
     );
     for (let i = 0; i < cuadros * 4; i++) paseo.seguir(1 / cuadros, false);
     expect(paseo.animales.perro?.reloj).toBeGreaterThan(3.7);
