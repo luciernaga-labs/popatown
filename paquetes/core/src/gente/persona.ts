@@ -125,7 +125,11 @@ function repartir(
     .sort((a, b) => a.turno - b.turno);
   const ocupadas = [...reparto.ocupadas];
   const libre = (ruta: Ruta) =>
-    ocupadas.every((otra) => separacion(ruta, otra) >= SEPARACION - HOLGURA);
+    ocupadas.every(
+      (otra) =>
+        // Quien va por el puente pasa por encima de quien va por debajo.
+        otra.enPuente !== ruta.enPuente || separacion(ruta, otra) >= SEPARACION - HOLGURA,
+    );
 
   const caminantes: Caminante[] = [];
   for (const { id, ruta, grupos } of candidatas) {

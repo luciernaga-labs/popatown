@@ -7,6 +7,7 @@ import {
   type Punto,
   restar,
   rodea,
+  type Sendero,
   type Suelo,
   type Via,
 } from '@popatown/core';
@@ -352,6 +353,36 @@ const SENDERO_ORIENTAL: readonly Metros[] = [
   [151.8, -276],
   [153.6, -283],
   [155.57, -290.4],
+];
+
+const sendero = (eje: readonly Metros[], ancho: number): Sendero => ({
+  trazado: eje.map(coordenada),
+  ancho,
+});
+/** Por dónde se pasea: las dos mitades del patio, junto al cuadro de pasto, y el camino que va a la Custodia. */
+export const senderosDelHumilladero: readonly Sendero[] = [
+  sendero(
+    [
+      [122.9, -232],
+      [122.9, -261],
+    ],
+    5.4,
+  ),
+  sendero(
+    [
+      [129, -232],
+      [129, -261],
+    ],
+    5.4,
+  ),
+  sendero(
+    [
+      [130.4, -261],
+      [130.4, -271.5],
+    ],
+    2.8,
+  ),
+  sendero(SENDERO_ORIENTAL, 3),
 ];
 
 export const suelosDelHumilladero: readonly Suelo[] = [

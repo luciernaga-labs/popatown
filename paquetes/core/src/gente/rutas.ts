@@ -12,6 +12,7 @@ import {
 } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { ponerEn, solidosDe } from '../objetos/solidos.ts';
+import { ponerPuentes } from '../suelo/puentes.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { ANCHO_DE_CARRITO, GIRO_DE_CARRITO } from './ambulantes.ts';
 import { AL_BAILAR, formar } from './formacion.ts';
@@ -28,6 +29,8 @@ export interface Ruta {
   readonly margen?: { readonly izquierda: number; readonly derecha: number };
   /** Cuántos carriles se reparten la gente de su tramo. Si falta, va solo. */
   readonly carriles?: number;
+  /** Va por encima de un puente: `nivel` cuenta desde su piso y no desde el terreno. */
+  readonly enPuente?: true;
 }
 
 /** Medidas en metros. */
@@ -52,6 +55,8 @@ const RODILLAS = 0.4;
 const PASO_DE_CARRO = 1.6;
 /** Entre una ruta y la de al lado: caben dos personas hombro a hombro. */
 const CARRIL = 0.8;
+/** Lo que un quiebre se puede apartar de la línea para pasarlo derecho. */
+const DERECHO = 0.2;
 /** Tapa las rendijas de milímetros que quedan entre dos partes del suelo. */
 const RENDIJA = 0.02;
 
@@ -108,16 +113,16 @@ function repartirCarriles(ancho: number): number[] {
   );
 }
 
-/** Un pedazo de cuadra con sus dos andenes. */
+/** Un pedazo de cuadra con sus dos andenes, o de un sendero o un puente. */
 export interface TramoDeAnden {
   readonly desde: Punto;
   readonly hasta: Punto;
-  /** Una ruta a cada lado, y los carriles del centro si la calle es peatonal. */
+  /** Una ruta a cada lado, y los carriles del centro si por ahí no pasan carros. */
   trazar(): Ruta[];
 }
 
 /**
- * Los tramos de las calles de `Gente.andenes`, sin buscarles todavía por dónde se camina: es lo que más
+ * Los tramos de `Gente.andenes` y de los puentes, sin buscarles todavía por dónde se camina: es lo que más
  * tarda. Como cada ruta sale de una sola cuadra y nunca toca la calzada, nadie cruza la calle.
  */
 export function partirAndenes(
@@ -125,58 +130,116 @@ export function partirAndenes(
   suelo: readonly ParteDeSuelo[],
   proyeccion: Proyeccion,
 ): TramoDeAnden[] {
-  const { vias: claves = [] } = ciudad.gente?.andenes ?? {};
-  if (claves.length === 0) return [];
+  if (!ciudad.gente?.andenes) return [];
+  const { vias: claves, senderos = [] } = ciudad.gente.andenes;
   const elegidas = new Set(claves);
   const buscarZonas = prepararZonas(ciudad, suelo, proyeccion);
   const cuantos = Math.round((ANDEN - CUERPO) / PASO_EN_ANDEN);
-  return ciudad.vias
+  /** A qué nivel queda el piso alrededor del tramo, hasta esos metros del eje. */
+  const nivelAlrededor = (tramo: Tramo, afuera: number): NivelEn => {
+    const { x0, x1, z0, z1 } = cajaDe(puntasDe(tramo));
+    const area = { x0: x0 - afuera, x1: x1 + afuera, z0: z0 - afuera, z1: z1 + afuera };
+    const zonas = buscarZonas(area);
+    return (punto) => nivelDe(zonas, punto);
+  };
+
+  const deCalles = ciudad.vias
     .filter(({ id }) => elegidas.has(id))
     .flatMap((via) => {
       const { ancho } = via;
-      const puntos = via.trazado.map(proyeccion.aMetros);
-      const tramos = puntos.slice(1).flatMap((hasta, i) => {
-        const desde = puntos[i];
-        return desde ? partir(desde, hasta, LARGO_EN_ANDEN) : [];
-      });
-      return tramos.map((tramo) => {
-        const { origen, u, inicio, fin } = tramo;
-        const punto = (t: number) => ({ x: origen.x + u.x * t, z: origen.z + u.z * t });
-        const [desde, hasta] = [punto(inicio), punto(fin)];
-        const trazar = () => {
-          const { x0, x1, z0, z1 } = cajaDe([desde, hasta]);
-          const afuera = ancho / 2 + ANDEN;
-          const zonas = buscarZonas({
-            x0: x0 - afuera,
-            x1: x1 + afuera,
-            z0: z0 - afuera,
-            z1: z1 + afuera,
-          });
-          const nivelEn = (donde: Punto) => nivelDe(zonas, donde);
-          const lados = [-1, 1].flatMap((lado) => {
-            const corrimientos = Array.from(
-              { length: cuantos + 1 },
-              (_, j) => lado * (ancho / 2 + CUERPO + j * PASO_EN_ANDEN),
-            );
-            return escogerLinea(tramo, corrimientos, nivelEn) ?? [];
-          });
-          if (!esPeatonal(via)) return lados;
-          const centro = repartirCarriles(ancho).flatMap(
-            (metros) => buscarLibre(tramo, metros, nivelEn) ?? [],
+      return cortar(via.trazado.map(proyeccion.aMetros), (tramo) => {
+        const nivelEn = nivelAlrededor(tramo, ancho / 2 + ANDEN);
+        const lados = [-1, 1].flatMap((lado) => {
+          const corrimientos = Array.from(
+            { length: cuantos + 1 },
+            (_, j) => lado * (ancho / 2 + CUERPO + j * PASO_EN_ANDEN),
           );
-          const carriles = centro.length;
-          return [...lados, ...centro.map((ruta) => ({ ...conMargen(ruta, nivelEn), carriles }))];
-        };
-        return { desde, hasta, trazar };
+          return escogerLinea(tramo, corrimientos, nivelEn) ?? [];
+        });
+        return esPeatonal(via) ? [...lados, ...porElCentro(tramo, ancho, nivelEn)] : lados;
       });
     });
+  const deSenderos = senderos.flatMap(({ trazado, ancho }) =>
+    cortar(trazado.map(proyeccion.aMetros), (tramo) =>
+      porElCentro(tramo, ancho, nivelAlrededor(tramo, ancho / 2 + ANDEN)),
+    ),
+  );
+  const dePuentes = ponerPuentes(ciudad.puentes ?? [], proyeccion).flatMap((puente, i) => {
+    const ancho = ciudad.puentes?.[i]?.ancho ?? 0;
+    // Lejos de las barandas y de las puntas, donde ya está quien va por el suelo.
+    const nivelEn: NivelEn = ({ x, z }) =>
+      ALREDEDOR.every(([dx, dz]) => puente.alturaEn({ x: x + dx, z: z + dz }) !== undefined)
+        ? 0
+        : undefined;
+    return cortar(enderezar(puente.eje), (tramo) =>
+      porElCentro(tramo, ancho, nivelEn).map((ruta) => ({ ...ruta, enPuente: true as const })),
+    );
+  });
+  return [...deCalles, ...deSenderos, ...dePuentes];
+}
+
+type NivelEn = (punto: Punto) => number | undefined;
+
+/** Las cuatro puntas de alguien visto desde arriba. */
+const ALREDEDOR = [
+  [CUERPO, 0],
+  [-CUERPO, 0],
+  [0, CUERPO],
+  [0, -CUERPO],
+] as const;
+
+function cortar(puntos: readonly Punto[], trazar: (tramo: Tramo) => Ruta[]): TramoDeAnden[] {
+  return puntos.slice(1).flatMap((b, i) => {
+    const a = puntos[i];
+    if (!a) return [];
+    return partir(a, b, LARGO_EN_ANDEN).map((tramo) => {
+      const [desde, hasta] = puntasDe(tramo);
+      return { desde, hasta, trazar: () => trazar(tramo) };
+    });
+  });
+}
+
+function puntasDe({ origen, u, inicio, fin }: Tramo): readonly [Punto, Punto] {
+  const punto = (t: number) => ({ x: origen.x + u.x * t, z: origen.z + u.z * t });
+  return [punto(inicio), punto(fin)];
+}
+
+/** Todos los carriles que caben en ese ancho. */
+function porElCentro(tramo: Tramo, ancho: number, nivelEn: NivelEn): Ruta[] {
+  const rutas = repartirCarriles(ancho).flatMap(
+    (metros) => buscarLibre(tramo, metros, nivelEn) ?? [],
+  );
+  return rutas.map((ruta) => ({ ...conMargen(ruta, nivelEn), carriles: rutas.length }));
+}
+
+/** Sin los quiebres que casi no doblan: un puente con lomo es derecho aunque cambie de altura. */
+function enderezar(eje: readonly Punto[]): Punto[] {
+  const [primero, ...resto] = eje;
+  if (!primero) return [];
+  const quedan = [primero];
+  let desde = 0;
+  for (let hasta = 2; hasta < eje.length; hasta++) {
+    const [a, b] = [eje[desde], eje[hasta]];
+    if (!a || !b) break;
+    const recta = {
+      tipo: 'ruta',
+      desde: a,
+      hasta: b,
+      largo: Math.hypot(b.x - a.x, b.z - a.z),
+      nivel: 0,
+    } as const;
+    if (eje.slice(desde + 1, hasta).every((punto) => lejosDe(recta, punto) < DERECHO)) continue;
+    desde = hasta - 1;
+    quedan.push(eje[desde] ?? a);
+  }
+  return [...quedan, resto.at(-1) ?? primero];
 }
 
 /** La línea más larga. Entre las que empatan, la del medio, que deja campo a los dos lados. */
 function escogerLinea(
   tramo: Tramo,
   corrimientos: readonly number[],
-  nivelEn: (punto: Punto) => number | undefined,
+  nivelEn: NivelEn,
 ): Ruta | undefined {
   const lineas = corrimientos.flatMap((metros) => buscarLibre(tramo, metros, nivelEn) ?? []);
   const mayor = Math.max(...lineas.map(({ largo }) => largo));
@@ -185,7 +248,7 @@ function escogerLinea(
   return ruta && conMargen(ruta, nivelEn);
 }
 
-const conMargen = (ruta: Ruta, nivelEn: (punto: Punto) => number | undefined): Ruta => ({
+const conMargen = (ruta: Ruta, nivelEn: NivelEn): Ruta => ({
   ...ruta,
   margen: {
     izquierda: medirMargen(ruta, -1, nivelEn),
@@ -194,11 +257,7 @@ const conMargen = (ruta: Ruta, nivelEn: (punto: Punto) => number | undefined): R
 });
 
 /** Cuánto cabe toda la ruta hacia ese lado: -1 es a la izquierda de la ida y 1 a la derecha. */
-function medirMargen(
-  { desde, hasta, largo, nivel }: Ruta,
-  lado: number,
-  nivelEn: (punto: Punto) => number | undefined,
-): number {
+function medirMargen({ desde, hasta, largo, nivel }: Ruta, lado: number, nivelEn: NivelEn): number {
   const u = { x: (hasta.x - desde.x) / largo, z: (hasta.z - desde.z) / largo };
   const muestras = Math.ceil(largo / PASO);
   const cabe = (metros: number) =>
@@ -241,7 +300,7 @@ function partir(desde: Punto, hasta: Punto, largoDeTramo = LARGO_DE_TRAMO): Tram
 function buscarLibre(
   { origen, u, inicio, fin }: Tramo,
   corrimiento: number,
-  nivelEn: (punto: Punto) => number | undefined,
+  nivelEn: NivelEn,
 ): Ruta | undefined {
   const ubicar = (t: number): Punto => ({
     x: origen.x + u.x * t - u.z * corrimiento,

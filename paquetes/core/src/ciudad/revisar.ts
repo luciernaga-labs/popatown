@@ -546,6 +546,10 @@ function revisarGente(gente: Gente, problemas: string[]): void {
   revisarMedida('gente', 'alcance', alcance);
   if (andenes) {
     revisarMedida('gente', 'densidad de los andenes', andenes.densidad);
+    for (const { trazado, ancho } of andenes.senderos ?? []) {
+      revisarMedida('gente', 'ancho de un sendero', ancho);
+      if (trazado.length < 2) problemas.push('gente: un sendero necesita al menos dos puntos.');
+    }
     if (!(andenes.alcance > alcance)) {
       problemas.push('gente: los andenes deben llegar más lejos que el alcance.');
     }

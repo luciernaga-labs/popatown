@@ -3,6 +3,7 @@ import {
   crearAndenes,
   crearCercanos,
   crearProyeccion,
+  crearRelieve,
   dondeEsta,
   gestoDe,
   type Lugar,
@@ -415,21 +416,28 @@ test('la revisión sí reconoce una calzada y una casa', () => {
 describe.each([1, 2, 3])('con la semilla %d, durante diez minutos', (semilla) => {
   const { enElParque, enAndenes } = poblarTodo(semilla);
   const personas = [...enElParque, ...enAndenes];
+  const porElPuente = personas.filter(({ recorrido }) => recorrido.enPuente);
+  const porElSuelo = personas.filter(({ recorrido }) => !recorrido.enPuente);
   // Cada quien repite su camino muchas veces: basta revisar una vez cada 10 cm.
-  const lugares = personas.flatMap((persona) => {
-    const vistos = new Map<string, Lugar>();
-    for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
-      const lugar = dondeEsta(persona, t);
-      vistos.set(`${lugar.x.toFixed(1)},${lugar.z.toFixed(1)}`, lugar);
-    }
-    return [...vistos.values()];
-  });
+  const lugaresDe = (unos: readonly Caminante[]) =>
+    unos.flatMap((persona) => {
+      const vistos = new Map<string, Lugar>();
+      for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
+        const lugar = dondeEsta(persona, t);
+        vistos.set(`${lugar.x.toFixed(1)},${lugar.z.toFixed(1)}`, lugar);
+      }
+      return [...vistos.values()];
+    });
+  const lugares = lugaresDe(porElSuelo);
 
-  test('nadie que camina queda a menos de 80 cm de otro', () => {
+  test.each([
+    ['por el suelo', porElSuelo],
+    ['por los puentes', porElPuente],
+  ])('nadie que camina %s queda a menos de 80 cm de otro', (_, unos) => {
     let cerca = Number.POSITIVE_INFINITY;
     for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
       // De occidente a oriente: a cada quien solo se le comparan los que siguen, hasta un metro más allá.
-      const ahora = personas.map((persona) => dondeEsta(persona, t)).sort((a, b) => a.x - b.x);
+      const ahora = unos.map((persona) => dondeEsta(persona, t)).sort((a, b) => a.x - b.x);
       for (const [i, a] of ahora.entries()) {
         for (let j = i + 1; j < ahora.length; j++) {
           const b = ahora[j] ?? a;
@@ -439,6 +447,16 @@ describe.each([1, 2, 3])('con la semilla %d, durante diez minutos', (semilla) =>
       }
     }
     expect(cerca).toBeGreaterThan(0.8 - 1e-6);
+  });
+
+  test('por el Puente del Humilladero siempre cruza alguien, y nadie se sale de su piso', () => {
+    const { puentes } = crearRelieve(popayan, proyeccion);
+    const enElLargo = porElPuente.filter(({ recorrido }) => recorrido.largo > 20);
+    expect(enElLargo.length).toBeGreaterThan(4);
+    const malos = lugaresDe(porElPuente).filter((lugar) =>
+      alrededor(lugar).some((p) => puentes.every((puente) => puente.alturaEn(p) === undefined)),
+    );
+    expect(malos).toEqual([]);
   });
 
   test('nadie pisa la calzada', () => {

@@ -3,6 +3,7 @@ import { bailes, publicoDeBailes } from './bailes.ts';
 import { descansan } from './descansan.ts';
 import { ORIGEN } from './origen.ts';
 import { ambulantes, puestos } from './puestos.ts';
+import { senderosDelHumilladero } from './suelo/humilladero.ts';
 
 /** Todos los personajes comparten tonos: ninguno queda asociado a un solo grupo. */
 const piel = [0xf0c9a4, 0xd9a47a, 0xb97f56, 0x8f5a3a, 0x5f3b28];
@@ -227,6 +228,7 @@ export function poblarCalles(vias: readonly Via[]): Gente {
     ...enElParque,
     andenes: {
       vias: queSalen.map(({ id }) => id),
+      senderos: senderosDelHumilladero,
       // Estimado: menos que en el parque, y cada vez menos hacia las afueras.
       densidad: 5.5,
       alcance: 1500,
