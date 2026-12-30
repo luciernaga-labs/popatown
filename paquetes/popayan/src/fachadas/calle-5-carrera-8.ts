@@ -1,5 +1,6 @@
 import type { Detalle } from '@popatown/core';
 import { bajantes, banderas, COLOMBIA, desagues, faroles, materas } from './adornos.ts';
+import { alaDelClaustro, costadoDelClaustro } from './carrera-9-calle-4.ts';
 import {
   alNorte,
   alSur,
@@ -30,7 +31,7 @@ import type { Receta } from './receta.ts';
 // Calle 5, de la carrera 9 a la 8. Los puestos salen de quince fotos seguidas de kaxtillo (29-07-2016),
 // ajustadas entre sí y con los linderos de OpenStreetMap: ±1 m. Las alturas son estimadas (±0,5 m), y también
 // los vuelos y los fondos. Los letreros de esas fotos no van: nadie ha confirmado que esos locales sigan.
-// Los frentes de estas mismas casas sobre las carreras 8 y 9 no tienen receta: los llenan las estimadas.
+// Los frentes de estas mismas casas sobre la carrera 8 no tienen receta: los llenan las estimadas. El claustro da a la 9: `carrera-9-calle-4.ts`.
 
 /** Metros desde la carrera 9 hacia el oriente, y metros hacia el sur desde el eje de la calle. */
 const punto = sobreLaCalle([-76.6086567, 2.4421844], [-76.6077846, 2.4418969]);
@@ -55,7 +56,7 @@ const [PORTADA_DEL_CLAUSTRO = 0] = enElClaustro([42.8]);
 const ALERO_DEL_CLAUSTRO = 8;
 
 /** Muro blanco de 72 m: ventanas con marco de ladrillo abajo y balcones de arco arriba. */
-const claustro: Receta = casona(
+const frentesDelClaustro: Receta = casona(
   ALERO_DEL_CLAUSTRO,
   { muro: BLANCO, techo: TEJA, hierro: HIERRO },
   {
@@ -90,8 +91,13 @@ const claustro: Receta = casona(
       faroles(enElClaustro([23.7, 40.7, 58.5, 76.9]), 2.6, 0.7),
       canal(71.5, ALERO_DEL_CLAUSTRO),
     ],
+    occidente: costadoDelClaustro,
   },
 );
+const claustro: Receta = {
+  ...frentesDelClaustro,
+  fachada: { ...frentesDelClaustro.fachada, cuerpos: [alaDelClaustro] },
+};
 
 // --- Acera sur ---
 

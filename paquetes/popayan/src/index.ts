@@ -15,6 +15,7 @@ import { conCiegos } from './fachadas/ciegos.ts';
 import { cuadras } from './fachadas/cuadras.ts';
 import { fachadasEstimadas } from './fachadas/estimadas.ts';
 import { lotesDeLaCalle6 } from './fachadas/lotes-de-la-calle-6.ts';
+import { lotesDeLaCarrera9 } from './fachadas/lotes-de-la-carrera-9.ts';
 import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { poblarCalles } from './gente.ts';
@@ -88,6 +89,7 @@ const casas = abrirCalles(
       ...occidente.edificios,
       ...lotesDelMolino,
       ...lotesDeLaCalle6,
+      ...lotesDeLaCarrera9,
     ]),
     juntarRecetas(cuadras),
   ),

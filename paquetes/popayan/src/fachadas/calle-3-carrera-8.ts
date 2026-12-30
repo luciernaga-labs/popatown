@@ -279,10 +279,12 @@ const frentesDelRepublicano = casona(ALTO_DEL_REPUBLICANO, COLORES, {
     trenzado(OCHAVA - FIN_DE_LA_DE_CINCO),
     ...molduras,
   ],
-  // Solo se ve la primera ventana, la de la izquierda. Las demás repiten su ritmo: son estimadas.
+  // Las cuatro ventanas, el farol y la puerta angosta se ven en la serie de `carrera-9-calle-3.ts`.
   occidente: [
     ...ventanasRepublicanas([-6.3, -2.1, 2.1, 6.3]),
     ...pilastras([-4.2, 0, 4.2]),
+    faroles([0.8], 2.5, 0.8),
+    puertas([8.3], 0.9, 0x2b2522),
     trenzado(LARGO_POR_LA_CARRERA_9),
     ...molduras,
   ],
