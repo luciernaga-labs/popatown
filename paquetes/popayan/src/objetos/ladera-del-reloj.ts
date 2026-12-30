@@ -24,17 +24,18 @@ const COMO_EL_MAPA = 180;
 
 // --- El Reloj de Sol ---
 
-const ROJO = 0xb02a2b;
+/** Rojo vino, visto de cerca en una foto propia del proyecto. */
+const ROJO = 0x7b2a26;
 const NEGRO = 0x26272a;
 const ALTO_DE_LA_BASE = 0.8;
 /** El perfil de un brazo: metros desde el eje y altura sobre la base. */
 const BRAZO: readonly (readonly [lejos: number, y: number])[] = [
   [0.05, 0.1],
-  [0.4, 0.2],
-  [0.72, 0.5],
-  [0.88, 0.92],
-  [0.9, 1.35],
-  [0.82, 1.75],
+  [0.55, 0.16],
+  [0.95, 0.42],
+  [1.18, 0.85],
+  [1.27, 1.35],
+  [1.28, 1.75],
 ];
 
 /** Una cinta plana que sale del pie y se dobla hacia arriba. `estira` hace más alto el del norte. */
@@ -48,7 +49,7 @@ function brazo(giro: number, estira: number): Pieza {
   return {
     forma: 'casco',
     cortes: BRAZO.map(([lejos, alto], i) => {
-      const medio = 0.24 - i * 0.025;
+      const medio = 0.24 - i * 0.028;
       const y = ALTO_DE_LA_BASE + alto * estira;
       return [
         en(lejos, -medio, y),
@@ -62,7 +63,7 @@ function brazo(giro: number, estira: number): Pieza {
 }
 
 const GIROS = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2 + Math.PI / 4);
-const RADIO_DE_LA_REJA = 1.3;
+const RADIO_DE_LA_REJA = 1.45;
 
 const rejaRedonda = (varillas: number): Pieza[] => {
   const en = (i: number, y: number): Medida => {
@@ -359,6 +360,8 @@ export const modelosDeLaLadera: Readonly<Record<string, Modelo>> = {
 
 /** Las matas que siguen el borde del jardín. Dónde queda cada una es estimado. */
 const matas = JARDIN_DEL_RELOJ.flatMap(([x0, z0], lado): Objeto[] => {
+  // Los otros dos lados llevan seto.
+  if (lado < 2) return [];
   const [x1, z1] = JARDIN_DEL_RELOJ[(lado + 1) % JARDIN_DEL_RELOJ.length] ?? [x0, z0];
   const azar = crearAzar(1, 'jardin-del-reloj', String(lado));
   const centro = [51.4, -255.6] as const;
@@ -379,6 +382,40 @@ const matas = JARDIN_DEL_RELOJ.flatMap(([x0, z0], lado): Objeto[] => {
   });
 });
 
+/** El giro de algo que va a lo largo de una dirección. */
+const giroAlo = (dx: number, dz: number) => (Math.atan2(dx, -dz) * 180) / Math.PI + 90;
+/** Setos recortados de hoja amarillenta: el redondo que casi tapa el reloj, y los que bordean su jardín. */
+const SETOS = 1.2;
+const setos: readonly Objeto[] = [
+  ...Array.from({ length: 10 }, (_, i): readonly [number, number, number] => {
+    // Queda abierto hacia la carrera 7.
+    const angulo = ((i + 1) / 11) * Math.PI * 2 - Math.PI;
+    const [c, s] = [Math.cos(angulo), Math.sin(angulo)];
+    return [SITIO_DEL_RELOJ[0] + c * 2.25, SITIO_DEL_RELOJ[1] + s * 2.25, giroAlo(-s, c)];
+  }),
+  ...[0, 1].flatMap((lado) => {
+    const [x0, z0] = JARDIN_DEL_RELOJ[lado] ?? [0, 0];
+    const [x1, z1] = JARDIN_DEL_RELOJ[lado + 1] ?? [0, 0];
+    const largo = Math.hypot(x1 - x0, z1 - z0);
+    const [dx, dz] = [(x1 - x0) / largo, (z1 - z0) / largo];
+    return Array.from(
+      { length: Math.floor((largo - 1.6) / SETOS) },
+      (_, i): readonly [number, number, number] => {
+        const avance = 0.8 + (i + 0.5) * SETOS;
+        // Por dentro del bordillo.
+        return [x0 + dx * avance - dz * 0.6, z0 + dz * avance + dx * 0.6, giroAlo(dx, dz)];
+      },
+    );
+  }),
+].map(
+  ([x, z, giro], i): Objeto => ({
+    id: `reloj-seto-${i + 1}`,
+    modelo: 'seto-amarillo',
+    en: proyeccion.aCoordenada({ x, z }),
+    giro,
+  }),
+);
+
 const [x, z] = SITIO_DEL_RELOJ;
 export const objetosDeLaLadera: readonly Objeto[] = [
   {
@@ -394,4 +431,5 @@ export const objetosDeLaLadera: readonly Objeto[] = [
     giro: COMO_EL_MAPA,
   })),
   ...matas,
+  ...setos,
 ];

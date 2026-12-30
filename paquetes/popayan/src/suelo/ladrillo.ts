@@ -409,7 +409,7 @@ function muroDeLadrillo(
   return taller.revestimientos;
 }
 
-/** La baranda de la escalera del oriente, por el lado que da al prado. */
+/** La baranda de la escalera del oriente, por el lado que da al prado, y el muro que la une con el puente. */
 const barandaDelOriente = (() => {
   const { desde, hasta, ancho, alturas } = ESCALERA_ORIENTAL;
   const largo = Math.hypot(hasta[0] - desde[0], hasta[1] - desde[1]);
@@ -421,9 +421,18 @@ const barandaDelOriente = (() => {
       desde[1] + u[1] * avance - u[0] * lejos,
       altura + 0.82,
     ] as const;
+  const arriba = en(-0.3, alturas[0]);
+  const puente = medirEje(HUMILLADERO);
+  const cara = puente.en(puente.enZ(arriba[1]), GRUESO_DEL_HUMILLADERO / 2 - 0.1);
   return muroDeLadrillo(
     'baranda-del-oriente',
-    [en(-0.3, alturas[0]), en(0.2, alturas[0]), en(largo, alturas[1]), en(largo + 0.4, alturas[1])],
+    [
+      [cara.x, cara.z, arriba[2]],
+      arriba,
+      en(0.2, alturas[0]),
+      en(largo, alturas[1]),
+      en(largo + 0.4, alturas[1]),
+    ],
     { grueso: 0.42, hasta: alturas[1] - 0.8 },
   );
 })();

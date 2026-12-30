@@ -100,8 +100,9 @@ const DEL_OCCIDENTE: readonly Metros[] = [
 const DETRAS_DE_LA_PLAZA: readonly Metros[] = [
   [86, -290.5],
   [106, -293.5],
-  [92, -254],
-  [90, -240],
+  // Los del jardín del Colegio Mayor: uno grande junto a la terraza.
+  [66, -268],
+  [72, -235.5],
 ];
 
 /** Los que cierran el prado del oriente por el fondo. */

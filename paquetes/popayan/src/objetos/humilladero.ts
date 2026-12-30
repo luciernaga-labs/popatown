@@ -420,7 +420,7 @@ const jardin = Array.from({ length: MATAS_DEL_JARDIN }, (_, i): Objeto => {
   return {
     id: `humilladero-mata-${i + 1}`,
     modelo: 'mata',
-    en: aCoordenada({ x: 101 + parte * 25, z: -224.4 + parte * 5.9 + azar() * 0.9 }),
+    en: aCoordenada({ x: 107 + parte * 19, z: -223.2 + parte * 4.6 + azar() * 0.9 }),
     giro: azar() * 360,
   };
 });

@@ -117,13 +117,14 @@ export const aves: readonly Ave[] = [
     rutina: {
       ...delBarranquero,
       paradas: recorrer([
-        arbol('molino-6'),
+        // Al oriente del puente: al occidente la arboleda le cierra el paso.
+        arbol('humilladero-prado-1'),
         // Junto al puente: por la mitad de la plaza se metería en la araucaria.
         FAROLES_DEL_PUENTE.norte,
         FAROLES_DEL_PUENTE.sur,
         FAROLES_DEL_PUENTE.medio,
         FAROLES_DEL_PUENTE.norte,
-        arbol('molino-9'),
+        arbol('humilladero-prado-3'),
       ]),
     },
   },

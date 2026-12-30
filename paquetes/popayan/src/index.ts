@@ -20,6 +20,7 @@ import { poblarCalles } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
 import { norte } from './norte.ts';
+import { arboleda, modelosDeLaArboleda } from './objetos/arboleda.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
 import { modelosDelHumilladero, objetosDelHumilladero } from './objetos/humilladero.ts';
@@ -30,6 +31,7 @@ import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { modelosDeSanFrancisco, objetosDeSanFrancisco } from './objetos/san-francisco.ts';
 import { modelosDeSantoDomingo, objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
+import { modelosDeLaTerraza, objetosDeLaTerraza } from './objetos/terraza-del-colegio.ts';
 import { enPie, occidente } from './occidente.ts';
 import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
@@ -159,6 +161,8 @@ export const popayan: Ciudad = {
     ...modelosDelPalacio,
     ...modelosDeSanFrancisco,
     ...modelosDelHumilladero,
+    ...modelosDeLaTerraza,
+    ...modelosDeLaArboleda,
     ...modelosDeLaLadera,
     ...modelosDeSantoDomingo,
     ...modelosDeSemaforo,
@@ -172,6 +176,8 @@ export const popayan: Ciudad = {
     ...objetosDelPalacio,
     ...objetosDeSanFrancisco,
     ...objetosDelHumilladero,
+    ...objetosDeLaTerraza,
+    ...arboleda,
     ...objetosDeLaLadera,
     ...objetosDeSantoDomingo,
     ...objetosDeSemaforo,
