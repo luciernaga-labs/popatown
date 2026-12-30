@@ -210,9 +210,15 @@ describe('los turnos de un cruce', () => {
       carro(0, { ruta: derecho, avance: 104 }),
       carro(1, { ruta: derecho, avance: 70, marcha: 6 }),
     );
-    const { carros, cruces } = seguir(fila, 20, estorbo);
-    expect(carros[1]?.avance).toBeLessThan(94);
-    expect(cruces[nodoEn(-100, -100)]?.some(({ carro }) => carro === 1) ?? false).toBe(false);
+    const espera = seguir(fila, 10, estorbo);
+    expect(espera.carros[1]?.avance).toBeLessThan(94);
+    expect(espera.cruces[nodoEn(-100, -100)]?.some(({ carro }) => carro === 1) ?? false).toBe(
+      false,
+    );
+    // Si no se desocupa, se cansa y coge por la otra calle.
+    const { ruta: otra, avance = 0 } = seguir(espera, 10, estorbo).carros[1] ?? {};
+    expect(avance).toBeGreaterThan(110);
+    expect(otra?.[1]).toBe(tramoDe([-100, -100], [-100, -200]));
   });
 });
 
@@ -264,6 +270,22 @@ describe('quien adelanta', () => {
     expect(aqui.z - alLado.z).toBeGreaterThan((1.7 + 0.8) / 2 + 0.3);
   });
 
+  test('entra por su carril aunque otro espere hace rato a caber en la fila', () => {
+    const desdeElSur = ruta([-100, 0], [-100, -100], [0, -100], [100, -100]);
+    // El que está a pie solo le estorba a la fila de la derecha.
+    const [, espera, moto] = correr(
+      con(
+        carro(0, { ruta: derecho, avance: 108 }),
+        carro(1, { ruta: derecho, avance: 92, quieto: 5 }),
+        carro(2, { ruta: desdeElSur, avance: 90, vehiculo: 'moto' }),
+      ),
+      2.5,
+      [{ x: -88, z: -98.4 }],
+    );
+    expect(espera?.avance).toBeCloseTo(92, 1);
+    expect(moto?.avance).toBeGreaterThan(94);
+  });
+
   test('al lado de un carro que dobla no pasa: espera su turno', () => {
     const dobla = ruta([-200, -100], [-100, -100], [0, -100], [0, 0]);
     let actual = con(
@@ -297,4 +319,47 @@ test('los de una misma fila comparten el turno, y quien espera hace rato la cort
   expect(juntos).toBeGreaterThan(1);
   expect(alcanza).toBeGreaterThan(300);
   expect(pasaron).toBeLessThan(cruzando.length - 1);
+});
+
+test('un empujón no borra lo que lleva esperando; arrancar sí', () => {
+  const inicio = con(carro(0, { ruta: derecho, avance: 10, quieto: 5 }));
+  const empujado = elPrimero(seguir(inicio, 0.1));
+  expect(empujado.marcha).toBeGreaterThan(0.1);
+  expect(empujado.quieto).toBe(5);
+  expect(elPrimero(seguir(inicio, 1)).quieto).toBe(0);
+});
+
+test('una manzana llena no se cierra en círculo: quien no cabe coge por otra calle', () => {
+  const vuelta: (readonly [number, number])[] = [
+    [-100, -100],
+    [0, -100],
+    [0, 0],
+    [-100, 0],
+  ];
+  const esquinas = (desde: number) =>
+    Array.from(
+      { length: 9 },
+      (_, i): readonly [number, number] => vuelta[(desde + i) % 4] ?? [0, 0],
+    );
+  // Las cuatro cuadras llenas, y todos quieren seguir dando la vuelta.
+  const llena = con(
+    ...[0, 1, 2, 3].flatMap((lado) =>
+      Array.from({ length: 14 }, (_, i) =>
+        carro(lado * 14 + i, { ruta: ruta(...esquinas(lado)), avance: 92 - i * 6.6 }),
+      ),
+    ),
+  );
+  const quieto = new Map<number, number>();
+  const { carros } = seguir(llena, 90, [], (actual) => {
+    for (const { id, quieto: va } of actual.carros) {
+      quieto.set(id, Math.max(quieto.get(id) ?? 0, va));
+    }
+  });
+  expect(Math.max(...quieto.values())).toBeLessThan(30);
+  // Con la ruta cambiada siguen siendo rutas de la red.
+  for (const { ruta: camino } of carros) {
+    for (const [i, tramo] of camino.slice(1).entries()) {
+      expect(red.tramos[camino[i] ?? -1]?.siguientes).toContain(tramo);
+    }
+  }
 });

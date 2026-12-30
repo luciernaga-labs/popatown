@@ -14,13 +14,13 @@ export interface Carro {
   readonly vehiculo: string;
   /** Cuántas veces se le ha buscado sitio en la calle. */
   readonly viaje: number;
-  /** Índices en `Red.tramos`. Sale de la semilla, el id y el viaje. */
+  /** Índices en `Red.tramos`. Sale de la semilla, el id y el viaje, y cambia si se desvía. */
   readonly ruta: readonly number[];
   /** Metros de la ruta que ya recorrió su centro. */
   readonly avance: number;
   /** Metros por segundo. */
   readonly marcha: number;
-  /** Segundos que lleva detenido. */
+  /** Segundos que lleva detenido. Un empujón no los borra. */
   readonly quieto: number;
   /** Segundos que faltan para buscarle otro sitio. Mientras tanto no está en la calle. */
   readonly espera: number;
