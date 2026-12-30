@@ -9,8 +9,6 @@ const VUELTAS = 4;
 const LLEGO = 0.0005;
 
 export interface Ojos {
-  /** Metros del piso a los ojos. */
-  readonly alto: number;
   /** Altura de los ojos tras `segundos`, con ese piso debajo y esos metros andados. */
   mover(piso: number, andado: number, segundos: number): number;
   /** Si ya terminó de subir o bajar. */
@@ -24,7 +22,6 @@ export function crearOjos(piso: number, conVaiven: boolean): Ojos {
   let altura = meta;
   let fase = 0;
   return {
-    alto: ALTURA,
     mover(debajo, andado, segundos) {
       fase += andado * VUELTAS;
       meta = debajo + ALTURA + (conVaiven && andado > 0 ? VAIVEN * Math.sin(fase) : 0);

@@ -246,7 +246,7 @@ export async function crearEscena(
       return;
     }
     mundo.add(monopatin.grupo);
-    monopatin.poner(paseo.en, montura.piso, montura.rumbo, montura.dobla);
+    monopatin.poner(paseo.en, montura.ojos, montura.rumbo, montura.dobla);
   };
 
   const alVientoCerca = crearCercania([...esferasDe(arboles), ...(telas?.esferas ?? [])]);
@@ -370,6 +370,7 @@ export async function crearEscena(
     camara.fov = toma ? campoDeToma(aspecto) : campoAPie(aspecto);
     camara.near = toma ? CERCA_EN_UNA_TOMA : CERCA_A_PIE;
     camara.aspect = aspecto;
+    monopatin.ajustar(aspecto);
     camara.updateProjectionMatrix();
   };
   /** Pone el lienzo a su tamaño. Si mide cero, no hay nada que pintar. */

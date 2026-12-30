@@ -4,6 +4,12 @@
  */
 export const campoAPie = (aspecto: number) => (aspecto < 1 ? 75 : 62);
 
+/**
+ * Cuánto baja, por cada metro hacia adelante, algo que se ve a esa parte del camino entre el centro y el
+ * borde de abajo.
+ */
+export const bajadaAPie = (aspecto: number, parte: number) => tangente(campoAPie(aspecto)) * parte;
+
 /** Radianes que abarca la misma vista de lado a lado. */
 export const aberturaAPie = (aspecto: number) =>
   Math.atan(tangente(campoAPie(aspecto)) * aspecto) * 2;
