@@ -5,6 +5,7 @@ import type { Relieve } from '../suelo/relieve.ts';
 import { ponerSuelo } from '../suelo/suelo.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { pintarPisos } from './pisos.ts';
+import { compartirPuntas } from './puntas.ts';
 
 /** Parte del trabajo que se va en armar la malla. Lo demás es pintar los dibujos. */
 const ARMADO = 0.5;
@@ -22,5 +23,5 @@ export async function crearSuelo(
   await pintarPisos(geometria, material, tendido, Object.values(dibujos), (parte) =>
     ceder(ARMADO + (1 - ARMADO) * parte),
   );
-  return new Mesh(geometria, material);
+  return new Mesh(compartirPuntas(geometria), material);
 }

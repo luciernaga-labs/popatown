@@ -1,11 +1,12 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { reunirAnimales } from '../animales/manada.ts';
-import { campoAPie, campoDeToma } from '../camara/lente.ts';
+import { aberturaAPie, campoAPie, campoDeToma } from '../camara/lente.ts';
 import { crearArriba } from '../choques/arriba.ts';
 import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { apoyarCasas } from '../edificio/apoyo.ts';
+import { crearALaVista } from '../malla/a-la-vista.ts';
 import type { Palanca } from '../mandos/dedos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
@@ -37,6 +38,8 @@ import { crearBrisa, crearCercania, esferasDe } from './viento.ts';
 const AVANCE_MAXIMO = 0.1;
 /** Metros. Una toma suele ser desde el aire, y un valor grande evita que lo lejano parpadee. */
 const CERCA_EN_UNA_TOMA = 1;
+/** Metros. Lo más cercano se levanta antes del primer cuadro aunque no se vea: su sombra puede verse. */
+const DAN_SOMBRA = 130;
 /** Metros. Una toma más alta ya no está en la calle. */
 const DESDE_EL_AIRE = 12;
 /** Los pasos de la carga, en orden, con los milisegundos que tarda cada uno en un computador. */
@@ -44,7 +47,7 @@ const PASOS = {
   relieve: 100,
   apoyos: 10,
   suelo: 220,
-  edificios: 205,
+  edificios: 110,
   adornos: 10,
   arboles: 35,
   objetos: 15,
@@ -74,7 +77,9 @@ export interface Carga {
   readonly programas: number;
   /** El primer cuadro: ahí suben las mallas y las texturas. */
   readonly subir: number;
-  /** El segundo cuadro, ya con todo arriba. */
+  /** Levantar los edificios que no se ven al entrar, con la ciudad ya en la pantalla. */
+  readonly completar: number;
+  /** El segundo cuadro, ya con toda la ciudad. */
   readonly pintar: number;
 }
 
@@ -100,8 +105,13 @@ export interface Avisos {
    * esto, `Contadores.carga` cuenta lo que tarda el procesador en pedirle cada cosa.
    */
   readonly cronometrar?: boolean;
-  /** De 0 a 1 mientras se arma la ciudad. Nunca baja, y llega a 1 cuando ya está pintada. */
+  /** De 0 a 1 mientras se arma la ciudad. Nunca baja, y llega a 1 justo antes de `alPintar`. */
   readonly alAvanzar?: (parte: number) => void;
+  /**
+   * Una sola vez, cuando lo que se ve al entrar ya está en la pantalla. Falta levantar lo que queda de
+   * espaldas: hasta que `crearEscena` se cumpla, la imagen está quieta y no oye.
+   */
+  readonly alPintar?: () => void;
   /** Una sola vez, cuando la persona empieza a caminar. */
   readonly alArrancar?: () => void;
   /** Cada vez que la palanca de los dedos aparece, se mueve o se va. */
@@ -124,8 +134,9 @@ export interface Escena {
  * Dibuja la ciudad en el lienzo y deja caminar por ella, desde donde diga `Ciudad.paseo`. Pinta
  * seguido solo si alguien se mueve, y despacio mientras solo pasa el día, para no gastar batería.
  *
- * Arma la ciudad por partes, para no congelar la página, y la entrega ya pintada. Antes de eso no
- * oye teclas ni dedos.
+ * Arma la ciudad por partes, para no congelar la página: primero lo que se ve al entrar, y con eso en la
+ * pantalla, lo demás. La entrega completa. Antes de eso no oye teclas ni dedos: así nadie alcanza a ver lo
+ * que falta.
  */
 export async function crearEscena(
   lienzo: HTMLCanvasElement,
@@ -156,9 +167,16 @@ export async function crearEscena(
   const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn);
   await ceder('apoyos');
   const suelo = await crearSuelo(relieve, ciudad, (parte) => ceder('suelo', parte));
-  const edificios = await crearEdificios(ciudad, proyeccion, relieve, apoyos, (parte) =>
-    ceder('edificios', parte),
-  );
+  const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos);
+  const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
+  const alaVista = () =>
+    crearALaVista(
+      proyeccion.aMetros(ciudad.paseo?.desde ?? ciudad.origen),
+      rumbo,
+      aberturaAPie(lienzo.clientWidth / lienzo.clientHeight || 1),
+      DAN_SOMBRA,
+    );
+  await edificios.levantar((parte) => ceder('edificios', parte), alaVista());
   const letreros = crearLetreros(ciudad, proyeccion, apoyos);
   const telas = crearTelas(ciudad, proyeccion, brisa, apoyos);
   await ceder('adornos');
@@ -176,7 +194,7 @@ export async function crearEscena(
   await ceder('vida');
   const lucesDeNoche = crearLucesDeNoche(ciudad, relieve, proyeccion, apoyos);
   if (lucesDeNoche) {
-    const alumbrados = [suelo, edificios, arboles, gente.grupo, animales.grupo];
+    const alumbrados = [suelo, edificios.grupo, arboles, gente.grupo, animales.grupo];
     if (objetos) alumbrados.push(objetos.malla);
     if (telas) alumbrados.push(telas.malla);
     if (humo) alumbrados.push(humo.malla);
@@ -186,7 +204,7 @@ export async function crearEscena(
     }
     mundo.add(lucesDeNoche.grupo);
   }
-  mundo.add(suelo, edificios, arboles, gente.grupo, animales.grupo);
+  mundo.add(suelo, edificios.grupo, arboles, gente.grupo, animales.grupo);
   if (letreros) mundo.add(letreros);
   if (objetos) mundo.add(objetos.malla);
   if (telas) mundo.add(telas.malla);
@@ -197,7 +215,7 @@ export async function crearEscena(
     mundo,
     pintor,
     suelo,
-    edificios,
+    edificios: edificios.grupo,
     ladoSombra,
     paradasDelSol,
   });
@@ -287,7 +305,6 @@ export async function crearEscena(
     return pintar(cuadro.pasaron);
   });
   const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
-  const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
   const entrada = crearEntrada(lienzo, rumbo, bucle.pedir, avisos.alMoverPalanca);
   const conVaiven = !menosMovimiento.matches;
   const paseo = crearPaseo(
@@ -329,16 +346,24 @@ export async function crearEscena(
   const generada = { generar, pasos: { ...pasos }, pausas: performance.now() - empezo - generar };
   const cronometrar = crearCronometro(pintor, avisos.cronometrar);
   const carga: Carga = { ...generada, ...(await estrenar()) };
-  await ceder('pintar');
 
-  /** En los dos primeros cuadros la tarjeta arma sus programas: que sea aquí y no al empezar a caminar. */
-  async function estrenar(): Promise<Pick<Carga, 'programas' | 'subir' | 'pintar'>> {
-    if (!ajustarLienzo()) return { programas: 0, subir: 0, pintar: 0 };
-    acomodar();
-    const programas = await cronometrar(() => pintor.compileAsync(mundo, camara));
-    const subir = await cronometrar(() => pintor.render(mundo, camara));
-    await ceder('pintar', 0.5);
-    return { programas, subir, pintar: await cronometrar(() => pintar()) };
+  /**
+   * En los dos primeros cuadros la tarjeta arma sus programas: que sea aquí y no al empezar a caminar. Entre
+   * uno y otro se levanta lo que quedó de espaldas, y el segundo rehace la sombra con todo.
+   */
+  async function estrenar(): Promise<Pick<Carga, 'programas' | 'subir' | 'completar' | 'pintar'>> {
+    // Si giraron el celular durante la carga, ahora se ve más ancho.
+    await edificios.levantar(pausas.ceder, alaVista());
+    const mide = ajustarLienzo();
+    if (mide) acomodar();
+    const programas = await cronometrar(() => mide && pintor.compileAsync(mundo, camara));
+    const subir = await cronometrar(() => mide && pintor.render(mundo, camara));
+    avanzar('pintar');
+    avisos.alPintar?.();
+    await pausas.ceder();
+    const completar = await cronometrar(() => edificios.levantar(pausas.ceder));
+    const pintarOtra = await cronometrar(() => mide && pintar());
+    return { programas, subir, completar, pintar: pintarOtra };
   }
 
   // Después de la última pausa: antes la ciudad no está lista para responder.
