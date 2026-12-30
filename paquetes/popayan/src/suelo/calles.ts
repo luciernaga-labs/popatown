@@ -36,6 +36,24 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
       [-76.6056929, 2.4421929],
     ],
   },
+  // Calle 4, de la carrera 5 a la 4. El andén y su losa siguen los de la cuadra anterior: supuestos.
+  'via-673991255': {
+    entreMuros: 9.2,
+    anden: 1.3,
+    trazado: [
+      [-76.6039499, 2.4416086],
+      [-76.6048433, 2.4419051],
+    ],
+  },
+  // Calle 4, de la carrera 4 a la 3. Igual.
+  'via-1598012300': {
+    entreMuros: 9.2,
+    anden: 1.3,
+    trazado: [
+      [-76.6030856, 2.4413541],
+      [-76.6039427, 2.4416334],
+    ],
+  },
   // Calle 5, de la carrera 8 a la 7
   'via-673991259': {
     entreMuros: 10,

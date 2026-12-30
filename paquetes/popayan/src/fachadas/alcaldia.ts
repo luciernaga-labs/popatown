@@ -1,12 +1,19 @@
 import type { Detalle } from '@popatown/core';
-import { banderas, CAUCA, COLOMBIA, faroles } from './adornos.ts';
+import { banderas, CAUCA, COLOMBIA, faroles, materas } from './adornos.ts';
+import { parejos } from './casona.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 06: foto de Herazzini (01-02-2013), escalada con el largo de OpenStreetMap.
 // Precisión estimada: 0,2 m. Las materas y las placas están pendientes.
 
+/**
+ * El frente se midió con el largo de OpenStreetMap, 37,59 m. Al abrir la calle 4 a su ancho queda en 36,16, y
+ * los puestos se recogen en la misma proporción para que la portada siga en el centro.
+ */
+const RECOGIDO = 36.16 / 37.59;
+const recoger = (metros: number) => metros * RECOGIDO;
 /** Metros desde el centro. La portada es el eje 0 y el ritmo se abre a sus lados. */
-const VENTANAS = [-15.1, -10.22, -5.34, 5.34, 10.22, 15.1];
+const VENTANAS = [-15.1, -10.22, -5.34, 5.34, 10.22, 15.1].map(recoger);
 const MARCO = { ancho: 0.28 };
 /** Lo que se hunde el vidrio. Estimado en la ficha. */
 const FONDO = 0.35;
@@ -20,7 +27,7 @@ const MACHONES = [
   [7.75, 0.8],
   [12.75, 1.2],
   [17.95, 1.4],
-] as const;
+].map(([en = 0, ancho = 0]) => [recoger(en), recoger(ancho)] as const);
 /** Centro y ancho de los siete paños calados. */
 const PANOS = MACHONES.slice(1).map(([en, ancho], i) => {
   const [antes = 0, anchoAntes = 0] = MACHONES[i] ?? [];
@@ -62,13 +69,46 @@ const POPAYAN = {
   ],
 } as const;
 
+// --- Calle 4 ---
+// Puestos medidos en fotos de Mapillary de augusto_ibarra (06-08-2016), con ±1,5 m.
+
+/** Después sigue la casa de `calle-4-carrera-6.ts`, en el mismo contorno. */
+export const LARGO_NORTE = 34.2;
+/** Siete ventanas, con el mismo ritmo del frente del parque. */
+const VENTANAS_NORTE = parejos(LARGO_NORTE, 7);
+
+const alNorte: readonly Detalle[] = [
+  ...ventanasDeLaAlcaldia(VENTANAS_NORTE),
+  balaustrada(VENTANAS_NORTE, 1.45, 0.59),
+  balaustrada(VENTANAS_NORTE, 5.32, 0.66),
+  materas(VENTANAS_NORTE, 5.75, 0xc23a34),
+  ...molduras(),
+  // El antepecho también es calado aquí. Va con menos balaustres: son muchos y se ven de lado.
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
+    bloque(((i - 3.5) * (LARGO_NORTE - 1)) / 7, 1, 10.58, 0.52),
+  ),
+  {
+    tipo: 'baranda',
+    en: VENTANAS_NORTE.map((en) => en * 0.97),
+    ancho: 3.7,
+    base: 10.58,
+    alto: 0.52,
+    material: 'balaustres',
+    vuelo: 0,
+    cantidad: 5,
+    sinPasamanos: true,
+  },
+  bloque(0, LARGO_NORTE - 0.1, 11.1, 0.27),
+  faroles([-12.2, 2.44, 12.2], 3.6, 0.7),
+];
+
 export const alcaldia: Receta = {
   // En OpenStreetMap el frente queda 2,5 m atrás. En la ciudad va a ras de las columnas de Bancolombia,
-  // lo confirma Alejandro.
+  // lo confirma Alejandro. El costado de la calle 4 se metía entre 1,5 y 2,5 m: aquí queda a 5 m del eje.
   contorno: [
     [-76.6057936, 2.4418364],
-    [-76.6056868, 2.4421567],
-    [-76.6048752, 2.4418852],
+    [-76.6056909, 2.4421445],
+    [-76.6048823, 2.4418639],
     [-76.6050166, 2.4414609],
     [-76.6054692, 2.4416115],
     [-76.6054345, 2.4417155],
@@ -87,27 +127,7 @@ export const alcaldia: Receta = {
         mira: 'occidente',
         pisos: [],
         detalles: [
-          { tipo: 'relieve', base: 0, alto: 1.26, vuelo: 0.08, color: 0xe4e2db },
-          {
-            tipo: 'vano',
-            en: VENTANAS,
-            ancho: 1.1,
-            base: 1.45,
-            alto: 2.39,
-            forma: 'rebajado',
-            marco: MARCO,
-            fondo: FONDO,
-          },
-          {
-            tipo: 'vano',
-            en: VENTANAS,
-            ancho: 1.1,
-            base: 5.32,
-            alto: 2.37,
-            forma: 'arco',
-            marco: MARCO,
-            fondo: FONDO,
-          },
+          ...ventanasDeLaAlcaldia(VENTANAS),
           // Portada: arco de medio punto entre dos pilastras.
           { tipo: 'vano', en: [0], ancho: 1.9, base: 0, alto: 3.95, forma: 'arco', fondo: FONDO },
           {
@@ -151,14 +171,8 @@ export const alcaldia: Receta = {
           banderas([-1.1], 5.05, POPAYAN, ASTA),
           banderas([-0.1], 5.05, COLOMBIA, ASTA),
           banderas([0.95], 5.05, CAUCA, ASTA),
-          faroles([-17.6, -1.95, 1.95, 17.6], 3.6, 0.7),
-          moldura(4.65, 0.37, 0.2),
-          // Une los pasamanos de las ventanas altas.
-          moldura(5.9, 0.08, 0.04),
-          moldura(8.86, 0.1, 0.06),
-          // Los dentículos van cada 0,1 m: desde el parque se leen como una línea.
-          moldura(9.6, 0.1, 0.2),
-          moldura(9.7, 0.5, 0.4),
+          faroles([recoger(-17.6), -1.95, 1.95, recoger(17.6)], 3.6, 0.7),
+          ...molduras(),
           ...MACHONES.map(([en, ancho]) => bloque(en, ancho, 10.58, 0.52)),
           // Unos 17 balaustres por paño, contados en el primero, y 20 en el central, que es más ancho.
           ...PANOS.map(
@@ -170,17 +184,41 @@ export const alcaldia: Receta = {
               alto: 0.52,
               material: 'balaustres',
               vuelo: 0,
-              cantidad: ancho > 4.3 ? 20 : 17,
+              cantidad: ancho > recoger(4.3) ? 20 : 17,
               sinPasamanos: true,
             }),
           ),
           // Pasamanos corrido sobre los machones: entre ellos se ve el cielo.
-          bloque(0, 37.3, 11.1, 0.27),
+          bloque(0, recoger(37.3), 11.1, 0.27),
         ],
       },
+      { mira: 'norte', pisos: [], detalles: alNorte },
     ],
   },
 };
+
+/** Los dos pisos de ventanas, iguales en los dos frentes. */
+function ventanasDeLaAlcaldia(en: readonly number[]): readonly Detalle[] {
+  const comun = { tipo: 'vano', en, ancho: 1.1, marco: MARCO, fondo: FONDO } as const;
+  return [
+    { ...comun, base: 1.45, alto: 2.39, forma: 'rebajado' },
+    { ...comun, base: 5.32, alto: 2.37, forma: 'arco' },
+  ];
+}
+
+/** Zócalo y molduras corridas, que dan la vuelta a la esquina. */
+function molduras(): readonly Detalle[] {
+  return [
+    { tipo: 'relieve', base: 0, alto: 1.26, vuelo: 0.08, color: 0xe4e2db },
+    moldura(4.65, 0.37, 0.2),
+    // Une los pasamanos de las ventanas altas.
+    moldura(5.9, 0.08, 0.04),
+    moldura(8.86, 0.1, 0.06),
+    // Los dentículos van cada 0,1 m: desde el parque se leen como una línea.
+    moldura(9.6, 0.1, 0.2),
+    moldura(9.7, 0.5, 0.4),
+  ];
+}
 
 function escalon(ancho: number, base: number, alto: number, vuelo: number) {
   return { ...moldura(base, alto, vuelo), en: [0], ancho } as const;

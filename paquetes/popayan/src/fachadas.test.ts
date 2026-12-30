@@ -172,7 +172,8 @@ test.each([
   ['conjunto-9900472', 4500],
   ['edificio-197016016', 2000],
   ['conjunto-9820285', 3000],
-  ['conjunto-7969079', 3000],
+  // La Alcaldía, con sus dos frentes, y la casa larga que la sigue.
+  ['conjunto-7969079', 6700],
   ['conjunto-9820279', 1500],
   ['edificio-558076636', 1500],
   ['edificio-558076637', 1500],
@@ -187,6 +188,19 @@ test.each([
   ['edificio-558077068', 3000],
   ['edificio-558082364', 3000],
   ['conjunto-9820277', 1500],
+  ['conjunto-9900464', 2000],
+  ['conjunto-9900465', 1500],
+  ['conjunto-9900466', 1500],
+  ['conjunto-9900467', 1500],
+  // Tres casas en un contorno.
+  ['conjunto-10302745', 3000],
+  ['conjunto-10302744', 1500],
+  ['edificio-558019035', 3000],
+  ['conjunto-7969080', 1500],
+  // Monasterio e iglesia: 92 m de frente.
+  ['conjunto-10302741', 6000],
+  ['conjunto-10303018', 4500],
+  ['conjunto-10303017', 1500],
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);
