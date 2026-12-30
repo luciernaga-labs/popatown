@@ -13,6 +13,13 @@ import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { popayan } from './index.ts';
 import { PISO_DE_LA_BIBLIOTECA } from './suelo/biblioteca.ts';
 import { PISO_DE_LA_IGLESIA } from './suelo/ermita.ts';
+import {
+  ALTO_DE_LA_PLAZOLETA,
+  ANDEN_DEL_PALACIO,
+  enElPalacio,
+  PUERTA,
+  UMBRAL,
+} from './suelo/palacio-nacional.ts';
 import { calles, terreno } from './terreno.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
@@ -115,6 +122,7 @@ describe('a pie', () => {
     ['la carrera 3, de la calle 5 a la 4', 'via-1598011866'],
     ['la carrera 6, de la calle 4 a la 3', 'via-172705877'],
     ['la calle 3, de la carrera 6 a la 5', 'via-36979218-mosquera'],
+    ['la calle 3, de la carrera 5 a la 4', 'via-36979218-acueducto'],
     ['la plazoleta de la biblioteca', 'via-32405492-plazoleta'],
   ])('se camina %s, por la calzada y por los dos andenes', (_, id) => {
     const { trazado = [], ancho = 0 } = popayan.vias.find((via) => via.id === id) ?? {};
@@ -160,6 +168,18 @@ describe('a pie', () => {
       ]),
     );
     expect(relieve.alturaEn(puerta)).toBe(PISO_DE_LA_BIBLIOTECA);
+  });
+
+  test('se sube al Palacio Nacional por la puerta y a su plazoleta por las dos escaleras', () => {
+    const en = (alOriente: number, alSur: number) =>
+      proyeccion.aMetros(enElPalacio(alOriente, alSur));
+    const puerta = en(PUERTA, -0.2);
+    const estatua = en(-24, 10.1);
+    revisar(caminar([en(PUERTA, -3), puerta]));
+    revisar(caminar([en(-34.5, 3.2), en(-28, 3.2), estatua]));
+    revisar(caminar([en(-3.4, -1.2), en(-3.4, 5), estatua]));
+    expect(relieve.alturaEn(puerta)).toBeCloseTo(ANDEN_DEL_PALACIO + UMBRAL);
+    expect(relieve.alturaEn(estatua)).toBeCloseTo(ANDEN_DEL_PALACIO + ALTO_DE_LA_PLAZOLETA);
   });
 });
 

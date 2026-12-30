@@ -1,4 +1,5 @@
 import type { Coordenada, Cuerpo, Detalle } from '@popatown/core';
+import { enElPalacio, FONDO, lote, OCCIDENTE } from '../suelo/palacio-nacional.ts';
 import { bajantes, faroles, materas } from './adornos.ts';
 import {
   barandas,
@@ -95,7 +96,9 @@ const deBalaustresCiegos = (en: readonly number[]): readonly Detalle[] => [
 ];
 
 const PUERTA_DEL_MONASTERIO = enElMonasterio([57.1]);
-const LADO_CARRERA_4 = parejos(75.4, 14);
+/** Lo que da a la carrera 4: hasta donde empieza el ala del Palacio Nacional. */
+const LARGO_POR_LA_CARRERA_4 = 61.2;
+const LADO_CARRERA_4 = parejos(LARGO_POR_LA_CARRERA_4, 11);
 
 const enLaIglesia = (puestos: readonly number[]) =>
   desdeLaIzquierda(
@@ -282,6 +285,19 @@ const espadana: readonly Cuerpo[] = [
 ];
 
 const carmen: Receta = {
+  // OpenStreetMap le suma el ala y la galería del Palacio Nacional, que dan a la plazoleta.
+  contorno: [
+    ...lote([
+      [0, FONDO],
+      [0, 34.5],
+    ]),
+    [-76.6034354, 2.4420718],
+    [-76.6034479, 2.4420336],
+    [-76.6029456, 2.44187],
+    [-76.6030983, 2.4414022],
+    [-76.6038896, 2.44166],
+    enElPalacio(OCCIDENTE, FONDO),
+  ],
   altura: ALTO_DEL_MONASTERIO,
   fachada: {
     ...casona(
@@ -327,7 +343,7 @@ const carmen: Receta = {
         ],
         // Hacia la carrera 4 solo se ve la esquina. El resto repite las ventanas de la calle 4.
         occidente: [
-          canal(75.4, ALTO_DEL_MONASTERIO),
+          canal(LARGO_POR_LA_CARRERA_4, ALTO_DEL_MONASTERIO),
           { tipo: 'relieve', base: 4, alto: 0.22, vuelo: 0.12, color: 0x8b6f62 },
           ventanas(LADO_CARRERA_4, 0.95, 2.1, 1.05, 0x33211b),
           ventanas(LADO_CARRERA_4, 5.1, 1.75, 0.9),

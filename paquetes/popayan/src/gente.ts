@@ -228,7 +228,7 @@ export function poblarCalles(vias: readonly Via[]): Gente {
     andenes: {
       vias: queSalen.map(({ id }) => id),
       // Estimado: menos que en el parque, y cada vez menos hacia las afueras.
-      densidad: 6,
+      densidad: 5.5,
       alcance: 1500,
     },
   };
