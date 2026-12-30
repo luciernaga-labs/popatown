@@ -17,7 +17,7 @@ El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`.
 
 El core tiene dos entradas:
 
-- `@popatown/core`: lógica pura. Corre en Node y se prueba sin navegador.
+- `@popatown/core`: lógica pura. Corre en Node y se prueba sin navegador. Publica solo lo que se usa afuera, también en las pruebas, y los tipos del contrato.
 - `@popatown/core/escena`: lo que dibuja, con Three.js. Es lo único que puede usarlo.
 
 Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está en `herramientas/fronteras.test.ts`.

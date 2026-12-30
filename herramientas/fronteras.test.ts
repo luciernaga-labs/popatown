@@ -73,6 +73,31 @@ describe('core', () => {
     expect(menciones.map(({ ruta }) => ruta)).toEqual([]);
   });
 
+  test('solo publica lo que alguien usa afuera, y el contrato de la ciudad', () => {
+    const nombresEn = (codigo: string, patron: RegExp) =>
+      [...codigo.matchAll(patron)].flatMap(([, lista = '']) =>
+        lista.split(',').flatMap((nombre) => nombre.trim().replace(/^type /, '') || []),
+      );
+    const publica = archivos.find(
+      ({ ruta }) => ruta === join('paquetes', 'core', 'src', 'index.ts'),
+    );
+    const publicados = nombresEn(
+      publica?.codigo ?? '',
+      /export (?:type )?\{([^}]*)\} from '(?!\.\/ciudad\/contrato\.ts)/g,
+    ).map((nombre) => nombre.split(' as ').at(-1));
+    const usados = new Set(
+      ['paquetes/popayan', 'apps/juego', 'herramientas']
+        .flatMap(leerCodigo)
+        .flatMap(({ codigo }) =>
+          nombresEn(codigo, /(?:import|export) (?:type )?\{([^}]*)\} from '@popatown\/core'/g).map(
+            (nombre) => nombre.split(' as ')[0],
+          ),
+        ),
+    );
+    expect(publicados.length).toBeGreaterThan(50);
+    expect(publicados.filter((nombre) => !usados.has(nombre ?? ''))).toEqual([]);
+  });
+
   test('cada carpeta solo importa las que tiene debajo', () => {
     const carpetaDe = (ruta: string) =>
       relative(resolve(RAIZ, 'paquetes/core/src'), ruta).split(sep)[0] ?? '';
