@@ -271,6 +271,14 @@ test.each([
   ['edificio-712154990', 1500],
   ['edificio-712154992', 1500],
   ['edificio-712154993', 1500],
+  // El teatro: edificio principal, con dos frentes a la vista, esquina redondeada, balaustrada y ocho musas.
+  ['edificio-558017228', 6300],
+  // Carrera 7, de la calle 4 a la 3. El conjunto junta la casa de balcones y la Plaza Colonial.
+  ['conjunto-9900478', 2200],
+  ['edificio-712154914', 1500],
+  // Calle 3, de la carrera 7 a la 6. Cada uno junta una casa de dos pisos y una de uno.
+  ['conjunto-10302438', 2000],
+  ['conjunto-7969311', 2000],
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);
