@@ -23,6 +23,7 @@ import { objetosDelHumilladero } from './objetos/humilladero.ts';
 import { objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
 import { objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
+import { objetosDeLaPlaza } from './objetos/plaza-de-la-biblioteca.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { objetosDeSanFrancisco } from './objetos/san-francisco.ts';
 import { objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
@@ -244,6 +245,7 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeLaTerraza,
     ...arboleda,
     ...objetosDeSantoDomingo,
+    ...objetosDeLaPlaza,
   ].filter(
     // La brasa va dentro del asador y los bombillos en su farol, que ya ocupan su sitio; los pilares son del suelo y
     // los otros faroles van sobre un muro. La enredadera cuelga y las piedras del río nadie las pisa. A las lomas no se llega.
