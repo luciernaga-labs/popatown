@@ -120,6 +120,30 @@ describe('revisión de la ciudad', () => {
     expect(con({}, { ...cruza, sitios: [] })).toHaveLength(1);
   });
 
+  test('avisa si lo que arrastra el viento está mal armado', () => {
+    const hoja = {
+      id: 'hoja',
+      radio: 0.05,
+      vuela: 1,
+      colores: [0],
+      piezas: [{ forma: 'caja', centro: [0, 0, 0], medidas: [1, 1, 1], color: 0 }],
+    } as const;
+    const con = (cosa: object, reguero: object = {}) =>
+      revisarCiudad({
+        ...ciudad,
+        livianas: {
+          cosas: [{ ...hoja, ...cosa }],
+          regueros: [{ id: 'esquina', en: [0, 0], radio: 5, cuantas: { hoja: 3 }, ...reguero }],
+        },
+      });
+    expect(con({})).toEqual([]);
+    expect(con({ vuela: 2 })).toHaveLength(1);
+    expect(con({ radio: 0 })).toHaveLength(1);
+    expect(con({ colores: [] })).toHaveLength(1);
+    expect(con({}, { cuantas: { papel: 3 } })).toHaveLength(1);
+    expect(con({}, { cuantas: { hoja: 1.5 } })).toHaveLength(1);
+  });
+
   test('avisa si el terreno está mal armado', () => {
     const con = (alturas: readonly (readonly number[])[], paso = 20) =>
       revisarCiudad({ ...ciudad, terreno: { esquina: [0, 0], paso, alturas } });

@@ -1057,6 +1057,37 @@ export interface FuenteDeHumo {
   readonly negocio?: string;
 }
 
+/** Lo que el viento arrastra por el piso y se junta contra andenes y muros. */
+export interface Livianas {
+  readonly cosas: readonly CosaLiviana[];
+  readonly regueros: readonly Reguero[];
+}
+
+/** Algo liviano, como una hoja seca. */
+export interface CosaLiviana {
+  readonly id: string;
+  /** Alrededor de su centro. Lo plano, acostado; lo que rueda, a lo largo de x. */
+  readonly piezas: readonly Pieza[];
+  /** A cada una le toca uno, y se multiplica por el de las piezas. */
+  readonly colores: readonly number[];
+  /** Metros del centro al borde. */
+  readonly radio: number;
+  /** De 0 a 1: qué tan fácil se la lleva el viento. */
+  readonly vuela: number;
+  /** Rueda como un vaso. Si falta, da tumbos y al parar cae acostada. */
+  readonly rueda?: boolean;
+}
+
+/** Un pedazo de piso con cosas livianas regadas. */
+export interface Reguero {
+  readonly id: string;
+  /** Un sitio despejado. */
+  readonly en: Coordenada;
+  readonly radio: number;
+  /** Cuántas de cada una, por su id. */
+  readonly cuantas: Readonly<Record<string, number>>;
+}
+
 export interface Credito {
   readonly texto: string;
   readonly enlace: string;
@@ -1097,6 +1128,7 @@ export interface Ciudad {
   /** Mueve las hojas y las banderas. Si falta, están quietas. */
   readonly viento?: Viento;
   readonly humo?: readonly FuenteDeHumo[];
+  readonly livianas?: Livianas;
   /** Si falta, todo es plano. */
   readonly terreno?: Terreno;
   readonly edificios: readonly Edificio[];
