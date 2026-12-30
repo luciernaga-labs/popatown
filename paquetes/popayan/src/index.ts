@@ -8,6 +8,7 @@ import { arboles, especies } from './arboles/parque-caldas.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
 import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
 import { cuadras } from './fachadas/cuadras.ts';
+import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { poblarCalles } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
@@ -17,6 +18,7 @@ import { modelosDeBailes } from './objetos/bailes.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
 import { modelosDelHumilladero, objetosDelHumilladero } from './objetos/humilladero.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
+import { modelosDeLaLadera, objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
 import { modelosDelPalacio, objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
@@ -30,6 +32,7 @@ import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from 
 import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
 import { laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
+import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
@@ -49,7 +52,10 @@ const viasDeCarros = sinCarros(
 const casasFijas = new Set(Object.keys(parqueCaldas));
 
 const casas = abrirCalles(
-  aplicarRecetas([...edificios, ...oriente.edificios, ...norte.edificios], juntarRecetas(cuadras)),
+  aplicarRecetas(
+    [...edificios, ...oriente.edificios, ...norte.edificios, ...lotesDelMolino],
+    juntarRecetas(cuadras),
+  ),
   franjasDe(viasDeCarros),
   ORIGEN,
   casasFijas,
@@ -95,6 +101,7 @@ export const popayan: Ciudad = {
     ...oriente.suelos,
     ...laderaDelMolino(viasRectas),
     ...suelosDelHumilladero,
+    ...suelosDeLaLadera,
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...franjasDeLaPlazoleta,
     ...plataformaDeLaBiblioteca,
@@ -116,6 +123,7 @@ export const popayan: Ciudad = {
     ...modelosDeLaErmita,
     ...modelosDelPalacio,
     ...modelosDelHumilladero,
+    ...modelosDeLaLadera,
     ...modelosDeSemaforo,
   },
   objetos: [
@@ -126,6 +134,7 @@ export const popayan: Ciudad = {
     ...objetosDeLaErmita,
     ...objetosDelPalacio,
     ...objetosDelHumilladero,
+    ...objetosDeLaLadera,
     ...objetosDeSemaforo,
   ],
   negocios: { ...negocios, ...horariosDeBaile },

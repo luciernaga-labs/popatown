@@ -61,13 +61,18 @@ const PLANO = { oriente: 160, sur: 112, norte: -107 };
 const DESVANECE = 170;
 
 const { aMetros, aCoordenada } = crearProyeccion(ORIGEN);
-const tramos = Object.values(calles).flatMap((cotas) =>
+interface Tramo {
+  readonly a: Punto;
+  readonly b: Punto;
+  readonly alturas: readonly [number, number];
+}
+const enTramos = (cotas: readonly { readonly en: Punto; readonly metros: number }[]): Tramo[] =>
   cotas.slice(1).flatMap((hasta, i) => {
     const desde = cotas[i];
-    if (!desde) return [];
-    const [a, b] = [aMetros(desde.en), aMetros(hasta.en)];
-    return [{ a, b, alturas: [desde.metros, hasta.metros] as const }];
-  }),
+    return desde ? [{ a: desde.en, b: hasta.en, alturas: [desde.metros, hasta.metros] }] : [];
+  });
+const tramos = Object.values(calles).flatMap((cotas) =>
+  enTramos(cotas.map(({ en, metros }) => ({ en: aMetros(en), metros }))),
 );
 const limite = (paseo.limite ?? []).map(aMetros);
 
@@ -80,7 +85,7 @@ function acercar({ x, z }: Punto, a: Punto, b: Punto) {
 }
 
 /** Cada calle pesa según qué tan cerca está. En las manzanas, el terreno pasa suave de una a otra. */
-function alturaDeCalles(punto: Punto): number {
+function alturaDeCalles(punto: Punto, tramos: readonly Tramo[]): number {
   let [suma, pesos] = [0, 0];
   for (const { a, b, alturas } of tramos) {
     const { t, lejos } = acercar(punto, a, b);
@@ -105,7 +110,7 @@ function alturaEn(punto: Punto): number {
     : Math.min(
         ...limite.map((a, i) => acercar(punto, a, limite[(i + 1) % limite.length] ?? a).lejos),
       );
-  return alturaDeCalles(punto) * alOriente * suavizar(1 - fuera / DESVANECE);
+  return alturaDeCalles(punto, tramos) * alOriente * suavizar(1 - fuera / DESVANECE);
 }
 
 /** Hasta aquí llega el relieve de las calles. En su borde ya es cero. */
@@ -114,22 +119,22 @@ const CALLES = { x0: PLANO.oriente, x1: 1060, z0: -240, z1: 460 };
 /**
  * El valle del río Molino, al norte de la biblioteca: metros que baja, cada `PASO` desde su esquina. Nadie ha
  * publicado una medida, y los modelos de satélite no lo distinguen: el muro junto al puente tiene 6 m en
- * OpenStreetMap, y de ahí sale lo demás, por comparación en fotos. Las carreras 5 y 7 quedan en cero, como estaban.
+ * OpenStreetMap, y de ahí sale lo demás, por comparación en fotos. La carrera 5 queda en cero; hacia la 7 sigue la ladera de abajo.
  */
 const VALLE = {
   x: 60,
   z: -440,
   bajan: [
-    [0, 0, 0.1, 0.3, 0.5, 0.6, 0.5, 0.4, 0.1, 0, 0],
-    [0, 0, 0.4, 1, 1.4, 1.5, 1.4, 1.1, 0.5, 0.1, 0],
-    [0, 0.1, 0.8, 1.8, 2.4, 2.6, 2.5, 1.9, 1.1, 0.4, 0],
-    [0, 0.3, 1.5, 3, 3.8, 4, 3.9, 3.1, 2, 0.8, 0.1],
-    [0, 0.6, 2.5, 4.3, 5, 5.2, 5.2, 4.2, 3, 1.5, 0.3],
-    [0, 1, 3.4, 5.4, 6, 6.1, 5.9, 4.9, 3.5, 1.9, 0.6],
-    [0, 1.2, 3.4, 5.7, 6.8, 7, 6.4, 5.2, 3.7, 2, 0.7],
-    [0, 3.5, 7.8, 7.8, 7.8, 7.8, 7.8, 7.8, 4.5, 1.2, 0],
-    [0, 1, 2.5, 6.3, 6.6, 6.6, 6.4, 5.6, 2.8, 0, 0],
-    [0, 0, 0.8, 5.8, 6, 6.1, 5.5, 4.3, 2.2, 0, 0],
+    [0, 0.5, 0.4, 0.3, 0.5, 0.6, 0.5, 0.4, 0.1, 0, 0],
+    [0, 1.8, 1.4, 1, 1.4, 1.5, 1.4, 1.1, 0.5, 0.1, 0],
+    [0, 3, 2.5, 1.8, 2.4, 2.6, 2.5, 1.9, 1.1, 0.4, 0],
+    [0, 3.8, 3.6, 3, 3.8, 4, 3.9, 3.1, 2, 0.8, 0.1],
+    [0, 4.3, 4.4, 4.3, 5, 5.2, 5.2, 4.2, 3, 1.5, 0.3],
+    [0, 4.6, 4.8, 5.4, 6, 6.1, 5.9, 4.9, 3.5, 1.9, 0.6],
+    [0, 5, 5.2, 5.7, 6.8, 7, 6.4, 5.2, 3.7, 2, 0.7],
+    [0, 7, 7.8, 7.8, 7.8, 7.8, 7.8, 7.8, 4.5, 1.2, 0],
+    [0, 2.6, 3.2, 6.3, 6.6, 6.6, 6.4, 5.6, 2.8, 0, 0],
+    [0, 1.2, 1, 5.8, 6, 6.1, 5.5, 4.3, 2.2, 0, 0],
     [0, 0, 0.8, 5.8, 6, 6, 5.2, 3.8, 1.8, 0, 0],
     [0, 0, 0.8, 5.8, 6, 6, 5, 3.4, 1.4, 0, 0],
     [0, 0, 0, 0, 0, 5.8, 4.4, 2.6, 0.8, 0, 0],
@@ -139,10 +144,101 @@ const VALLE = {
 const alturaDelValle = ({ x, z }: Punto) =>
   -(VALLE.bajan[(z - VALLE.z) / PASO]?.[(x - VALLE.x) / PASO] ?? 0);
 
+type Esquina = readonly [x: number, z: number, metros: number];
+
+/**
+ * Las calles que bajan al río Molino, con la altura de sus esquinas en metros desde el parque. Salen de Copernicus
+ * GLO-30 y bajan unos dos tercios de lo que él marca: el valle del Humilladero ya estaba menos hondo que en el
+ * modelo, y el agua tiene que seguir de uno a otro. Donde la calle ya estaba publicada queda en cero.
+ */
+export const bajadas: Readonly<Record<string, readonly Esquina[]>> = {
+  carrera8: [
+    [-128, -99, 0],
+    [-93, -194, -3.3],
+    [-69, -262, -8],
+    [-50, -317, -8.7],
+    [-42, -340, -9.2],
+  ],
+  // Lo más bajo queda antes del puente: de ahí al norte sube, como se ve en las fotos.
+  carrera7: [
+    [4, -161, 0],
+    [34, -250, -4.8],
+    [44, -282, -5.8],
+    [59, -331, -4.6],
+    [57, -359, -4.2],
+    [51, -377, -3.8],
+    [32, -430, -2],
+  ],
+  carrera9: [
+    [-223, -134, 0],
+    [-188, -229, -5.2],
+    [-162, -304, -9],
+    [-147, -342, -9.6],
+  ],
+  calle3: [
+    [4, -161, 0],
+    [-93, -194, -3.3],
+    [-188, -229, -5.2],
+    [-242, -245, -5],
+  ],
+  calle2: [
+    [-69, -262, -8],
+    [-82, -266, -8.75],
+    [-162, -304, -9],
+  ],
+  /** El jardín del Reloj de Sol es casi plano. */
+  jardin: [
+    [47, -247, -4.7],
+    [57, -268, -5.4],
+  ],
+  calle1: [
+    [113, -323, -5],
+    [59, -331, -4.6],
+    [-42, -346, -9.2],
+  ],
+};
+/** Lo que ya estaba publicado y no se mueve: la calle 4, el teatro y la biblioteca. */
+const QUIETO: readonly Esquina[] = [
+  [-415, -192, 0],
+  [-223, -134, 0],
+  [-128, -99, 0],
+  [-30, -66, 0],
+  [4, -161, 0],
+  [62, -145, 0],
+  [80, -200, 0],
+  [80, -245, 0],
+];
+const enMetros = ([x, z, metros]: Esquina) => ({ en: { x, z }, metros });
+const delRio = [QUIETO, ...Object.values(bajadas)].flatMap((una) => enTramos(una.map(enMetros)));
+/** Al sur de esta línea, que deja adentro las casas de la calle 4 y del marco del parque, no hay ladera. */
+const AL_SUR = [
+  [-1000, 1000],
+  [-1000, -206],
+  [-415, -206],
+  [-223, -148],
+  [-128, -113],
+  [-62, -125],
+  [-8, -128],
+  [4, -161],
+  [62, -145],
+  [80, -200],
+  [1000, -200],
+  [1000, 1000],
+].map(([x = 0, z = 0]): Punto => ({ x, z }));
+
+/** La ladera de las carreras 9, 8 y 7. Al occidente y al norte vuelve a cero, donde ya no se camina. */
+const LADERA = { x0: -400, x1: 60, z0: -460 };
+const alturaDeLaLadera = (punto: Punto) =>
+  punto.x > LADERA.x1 || rodea(AL_SUR, punto)
+    ? 0
+    : alturaDeCalles(punto, delRio) *
+      suavizar((punto.x - LADERA.x0) / 140) *
+      suavizar((punto.z - LADERA.z0) / 60);
+
 const enLasCalles = ({ x, z }: Punto) =>
   x > CALLES.x0 && x < CALLES.x1 && z > CALLES.z0 && z < CALLES.z1;
 
-const ESQUINA = { x: VALLE.x - PASO, z: VALLE.z - PASO };
+const ESQUINA = { x: LADERA.x0, z: VALLE.z - PASO };
 const COLUMNAS = (CALLES.x1 - ESQUINA.x) / PASO + 1;
 const FILAS = (CALLES.z1 - ESQUINA.z) / PASO + 1;
 
@@ -153,7 +249,10 @@ export const terreno: Terreno = {
   alturas: Array.from({ length: FILAS }, (_, j) =>
     Array.from({ length: COLUMNAS }, (_, i) => {
       const punto = { x: ESQUINA.x + i * PASO, z: ESQUINA.z + j * PASO };
-      const altura = (enLasCalles(punto) ? alturaEn(punto) : 0) + alturaDelValle(punto);
+      const altura =
+        (enLasCalles(punto) ? alturaEn(punto) : 0) +
+        alturaDelValle(punto) +
+        alturaDeLaLadera(punto);
       // Al centímetro: así lo casi plano queda plano, y el piso no se corta de más.
       return Math.round(altura * 100) / 100;
     }),

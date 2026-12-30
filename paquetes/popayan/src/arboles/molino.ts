@@ -32,19 +32,20 @@ const ORILLAS: readonly Metros[] = [
 ];
 const ESPECIES = ['hoja-ancha-oscura', 'copa-rala-oliva', 'hoja-ancha-oscura', 'corteza-palida'];
 
-const delRio = ORILLAS.map((en, i): Arbol => {
-  const azar = crearAzar(1, 'molino', String(i));
-  const altura = 10 + azar() * 5;
-  return {
-    id: `molino-${i + 1}`,
-    especie: ESPECIES[i % ESPECIES.length] ?? 'hoja-ancha-oscura',
-    en: aCoordenada({ x: en[0], z: en[1] }),
-    altura,
-    radioCopa: altura * (0.4 + azar() * 0.08),
-    alturaLibre: altura * 0.18,
-    radioTronco: altura * 0.018,
-  };
-});
+const enElBosque = (id: string, sitios: readonly Metros[]) =>
+  sitios.map((en, i): Arbol => {
+    const azar = crearAzar(1, id, String(i));
+    const altura = 10 + azar() * 5;
+    return {
+      id: `${id}-${i + 1}`,
+      especie: ESPECIES[i % ESPECIES.length] ?? 'hoja-ancha-oscura',
+      en: aCoordenada({ x: en[0], z: en[1] }),
+      altura,
+      radioCopa: altura * (0.4 + azar() * 0.08),
+      alturaLibre: altura * 0.18,
+      radioTronco: altura * 0.018,
+    };
+  });
 
 const suelto = (
   id: string,
@@ -81,8 +82,23 @@ const enLasPuntas = [
   }),
 );
 
+/** Entre los puentes de las carreras 7 y 8. Tapan las dos caídas del agua y dónde se acaba el río. */
+const DEL_OCCIDENTE: readonly Metros[] = [
+  [30, -299],
+  [10, -302],
+  [-18, -308],
+  [-35, -314],
+  [-66, -345],
+  [-128, -342],
+  // El grande del prado, junto a la carrera 8.
+  [-52, -278],
+  // El del andén, frente al Reloj de Sol.
+  [43.6, -262],
+];
+
 export const arbolesDelMolino: readonly Arbol[] = [
-  ...delRio,
+  ...enElBosque('molino', ORILLAS),
+  ...enElBosque('molino-occidente', DEL_OCCIDENTE),
   ...enLasPuntas,
   // El cuadro verde del patio.
   suelto('araucaria', 'araucaria-columnar', [125, -266], 17, 2.8),
