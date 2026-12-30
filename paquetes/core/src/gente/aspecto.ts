@@ -49,9 +49,18 @@ const CABEZA_DE_NINO = 1.24;
 const CERCA = 6;
 const INTENTOS = 24;
 
-/** Escoge cuerpo y ropa para cada quien. Quienes pueden cruzarse no salen vestidos igual. */
-export function vestir({ personajes, semilla }: Gente, personas: readonly Persona[]): Aspecto[] {
-  const vestidas: { readonly persona: Persona; readonly aspecto: Aspecto }[] = [];
+interface Vestida {
+  readonly persona: Persona;
+  readonly aspecto: Aspecto;
+}
+
+/** Escoge cuerpo y ropa para cada quien. Quienes pueden cruzarse, entre ellos o con `otras`, no salen vestidos igual. */
+export function vestir(
+  { personajes, semilla }: Gente,
+  personas: readonly Persona[],
+  otras: readonly Vestida[] = [],
+): Aspecto[] {
+  const vestidas = [...otras];
   for (const persona of personas) {
     const personaje = personajes[persona.personaje];
     if (!personaje) throw new Error(`No existe el personaje ${persona.personaje}`);
@@ -108,7 +117,7 @@ export function vestir({ personajes, semilla }: Gente, personas: readonly Person
     }
     vestidas.push({ persona, aspecto });
   }
-  return vestidas.map(({ aspecto }) => aspecto);
+  return vestidas.slice(otras.length).map(({ aspecto }) => aspecto);
 }
 
 function escogerContextura(suerte: number) {

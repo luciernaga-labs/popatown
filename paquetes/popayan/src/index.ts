@@ -4,12 +4,14 @@ import { alumbrado } from './alumbrado.ts';
 import { animales } from './animales.ts';
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
+import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
 import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
 import { cuadras } from './fachadas/cuadras.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
-import { gente } from './gente.ts';
+import { poblarCalles } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
+import { modelosDeBailes } from './objetos/bailes.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
@@ -93,10 +95,22 @@ export const popayan: Ciudad = {
   dibujos,
   especies,
   arboles,
-  modelos: { ...modelos, ...modelosDePuestos, ...modelosDeJardin, ...modelosDeLaErmita },
-  objetos: [...objetos, ...objetosDePuestos, ...objetosDeJardin, ...objetosDeLaErmita],
-  negocios,
-  gente,
+  modelos: {
+    ...modelos,
+    ...modelosDePuestos,
+    ...modelosDeBailes,
+    ...modelosDeJardin,
+    ...modelosDeLaErmita,
+  },
+  objetos: [
+    ...objetos,
+    ...objetosDePuestos,
+    ...objetosDeBailes,
+    ...objetosDeJardin,
+    ...objetosDeLaErmita,
+  ],
+  negocios: { ...negocios, ...horariosDeBaile },
+  gente: poblarCalles(viasDeCarros),
   animales,
   paseo,
   creditos: [

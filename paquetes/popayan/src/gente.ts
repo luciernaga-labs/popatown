@@ -1,5 +1,7 @@
-import type { Gente } from '@popatown/core';
+import { crearProyeccion, type Gente, type Via } from '@popatown/core';
+import { bailes, publicoDeBailes } from './bailes.ts';
 import { descansan } from './descansan.ts';
+import { ORIGEN } from './origen.ts';
 import { ambulantes, puestos } from './puestos.ts';
 
 /** Todos los personajes comparten tonos: ninguno queda asociado a un solo grupo. */
@@ -19,7 +21,7 @@ const bolsos = [0x3a2c24, 0x7a5638, 0x25272b, 0xa8483f, 0xcdbb98];
  * 4 p. m., y en fotos de 2016 a 2025. Nadie copia a una persona real. Entre semana el parque siempre
  * está así de lleno (Alejandro, 29-12-2026). Las proporciones, las alturas y los tonos son estimados.
  */
-export const gente: Gente = {
+const enElParque: Gente = {
   personajes: {
     'mujer-jean': {
       altura: 1.6,
@@ -123,6 +125,32 @@ export const gente: Gente = {
       pantaloneta: 0.3,
       peso: 0,
     },
+    // Quienes ensayan en la plazoleta de la biblioteca, con ropa cómoda.
+    bailarina: {
+      altura: 1.59,
+      peloLargo: true,
+      colores: {
+        piel,
+        pelo,
+        arriba: [0x23252a, 0xf0efea, 0xa884b8, 0xe07a86, 0x9aa0a6, 0xd9a13b],
+        abajo: [0x23272e, 0x55585e, 0x2b3442, 0x8e8468],
+      },
+      gorra: { parte: 0.2, colores: gorras },
+      pantaloneta: 0.25,
+      peso: 0,
+    },
+    bailarin: {
+      altura: 1.7,
+      colores: {
+        piel,
+        pelo,
+        arriba: [0x23252a, 0xf0efea, 0xb8323a, 0x5b7aa6, 0x5d6b4c, 0x9aa0a6],
+        abajo: [0x23272e, 0x55585e, 0x2b3442, 0x8e8468],
+      },
+      gorra: { parte: 0.5, colores: gorras },
+      pantaloneta: 0.35,
+      peso: 0,
+    },
     raspadero: {
       altura: 1.69,
       colores: { piel, pelo, arriba: [0xb06a8c, 0x7d9170], abajo: [0x4a4038, 0x6b6458] },
@@ -180,25 +208,28 @@ export const gente: Gente = {
   },
   densidad: 3,
   alcance: 75,
-  andenes: {
-    vias: [
-      // Calle 5, de la carrera 6 a la Ermita
-      'via-1597080368',
-      'via-172705872',
-      'via-673991256',
-      'via-566815061',
-      // Calle 4, de la carrera 6 a la 1 Este
-      'via-1598003913',
-      'via-673991255',
-      'via-1598012300',
-      'via-350309002',
-    ],
-    // Estimado: menos que en el parque, y casi nadie llegando a la carrera 1 Este.
-    densidad: 3,
-    alcance: 750,
-  },
   semilla: 15,
-  puestos: [...puestos, ...descansan],
+  puestos: [...puestos, ...descansan, ...publicoDeBailes],
   ambulantes,
+  bailes,
   ocupacion: 0.3,
 };
+
+const { aMetros } = crearProyeccion(ORIGEN);
+
+/** La del parque, y además gente por los andenes de todas esas vías: siempre hay alguien cerca. */
+export function poblarCalles(vias: readonly Via[]): Gente {
+  // Las que rodean o cruzan el parque ya tienen a los suyos.
+  const queSalen = vias.filter(({ trazado }) =>
+    trazado.map(aMetros).some(({ x, z }) => Math.hypot(x, z) > enElParque.alcance),
+  );
+  return {
+    ...enElParque,
+    andenes: {
+      vias: queSalen.map(({ id }) => id),
+      // Estimado: menos que en el parque, y cada vez menos hacia las afueras.
+      densidad: 6,
+      alcance: 1500,
+    },
+  };
+}

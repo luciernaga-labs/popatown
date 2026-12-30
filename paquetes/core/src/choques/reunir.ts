@@ -1,5 +1,6 @@
 import type { Arbol, Ciudad } from '../ciudad/contrato.ts';
 import { type Estorbos, estorbosDe } from '../edificio/estorbos.ts';
+import { AL_BAILAR } from '../gente/formacion.ts';
 import { ocupar } from '../gente/sitio.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
@@ -40,10 +41,10 @@ export function reunirEstorbos(
   const quietos = gente ? ocupar(ciudad, suelo, proyeccion, gente.semilla) : [];
   const { fijos, negocios } = repartirPostes(ciudad.negocios, [
     ...solidosDe(ciudad, proyeccion),
-    ...quietos.map(({ recorrido: { x, z, rumbo, asiento }, negocio }) => {
+    ...quietos.map(({ recorrido: { x, z, rumbo, asiento }, negocio, baile }) => {
       const adelante = asiento === undefined ? 0 : RODILLAS;
       const centro = { x: x + Math.sin(rumbo) * adelante, z: z - Math.cos(rumbo) * adelante };
-      return { centro, radio: CUERPO, negocio };
+      return { centro, radio: CUERPO + (baile ? AL_BAILAR : 0), negocio };
     }),
   ]);
   return {

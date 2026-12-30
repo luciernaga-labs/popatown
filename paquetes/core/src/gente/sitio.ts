@@ -1,9 +1,10 @@
 import { crearAzar } from '../azar/azar.ts';
-import type { Ciudad, Paso } from '../ciudad/contrato.ts';
+import type { Baile, Ciudad, Paso } from '../ciudad/contrato.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { ponerEn } from '../objetos/solidos.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import { formar } from './formacion.ts';
 import { escoger, type Persona } from './persona.ts';
 
 /** Un lugar donde alguien se queda. */
@@ -22,6 +23,8 @@ export interface Ocupante extends Persona {
   readonly recorrido: Sitio;
   readonly rutina?: readonly Paso[];
   readonly charla?: Charla;
+  /** Lo que baila con su grupo. */
+  readonly baile?: Baile;
   /** Clave en `Ciudad.negocios`: solo está mientras abre. */
   readonly negocio?: string;
 }
@@ -41,7 +44,7 @@ const JUNTO = 0.4;
 /** Metros de la cadera a los pies de quien está sentado. */
 export const A_LOS_PIES = 0.4;
 
-/** Pone a quienes atienden los puestos y sienta gente en parte de los asientos libres. */
+/** Pone a quienes atienden los puestos, sienta gente en parte de los asientos libres y forma a quienes bailan. */
 export function ocupar(
   ciudad: Ciudad,
   suelo: readonly ParteDeSuelo[],
@@ -50,7 +53,7 @@ export function ocupar(
 ): Ocupante[] {
   const { gente } = ciudad;
   if (!gente) return [];
-  const { puestos = [], ocupacion = 0, personajes, alcance } = gente;
+  const { puestos = [], bailes = [], ocupacion = 0, personajes, alcance } = gente;
   const fijos = puestos.map(({ id, en, giro, personaje, asiento, rutina, grupo, negocio }) => {
     const punto = proyeccion.aMetros(en);
     const rumbo = (giro * Math.PI) / 180;
@@ -104,12 +107,20 @@ export function ocupar(
     });
   });
 
+  const bailan = bailes.flatMap((baile) =>
+    formar(baile, proyeccion).map(({ id, personaje, ...lugar }): Ocupante => {
+      const recorrido: Sitio = { tipo: 'sitio', ...lugar, nivel: nivelEn(suelo, lugar) };
+      const { negocio } = baile;
+      return { id, personaje, recorrido, baile, ...(negocio === undefined ? {} : { negocio }) };
+    }),
+  );
   const todos = [...fijos, ...sentados];
-  return todos.map(({ grupo, ...persona }): Ocupante => {
+  const quietos = todos.map(({ grupo, ...persona }): Ocupante => {
     const grupos = grupo === undefined ? [] : todos.filter((otro) => otro.grupo === grupo);
     if (grupo === undefined || grupos.length < 2) return persona;
     const lugares = grupos.map(({ recorrido: { x, z } }) => ({ x, z }));
     const propio = grupos.findIndex(({ id }) => id === persona.id);
     return { ...persona, charla: { grupo, lugares, propio } };
   });
+  return [...quietos, ...bailan];
 }

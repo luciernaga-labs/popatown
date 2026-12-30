@@ -13,6 +13,7 @@ export type {
   Ambiente,
   Ambulante,
   Arbol,
+  Baile,
   Ciudad,
   Coordenada,
   Credito,
@@ -71,12 +72,13 @@ export { frentesDe, partir } from './edificio/partes.ts';
 export { ponerTelas } from './edificio/telas.ts';
 export { elMasLargo, type Tramo } from './edificio/tramo.ts';
 export { ANCHO_DE_CARRITO, GIRO_DE_CARRITO, sacarAmbulantes } from './gente/ambulantes.ts';
+export { crearAndenes } from './gente/andenes.ts';
 export { vestir } from './gente/aspecto.ts';
 export { crearCercanos } from './gente/cercanos.ts';
 export { gestoDe } from './gente/gesto.ts';
-export { type Caminante, dondeEsta, type Lugar, poblar, poblarAndenes } from './gente/persona.ts';
+export { type Caminante, dondeEsta, type Lugar, poblar } from './gente/persona.ts';
 export { quedarse } from './gente/quedarse.ts';
-export { trazarAndenes, trazarRutas } from './gente/rutas.ts';
+export { partirAndenes, trazarRutas } from './gente/rutas.ts';
 export { type Ocupante, ocupar } from './gente/sitio.ts';
 export { duracionDelDia, fuerzaDelSol, mezclarAmbientes, pasarHora } from './luz/dia.ts';
 export { ubicarSol } from './luz/sol.ts';

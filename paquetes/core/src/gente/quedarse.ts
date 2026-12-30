@@ -23,9 +23,9 @@ const PIES = { adelante: 0.17, lado: 0.05 };
 const PIES_EN_ASIENTO_BAJO = { adelante: 0.235, lado: 0.13 };
 
 /** Dónde va la mano desde el centro de la cadera, en partes de la altura. */
-type Mano = readonly [afuera: number, arriba: number, adelante: number];
+export type Mano = readonly [afuera: number, arriba: number, adelante: number];
 
-const DE_PIE: Mano = [0.135, -0.045, 0.045];
+export const DE_PIE: Mano = [0.135, -0.045, 0.045];
 const EN_LAS_PIERNAS: Mano = [0.06, 0.052, 0.16];
 const { sin, cos, PI } = Math;
 
