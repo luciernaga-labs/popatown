@@ -4,6 +4,7 @@ import { alumbrado, conFocos } from './alumbrado.ts';
 import { animales } from './animales.ts';
 import { aplicarRecetas } from './aplicar-recetas.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
+import { calle3 } from './fachadas/calle-3.ts';
 import { calle4Carrera1 } from './fachadas/calle-4-carrera-1.ts';
 import { calle4Carrera2 } from './fachadas/calle-4-carrera-2.ts';
 import { calle4Carrera3 } from './fachadas/calle-4-carrera-3.ts';
@@ -18,9 +19,11 @@ import { calle5Carrera6 } from './fachadas/calle-5-carrera-6.ts';
 import { calle5Carrera7 } from './fachadas/calle-5-carrera-7.ts';
 import { carrera3 } from './fachadas/carrera-3.ts';
 import { carrera4 } from './fachadas/carrera-4.ts';
+import { carrera7 } from './fachadas/carrera-7.ts';
 import { carrera8 } from './fachadas/carrera-8.ts';
 import { conDesgaste } from './fachadas/desgaste.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
+import { teatro } from './fachadas/teatro.ts';
 import { gente } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
@@ -98,6 +101,9 @@ export const popayan: Ciudad = {
       ...carrera8,
       ...carrera4,
       ...carrera3,
+      'edificio-558017228': teatro,
+      ...carrera7,
+      ...calle3,
     }),
     franjasDe(viasDeCarros),
     ORIGEN,

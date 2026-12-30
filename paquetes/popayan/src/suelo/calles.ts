@@ -118,7 +118,29 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
   },
   // Carrera 7, de la calle 3 a la 4. Es peatonal desde que terminó la obra, según Alejandro (29-dic-2026).
   // Que quedara en losa, como la del parque, es un supuesto.
-  'via-1473865885': { entreMuros: 10.8, anden: 2, peatonal: true },
+  // Entre los contornos del mapa hay de 8,3 a 10,7 m. El eje sigue al teatro, y lo que falta sale de la acera occidental.
+  'via-1473865885': {
+    entreMuros: 9.4,
+    anden: 1.9,
+    peatonal: true,
+    trazado: [
+      [-76.6062749, 2.443317],
+      [-76.6064503, 2.4428259],
+      [-76.6065815, 2.4424616],
+    ],
+  },
+  // Calle 3, de la carrera 7 a la 6. Es lo que cabe entre la Facultad de Artes y la acera de la biblioteca. En las
+  // fotos de kaxtillo (2016) se ve una calzada de dos carros. El teatro queda 2 m más atrás.
+  'via-36979218-teatro': {
+    entreMuros: 9.4,
+    anden: 1.6,
+    trazado: [
+      [-76.6062681, 2.4433094],
+      [-76.6061661, 2.443289],
+      [-76.6054558, 2.443071],
+      [-76.6053993, 2.4430563],
+    ],
+  },
   // Carrera 7, de la calle 5 a la 7
   'via-673991258': {
     entreMuros: 12.4,
@@ -256,32 +278,38 @@ interface Corte {
   readonly antes: string;
 }
 
-/** Vías que OpenStreetMap lleva con un solo ancho por donde aquí cambia. */
-const CORTES: Readonly<Record<string, Corte>> = {
+/** Vías que OpenStreetMap lleva con un solo ancho por donde aquí cambia. Los cortes van en el orden del trazado. */
+const CORTES: Readonly<Record<string, readonly Corte[]>> = {
   // La carrera 4, en la calle 4: solo de ahí a la calle 5 está medida.
-  'via-673991134': {
-    en: [-76.6039544, 2.4416353],
-    tras: 6,
-    antes: 'via-673991134-norte',
-  },
+  'via-673991134': [{ en: [-76.6039544, 2.4416353], tras: 6, antes: 'via-673991134-norte' }],
   // La que sigue al sur de la calle 5, a 12 m de la esquina.
-  'via-939618107': {
-    en: [-76.6042919, 2.4406662],
-    tras: 1,
-    antes: 'via-939618107-esquina',
-  },
+  'via-939618107': [{ en: [-76.6042919, 2.4406662], tras: 1, antes: 'via-939618107-esquina' }],
+  // La calle 3, en las carreras 7 y 6: solo la cuadra del teatro está medida.
+  'via-36979218': [
+    { en: [-76.6062681, 2.4433094], tras: 5, antes: 'via-36979218-occidente' },
+    { en: [-76.6053993, 2.4430563], tras: 7, antes: 'via-36979218-teatro' },
+  ],
 };
 
 /** Hay que cortarlas antes de ponerles su ancho. */
 export const porCuadras = (vias: readonly Via[]): Via[] =>
   vias.flatMap((via) => {
-    const corte = CORTES[via.id];
-    if (!corte) return [via];
-    const { en, tras, antes } = corte;
-    const resto = via.trazado.slice(tras).filter(([lon, lat]) => lon !== en[0] || lat !== en[1]);
+    const cortes = CORTES[via.id] ?? [];
+    /** Lo que hay entre dos cortes, con el sitio de los dos. */
+    const tramo = (desde: Corte | undefined, hasta: Corte | undefined) => [
+      ...(desde ? [desde.en] : []),
+      ...via.trazado
+        .slice(desde?.tras ?? 0, hasta?.tras)
+        .filter(([lon, lat]) => lon !== desde?.en[0] || lat !== desde.en[1]),
+      ...(hasta ? [hasta.en] : []),
+    ];
     return [
-      { ...via, id: antes, trazado: [...via.trazado.slice(0, tras), en] },
-      { ...via, trazado: [en, ...resto] },
+      ...cortes.map((corte, i) => ({
+        ...via,
+        id: corte.antes,
+        trazado: tramo(cortes[i - 1], corte),
+      })),
+      { ...via, trazado: tramo(cortes.at(-1), undefined) },
     ];
   });
 
