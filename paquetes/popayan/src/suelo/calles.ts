@@ -1,4 +1,11 @@
-import { type Coordenada, crearProyeccion, engrosar, type Suelo, type Via } from '@popatown/core';
+import {
+  type Coordenada,
+  crearProyeccion,
+  engrosar,
+  type Suelo,
+  type Transito,
+  type Via,
+} from '@popatown/core';
 import { ORIGEN } from '../origen.ts';
 
 /** En metros. La calzada es lo que sobra. */
@@ -8,6 +15,8 @@ interface Cuadra {
   readonly anden: number;
   /** Va a ras y toda en losa, sin bordillo. */
   readonly peatonal?: true;
+  /** Solo si OpenStreetMap no dice que pasan carros. */
+  readonly transito?: Transito;
   /** Si falta, sigue el de OpenStreetMap. */
   readonly trazado?: readonly Coordenada[];
 }
@@ -135,13 +144,13 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
       [-76.6030802, 2.4413616],
     ],
   },
-  // Carrera 7, de la calle 3 a la 4. Es peatonal desde que terminó la obra, según Alejandro (29-dic-2026).
-  // Que quedara en losa, como la del parque, es un supuesto.
+  // Carrera 7, de la calle 3 a la 4. OpenStreetMap la tiene en obra, pero ya pasan carros, según Alejandro
+  // (30-dic-2026). Van hacia el sur, como en el resto de la carrera, y salen por la calle 4.
   // Entre los contornos del mapa hay de 8,3 a 10,7 m. El eje sigue al teatro, y lo que falta sale de la acera occidental.
   'via-1473865885': {
     entreMuros: 9.4,
     anden: 1.9,
-    peatonal: true,
+    transito: { sentido: 'ida', velocidad: 6.9 },
     trazado: [
       [-76.6062749, 2.443317],
       [-76.6064503, 2.4428259],
@@ -193,11 +202,12 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
 
 export const calles: Readonly<Record<string, Partial<Via>>> = {
   ...Object.fromEntries(
-    Object.entries(cuadras).map(([id, { entreMuros, anden, peatonal, trazado }]) => [
+    Object.entries(cuadras).map(([id, { entreMuros, anden, peatonal, transito, trazado }]) => [
       id,
       {
         ancho: entreMuros - anden * 2,
         ...(peatonal && { superficie: 'piedra' as const }),
+        ...(transito && { transito }),
         ...(trazado && { trazado }),
       },
     ]),
@@ -208,6 +218,17 @@ export const calles: Readonly<Record<string, Partial<Via>>> = {
   // Calle 5, de la carrera 3 a la 2: la subida de la Ermita es solo para caminar, según Alejandro
   // (29-dic-2026). La piedra va hundida entre sus dos andenes: la pone `ermita.ts`.
   'via-566815061': { superficie: 'piedra' },
+  // Calle 3, hasta la carrera 7. Sin su penúltimo punto, que queda a 5 m de la esquina: los carros que bajan por la
+  // carrera 7 lo tomaban como parte de su camino y se montaban al andén.
+  'via-36979218-occidente': {
+    trazado: [
+      [-76.6080043, 2.4439157],
+      [-76.6078465, 2.4438606],
+      [-76.6077797, 2.4438461],
+      [-76.6071422, 2.4436079],
+      [-76.6062681, 2.4433094],
+    ],
+  },
   // Calle 7, de la carrera 7 a la 3. En OpenStreetMap su primera media cuadra va pegada a las casas del sur.
   'via-1597080136': {
     trazado: [

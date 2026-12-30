@@ -39,7 +39,7 @@ const ANCHOS: Readonly<Record<string, number>> = {
   living_street: 5,
   pedestrian: 5,
   service: 4,
-  // La carrera 7 al norte del parque está en obra desde febrero de 2026.
+  // OpenStreetMap todavía marca en obra la carrera 7 al norte del parque.
   construction: 7,
 };
 /** Kilómetros por hora de cada tipo de vía, estimados: OpenStreetMap no los trae. Las demás no llevan carros. */

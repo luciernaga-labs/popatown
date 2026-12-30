@@ -136,15 +136,15 @@ test('cada cuadra ensanchada existe y deja sitio para los carros', () => {
 
 test('por la zona peatonal no pasan carros, y su piso va a ras', () => {
   const peatonales = popayan.vias.filter(({ superficie = 'calzada' }) => superficie !== 'calzada');
-  expect(peatonales.map(({ id }) => id)).toContain('via-1473865885');
+  expect(peatonales.map(({ id }) => id)).toContain('via-32405492-plazoleta');
   expect(peatonales.filter(({ transito }) => transito)).toEqual([]);
 
   const calzada = repartirSuelo(popayan, crearProyeccion(popayan.origen))
     .filter(({ superficie }) => superficie === 'calzada')
     .flatMap(({ anillos }) => anillos);
-  const { eje = [] } = franjas.find(({ id }) => id === 'via-1473865885') ?? {};
+  const { eje = [] } = franjas.find(({ id }) => id === 'via-32405492-plazoleta') ?? {};
   const puntos = recorrer(eje);
-  expect(puntos.length).toBeGreaterThan(50);
+  expect(puntos.length).toBeGreaterThan(30);
   const hundidos = puntos.filter(
     ({ punto }) => calzada.filter((anillo) => rodea(anillo, punto)).length % 2 === 1,
   );
