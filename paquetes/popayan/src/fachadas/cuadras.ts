@@ -25,9 +25,11 @@ import { carrera8 } from './carrera-8.ts';
 import { carrera8Calle2 } from './carrera-8-calle-2.ts';
 import { carrera8Calle3 } from './carrera-8-calle-3.ts';
 import { carrera8Calle4 } from './carrera-8-calle-4.ts';
+import { conventoDeSanFrancisco } from './convento-san-francisco.ts';
 import { museoValencia } from './museo-valencia.ts';
 import { parqueCaldas } from './parque-caldas.ts';
 import type { Receta } from './receta.ts';
+import { sanFrancisco } from './san-francisco.ts';
 import { teatro } from './teatro.ts';
 
 /**
@@ -65,6 +67,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera8Calle2,
   biblioteca,
   { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },
+  { 'edificio-197022286': sanFrancisco, 'conjunto-9900484': conventoDeSanFrancisco },
 ];
 
 /** Triángulos que puede tener un edificio, para celular. */
@@ -123,6 +126,12 @@ export const topes: Readonly<Record<string, number>> = {
 
   // --- calle4Carrera6 ---
   'conjunto-9900464': 2000,
+
+  // --- calle4Carrera8 ---
+  // San Francisco: frente tallado, torre de tres cuerpos con doce columnas, 56 m sobre la calle 4 y el ábside. Propuesto.
+  'edificio-197022286': 15200,
+  // El antiguo convento: 39 m de arcos y ventanas. Propuesto.
+  'conjunto-9900484': 3000,
 
   // --- calle4Carrera7 ---
   // La Cosecha: esquina muy visible desde el parque, con siete puertas-balcón y balcón corrido en el chaflán.

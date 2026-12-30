@@ -5,6 +5,7 @@ import { animales } from './animales.ts';
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
+import { palmasDeSanFrancisco } from './arboles/san-francisco.ts';
 import { aves } from './aves.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
 import { basurita } from './basurita.ts';
@@ -26,6 +27,7 @@ import { modelosDeLaLadera, objetosDeLaLadera } from './objetos/ladera-del-reloj
 import { modelosDelPalacio, objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
+import { modelosDeSanFrancisco, objetosDeSanFrancisco } from './objetos/san-francisco.ts';
 import { modelosDeSantoDomingo, objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
 import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
@@ -41,6 +43,7 @@ import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
+import { plazoletaDeSanFrancisco } from './suelo/san-francisco.ts';
 import { atrioDeSanJose } from './suelo/san-jose.ts';
 import { plazoletaDeSantoDomingo } from './suelo/santo-domingo.ts';
 import { terreno } from './terreno.ts';
@@ -117,6 +120,7 @@ export const popayan: Ciudad = {
     ...plazoletaDeSantoDomingo,
     ...plataformaDeLaBiblioteca,
     ...plazoletaDelPalacio,
+    ...plazoletaDeSanFrancisco,
     ...trazado,
   ],
   puentes,
@@ -125,7 +129,7 @@ export const popayan: Ciudad = {
   semaforos,
   dibujos,
   especies,
-  arboles: [...arboles, ...arbolesDelMolino],
+  arboles: [...arboles, ...arbolesDelMolino, ...palmasDeSanFrancisco],
   modelos: {
     ...modelos,
     ...modelosDePuestos,
@@ -133,6 +137,7 @@ export const popayan: Ciudad = {
     ...modelosDeJardin,
     ...modelosDeLaErmita,
     ...modelosDelPalacio,
+    ...modelosDeSanFrancisco,
     ...modelosDelHumilladero,
     ...modelosDeLaLadera,
     ...modelosDeSantoDomingo,
@@ -145,6 +150,7 @@ export const popayan: Ciudad = {
     ...objetosDeJardin,
     ...objetosDeLaErmita,
     ...objetosDelPalacio,
+    ...objetosDeSanFrancisco,
     ...objetosDelHumilladero,
     ...objetosDeLaLadera,
     ...objetosDeSantoDomingo,
