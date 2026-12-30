@@ -712,6 +712,18 @@ export interface FuerzaDelViento {
   readonly fuerza: number;
 }
 
+/** Un hilo de humo suave, como el de una parrilla. Lo lleva el viento y se deshace a unos 2 m de donde nace. */
+export interface FuenteDeHumo {
+  readonly id: string;
+  readonly en: Coordenada;
+  /** Metros desde el piso hasta donde nace. */
+  readonly altura: number;
+  /** Metros del centro al borde de lo que echa humo. */
+  readonly radio: number;
+  /** Clave en `Ciudad.negocios`: solo echa humo mientras abre. Si falta, siempre. */
+  readonly negocio?: string;
+}
+
 export interface Credito {
   readonly texto: string;
   readonly enlace: string;
@@ -738,6 +750,7 @@ export interface Ciudad {
   readonly luz?: Luz;
   /** Mueve las hojas y las banderas. Si falta, están quietas. */
   readonly viento?: Viento;
+  readonly humo?: readonly FuenteDeHumo[];
   readonly edificios: readonly Edificio[];
   readonly vias: readonly Via[];
   /**

@@ -13,7 +13,7 @@ export interface Calidad {
   readonly cuadrosAlAndar: number;
   /** Tope al mover la mirada. */
   readonly cuadrosAlMirar: number;
-  /** Cuando no hay nadie a la vista, pero sí hojas o banderas al viento. */
+  /** Cuando no hay nadie a la vista, pero sí humo, u hojas o banderas al viento. */
   readonly cuadrosAlViento: number;
   /** Cuando no hay nadie a la vista y solo pasan las nubes y las sombras. */
   readonly cuadrosDelCielo: number;

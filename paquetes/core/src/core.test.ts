@@ -425,6 +425,21 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  test('revisa el humo', () => {
+    const parrilla = { id: 'parrilla', en: ciudad.origen, altura: 0, radio: 0.3 };
+    expect(revisarCiudad({ ...ciudad, humo: [parrilla] })).toEqual([]);
+    const mala = {
+      ...parrilla,
+      altura: Number.NaN,
+      radio: 0,
+      negocio: 'nadie',
+    };
+    const problemas = revisarCiudad({ ...ciudad, humo: [parrilla, mala] });
+    expect(problemas).toHaveLength(4);
+    expect(problemas).toContain('parrilla: el negocio nadie no existe.');
+    expect(problemas).toContain('parrilla: el humo no puede nacer bajo el piso.');
+  });
+
   test('encuentra los datos malos', () => {
     const mala: Ciudad = {
       ...ciudad,

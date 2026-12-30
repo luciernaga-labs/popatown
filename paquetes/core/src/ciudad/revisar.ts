@@ -8,6 +8,7 @@ import type {
   Dibujo,
   DibujoPuesto,
   Foco,
+  FuenteDeHumo,
   Gente,
   Horario,
   Luz,
@@ -159,6 +160,12 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   }
   revisarAlumbrado(ciudad, problemas);
   if (ciudad.viento) revisarViento(ciudad.viento, problemas);
+  for (const fuente of ciudad.humo ?? []) {
+    revisarId(fuente.id);
+    revisarPuntos(fuente.id, [fuente.en], 1);
+    revisarSuNegocio(fuente.id, fuente.negocio);
+    revisarHumo(fuente, problemas);
+  }
   if (ciudad.gente) {
     revisarGente(ciudad.gente, problemas);
     for (const { id, en, negocio } of ciudad.gente.puestos ?? []) {
@@ -540,6 +547,11 @@ function revisarViento({ hacia, fuerzas }: Viento, problemas: string[]): void {
   if (!fuerzas.every(({ fuerza }) => entre(fuerza, 0, 1))) {
     problemas.push('viento: la fuerza debe estar entre 0 y 1.');
   }
+}
+
+function revisarHumo({ id, altura, radio }: FuenteDeHumo, problemas: string[]): void {
+  if (!(altura >= 0)) problemas.push(`${id}: el humo no puede nacer bajo el piso.`);
+  crearRevisor(problemas)(id, 'radio del humo', radio);
 }
 
 function revisarLuz(luz: Luz, problemas: string[]): void {
