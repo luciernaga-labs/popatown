@@ -1,6 +1,6 @@
 import type { Medida, Pieza, Tonos } from '../ciudad/contrato.ts';
-import { Malla, type Punta } from '../malla/malla.ts';
-import { cruz, sumar, unitario } from './follaje.ts';
+import { cruz, Malla, type Punta, sumar } from '../malla/malla.ts';
+import { unitario } from './follaje.ts';
 
 type Forma<F extends Pieza['forma']> = Extract<Pieza, { forma: F }>;
 

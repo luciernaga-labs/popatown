@@ -1,5 +1,5 @@
 import { esTela } from '../ciudad/tela.ts';
-import type { Malla, Vector } from '../malla/malla.ts';
+import type { Malla } from '../malla/malla.ts';
 import { armar } from '../objetos/modelo.ts';
 import { type Tramo, ubicar } from './tramo.ts';
 import type { De } from './trazo.ts';
@@ -25,12 +25,15 @@ export function copiarEnMuro(
 ): void {
   const { u, n } = tramo;
   for (let i = 0; i < posiciones.length; i += 3) {
-    const [x = 0, y = 0, z = 0] = posiciones.slice(i, i + 3);
-    const [nx = 0, ny = 0, nz = 0] = normales.slice(i, i + 3);
+    const x = posiciones[i] ?? 0;
+    const y = posiciones[i + 1] ?? 0;
+    const z = posiciones[i + 2] ?? 0;
     // `u` va hacia la izquierda de quien mira, y la `x` de las piezas hacia su derecha.
-    malla.posiciones.push(...ubicar(tramo, centro - x, base + y, separacion + z));
-    const normal: Vector = [n.x * nz - u.x * nx, ny, n.z * nz - u.z * nx];
-    malla.normales.push(...normal);
+    const en = ubicar(tramo, centro - x, base + y, separacion + z);
+    malla.posiciones.push(en[0], en[1], en[2]);
+    const nx = normales[i] ?? 0;
+    const nz = normales[i + 2] ?? 0;
+    malla.normales.push(n.x * nz - u.x * nx, normales[i + 1] ?? 0, n.z * nz - u.z * nx);
   }
   for (const color of colores) malla.colores.push(color);
 }

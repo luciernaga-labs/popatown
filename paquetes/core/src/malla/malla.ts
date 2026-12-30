@@ -1,5 +1,18 @@
 export type Vector = readonly [x: number, y: number, z: number];
 
+/** `a` más `veces` veces `b`. */
+export const sumar = (a: Vector, b: Vector, veces = 1): Vector => [
+  a[0] + b[0] * veces,
+  a[1] + b[1] * veces,
+  a[2] + b[2] * veces,
+];
+
+export const cruz = (a: Vector, b: Vector): Vector => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
 /** Junta triángulos con su color en listas planas, listas para la tarjeta gráfica. */
 export class Malla {
   readonly posiciones: number[] = [];
@@ -11,7 +24,7 @@ export class Malla {
     const normal = normalDe(a, b, c);
     if (!normal) return;
     const alReves = punto(normal, afuera) < 0;
-    const hacia = alReves ? invertir(normal) : normal;
+    const hacia: Vector = alReves ? [-normal[0], -normal[1], -normal[2]] : normal;
     this.poner(a, hacia, color);
     this.poner(alReves ? c : b, hacia, color);
     this.poner(alReves ? b : c, hacia, color);
@@ -126,13 +139,18 @@ function suavizar(
 }
 
 function normalDe(a: Vector, b: Vector, c: Vector): Vector | undefined {
-  const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-  const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-  // `Math.hypot` es varias veces más lento, y esto corre en cada triángulo de la ciudad.
+  // Sin listas de paso y sin `Math.hypot`: esto corre en cada triángulo de la ciudad, y tardarían más que las cuentas.
+  const ux = b[0] - a[0];
+  const uy = b[1] - a[1];
+  const uz = b[2] - a[2];
+  const vx = c[0] - a[0];
+  const vy = c[1] - a[1];
+  const vz = c[2] - a[2];
+  const x = uy * vz - uz * vy;
+  const y = uz * vx - ux * vz;
+  const z = ux * vy - uy * vx;
   const largo = Math.sqrt(x * x + y * y + z * z);
   return largo > 1e-9 ? [x / largo, y / largo, z / largo] : undefined;
 }
 
 const punto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const invertir = ([x, y, z]: Vector): Vector => [-x, -y, -z];

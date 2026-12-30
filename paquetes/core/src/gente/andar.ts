@@ -1,5 +1,5 @@
 // Adaptado de Bogotown (dist/vida.js), © 2026 Julián Núñez y colaboradores. MIT: apps/juego/public/licencias/bogotown.txt
-import type { Vector } from '../malla/malla.ts';
+import { cruz, sumar, type Vector } from '../malla/malla.ts';
 import { type Caminante, dondeEsta, type Lugar, suavizar } from './persona.ts';
 
 /** Lo que cambia de un cuerpo a otro y se nota al caminar. */
@@ -334,17 +334,6 @@ const ARRIBA: Vector = [0, 1, 0];
 export const mirar = (rumbo: number): Vector => [Math.sin(rumbo), 0, -Math.cos(rumbo)];
 const aLaDerecha = (rumbo: number): Vector => [Math.cos(rumbo), 0, Math.sin(rumbo)];
 const por = ([x, y, z]: Vector, k: number): Vector => [x * k, y * k, z * k];
-/** `a` más `k` veces `b`. */
-export const sumar = (a: Vector, b: Vector, k: number): Vector => [
-  a[0] + b[0] * k,
-  a[1] + b[1] * k,
-  a[2] + b[2] * k,
-];
-const cruz = (a: Vector, b: Vector): Vector => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
 const punto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const distancia = (a: Vector, b: Vector) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 const normalizar = (v: Vector): Vector => por(v, 1 / Math.hypot(...v));

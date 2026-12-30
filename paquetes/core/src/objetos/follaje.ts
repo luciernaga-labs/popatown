@@ -1,5 +1,5 @@
 import type { Azar } from '../azar/azar.ts';
-import type { Vector } from '../malla/malla.ts';
+import { cruz, sumar, type Vector } from '../malla/malla.ts';
 
 /** Un color sRGB con sus partes de 0 a 1. */
 export type Color = Vector;
@@ -106,18 +106,6 @@ export class Taller {
 }
 
 const EJES = [0, 1, 2] as const;
-
-export const sumar = (a: Vector, b: Vector, veces = 1): Vector => [
-  a[0] + b[0] * veces,
-  a[1] + b[1] * veces,
-  a[2] + b[2] * veces,
-];
-
-export const cruz = (a: Vector, b: Vector): Vector => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
 
 export function unitario([x, y, z]: Vector): Vector {
   const largo = Math.hypot(x, y, z) || 1;

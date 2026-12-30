@@ -1,9 +1,4 @@
-import {
-  type BufferGeometry,
-  Color,
-  Float32BufferAttribute,
-  type MeshLambertMaterial,
-} from 'three';
+import { BufferAttribute, type BufferGeometry, Color, type MeshLambertMaterial } from 'three';
 import type { Desgaste } from '../ciudad/contrato.ts';
 import type { Gasto } from '../edificio/desgaste.ts';
 import { agregar } from './programa.ts';
@@ -12,9 +7,13 @@ import { pedirManchas } from './ruido.ts';
 /** Le da a cada vértice lo que el material de `envejecer` necesita saber de su muro. */
 export function ponerGasto(geometria: BufferGeometry, { largo, alto, parte }: Gasto): void {
   // Todo en decimales: en un byte suelto, algunas tarjetas de celular leen desalineado y más lento.
-  const muro = new Float32BufferAttribute(largo.length * 3, 3);
-  for (const [i, metros] of largo.entries()) muro.setXYZ(i, metros, alto[i] ?? 0, parte[i] ?? 0);
-  geometria.setAttribute('muro', muro);
+  const muro = new Float32Array(largo.length * 3);
+  for (let i = 0; i < largo.length; i++) {
+    muro[i * 3] = largo[i] ?? 0;
+    muro[i * 3 + 1] = alto[i] ?? 0;
+    muro[i * 3 + 2] = parte[i] ?? 0;
+  }
+  geometria.setAttribute('muro', new BufferAttribute(muro, 3));
 }
 
 /**

@@ -1,7 +1,7 @@
 import type { Azar } from '../azar/azar.ts';
 import type { Arbol, Especie, Porte } from '../ciudad/contrato.ts';
-import type { Vector } from '../malla/malla.ts';
-import { aColor, type Color, cruz, mezclar, sumar, type Taller, unitario } from './follaje.ts';
+import { cruz, sumar, type Vector } from '../malla/malla.ts';
+import { aColor, type Color, mezclar, type Taller, unitario } from './follaje.ts';
 
 interface Pedido {
   readonly taller: Taller;
