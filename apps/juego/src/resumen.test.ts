@@ -8,6 +8,7 @@ const contadores = {
   triangulos: 74_000,
   geometrias: 2,
   texturas: 0,
+  peso: 41.96,
   generar: 180,
   ancho: 750,
   alto: 1624,
@@ -78,6 +79,7 @@ describe('explicar', () => {
 test('el texto dice qué datos no entrega el navegador', () => {
   const texto = redactar(crearMedicion(repetir(16, 100)));
   expect(texto).toContain('Bloqueo más largo: el navegador no lo dice');
+  expect(texto).toContain('Peso de las mallas: 42 MB');
   expect(texto).toContain('62,5 cuadros por segundo');
   expect(redactar({ ...crearMedicion([16]), bloqueo: 120 })).toContain('Bloqueo más largo: 120 ms');
 });

@@ -26,8 +26,6 @@ export interface Medicion {
   readonly primerDibujo: number;
   /** El bloqueo más largo al cargar. No todos los navegadores lo dicen. */
   readonly bloqueo?: number;
-  /** Megas de JavaScript. No todos los navegadores lo dicen. */
-  readonly memoria?: number;
   readonly navegador: string;
 }
 
@@ -76,7 +74,7 @@ export function explicar({ vistas, calor, primerDibujo }: Medicion): string[] {
 
 /** El texto que se copia: primero lo que se entiende, después los números. */
 export function redactar(medicion: Medicion): string {
-  const { vistas, calor, primerDibujo, bloqueo, memoria, navegador } = medicion;
+  const { vistas, calor, primerDibujo, bloqueo, navegador } = medicion;
   const lienzo = vistas[0]?.contadores;
   return [
     'Popatown: prueba de fluidez',
@@ -99,10 +97,10 @@ export function redactar(medicion: Medicion): string {
           `Generar la ciudad: ${Math.round(lienzo.generar)} ms`,
           `Lienzo: ${lienzo.ancho} × ${lienzo.alto}, densidad ${decimal(lienzo.densidad)}`,
           `Geometrías: ${lienzo.geometrias}; texturas: ${lienzo.texturas}`,
+          `Peso de las mallas: ${decimal(lienzo.peso)} MB`,
         ]
       : []),
     `Bloqueo más largo: ${bloqueo === undefined ? 'el navegador no lo dice' : `${Math.round(bloqueo)} ms`}`,
-    `Memoria de JavaScript: ${memoria === undefined ? 'el navegador no la dice' : `${decimal(memoria)} MB`}`,
     `Navegador: ${navegador}`,
   ].join('\n');
 }
