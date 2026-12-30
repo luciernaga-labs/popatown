@@ -35,6 +35,8 @@ export interface Red {
   readonly tramos: readonly Tramo[];
   /** Por donde se entra desde el borde del mapa. */
   readonly entradas: readonly number[];
+  /** El carril más corrido del eje, en metros. */
+  readonly carrilMayor: number;
 }
 
 interface Suelto extends Omit<Tramo, 'siguientes' | 'porSalir'> {}
@@ -115,6 +117,7 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias'>, proyeccion: Proyeccion): 
     }),
     tramos,
     entradas: renumerar(entran),
+    carrilMayor: Math.max(0, ...tramos.map(({ carril }) => Math.abs(carril))),
   };
 }
 
