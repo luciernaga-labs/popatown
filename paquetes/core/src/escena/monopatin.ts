@@ -1,4 +1,5 @@
 import { Group, Mesh } from 'three';
+import { bajadaAPie } from '../camara/lente.ts';
 import type { Medida, Pieza } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
@@ -7,8 +8,10 @@ import { agregar } from './programa.ts';
 
 export interface MonopatinEnEscena {
   readonly grupo: Group;
-  /** `piso` es la altura de la tabla; `dobla`, cuánto gira el manubrio, en radianes a la derecha. */
-  poner(en: Punto, piso: number, rumbo: number, dobla: number): void;
+  /** `ojos` es la altura desde donde se mira; `dobla`, cuánto gira el manubrio, en radianes a la derecha. */
+  poner(en: Punto, ojos: number, rumbo: number, dobla: number): void;
+  /** Lo acomoda a la forma de la pantalla. */
+  ajustar(aspecto: number): void;
 }
 
 const GRAFITO = 0x34383c;
@@ -24,6 +27,8 @@ const TELA = 0x4d6378;
  */
 const TUBO_DE_DIRECCION = 0.62;
 const MANUBRIO = { y: 1.24, z: -0.74, ancho: 0.24 };
+/** Dónde se ve el manubrio, del centro de la pantalla al borde de abajo. */
+const EN_LA_PANTALLA = 0.72;
 const PUNO = { x: 0.185, y: MANUBRIO.y, z: MANUBRIO.z };
 
 const TABLA: readonly Pieza[] = [
@@ -193,12 +198,17 @@ export function crearMonopatin(): MonopatinEnEscena {
   direccion.position.z = -TUBO_DE_DIRECCION;
   const grupo = new Group();
   grupo.add(tabla, direccion);
+  let bajoLosOjos = 0;
   return {
     grupo,
-    poner({ x, z }, piso, rumbo, dobla) {
-      grupo.position.set(x, piso, z);
+    poner({ x, z }, ojos, rumbo, dobla) {
+      grupo.position.set(x, ojos - bajoLosOjos, z);
       grupo.rotation.y = -rumbo;
       direccion.rotation.y = -dobla;
+    },
+    ajustar(aspecto) {
+      // Una pantalla ancha abarca menos hacia abajo: en el mismo sitio quedaría contra el borde.
+      bajoLosOjos = MANUBRIO.y - MANUBRIO.z * bajadaAPie(aspecto, EN_LA_PANTALLA);
     },
   };
 }

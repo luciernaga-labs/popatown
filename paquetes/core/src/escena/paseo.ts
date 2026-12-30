@@ -57,8 +57,8 @@ export interface Paseo {
 }
 
 export interface Montura {
-  /** Altura de la tabla. Sube y baja con los ojos, para que no tiemble frente a ellos. */
-  readonly piso: number;
+  /** Altura de los ojos. Sube y baja con ellos, para que no tiemble al frente. */
+  readonly ojos: number;
   readonly rumbo: number;
   /** Radianes que gira el manubrio. */
   readonly dobla: number;
@@ -117,7 +117,7 @@ export function crearPaseo(
         ? rumbo + girarHacia(rumbo, ahora) * (guardado / PASO)
         : ahora;
       return {
-        piso: altura - ojos.alto,
+        ojos: altura,
         rumbo: apunta,
         dobla: doblarManubrio(apunta, entrada.orden().rumbo),
         rapidez: Math.abs(monopatin.velocidad),
