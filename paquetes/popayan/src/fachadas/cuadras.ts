@@ -15,6 +15,7 @@ import { calle5Carrera4 } from './calle-5-carrera-4.ts';
 import { calle5Carrera5 } from './calle-5-carrera-5.ts';
 import { calle5Carrera6 } from './calle-5-carrera-6.ts';
 import { calle5Carrera7 } from './calle-5-carrera-7.ts';
+import { calle5Carrera8 } from './calle-5-carrera-8.ts';
 import { carrera3 } from './carrera-3.ts';
 import { carrera4 } from './carrera-4.ts';
 import { carrera5 } from './carrera-5.ts';
@@ -55,6 +56,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle5Carrera5,
   calle5Carrera6,
   calle5Carrera7,
+  calle5Carrera8,
   carrera3,
   carrera4,
   carrera5,
@@ -158,6 +160,12 @@ export const topes: Readonly<Record<string, number>> = {
   // --- calle5Carrera7 ---
   // Da a dos calles.
   'conjunto-9900486': 2000,
+
+  // --- calle5Carrera8 ---
+  // El claustro: 72 m de frente con diecisiete vanos de marco de ladrillo y nueve balcones.
+  'conjunto-9900485': 2000,
+  // Dos casas gemelas en un solo contorno: ocho balcones y dos portadas en 47 m.
+  'conjunto-9900495': 1700,
 
   // --- carrera7 ---
   // La casa de balcones y la Plaza Colonial.
