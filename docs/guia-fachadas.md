@@ -235,6 +235,8 @@ Al final, `pnpm revisar`. Falla si dos edificios se cruzan, si se pasa un tope o
 
 Si algo no se ve, se deja el muro liso o se marca como estimado. No se inventan adornos, nombres ni letreros. Un letrero solo va si el local está confirmado, y sin copiar logos.
 
+**Los lados sin receta.** Si un lado da a la calle y no tiene receta, el juego le pone solo puertas y ventanas **estimadas**, con las reglas de `fachadas/estimadas.ts`. Al hacerle su receta, desaparecen. Si en las fotos ese lado no tiene vanos, o es de una iglesia o una tapia, va en `fachadas/ciegos.ts` y queda liso.
+
 ## 10. Errores que ya cometimos
 
 | Error | Qué hacer |

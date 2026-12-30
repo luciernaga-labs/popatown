@@ -35,6 +35,11 @@ export interface Frente {
    * los mira, como los lista `pnpm fachadas medir`. Si falta, en el más largo. Sirve para un edificio con alas.
    */
   readonly muro?: number;
+  /**
+   * Nadie lo ha visto: lo repartió `estimadas/estimar.ts` con las reglas de la ciudad. Desaparece cuando ese
+   * lado tiene receta. Una receta no lo escribe.
+   */
+  readonly estimado?: true;
 }
 
 /** Metros desde el centro del frente, positivos a la derecha de quien lo mira. Uno por copia. */
@@ -56,6 +61,8 @@ export type Detalle =
       readonly marco?: { readonly ancho: number; readonly color?: number };
       /** Metros hundido en el muro. Si falta, va a ras. Un portal es un vano ancho y hondo. */
       readonly fondo?: number;
+      /** Dibuja solo las caras, sin cantos: pesa la quinta parte y de lado no se nota. No va con `fondo`. */
+      readonly soloCara?: boolean;
       /** Hueco de verdad: se ve el otro lado. No lleva fondo. */
       readonly abierto?: boolean;
       /** Lo que hay en el muro del fondo, o en la cara de adentro si es abierto. Se mide desde el centro de este vano. */
@@ -228,6 +235,62 @@ export interface Fachada extends Acabado {
   readonly cuerpos?: readonly Cuerpo[];
   /** Cuánto se nota aquí el desgaste del estilo, de 0 a 2. Si falta, 1. */
   readonly desgaste?: number;
+  /** Los lados que de verdad no tienen puertas ni ventanas: ahí no se estima nada. */
+  readonly ciegos?: readonly Rumbo[];
+}
+
+/** Un número al azar entre dos, con los dos incluidos. */
+export type Entre = readonly [desde: number, hasta: number];
+
+/** De cada casa sale una cosa de la lista. Lo que se repite sale más. */
+export type Muestras = readonly [number, ...number[]];
+
+/**
+ * Cómo suelen ser las casas de la ciudad. Con esto se reparten puertas y ventanas en los muros que dan a la
+ * calle y que nadie ha diseñado. Es una suposición, no un dato. Medidas en metros; las partes van de 0 a 1.
+ */
+export interface ReglasDeFachada {
+  readonly semilla: number;
+  /** Lo más lejos que puede estar la calzada de un muro que da a la calle. */
+  readonly retiro: number;
+  /** Frente de una casa. Un muro más largo se reparte en varias, porque el mapa suele juntarlas. */
+  readonly porCasa: number;
+  /** Entre los centros de dos vanos seguidos. */
+  readonly paso: Entre;
+  /** Muro por cada puerta. */
+  readonly porPuerta: number;
+  readonly puerta: { readonly ancho: Entre; readonly alto: Entre };
+  /** La puerta ancha de algunas casas. */
+  readonly porton: { readonly parte: number; readonly ancho: number; readonly alto: number };
+  readonly ventana: {
+    readonly ancho: Entre;
+    readonly base: Entre;
+    readonly alto: Entre;
+    /** Parte de las casas que les pone reja. */
+    readonly conReja: number;
+  };
+  /** Los pisos de arriba. `base` se cuenta desde el nivel de cada uno. */
+  readonly arriba: {
+    readonly ancho: Entre;
+    readonly base: number;
+    readonly alto: number;
+    /** Alto de las que no tienen balcón. Terminan a la misma altura. */
+    readonly ventana: number;
+    /** Parte de las casas con balcones y, en ellas, parte de los vanos que lo tienen. */
+    readonly conBalcon: number;
+    readonly balcones: number;
+  };
+  readonly marco: { readonly parte: number; readonly ancho: number; readonly colores: Muestras };
+  readonly zocalo: { readonly parte: number; readonly alto: Entre; readonly colores: Muestras };
+  /** La moldura entre dos pisos. */
+  readonly franja: { readonly parte: number; readonly color: number };
+  readonly canal: { readonly parte: number; readonly color: number };
+  /** Solo para casas sin receta: las demás ya tienen el suyo. */
+  readonly muros: Muestras;
+  /** El de puertas y ventanas. */
+  readonly carpinteria: Muestras;
+  /** Lo que se le puede sumar a un edificio. Al acercarse, pierde rejas y marcos, y luego balcones. */
+  readonly triangulos: number;
 }
 
 export type Superficie = 'calzada' | 'anden' | 'piedra' | 'pasto' | 'tierra';
@@ -1132,6 +1195,8 @@ export interface Ciudad {
   /** Si falta, todo es plano. */
   readonly terreno?: Terreno;
   readonly edificios: readonly Edificio[];
+  /** Si falta, los muros sin receta quedan lisos. */
+  readonly fachadasEstimadas?: ReglasDeFachada;
   readonly vias: readonly Via[];
   /**
    * Si dos se cruzan, gana la que tiene nivel propio y luego la última. Las vías a ras quedan debajo

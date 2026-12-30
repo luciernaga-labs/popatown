@@ -185,6 +185,8 @@ export function recortarACaja(anillos: readonly Anillo[], { x0, x1, z0, z1 }: Ca
 export function triangular(mayor: readonly Anillo[], menor: readonly Anillo[]): Punto[][] {
   const [unico = []] = mayor;
   if (mayor.length === 1 && menor.length === 0 && unico.length === 3) return [unico.map(redondear)];
+  const rectangulo = mayor.length === 1 && menor.length === 0 && partirRectangulo(unico);
+  if (rectangulo) return rectangulo;
   // El árbol ya dice de qué borde es cada hueco; buscarlo comparándolos todos es muy lento en el suelo.
   const arbol = new PolyTreeD();
   booleanOpDWithPolyTree(
@@ -196,6 +198,28 @@ export function triangular(mayor: readonly Anillo[], menor: readonly Anillo[]): 
     DECIMALES,
   );
   return hijos(arbol).flatMap(triangularBorde);
+}
+
+/** Casi todas las puertas y ventanas son rectángulos derechos. Salen los mismos triángulos, sin buscarlos. */
+function partirRectangulo(anillo: Anillo): Punto[][] | undefined {
+  if (anillo.length !== 4) return undefined;
+  const { x0, x1, z0, z1 } = cajaDe(anillo);
+  const [a, b, c, d] = [
+    { x: x0, z: z0 },
+    { x: x1, z: z0 },
+    { x: x1, z: z1 },
+    { x: x0, z: z1 },
+  ].map(redondear);
+  if (!a || !b || !c || !d || a.x === b.x || a.z === d.z) return undefined;
+  const puntos = anillo.map(redondear);
+  const derecho = [a, b, c, d].every(({ x, z }) => puntos.some((p) => p.x === x && p.z === z));
+  // Si el primero y el tercero no son esquinas opuestas, el borde se cruza como un moño.
+  const [primero, , tercero] = puntos;
+  if (!derecho || primero?.x === tercero?.x || primero?.z === tercero?.z) return undefined;
+  return [
+    [a, b, c],
+    [a, c, d],
+  ];
 }
 
 /** Un borde con sus huecos, y las islas que haya dentro de esos huecos. */

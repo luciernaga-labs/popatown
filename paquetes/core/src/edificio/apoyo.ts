@@ -5,7 +5,7 @@ import { ladosDe } from '../malla/planos.ts';
 import { restar } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { lugaresDe } from './fachada.ts';
-import { frentesDe, partir, tramoDe } from './partes.ts';
+import { estaDisenada, frentesDe, partir, tramoDe } from './partes.ts';
 import { type Tramo, ubicar } from './tramo.ts';
 
 /** Cómo se para una casa en un terreno inclinado. Metros sobre el origen. */
@@ -38,11 +38,13 @@ const PAREJO = 0.001;
 /** Metros. Los recortes de polígonos redondean al milímetro. */
 const REDONDEO = 0.01;
 
-/** Calcula una sola vez el apoyo de cada casa: si cada quien lo hiciera aparte, un letrero se despegaría. */
+/** Calcula una sola vez el apoyo de cada casa, cuando alguien lo pide: si cada quien lo hiciera aparte, un letrero se despegaría. */
 export function apoyarCasas(
   { edificios, estilo, suelos = [] }: Pick<Ciudad, 'edificios' | 'estilo' | 'suelos'>,
   proyeccion: Proyeccion,
   terrenoEn: (punto: Punto) => number,
+  /** Lo que se le agrega a una casa antes de pararla: sus puertas deciden la altura. */
+  completar = (edificio: Edificio) => edificio,
 ): Apoyos {
   const zonas = suelos.flatMap(({ contorno, cota }) => {
     if (typeof cota !== 'number') return [];
@@ -57,14 +59,21 @@ export function apoyarCasas(
       ({ zona, caja }) => cabe(suya, caja, REDONDEO) && restar([casa], [zona]).length === 0,
     );
   };
-  const apoyos = new Map(
-    edificios.map((edificio) => {
-      const cota = zonaDe(edificio)?.cota;
-      const apoyo = cota === undefined && apoyar(edificio, estilo, proyeccion, terrenoEn);
-      return [edificio.id, apoyo || { base: cota ?? 0, pie: cota ?? 0 }];
-    }),
-  );
-  return (id) => apoyos.get(id) ?? EN_EL_PISO;
+  const casas = new Map(edificios.map((edificio) => [edificio.id, edificio]));
+  const apoyos = new Map<string, Apoyo>();
+  return (id) => {
+    const listo = apoyos.get(id);
+    if (listo) return listo;
+    const edificio = casas.get(id);
+    if (!edificio) return EN_EL_PISO;
+    const cota = zonaDe(edificio)?.cota;
+    const apoyo =
+      cota === undefined
+        ? apoyar(completar(edificio), estilo, proyeccion, terrenoEn)
+        : { base: cota, pie: cota };
+    apoyos.set(id, apoyo);
+    return apoyo;
+  };
 }
 
 /**
@@ -106,17 +115,23 @@ interface VanoDeAbajo {
   readonly base: number;
 }
 
-/** Las puertas y ventanas del primer piso que dan a la calle. */
+/**
+ * Las puertas y ventanas del primer piso que dan a la calle. Las estimadas no cuentan si la casa tiene algo
+ * diseñado: su altura ya la decidió la receta.
+ */
 export function vanosDe(
   edificio: Edificio,
   estilo: Estilo,
   proyeccion: Proyeccion,
 ): readonly VanoDeAbajo[] {
-  if (!edificio.fachada) return [];
+  const { fachada } = edificio;
+  if (!fachada) return [];
+  const conReceta = estaDisenada(fachada);
   return partir(edificio, estilo, proyeccion)
     .filter(({ desde }) => desde === 0)
     .flatMap((parte) =>
       (parte.acabado?.frentes ?? []).flatMap((frente) => {
+        if (conReceta && frente.estimado) return [];
         const tramos = frentesDe(parte, frente.mira);
         const tramo = tramoDe(parte, frente);
         if (!tramo) return [];

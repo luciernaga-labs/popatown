@@ -12,6 +12,8 @@ type Colores = Estilo['colores'];
 /** Metros que sobresalen del muro. El marco tapa el borde del vano. */
 const VUELO_VANO = 0.05;
 const VUELO_MARCO = 0.1;
+/** Metros que sale un marco sin cantos: queda detrás de la hoja, y la hoja le tapa el centro. */
+const VUELO_MARCO_PLANO = 0.03;
 /** Metros que una silueta se mete detrás del muro. Sin ellos, un remate visto desde el aire sería una lámina. */
 const FONDO_SILUETA = 0.3;
 /** Metros. El suelo sigue por debajo del edificio: a la misma altura, los dos parpadearían. */
@@ -116,18 +118,33 @@ export function ponerVano(
   malla: Malla,
   tramo: Tramo,
   centro: number,
-  { ancho, base, alto, forma = 'recto', marco, color }: Omit<De<'vano'>, 'tipo' | 'en'>,
+  {
+    ancho,
+    base,
+    alto,
+    forma = 'recto',
+    marco,
+    soloCara = false,
+    color,
+  }: Omit<De<'vano'>, 'tipo' | 'en'>,
   { carpinteria, piedra }: Colores,
 ): void {
   const hoja = color ?? carpinteria;
   const lados = ladosDelArco(forma, ancho);
   const hueco = trazarVano(forma, ancho, alto, lados);
   if (!marco) {
-    ponerTrazo(malla, tramo, [centro, base], hueco, [0, VUELO_VANO], hoja);
+    const atras = soloCara ? VUELO_VANO : 0;
+    ponerTrazo(malla, tramo, [centro, base], hueco, [atras, VUELO_VANO], hoja);
     return;
   }
   const { ancho: grosor, color: tono = piedra } = marco;
   const borde = trazarVano(forma, ancho + grosor * 2, alto + grosor, lados);
+  if (soloCara) {
+    const plano = [VUELO_MARCO_PLANO, VUELO_MARCO_PLANO] as const;
+    ponerTrazo(malla, tramo, [centro, base], borde, plano, tono);
+    ponerTrazo(malla, tramo, [centro, base], hueco, [VUELO_VANO, VUELO_VANO], hoja);
+    return;
+  }
   // El vano sigue por debajo del marco: así no queda una rendija entre los dos.
   ponerTrazo(malla, tramo, [centro, base], borde, [VUELO_VANO, VUELO_VANO], hoja);
   ponerAro(malla, tramo, [centro, base], hueco, borde, grosor, VUELO_MARCO, tono);

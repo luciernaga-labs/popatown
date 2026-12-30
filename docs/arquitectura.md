@@ -40,6 +40,9 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Cada borde del techo levanta un agua.** `core/src/edificio/aguas.ts` sube un plano desde cada borde del alero y en cada punto gana el más bajo. Lo que queda a más de 4,8 m del muro es cima plana. `paquetes/popayan/src/techos.test.ts` revisa pendiente, continuidad, cobertura y muros en todos los edificios reales.
 - **Los edificios van por cuadros de 75 m.** Three.js solo descarta mallas enteras: con una sola, toda la ciudad se dibujaría en cada cuadro y en cada sombra. `core/src/escena/edificios.ts` pone cada edificio entero en el cuadro donde cae su centro, y todos comparten un material.
 - **Los adornos de fachada van en la malla del edificio.** Un farol de pared o una estatua se arma con las mismas piezas de los objetos, pero se copia en el muro y no suma llamadas. Por eso `edificio` puede usar `objetos`, y no al revés.
+- **Lo que nadie ha diseñado se estima.** `core/src/estimadas` les pone puertas, ventanas y balcones a los muros que dan a la calle y no tienen receta. Las reglas vienen de la ciudad (`Ciudad.fachadasEstimadas`), y el id de cada edificio decide el resultado: siempre sale el mismo. Cada frente queda marcado como `estimado`. No es la fachada real, y desaparece cuando ese lado recibe su receta. Lo diseñado nunca se toca, y un lado de `ciegos` queda liso.
+- **Un vano estimado va a ras del muro y sin cantos** (`soloCara`). Son miles: hundirlos obliga a recortar el muro, y los cantos pesan más que la ventana.
+- **Cada casa se estima al levantar su cuadro.** Quien entra solo espera por las que ve; las demás se arman con la ciudad ya en la pantalla, de a pocas, antes de que la escena oiga las teclas.
 
 ### Suelo y terreno
 
@@ -154,7 +157,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - No se entra a los edificios, salvo a sus portales, y no hay saltos.
 - Al esquivar al jugador, alguien puede pisar un bordillo o rozar una banca: se aparta sin mirar qué hay al lado.
 - El tamaño del suelo y la distancia hasta la que se dibuja están ajustados a un centro histórico; una ciudad más grande pedirá calcularlos.
-- Solo tienen fachada los edificios con receta; los demás muestran muros lisos. Las puertas y ventanas van a ras del muro, salvo donde la receta les da fondo.
+- Las fachadas sin receta son estimadas: se parecen a las del centro, pero no a la casa que hay ahí. Los muros que no dan a una calle del mapa quedan lisos. Las puertas y ventanas van a ras del muro, salvo donde la receta les da fondo.
 - No se leen los edificios cuyo borde viene partido en varios pedazos en OpenStreetMap.
 - El ancho de casi todas las calles y andenes es estimado: según su tipo de vía o, en las cuadras de `paquetes/popayan/src/suelo/calles.ts`, uno por uno. Donde ese ancho no cabe entre las casas, la calzada se angosta: ese ancho también es estimado. Solo la calle 4 occidental tiene medida de foto.
 - Cada casa tiene techo propio: las casas seguidas no comparten uno corrido.

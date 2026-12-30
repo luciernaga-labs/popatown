@@ -9,7 +9,9 @@ import { aves } from './aves.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
 import { basurita } from './basurita.ts';
 import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
+import { conCiegos } from './fachadas/ciegos.ts';
 import { cuadras } from './fachadas/cuadras.ts';
+import { fachadasEstimadas } from './fachadas/estimadas.ts';
 import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { poblarCalles } from './gente.ts';
@@ -93,8 +95,9 @@ export const popayan: Ciudad = {
   luz: { ...luz, alumbrado },
   viento,
   humo,
+  edificios: conCiegos(casas),
+  fachadasEstimadas,
   livianas: basurita,
-  edificios: casas,
   vias: [...viasRectas, ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
   suelos: [

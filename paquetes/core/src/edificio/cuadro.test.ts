@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Edificio, Estilo } from '../ciudad/contrato.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
-import { levantarCuadro } from './cuadro.ts';
+import { empezarCuadro } from './cuadro.ts';
 
 const estilo: Estilo = {
   pisosPorDefecto: 1,
@@ -32,14 +32,17 @@ const casa = (id: string, x: number): Edificio => ({
   ],
 });
 const PISOS: Readonly<Record<string, number>> = { a: 0, b: 3 };
-const levantar = (...edificios: Edificio[]) =>
-  levantarCuadro(
-    edificios,
-    { ...estilo, desgaste: { color: 0xe0d3bf, alto: 1.35, fuerza: 1 } },
+const levantar = (...edificios: Edificio[]) => {
+  const conDesgaste = { ...estilo, desgaste: { color: 0xe0d3bf, alto: 1.35, fuerza: 1 } };
+  const cuadro = empezarCuadro(
+    conDesgaste,
     enMetros,
     () => 0,
     (id) => ({ base: PISOS[id] ?? 0, pie: PISOS[id] ?? 0 }),
   );
+  edificios.forEach(cuadro.poner);
+  return cuadro;
+};
 
 test('cada edificio sale una sola vez, en orden y a su altura', () => {
   const { malla, gasto } = levantar(casa('a', 0), casa('b', 30));
@@ -52,12 +55,12 @@ test('cada edificio sale una sola vez, en orden y a su altura', () => {
 
 test('sin desgaste en la ciudad no se mide', () => {
   const apoyo = { base: 0, pie: 0 };
-  const { gasto } = levantarCuadro(
-    [casa('a', 0)],
+  const { gasto, poner } = empezarCuadro(
     estilo,
     enMetros,
     () => 0,
     () => apoyo,
   );
+  poner(casa('a', 0));
   expect(gasto.parte).toEqual([]);
 });

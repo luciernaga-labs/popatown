@@ -60,6 +60,7 @@ export type {
   Puesto,
   PuntaDeRampa,
   Rampa,
+  ReglasDeFachada,
   Reguero,
   Ritmo,
   Rumbo,
@@ -84,6 +85,7 @@ export { acomodar, letrerosDe, MAYUSCULA, RENGLON } from './edificio/letreros.ts
 export { frentesDe, partir, tramoDe } from './edificio/partes.ts';
 export { ponerTelas } from './edificio/telas.ts';
 export { elMasLargo, type Tramo } from './edificio/tramo.ts';
+export { estimarFachadas } from './estimadas/estimar.ts';
 export { ANCHO_DE_CARRITO, GIRO_DE_CARRITO, sacarAmbulantes } from './gente/ambulantes.ts';
 export { crearAndenes } from './gente/andenes.ts';
 export { vestir } from './gente/aspecto.ts';
