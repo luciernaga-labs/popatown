@@ -96,6 +96,17 @@ function alTrabajar({ movimiento, pasaron }: Gesto, lado: number, reposo: Mano):
       const vaiven = 0.045 * sin(pasaron * 2 * PI * 1.6);
       return [0.055 + lado * vaiven, 0.03, 0.3];
     }
+    case 'voltear': {
+      // Una mano va de chuzo en chuzo y baja en cada uno; la otra sostiene el siguiente.
+      if (lado < 0) return [0.08, 0.1, 0.2];
+      const baja = 0.03 * sin(pasaron * 2 * PI * 0.9);
+      return [0.03 + 0.09 * sin(pasaron * 2 * PI * 0.15), 0.12 + baja, 0.28];
+    }
+    case 'abanicar': {
+      if (lado < 0) return reposo;
+      const vaiven = sin(pasaron * 2 * PI * 1.8);
+      return [0.05 + 0.08 * vaiven, 0.1 + 0.015 * vaiven, 0.25];
+    }
     case 'entregar':
       return lado < 0 ? reposo : [0.05, 0.2, 0.3];
   }

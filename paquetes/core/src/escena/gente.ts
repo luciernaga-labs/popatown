@@ -58,6 +58,8 @@ export interface Mirada {
 
 export interface GenteEnEscena {
   readonly grupo: Group;
+  /** Desde el próximo `mover`, de quienes son de un negocio solo salen los de estos. */
+  abrir(abiertos: readonly string[]): void;
   /** Pone a cada quien donde va en ese segundo. Quietos, no se mueven de ahí. */
   mover(segundos: number, quietos: boolean, mirada?: Mirada): void;
   /** Si la cámara alcanza a ver a alguien. No sabe si un edificio lo tapa. */
@@ -182,7 +184,7 @@ export function crearGente(
   tactil: boolean,
 ): GenteEnEscena {
   const grupo = new Group();
-  const vacio = { grupo, mover() {}, seVe: () => false };
+  const vacio = { grupo, abrir() {}, mover() {}, seVe: () => false };
   if (!ciudad.gente) return vacio;
   const { semilla } = ciudad.gente;
   const caminantes = poblar(ciudad, trazarRutas(ciudad, suelo, proyeccion), semilla);
@@ -293,11 +295,18 @@ export function crearGente(
       .setPosition(x + corrido.x + fx * lejos, nivel + ALTO_MANCHA, z + corrido.z + fz * lejos);
   };
 
+  let abiertos: readonly string[] = [];
+  const falta = ({ persona }: Alguien) =>
+    'negocio' in persona && persona.negocio !== undefined && !abiertos.includes(persona.negocio);
+
   let cuadro = 0;
   let quietosAntes: boolean | undefined;
   let dibujados: readonly Alguien[] = [];
   return {
     grupo,
+    abrir(cuales) {
+      abiertos = cuales;
+    },
     mover(segundos, quietos, { camara: desde, jugador } = {}) {
       // Quietos, nadie vuelve a calcularlos cuando la cámara gira: hay que ponerlos a todos.
       const camara = quietos ? undefined : desde;
@@ -306,6 +315,10 @@ export function crearGente(
       quietosAntes = quietos;
       if (camara) enfocar(camara);
       const vistos = gente.filter((alguien, i) => {
+        if (falta(alguien)) {
+          alguien.puesto = undefined;
+          return false;
+        }
         const { persona, esfera } = alguien;
         const { x, y, z } =
           'velocidad' in persona ? dondeEsta(persona, segundos) : enSitio(persona);
@@ -337,7 +350,7 @@ export function crearGente(
     },
     seVe(camara) {
       enfocar(camara);
-      return gente.some((alguien) => estaEnVista(alguien, camara));
+      return gente.some((alguien) => !falta(alguien) && estaEnVista(alguien, camara));
     },
   };
 }

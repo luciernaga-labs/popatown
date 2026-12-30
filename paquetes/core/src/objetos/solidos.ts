@@ -6,6 +6,8 @@ export interface Solido {
   readonly de: string;
   readonly centro: Punto;
   readonly radio: number;
+  /** El negocio del objeto, si solo está mientras abre. */
+  readonly negocio: string | undefined;
 }
 
 /** En radianes, para girar sobre el eje vertical un modelo cuyo frente mira hacia +z. */
@@ -22,12 +24,13 @@ export function solidosDe(
   { objetos = [], modelos = {} }: Pick<Ciudad, 'objetos' | 'modelos'>,
   proyeccion: Proyeccion,
 ): Solido[] {
-  return objetos.flatMap(({ id, modelo, en, giro }) => {
+  return objetos.flatMap(({ id, modelo, en, giro, negocio }) => {
     const pie = proyeccion.aMetros(en);
     return (modelos[modelo]?.solidos ?? []).map(({ en: desdeElPie, radio }) => ({
       de: id,
       centro: ponerEn(pie, giro, desdeElPie),
       radio,
+      negocio,
     }));
   });
 }

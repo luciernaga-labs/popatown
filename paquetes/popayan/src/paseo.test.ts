@@ -9,6 +9,7 @@ import {
   nivelEn,
   PASO,
   type Punto,
+  ponerHora,
   RADIO_JUGADOR,
   repartirSuelo,
   reunirEstorbos,
@@ -21,12 +22,24 @@ import { anillo } from './suelo/parque-caldas.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
 const suelo = repartirSuelo(popayan, proyeccion);
-const estorbos = reunirEstorbos(popayan, suelo, proyeccion);
+const deCiudad = reunirEstorbos(popayan, suelo, proyeccion);
+const { negocios } = deCiudad;
+/** Con todos los negocios abiertos: es cuando más estorba la ciudad. */
+const estorbos: Estorbos = {
+  muros: deCiudad.muros,
+  postes: [...deCiudad.postes, ...negocios.flatMap(({ postes }) => postes)],
+};
 const choques = crearChoques(estorbos);
+const cerrados = crearChoques(deCiudad);
 const inicio = crearMundo(popayan);
 
 /** Camina derecho a cada punto y devuelve lo que se demoró y todo lo que pisó. */
-function recorrer(puntos: readonly Punto[], correr = false, desde: Punto = inicio.jugador) {
+function recorrer(
+  puntos: readonly Punto[],
+  correr = false,
+  desde: Punto = inicio.jugador,
+  con = choques,
+) {
   let mundo: Mundo = { ...inicio, jugador: { ...inicio.jugador, ...desde } };
   const pisadas: Punto[] = [mundo.jugador];
   const llegadas = puntos.map((punto) => {
@@ -37,7 +50,7 @@ function recorrer(puntos: readonly Punto[], correr = false, desde: Punto = inici
     while (Math.hypot(punto.x - mundo.jugador.x, punto.z - mundo.jugador.z) > 0.5) {
       const { x, z } = mundo.jugador;
       const rumbo = Math.atan2(punto.x - x, z - punto.z);
-      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr }, choques);
+      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr }, con);
       pisadas.push(mundo.jugador);
       if ((mundo.paso - antes) * PASO > directo * 2 + 3) return Number.POSITIVE_INFINITY;
     }
@@ -92,9 +105,10 @@ describe('caminar por el parque', () => {
   });
 
   test.each([
-    ['caminando', false],
-    ['corriendo', true],
-  ])('da la vuelta completa %s sin quedarse pegado', (_, correr) => {
+    ['caminando', 'abierto', false, choques],
+    ['corriendo', 'abierto', true, choques],
+    ['corriendo', 'cerrado', true, cerrados],
+  ])('da la vuelta completa %s, con todo %s, sin quedarse pegado', (_, _estado, correr, con) => {
     const calle = anillo.find(({ id }) => id === 'anillo-calle');
     const esquinas = (calle?.contorno ?? []).map(proyeccion.aMetros);
     // Por la mitad de la calle que rodea el parque.
@@ -102,11 +116,11 @@ describe('caminar por el parque', () => {
       x: x * 0.93,
       z: z * 0.93,
     }));
-    const { llegadas, pisadas } = recorrer(vuelta, correr);
+    const { llegadas, pisadas } = recorrer(vuelta, correr, inicio.jugador, con);
     expect(vuelta).toHaveLength(5);
     expect(Math.max(...llegadas)).toBeLessThan(1.4);
     for (const pisada of pisadas.filter((_, i) => i % 20 === 0)) {
-      expect(metidoEn(pisada)).toBeLessThan(0.01);
+      expect(metidoEn(pisada, con === choques ? estorbos : deCiudad)).toBeLessThan(0.01);
     }
   });
 
@@ -193,6 +207,36 @@ describe('caminar por el parque', () => {
           radio + RADIO_JUGADOR - 0.01,
         );
       }
+    }
+  });
+
+  test('los chuzos llegan a las 5, se van a las 9 y no encierran a nadie', () => {
+    const quieto = { adelante: 0, lado: 0, rumbo: 0, correr: false };
+    const alas = (hora: number, jugador = inicio.jugador) =>
+      ponerHora({ ...inicio, jugador }, hora, negocios).abiertos;
+    expect([9, 16.5, 17, 20.9, 21].map((hora) => alas(hora))).toEqual([
+      [],
+      [],
+      ['chuzos'],
+      ['chuzos'],
+      [],
+    ]);
+    const [chuzos] = negocios;
+    if (!chuzos) throw new Error('Faltan los chuzos');
+    // Asador, mesa, quien vende y dos clientes.
+    expect(chuzos.postes).toHaveLength(6);
+    for (const { centro } of chuzos.postes) {
+      const encima = { ...centro, rumbo: 0 };
+      expect(alas(17, encima)).toEqual([]);
+      const espera = avanzar(
+        { ...inicio, jugador: encima, hora: 17 },
+        quieto,
+        cerrados,
+        undefined,
+        undefined,
+        negocios,
+      );
+      expect(espera).toMatchObject({ jugador: encima, abiertos: [] });
     }
   });
 

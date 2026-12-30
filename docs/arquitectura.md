@@ -13,7 +13,7 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, negocios, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene dos entradas:
 
@@ -80,6 +80,8 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Los puestos no gastan llamadas; un carrito que se mueve, sí.** Los carros quietos son objetos de la ciudad y se dibujan con los demás. Quien empuja uno (`Gente.ambulantes`) es un caminante más, con las manos en la manija; su carrito va en una malla aparte, una por cada modelo distinto. Las rutas de los demás rodean su camino y el círculo que barre al dar la vuelta.
 - **Solo se calcula a la gente que se ve.** `core/src/escena/gente.ts` pone en las mallas a quienes entran en la cámara; a más de 25 m los mueve en uno de cada dos cuadros, y a más de 55 m, en uno de cada tres. Por eso el parque lleno cuesta parecido a uno casi vacío.
 - **Quien se queda en un sitio usa un solo mecanismo.** Vender, esperar, descansar o conversar es lo mismo para el core: alguien en un sitio, de pie o sentado. Sale de `Gente.puestos` o de los `asientos` de un modelo, que la semilla llena según `ocupacion`. El carrito o la silla es un objeto común. El oficio lo pone la ciudad con la ropa, el objeto y la `rutina`.
+- **Un negocio llega y se va completo.** Los puestos y objetos que dicen el mismo `negocio` están solo entre las horas que da `Ciudad.negocios`: si no, no se ven ni estorban. Cuáles están abiertos se guarda en `Mundo.abiertos`, porque el que abre espera a que el jugador salga de su sitio; así nadie queda encerrado. La regla está en `core/src/negocios` y se prueba en Node. Sus choques van con los de los animales, así que nada se rehace al abrir. Quien camina rodea el sitio también cerrado.
+- **La sombra de un negocio entra con el sol.** El mapa se rehace en la siguiente parada, cuando ese sol todavía no alumbra: aparece poco a poco y sin un cálculo de más.
 - **Conversar no necesita que nadie coordine.** El turno sale del segundo y del nombre del grupo (`core/src/gente/gesto.ts`): habla uno a la vez y los demás lo miran. Las manos siguen la rutina y la cabeza, la conversación.
 - **Las manos y los pies van a un punto.** `core/src/gente/quedarse.ts` dobla brazos y piernas para llegar a él. Por eso alguien alto y alguien bajito quedan bien en la misma silla. Si el asiento es alto, los pies van a un apoyo que trae el modelo.
 - **Los animales se dibujan en dos llamadas.** Todas sus piezas van en un `BatchedMesh` y sus sombras, en manchas como las de la gente. La forma es del core (`core/src/escena/bichos.ts`); la ciudad pone cuántos, de qué color y dónde.
@@ -112,7 +114,8 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - El brillo de las luces de piso es estimado: una foto nocturna sin fecha muestra una sola prendida. Se aclaran, pero no alumbran el piso.
 - Los puestos de las 16 farolas de calle son estimados: los del costado occidental coinciden con fotos de diciembre de 2026, y los otros tres costados no se han revisado.
 - Las ventanas encendidas son estimadas y salen solo en fachadas con detalles, no en las que se describen por pisos. Que los faroles del parque dan luz amarilla y que la cúpula es morada está confirmado, pero los tonos son estimados. El color de la Catedral y el de las farolas de calle están por confirmar.
-- La gente y los puestos son los mismos a toda hora.
+- Solo los chuzos tienen horario: el resto de la gente y los puestos son los mismos a toda hora. Al abrir y al cerrar aparecen y desaparecen de una, no se ven llegar.
+- Lo que tiene horario no puede llevar foco: un bombillo seguiría alumbrando cerrado.
 - Todos los días son iguales: el mismo 21 de junio, con las mismas nubes y sin lluvia.
 - El viento solo mueve hojas y banderas, y sus sombras quedan quietas. La bandera del Palacio está modelada extendida, así que no cae aunque haya calma.
 - Los árboles no reciben sombra y se puede pasar entre sus hojas.

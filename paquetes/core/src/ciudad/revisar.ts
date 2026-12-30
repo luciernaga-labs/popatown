@@ -127,11 +127,25 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarMedida(id, 'radio del tronco', radioTronco);
     if (alturaLibre >= altura) problemas.push(`${id}: la copa empieza más arriba que la punta.`);
   }
+  for (const [clave, { abre, cierra }] of Object.entries(ciudad.negocios ?? {})) {
+    if (!sonDosHoras(abre, cierra)) {
+      problemas.push(`${clave}: abre y cierra deben ser dos horas distintas, entre 0 y 24.`);
+    }
+  }
+  const revisarSuNegocio = (id: string, negocio: string | undefined) => {
+    if (negocio !== undefined && !Object.hasOwn(ciudad.negocios ?? {}, negocio)) {
+      problemas.push(`${id}: el negocio ${negocio} no existe.`);
+    }
+  };
   for (const [clave, modelo] of Object.entries(ciudad.modelos ?? {})) {
     revisarModelo(clave, modelo, problemas);
   }
-  for (const { id, modelo, en, giro = 0 } of ciudad.objetos ?? []) {
+  for (const { id, modelo, en, giro = 0, negocio } of ciudad.objetos ?? []) {
     revisarId(id);
+    revisarSuNegocio(id, negocio);
+    if (negocio !== undefined && ciudad.modelos?.[modelo]?.foco) {
+      problemas.push(`${id}: lo que abre y cierra no puede llevar foco: alumbraría cerrado.`);
+    }
     revisarPuntos(id, [en], 1);
     if (!Object.hasOwn(ciudad.modelos ?? {}, modelo)) {
       problemas.push(`${id}: el modelo ${modelo} no existe.`);
@@ -147,8 +161,9 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   if (ciudad.viento) revisarViento(ciudad.viento, problemas);
   if (ciudad.gente) {
     revisarGente(ciudad.gente, problemas);
-    for (const { id, en } of ciudad.gente.puestos ?? []) {
+    for (const { id, en, negocio } of ciudad.gente.puestos ?? []) {
       revisarId(id);
+      revisarSuNegocio(id, negocio);
       revisarPuntos(id, [en], 1);
     }
     for (const { id, modelo, desde, hasta } of ciudad.gente.ambulantes ?? []) {
@@ -603,8 +618,11 @@ function revisarGrupos({ grupos, ventanas }: Alumbrado, ciudad: Ciudad, problema
   }
 }
 
+const sonDosHoras = (una: number, otra: number) =>
+  una !== otra && [una, otra].every((hora) => hora >= 0 && hora < 24);
+
 function revisarHorario(id: string, { prende, apaga, demora }: Horario, problemas: string[]): void {
-  if (![prende, apaga].every((hora) => hora >= 0 && hora < 24) || prende === apaga) {
+  if (!sonDosHoras(prende, apaga)) {
     problemas.push(`${id}: prende y apaga deben ser dos horas distintas, entre 0 y 24.`);
   }
   if (!(demora >= 0 && demora < (apaga - prende + 24) % 24)) {

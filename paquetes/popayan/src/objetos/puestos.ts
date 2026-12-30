@@ -1,5 +1,6 @@
 import type { Medida, Modelo } from '@popatown/core';
 import { modelosDeCarros } from './carros.ts';
+import { modelosDeChuzos } from './chuzos.ts';
 import { butaco, caja, torno, vara } from './formas.ts';
 
 /** La silla del lustrabotas y el puesto de maíz, según fotos de 2016 y 2022. Medidas y colores son estimados. */
@@ -183,6 +184,7 @@ const puestoDeMaiz: Modelo = {
 
 export const modelosDePuestos = {
   ...modelosDeCarros,
+  ...modelosDeChuzos,
   'silla-lustrabotas': sillaDeLustrabotas,
   'puesto-maiz': puestoDeMaiz,
 } satisfies Record<string, Modelo>;

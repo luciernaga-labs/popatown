@@ -4,7 +4,15 @@ import { crearOjos } from '../camara/ojos.ts';
 import type { Choques } from '../choques/choques.ts';
 import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { avanzar, crearMundo, type Orden, PASO, repartirTiempo } from '../mundo/mundo.ts';
+import {
+  avanzar,
+  crearMundo,
+  type Orden,
+  PASO,
+  ponerHora,
+  repartirTiempo,
+} from '../mundo/mundo.ts';
+import type { NegocioPuesto } from '../negocios/negocios.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import type { Entrada } from './entrada.ts';
@@ -20,6 +28,8 @@ export interface Paseo {
   ponerHora(hora: number): void;
   /** Cómo se dibujan los animales en este cuadro. */
   readonly animales: EstadoDeAnimales;
+  /** Claves de los negocios abiertos. Mientras no cambie, es la misma lista. */
+  readonly abiertos: readonly string[];
   /** Segundos de juego. */
   readonly segundos: number;
   /** Pasa el tiempo y dice si quien camina o su mirada siguen moviéndose. Sin `ritmo`, la hora no cambia. */
@@ -37,11 +47,12 @@ export function crearPaseo(
   suelo: readonly ParteDeSuelo[],
   choques: Choques,
   animales: Animales,
+  negocios: readonly NegocioPuesto[],
   entrada: Entrada,
   conVaiven: boolean,
   alArrancar?: () => void,
 ): Paseo {
-  let mundo = crearMundo(ciudad, animales);
+  let mundo = crearMundo(ciudad, animales, negocios);
   let antes = mundo;
   let guardado = 0;
   let arranco = false;
@@ -54,7 +65,7 @@ export function crearPaseo(
     guardado = reparto.guardado;
     for (let i = 0; i < reparto.pasos; i++) {
       antes = mundo;
-      mundo = avanzar(mundo, orden, choques, ritmo, { animales, quietos });
+      mundo = avanzar(mundo, orden, choques, ritmo, { animales, quietos }, negocios);
     }
   };
 
@@ -66,10 +77,13 @@ export function crearPaseo(
       return mundo.hora;
     },
     ponerHora(hora) {
-      mundo = { ...mundo, hora };
+      mundo = ponerHora(mundo, hora, negocios);
     },
     get animales() {
       return entreAnimales(antes.animales, mundo.animales, guardado / PASO);
+    },
+    get abiertos() {
+      return mundo.abiertos;
     },
     get segundos() {
       return mundo.paso * PASO + guardado;

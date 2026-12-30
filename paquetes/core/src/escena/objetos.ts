@@ -14,6 +14,12 @@ const VARIACION = 0.04;
 /** La sombra siempre sale de esta versión: así no depende de la cámara. */
 const NIVEL_DE_SOMBRA = 1;
 
+export interface ObjetosEnEscena {
+  readonly malla: BatchedMesh;
+  /** Deja a la vista los objetos de esos negocios y esconde los de los demás. */
+  abrir(abiertos: readonly string[]): void;
+}
+
 /**
  * Dibuja todos los objetos en una sola llamada. Cada modelo se guarda una vez con sus versiones, y
  * cada copia escoge la suya según la distancia.
@@ -23,7 +29,7 @@ export function crearObjetos(
   suelo: readonly ParteDeSuelo[],
   proyeccion: Proyeccion,
   tactil: boolean,
-): BatchedMesh | undefined {
+): ObjetosEnEscena | undefined {
   const usados = new Set(objetos.map(({ modelo }) => modelo));
   const guardados = Object.entries(modelos)
     .filter(([clave]) => usados.has(clave))
@@ -46,7 +52,7 @@ export function crearObjetos(
 
   const matriz = new Matrix4();
   const tono = new Vector4();
-  const copias = objetos.flatMap(({ id, modelo: clave, en, giro }) => {
+  const copias = objetos.flatMap(({ id, modelo: clave, en, giro, negocio }) => {
     const guardado = porClave.get(clave);
     if (!guardado) return [];
     const { modelo, geometrias } = guardado;
@@ -58,7 +64,7 @@ export function crearObjetos(
     // En un material opaco la transparencia no se usa: lo que le falte para 1 es el brillo de noche.
     tono.w = 1 - (modelo.brillo ?? 0);
     grupo.setColorAt(copia, tono);
-    return [{ copia, modelo, geometrias, sitio }];
+    return [{ copia, modelo, geometrias, sitio, negocio }];
   });
 
   const usarNivel = (nivelDe: (copia: (typeof copias)[number]) => number) => {
@@ -83,5 +89,12 @@ export function crearObjetos(
   grupo.sortObjects = false;
   grupo.castShadow = true;
   grupo.receiveShadow = true;
-  return grupo;
+  return {
+    malla: grupo,
+    abrir(abiertos) {
+      for (const { copia, negocio } of copias) {
+        if (negocio !== undefined) grupo.setVisibleAt(copia, abiertos.includes(negocio));
+      }
+    },
+  };
 }

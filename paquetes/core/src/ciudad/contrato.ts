@@ -420,6 +420,14 @@ export interface Objeto {
   readonly en: Coordenada;
   /** Hacia dónde mira el frente, en grados: 0 es el norte y 90 el oriente. Si falta, es 0. */
   readonly giro?: number;
+  /** Clave en `Ciudad.negocios`: solo está mientras abre. Si falta, está siempre. */
+  readonly negocio?: string;
+}
+
+/** Los puestos y objetos que llegan y se van juntos. Las horas van de 0 a 24 y pueden cruzar las 24. */
+export interface Negocio {
+  readonly abre: number;
+  readonly cierra: number;
 }
 
 /** Un tipo de persona. La semilla escoge entre sus colores. */
@@ -470,6 +478,8 @@ export interface Puesto {
   readonly rutina?: readonly Paso[];
   /** Quienes tienen el mismo grupo conversan: se miran y hablan por turnos. */
   readonly grupo?: string;
+  /** Clave en `Ciudad.negocios`: solo está mientras abre. Si falta, está siempre. */
+  readonly negocio?: string;
 }
 
 /**
@@ -488,7 +498,14 @@ export interface Ambulante {
 }
 
 export interface Paso {
-  readonly movimiento: 'esperar' | 'preparar' | 'girar' | 'frotar' | 'entregar';
+  readonly movimiento:
+    | 'esperar'
+    | 'preparar'
+    | 'girar'
+    | 'frotar'
+    | 'entregar'
+    | 'voltear'
+    | 'abanicar';
   readonly segundos: number;
 }
 
@@ -734,6 +751,8 @@ export interface Ciudad {
   readonly arboles?: readonly Arbol[];
   readonly modelos?: Readonly<Record<string, Modelo>>;
   readonly objetos?: readonly Objeto[];
+  /** Los que abren y cierran. Quien camina siempre rodea su sitio, también cerrado. */
+  readonly negocios?: Readonly<Record<string, Negocio>>;
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
   readonly animales?: readonly GrupoDeAnimales[];

@@ -22,6 +22,8 @@ export interface Ocupante extends Persona {
   readonly recorrido: Sitio;
   readonly rutina?: readonly Paso[];
   readonly charla?: Charla;
+  /** Clave en `Ciudad.negocios`: solo está mientras abre. */
+  readonly negocio?: string;
 }
 
 /** Una conversación vista por uno de los que están en ella. */
@@ -49,7 +51,7 @@ export function ocupar(
   const { gente } = ciudad;
   if (!gente) return [];
   const { puestos = [], ocupacion = 0, personajes, alcance } = gente;
-  const fijos = puestos.map(({ id, en, giro, personaje, asiento, rutina, grupo }) => {
+  const fijos = puestos.map(({ id, en, giro, personaje, asiento, rutina, grupo, negocio }) => {
     const punto = proyeccion.aMetros(en);
     const rumbo = (giro * Math.PI) / 180;
     // Sentado en un bordillo, el piso que cuenta es el de los pies.
@@ -64,7 +66,14 @@ export function ocupar(
       rumbo,
       ...(asiento === undefined ? {} : { asiento }),
     };
-    return { id, personaje, recorrido, grupo, ...(rutina ? { rutina } : {}) };
+    return {
+      id,
+      personaje,
+      recorrido,
+      grupo,
+      ...(rutina ? { rutina } : {}),
+      ...(negocio === undefined ? {} : { negocio }),
+    };
   });
   const sentados = (ciudad.objetos ?? []).flatMap((objeto) => {
     const pie = proyeccion.aMetros(objeto.en);
@@ -82,7 +91,16 @@ export function ocupar(
       if (tomado) return [];
       const rumbo = ((objeto.giro ?? 0) * Math.PI) / 180;
       const recorrido: Sitio = { tipo: 'sitio', ...punto, nivel, rumbo, asiento };
-      return [{ id, personaje: escoger(personajes, semilla, id), recorrido, grupo: objeto.id }];
+      const { negocio } = objeto;
+      return [
+        {
+          id,
+          personaje: escoger(personajes, semilla, id),
+          recorrido,
+          grupo: objeto.id,
+          ...(negocio === undefined ? {} : { negocio }),
+        },
+      ];
     });
   });
 
