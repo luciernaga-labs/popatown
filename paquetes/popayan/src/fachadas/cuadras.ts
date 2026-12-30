@@ -160,8 +160,9 @@ export const topes: Readonly<Record<string, number>> = {
   'edificio-558017227': 3000,
 
   // --- Teatro y museo ---
-  // Dos frentes a la vista, esquina redondeada, balaustrada y ocho musas.
-  'edificio-558017228': 6300,
+  // Dos frentes de 75 m en total, 20 rejas, 23 ventanas, unos cien balaustres y ocho musas, cada una con su postura.
+  // Propuesto, falta acordarlo.
+  'edificio-558017228': 15500,
   // Dos frentes largos y, por detrás, dos galerías de arcos en dos pisos. Propuesto, falta acordarlo.
   'conjunto-9900463': 7200,
 };

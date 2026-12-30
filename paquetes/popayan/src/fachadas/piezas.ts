@@ -122,6 +122,29 @@ export const piedrasDeEsquina = (
     return hilada;
   });
 };
+export type Trazo = readonly (readonly [lado: number, alto: number])[];
+
+export const tabla = (ancho: number, alto: number, x = 0, y = 0): Trazo => [
+  [x - ancho / 2, y],
+  [x - ancho / 2, y + alto],
+  [x + ancho / 2, y + alto],
+  [x + ancho / 2, y],
+];
+
+/** Solo la cara de una forma, a esa distancia del muro: sin cantos ni espalda cuesta muy pocos triángulos. */
+export const plano = (
+  en: readonly number[],
+  base: number,
+  vuelo: number,
+  puntos: Trazo,
+  color: number,
+): Detalle => ({ tipo: 'silueta', en, base, puntos, vuelo, soloCara: true, color });
+
+export const circulo = (radio: number, lados = 8): Trazo =>
+  Array.from({ length: lados }, (_, i) => {
+    const angulo = (i / lados) * Math.PI * 2;
+    return [Math.cos(angulo) * radio, Math.sin(angulo) * radio] as const;
+  });
 
 /** La franja pintada o de piedra al pie del muro. */
 export const zocalo = (color: number, alto = 0.9): Detalle => ({
