@@ -118,13 +118,15 @@ matas(enDosBalcones([5.5]), 5.4, { ancho: 1.35, caida: 0.55, flores: 0xc23a34 })
 
 El 5,4 de las matas es el pasamanos: el piso del balcón, 4,4, más 1 m de baranda.
 
-**Paso 6. Conectarla.** `fachadas/parque-caldas.ts` junta las recetas del parque por `id`. Una casa del parque se agrega ahí. Una cuadra nueva hace su propia lista y se suma en `src/index.ts`:
+**Paso 6. Conectarla.** `fachadas/parque-caldas.ts` junta las recetas del parque por `id`. Una casa del parque se agrega ahí. Una cuadra nueva hace su propia lista y se suma en `cuadras`, en `fachadas/cuadras.ts`:
 
 ```ts
-edificios: aplicarRecetas(edificios, { ...parqueCaldas, ...calleNueva }),
+export const cuadras = [parqueCaldas, calle3, calleNueva];
 ```
 
-**Paso 7. El tope.** Se agrega el `id` con su límite a la lista de topes de `src/fachadas.test.ts`.
+Un edificio va en una sola cuadra: si está en dos, el juego no abre y la prueba dice cuál es.
+
+**Paso 7. El tope.** Cada edificio tiene 1.500 triángulos sin anotar nada. Si necesita más, y ya se acordó, su límite va en `topes`, en el mismo archivo.
 
 ## 5. Qué pieza usar
 

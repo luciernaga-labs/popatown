@@ -1,0 +1,134 @@
+import { biblioteca } from './biblioteca.ts';
+import { calle3 } from './calle-3.ts';
+import { calle3Carrera6 } from './calle-3-carrera-6.ts';
+import { calle4Carrera1 } from './calle-4-carrera-1.ts';
+import { calle4Carrera2 } from './calle-4-carrera-2.ts';
+import { calle4Carrera3 } from './calle-4-carrera-3.ts';
+import { calle4Carrera4 } from './calle-4-carrera-4.ts';
+import { calle4Carrera5 } from './calle-4-carrera-5.ts';
+import { calle4Carrera6 } from './calle-4-carrera-6.ts';
+import { calle4Carrera7 } from './calle-4-carrera-7.ts';
+import { calle5Carrera3 } from './calle-5-carrera-3.ts';
+import { calle5Carrera4 } from './calle-5-carrera-4.ts';
+import { calle5Carrera5 } from './calle-5-carrera-5.ts';
+import { calle5Carrera6 } from './calle-5-carrera-6.ts';
+import { calle5Carrera7 } from './calle-5-carrera-7.ts';
+import { carrera3 } from './carrera-3.ts';
+import { carrera4 } from './carrera-4.ts';
+import { carrera6 } from './carrera-6.ts';
+import { carrera7 } from './carrera-7.ts';
+import { carrera8 } from './carrera-8.ts';
+import { museoValencia } from './museo-valencia.ts';
+import { parqueCaldas } from './parque-caldas.ts';
+import type { Receta } from './receta.ts';
+import { teatro } from './teatro.ts';
+
+/**
+ * Todas las cuadras con fachada. Una nueva se agrega aquí y en ningún otro sitio. Un edificio va en una sola:
+ * si da a dos calles, la otra solo presta sus piezas. Los faroles que no son del parque van apagados: parte de
+ * esas calles queda fuera del mapa de luz.
+ */
+export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
+  parqueCaldas,
+  calle3,
+  calle3Carrera6,
+  calle4Carrera1,
+  calle4Carrera2,
+  calle4Carrera3,
+  calle4Carrera4,
+  calle4Carrera5,
+  calle4Carrera6,
+  calle4Carrera7,
+  calle5Carrera3,
+  calle5Carrera4,
+  calle5Carrera5,
+  calle5Carrera6,
+  calle5Carrera7,
+  carrera3,
+  carrera4,
+  carrera6,
+  carrera7,
+  carrera8,
+  biblioteca,
+  { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },
+];
+
+/** Triángulos que puede tener un edificio, para celular. */
+export const TOPE = 1500;
+
+/** Los que se acordaron con Rendimiento por encima de `TOPE`. Solo los usa la prueba: no viajan en el juego. */
+export const topes: Readonly<Record<string, number>> = {
+  // --- parqueCaldas ---
+  'edificio-197016003': 4500,
+  'edificio-197016016': 2000,
+  'conjunto-9820285': 3000,
+  // La Alcaldía, con sus dos frentes, y la casa larga que la sigue.
+  'conjunto-7969079': 6700,
+  'conjunto-9900490': 2000,
+  // Dos casas en un contorno.
+  'edificio-712154931': 2400,
+  // La Gobernación y la Secretaría, con su frente de la carrera 6.
+  'conjunto-9900472': 5200,
+  'conjunto-9900473': 2200,
+
+  // --- calle3 ---
+  // Cada uno junta una casa de dos pisos y una de uno. Artes da además a la carrera 6.
+  'conjunto-10302438': 2000,
+  'conjunto-7969311': 2800,
+
+  // --- calle3Carrera6 ---
+  'conjunto-9900462': 3000,
+
+  // --- calle4Carrera4 ---
+  // Monasterio e iglesia: 92 m de frente.
+  'conjunto-10302741': 6000,
+  'conjunto-10303018': 4500,
+
+  // --- calle4Carrera5 ---
+  // Tres casas en un contorno.
+  'conjunto-10302745': 3000,
+  'edificio-558019035': 3000,
+
+  // --- calle4Carrera6 ---
+  'conjunto-9900464': 2000,
+
+  // --- calle4Carrera7 ---
+  // La Cosecha: esquina muy visible desde el parque, con siete puertas-balcón y balcón corrido en el chaflán.
+  'conjunto-9900492': 2200,
+
+  // --- calle5Carrera3 ---
+  'edificio-94796859': 3000,
+
+  // --- calle5Carrera4 ---
+  // Dan a dos calles.
+  'edificio-94796882': 2000,
+  'edificio-746033736': 2600,
+
+  // --- calle5Carrera5 ---
+  // El Paraninfo y sus dos alas en la calle 5, 94 m, 61 m sobre la carrera 4 y la casa de la calle 4.
+  'conjunto-7969080': 5700,
+
+  // --- calle5Carrera6 ---
+  'edificio-558077068': 3000,
+  'edificio-558082364': 3000,
+
+  // --- calle5Carrera7 ---
+  // Da a dos calles.
+  'conjunto-9900486': 2000,
+
+  // --- carrera7 ---
+  // La casa de balcones y la Plaza Colonial.
+  'conjunto-9900478': 2200,
+
+  // --- carrera8 ---
+  'edificio-238624950': 3000,
+
+  // --- biblioteca ---
+  // 28 columnas.
+  'edificio-558017227': 3000,
+
+  // --- Teatro y museo ---
+  // Dos frentes a la vista, esquina redondeada, balaustrada y ocho musas.
+  'edificio-558017228': 6300,
+  'conjunto-9900463': 3000,
+};

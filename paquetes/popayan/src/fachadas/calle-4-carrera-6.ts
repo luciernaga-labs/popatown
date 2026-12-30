@@ -1,6 +1,6 @@
 import type { Acabado, Detalle } from '@popatown/core';
 import { bajantes, faroles, matas, materas } from './adornos.ts';
-import { alcaldia, LARGO_NORTE } from './alcaldia.ts';
+import { LARGO_NORTE } from './alcaldia.ts';
 import { balconEsquinero } from './balcon-esquinero.ts';
 import {
   canal,
@@ -32,8 +32,6 @@ import type { Receta } from './receta.ts';
 // OpenStreetMap: ±1 m. Alturas, vuelos y fondos son estimados. El frente de la Alcaldía va en `alcaldia.ts`.
 // Los faroles van apagados: casi todos quedan fuera del mapa de luz.
 // Los contornos no se corrigen aquí: `abrirCalles` los recorta al ancho de la calle.
-
-type Recetas = Readonly<Record<string, Receta>>;
 
 const MURO = 0xf5f3ee;
 const FLORES = 0xc23a34;
@@ -336,7 +334,7 @@ const casaDeLaCarrera5: Acabado = {
   ],
 };
 
-const casasDelNorte: Recetas = {
+export const calle4Carrera6: Readonly<Record<string, Receta>> = {
   'conjunto-9900467': hotelDelVirrey,
   'conjunto-9900466': casaDelBanco,
   'conjunto-9900465': casaDeLaPortada,
@@ -354,35 +352,30 @@ const enCalle4 = sobreLaCalle(NOROCCIDENTE, [-76.6048823, 2.4418639]);
  * La Alcaldía y la casa larga comparten contorno. La casa es la base, que es la que puede tener patios, y
  * la Alcaldía, un cuerpo en escuadra.
  */
-export function conCalle4Carrera6(recetas: Recetas): Recetas {
-  const { contorno, altura = 0, fachada } = recetas['conjunto-7969079'] ?? alcaldia;
+export function conCasaLarga({ contorno, altura = 0, fachada }: Receta): Receta {
   return {
-    ...recetas,
-    ...casasDelNorte,
-    'conjunto-7969079': {
-      ...(contorno && { contorno }),
-      altura: ALTO_DE_LA_CASA,
-      fachada: {
-        ...casaDeLaCarrera5,
-        ...(fachada.desgaste !== undefined && { desgaste: fachada.desgaste }),
-        cuerpos: [
-          {
-            ...fachada,
-            altura,
-            contorno: [
-              NOROCCIDENTE,
-              enCalle4(LARGO_NORTE, 0),
-              enCalle4(LARGO_NORTE, FONDO_DE_LA_ALCALDIA),
-              enCalle4(ANCHO_DEL_FRENTE, FONDO_DE_LA_ALCALDIA),
-              // Sobre el muro de atrás del contorno, desde aquí hasta el parque.
-              [-76.6056864, 2.4417993],
-              [-76.6057411, 2.4418175],
-              [-76.6057728, 2.441828],
-              [-76.6057936, 2.4418364],
-            ],
-          },
-        ],
-      },
+    ...(contorno && { contorno }),
+    altura: ALTO_DE_LA_CASA,
+    fachada: {
+      ...casaDeLaCarrera5,
+      ...(fachada.desgaste !== undefined && { desgaste: fachada.desgaste }),
+      cuerpos: [
+        {
+          ...fachada,
+          altura,
+          contorno: [
+            NOROCCIDENTE,
+            enCalle4(LARGO_NORTE, 0),
+            enCalle4(LARGO_NORTE, FONDO_DE_LA_ALCALDIA),
+            enCalle4(ANCHO_DEL_FRENTE, FONDO_DE_LA_ALCALDIA),
+            // Sobre el muro de atrás del contorno, desde aquí hasta el parque.
+            [-76.6056864, 2.4417993],
+            [-76.6057411, 2.4418175],
+            [-76.6057728, 2.441828],
+            [-76.6057936, 2.4418364],
+          ],
+        },
+      ],
     },
   };
 }
