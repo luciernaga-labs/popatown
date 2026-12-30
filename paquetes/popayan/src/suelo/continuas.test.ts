@@ -40,7 +40,6 @@ const SIN_CAMPO: Readonly<Record<string, readonly [metros: number, motivo: strin
 const CON_DIENTE: Readonly<Record<string, string>> = {
   'Carrera 9, Calle 6 a Calle 7': 'Termina la casa que se sale.',
   'Carrera 6, Calle 6 a Calle 5': 'Empieza la piedra del parque, que va a ras.',
-  'Calle 2, Carrera 5 a sin cruce': 'Es ciega: termina en el camino de piedra del Humilladero.',
   'Calle 1, sin cruce a Carrera 6': 'Le llegan entradas sin nombre.',
   'Carrera 6, Calle 1 a Calle 1N': 'Le llegan entradas sin nombre.',
   'Calle 1A, Carrera 4 a sin cruce': 'Da una curva de verdad.',

@@ -168,6 +168,23 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     if (colorMalo(color)) problemas.push(`${id}: el color debe estar entre 0 y 0xffffff.`);
     if (dibujo !== undefined) revisarDibujo(id, { cual: dibujo });
   }
+  for (const { id, filas, color, dibujo } of ciudad.revestimientos ?? []) {
+    revisarId(id);
+    const puntas = filas.flat();
+    revisarPuntos(
+      id,
+      puntas.map(({ en }) => en),
+      4,
+    );
+    if (filas.some(({ length }) => length !== filas[0]?.length)) {
+      problemas.push(`${id}: todas las filas deben llevar las mismas puntas.`);
+    }
+    if (!puntas.every(({ altura, enDibujo }) => [altura, ...enDibujo].every(Number.isFinite))) {
+      problemas.push(`${id}: las medidas de sus puntas deben ser números.`);
+    }
+    if (colorMalo(color)) problemas.push(`${id}: el color debe estar entre 0 y 0xffffff.`);
+    revisarDibujo(id, { cual: dibujo });
+  }
   for (const suelo of ciudad.suelos ?? []) {
     const { id, contorno, huecos = [], nivel = 0, cota, color = 0, dibujo } = suelo;
     revisarId(id);
@@ -381,6 +398,13 @@ function revisarMedidasDeDibujo(clave: string, dibujo: Dibujo, problemas: string
       revisarMedida(clave, 'ancho', dibujo.ancho);
       revisarMedida(clave, 'largo', dibujo.largo);
       revisarJunta(dibujo.junta, Math.min(dibujo.ancho, dibujo.largo));
+      if (dibujo.viejos) {
+        const { variacion, otro } = dibujo.viejos;
+        if (!(variacion >= 0 && variacion <= 1)) {
+          problemas.push(`${clave}: la variación va de 0 a 1.`);
+        }
+        if (colorMalo(otro)) problemas.push(`${clave}: el color debe estar entre 0 y 0xffffff.`);
+      }
       return;
     case 'empedrado':
       revisarMedida(clave, 'ancho', dibujo.ancho);

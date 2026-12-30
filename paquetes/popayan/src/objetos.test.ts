@@ -18,6 +18,7 @@ import { objetosDeBailes } from './bailes.ts';
 import { popayan } from './index.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
 import { objetosDeLaErmita } from './objetos/ermita.ts';
+import { objetosDelHumilladero } from './objetos/humilladero.ts';
 import { objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
 import { objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
@@ -237,10 +238,11 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeSemaforo,
     ...objetosDeLaLadera,
     ...objetosDeLaErmita,
+    ...objetosDelHumilladero,
     ...objetosDeSantoDomingo,
   ].filter(
     // La brasa va dentro del asador y los bombillos en su farol, que ya ocupan su sitio; los pilares son del suelo y
-    // el farol de poste va sobre un muro.
+    // los otros faroles van sobre un muro. La enredadera cuelga y las piedras del río nadie las pisa. A las lomas no se llega.
     ({ modelo }) =>
       ![
         'luces-de-piso',
@@ -250,6 +252,12 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
         'reja-del-palacio',
         'mata',
         'farol-de-poste',
+        'farol-del-humilladero',
+        'vidrio-del-humilladero',
+        'enredadera',
+        'loma-pelada',
+        'loma-con-arboles',
+        'piedra-de-rio',
       ].includes(modelo),
   );
   expect(new Set(solidos.map(({ de }) => de)).size).toBe(conCuerpo.length);

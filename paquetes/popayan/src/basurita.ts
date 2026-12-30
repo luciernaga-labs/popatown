@@ -124,7 +124,7 @@ export const basurita: Livianas = {
     reguero('parque-oriente', 24, 3, 12, { 'hoja-seca': 9, papelito: 1 }),
     reguero('parque-norte', 11, -25, 12, { 'hoja-seca': 9, papelito: 1 }),
     reguero('parque-occidente', -22, -2, 12, { 'hoja-seca': 9, papelito: 1 }),
-    reguero('humilladero', 132, -227, 12, { 'hoja-seca': 7, papelito: 1 }),
+    reguero('humilladero', 151, -246, 9, { 'hoja-seca': 7, papelito: 1 }),
     // Al lado de los vendedores.
     reguero('sombrillas-1', -52, 21, 7, { papelito: 3, 'vaso-de-tinto': 2, 'hoja-seca': 2 }),
     reguero('sombrillas-2', -38, 32, 7, { papelito: 3, 'vaso-de-tinto': 2, bolsa: 1 }),

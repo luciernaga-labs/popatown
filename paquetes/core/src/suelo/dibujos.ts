@@ -189,22 +189,32 @@ const pintarCirculos: Figura = (a, b, largo, ancho, punto) => {
 };
 
 function pintarLadrillos(
-  { ancho: deAncho, largo: deLargo, junta }: Extract<Dibujo, { tipo: 'ladrillos' }>,
+  { ancho: deAncho, largo: deLargo, junta, viejos }: Extract<Dibujo, { tipo: 'ladrillos' }>,
   lado: number,
 ) {
-  const [largo, ancho] = [deLargo * 8, deAncho * 16];
+  // Los viejos son todos distintos: si se repitieran tan seguido como los nuevos, se notaría.
+  const [porHilada, hiladas] = viejos ? [12, 40] : [8, 16];
+  const [largo, ancho] = [deLargo * porHilada, deAncho * hiladas];
   const azar = crearAzar(1, 'ladrillos', '');
-  const tonos = Array.from({ length: 8 * 16 }, () => 0.95 + azar() * 0.1);
+  const total = porHilada * hiladas;
+  const variacion = viejos?.variacion ?? 0.05;
+  const tonos = Array.from({ length: total }, () => 1 + (azar() * 2 - 1) * variacion);
+  // Al cubo: casi todos quedan del color del muro y unos pocos, del otro.
+  const otros = Array.from({ length: total }, () => (viejos ? azar() ** 3 : 0));
+  /** Cuánto se corre la junta que va antes de cada uno, en partes de su largo. */
+  const corridas = Array.from({ length: total }, () => (viejos ? (azar() - 0.5) * 0.4 : 0));
   const punto = Math.max(largo, ancho) / lado;
+  const oscura = viejos ? 0.62 : JUNTA_DE_LADRILLO;
   const pintor: Pintor = (u, v, tinta) => {
-    const fila = Math.floor(v / deAncho);
+    const fila = Math.min(Math.floor(v / deAncho), hiladas - 1);
     const corrida = u / deLargo + (fila % 2) / 2;
-    const lejos = Math.min(
-      Math.abs(corrida - Math.round(corrida)) * deLargo,
-      alMultiplo(v, deAncho),
-    );
-    const tono = tonos[fila * 8 + (Math.floor(corrida) % 8)] ?? 1;
-    tinta.claridad = mezclar(tono, JUNTA_DE_LADRILLO, cubrir(lejos, junta, punto));
+    const cual = (i: number) => fila * porHilada + (((i % porHilada) + porHilada) % porHilada);
+    const cerca = Math.round(corrida);
+    const junto = corrida - cerca - (corridas[cual(cerca)] ?? 0);
+    const mio = cual(junto < 0 ? cerca - 1 : cerca);
+    const lejos = Math.min(Math.abs(junto) * deLargo, alMultiplo(v, deAncho));
+    tinta.claridad = mezclar(tonos[mio] ?? 1, oscura, cubrir(lejos, junta, punto));
+    tinta.otro = otros[mio] ?? 0;
   };
   return { largo, ancho, pintor };
 }

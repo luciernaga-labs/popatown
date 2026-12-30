@@ -194,15 +194,6 @@ export const suelosDeLaLadera: readonly Suelo[] = [
     2,
   ),
   ...camino(
-    'rio-reloj',
-    [
-      [46.5, -280.6],
-      [51, -279.5],
-      [79, -278],
-    ],
-    2,
-  ),
-  ...camino(
     'ladera',
     [
       [39.6, -280],

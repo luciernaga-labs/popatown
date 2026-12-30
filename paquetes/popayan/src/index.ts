@@ -40,6 +40,7 @@ import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
 import { laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
 import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
+import { revestimientosDelHumilladero } from './suelo/ladrillo.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
@@ -124,6 +125,7 @@ export const popayan: Ciudad = {
     ...trazado,
   ],
   puentes,
+  revestimientos: revestimientosDelHumilladero,
   vehiculos,
   trafico,
   semaforos,

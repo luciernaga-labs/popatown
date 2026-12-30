@@ -58,6 +58,7 @@ export async function pintarPisos(
         if (dibujo.tipo === 'losetas') return new Color(dibujo.cinta);
         if (dibujo.tipo === 'cesped') return new Color(dibujo.tierra);
         if (dibujo.tipo === 'empedrado') return new Color(dibujo.mortero);
+        if (dibujo.tipo === 'ladrillos') return new Color(dibujo.viejos?.otro ?? 0);
         return new Color(dibujo.tipo === 'moldura' ? dibujo.color : 0);
       }),
     },

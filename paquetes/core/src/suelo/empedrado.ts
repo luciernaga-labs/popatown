@@ -13,12 +13,9 @@ const DESORDEN = 0.28;
 const VENTAJA = 0.16;
 /** Las más cafés toman hasta esta parte del color del mortero. */
 const CAFE = 0.4;
-/** En partes de la piedra: qué tanto se redondean sus puntas. */
-const REDONDEZ = 0.13;
-/** En partes de la piedra: hasta dónde baja su lomo hacia la junta. */
-const LOMO = 0.32;
-/** Lo que cuenta una vecina más allá del lomo. Restarlo evita un salto cuando una entra o sale de las nueve. */
-const LEJANA = Math.exp(-LOMO / REDONDEZ);
+/** En partes de la piedra: qué tanto se redondean sus puntas y hasta dónde baja su lomo hacia la junta. */
+const RODADA = { redondez: 0.13, lomo: 0.32 };
+const PARTIDA = { redondez: 0.035, lomo: 0.1 };
 const CLARIDAD_DEL_BORDE = 0.72;
 const CLARIDAD_DEL_LOMO = 1.14;
 
@@ -27,9 +24,12 @@ const CLARIDAD_DEL_LOMO = 1.14;
  * ve en cada punto. `lado` son los puntos de la textura.
  */
 export function pintarEmpedrado(
-  { largo: dePiedra, ancho: deAncho, junta, variacion }: Empedrado,
+  { largo: dePiedra, ancho: deAncho, junta, variacion, partida }: Empedrado,
   lado: number,
 ) {
+  const { redondez, lomo: hastaElLomo } = partida ? PARTIDA : RODADA;
+  /** Lo que cuenta una vecina más allá del lomo. Restarlo evita un salto cuando una entra o sale de las nueve. */
+  const lejana = Math.exp(-hastaElLomo / redondez);
   const [largo, ancho] = [dePiedra * HILADAS, deAncho * PIEDRAS_POR_HILADA];
   const menor = Math.min(dePiedra, deAncho);
   const punto = Math.max(largo, ancho) / lado;
@@ -79,17 +79,17 @@ export function pintarEmpedrado(
     const miA = enA[mia] ?? 0;
     const miB = enB[mia] ?? 0;
     const miLejos = lejos[mia] ?? 0;
-    let suma = LEJANA;
+    let suma = lejana;
     for (let otra = 0; otra < 9; otra++) {
       if (otra === mia) continue;
       const da = (enA[otra] ?? 0) - miA;
       const db = (enB[otra] ?? 0) - miB;
       const alMedio = ((lejos[otra] ?? 0) - miLejos) / (2 * Math.sqrt(da * da + db * db));
-      if (alMedio < LOMO) suma += Math.exp(-alMedio / REDONDEZ) - LEJANA;
+      if (alMedio < hastaElLomo) suma += Math.exp(-alMedio / redondez) - lejana;
     }
     /** Hasta la orilla de la piedra. Al sumar a todas las vecinas, las puntas salen redondas. */
-    const alBorde = -REDONDEZ * Math.log(suma);
-    const lomo = suave(alBorde / LOMO);
+    const alBorde = -redondez * Math.log(suma);
+    const lomo = suave(alBorde / hastaElLomo);
     const claridad = mezclar(CLARIDAD_DEL_BORDE, CLARIDAD_DEL_LOMO, lomo) * (tonos[piedraMia] ?? 1);
     const tapa = Math.min(Math.max((junta / 2 - alBorde * menor) / punto + 0.5, 0), 1);
     tinta.claridad = mezclar(claridad, 1, tapa);
