@@ -3,6 +3,7 @@ import { bajantes, faroles, materas } from './adornos.ts';
 import {
   asomar,
   canal,
+  deRejaSalida,
   HIERRO,
   MADERA,
   PIEDRA_CAFE,
@@ -570,13 +571,6 @@ const ALTO_DE_LA_BAJA = 4.5;
 /** Desde la carrera 4, que queda a la izquierda. */
 const enLaBaja = (puestos: readonly number[]) => desdeLaIzquierda(LARGO_DE_LA_BAJA, puestos);
 const REJAS_BAJAS = enLaBaja([2.8, 8.4, 13.4, 24.4]);
-
-/** Ventana de reja salida, con una cornisa de madera encima. */
-const deRejaSalida = (en: readonly number[]): readonly Detalle[] => [
-  ventanas(en, 1.15, 1.95, 1.2),
-  rejas(en, 1.15, 1.95, 1.2),
-  relieve(en, 1.55, 3.12, 0.12, 0.24, 0x2e2621),
-];
 
 /** Va en la receta de `conjunto-7969080`, que está en `calle-5-carrera-5.ts`: la manzana da a las dos calles. */
 export const casaDeUnPiso: Cuerpo = {

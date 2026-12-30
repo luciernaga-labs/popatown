@@ -1,6 +1,6 @@
 import { type Coordenada, crearProyeccion, type Detalle } from '@popatown/core';
 import { ORIGEN } from '../origen.ts';
-import { barandas } from './casona.ts';
+import { barandas, rejas, ventanas } from './casona.ts';
 
 // Lo que comparten las cuadras de la calle 4, del Parque Caldas hacia el oriente.
 
@@ -78,6 +78,13 @@ export const canal = (largo: number, altura: number, color = HIERRO): Detalle =>
   base: altura - 0.46,
   piezas: [{ forma: 'caja', centro: [0, 0.07, 0.93], medidas: [largo, 0.14, 0.12], color }],
 });
+
+/** Ventana de reja salida, con una cornisa de madera encima. */
+export const deRejaSalida = (en: readonly number[]): readonly Detalle[] => [
+  ventanas(en, 1.15, 1.95, 1.2),
+  rejas(en, 1.15, 1.95, 1.2),
+  relieve(en, 1.55, 3.12, 0.12, 0.24, 0x2e2621),
+];
 
 interface VanoConMarco {
   readonly ancho: number;

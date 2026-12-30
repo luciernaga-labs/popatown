@@ -4,6 +4,9 @@ import { alumbrado, conFocos } from './alumbrado.ts';
 import { animales } from './animales.ts';
 import { aplicarRecetas } from './aplicar-recetas.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
+import { calle4Carrera1 } from './fachadas/calle-4-carrera-1.ts';
+import { calle4Carrera2 } from './fachadas/calle-4-carrera-2.ts';
+import { calle4Carrera3 } from './fachadas/calle-4-carrera-3.ts';
 import { calle4Carrera4 } from './fachadas/calle-4-carrera-4.ts';
 import { calle4Carrera5 } from './fachadas/calle-4-carrera-5.ts';
 import { conCalle4Carrera6 } from './fachadas/calle-4-carrera-6.ts';
@@ -69,6 +72,9 @@ export const popayan: Ciudad = {
       ...conCalle4Carrera6(conFocos(conDesgaste(parqueCaldas))),
       ...calle4Carrera5,
       ...calle4Carrera4,
+      ...calle4Carrera3,
+      ...calle4Carrera2,
+      ...calle4Carrera1,
       ...calle5Carrera6,
       ...calle5Carrera5,
       ...calle5Carrera4,
