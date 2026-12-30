@@ -16,8 +16,12 @@ export interface Muestra {
 export const NEUTRO = 160;
 
 /** Lo que se ve en un punto: la claridad, donde 1 es neutra, y cuánto hay del segundo color. */
-type Punto = readonly [claridad: number, otro: number];
-type Pintor = (u: number, v: number) => Punto;
+export interface Tinta {
+  claridad: number;
+  otro: number;
+}
+/** Deja en `tinta` lo que se ve en ese punto. Se reusa la misma: una nueva en cada punto tarda el doble. */
+export type Pintor = (u: number, v: number, tinta: Tinta) => void;
 
 const JUNTA_DE_LOSA = 0.5;
 const JUNTA_DE_LOSETA = 0.55;
@@ -39,16 +43,16 @@ const HOJAS_POR_METRO = 1100;
 export function pintarDibujo(dibujo: Dibujo, lado: number): Muestra {
   if (dibujo.tipo === 'cesped') return pintarCesped(lado);
   const { pintor, ...muestra } = escogerPintor(dibujo, lado);
+  const { largo, ancho } = muestra;
   const datos = new Uint8Array(lado * lado * 2);
+  const tinta: Tinta = { claridad: 1, otro: 0 };
   for (let j = 0; j < lado; j++) {
+    const v = ((j + 0.5) / lado) * ancho;
     for (let i = 0; i < lado; i++) {
-      const [claridad, otro] = pintor(
-        ((i + 0.5) / lado) * muestra.largo,
-        ((j + 0.5) / lado) * muestra.ancho,
-      );
+      pintor(((i + 0.5) / lado) * largo, v, tinta);
       const donde = (j * lado + i) * 2;
-      datos[donde] = Math.min(claridad * NEUTRO, 255);
-      datos[donde + 1] = otro * 255;
+      datos[donde] = Math.min(tinta.claridad * NEUTRO, 255);
+      datos[donde + 1] = tinta.otro * 255;
     }
   }
   return { ...muestra, datos };
@@ -104,14 +108,14 @@ function pintarLosas(
     const tonos = partes.map(() => 1 + (azar() * 2 - 1) * variacion);
     return { desde, hasta: borde, corrida: azar() * largo, cortes, tonos };
   });
-  const pintor: Pintor = (u, v) => {
+  const pintor: Pintor = (u, v, tinta) => {
     const fila = filas.find(({ hasta }) => v < hasta) ?? filas[0];
-    if (!fila) return [1, 0];
+    if (!fila) return;
     const en = (u + fila.corrida) % largo;
     const cual = fila.cortes.findIndex((corte) => en < corte);
     const aLoLargo = Math.min(en - (fila.cortes[cual - 1] ?? 0), (fila.cortes[cual] ?? largo) - en);
     const lejos = Math.min(aLoLargo, v - fila.desde, fila.hasta - v);
-    return [mezclar(fila.tonos[cual] ?? 1, JUNTA_DE_LOSA, cubrir(lejos, junta, punto)), 0];
+    tinta.claridad = mezclar(fila.tonos[cual] ?? 1, JUNTA_DE_LOSA, cubrir(lejos, junta, punto));
   };
   return { largo, ancho, pintor };
 }
@@ -137,19 +141,23 @@ function pintarLosetas(
   const enPiezas = (total: number) => total / Math.round(total / PIEZA_DE_CINTA);
   const piezas = { largo: enPiezas(largo), ancho: enPiezas(ancho) };
   const figura = motivo === 'abanico' ? pintarAbanico : pintarCirculos;
-  const pintor: Pintor = (u, v) => {
+  const pintor: Pintor = (u, v, tinta) => {
     const banda = bandas.find(({ hasta }) => v < hasta) ?? bandas[0];
-    if (!banda) return [1, 0];
+    if (!banda) return;
     const enCruzada = u < cruzada.ancho / 2 || u > largo - cruzada.ancho / 2;
     if (banda.esCinta || enCruzada) {
       const lejos = banda.esCinta ? alMultiplo(u, piezas.largo) : alMultiplo(v, piezas.ancho);
-      return [mezclar(1, JUNTA_DE_LADRILLO, cubrir(lejos, 0.008, punto)), 1];
+      tinta.claridad = mezclar(1, JUNTA_DE_LADRILLO, cubrir(lejos, 0.008, punto));
+      tinta.otro = 1;
+      return;
     }
     const { aLoAncho } = banda;
-    const [a, b] = [u - cruzada.ancho / 2, v - banda.desde];
+    const a = u - cruzada.ancho / 2;
+    const b = v - banda.desde;
     const claridad = figura(a, b, aLoLargo, aLoAncho, punto);
     const lejos = Math.min(alMultiplo(a, aLoLargo), alMultiplo(b, aLoAncho));
-    return [mezclar(claridad, JUNTA_DE_LOSETA, cubrir(lejos, 0.01, punto)), 0];
+    tinta.claridad = mezclar(claridad, JUNTA_DE_LOSETA, cubrir(lejos, 0.01, punto));
+    tinta.otro = 0;
   };
   return { largo, ancho, eje: 0.5, pintor };
 }
@@ -158,10 +166,8 @@ type Figura = (a: number, b: number, largo: number, ancho: number, punto: number
 
 /** Piedritas en arcos: cada cuatro losetas forman un círculo. */
 const pintarAbanico: Figura = (a, b, largo, ancho, punto) => {
-  const [x, z] = [
-    a - Math.round(a / (largo * 2)) * largo * 2,
-    b - Math.round(b / (ancho * 2)) * ancho * 2,
-  ];
+  const x = a - Math.round(a / (largo * 2)) * largo * 2;
+  const z = b - Math.round(b / (ancho * 2)) * ancho * 2;
   // `Math.hypot` es varias veces más lento, y esto se repite en cientos de miles de puntos.
   const lejos = Math.sqrt(x * x + z * z);
   const arco = Math.floor(lejos / PIEDRITA);
@@ -189,7 +195,8 @@ function pintarLadrillos(
   const [largo, ancho] = [deLargo * 8, deAncho * 16];
   const azar = crearAzar(1, 'ladrillos', '');
   const tonos = Array.from({ length: 8 * 16 }, () => 0.95 + azar() * 0.1);
-  const pintor: Pintor = (u, v) => {
+  const punto = Math.max(largo, ancho) / lado;
+  const pintor: Pintor = (u, v, tinta) => {
     const fila = Math.floor(v / deAncho);
     const corrida = u / deLargo + (fila % 2) / 2;
     const lejos = Math.min(
@@ -197,10 +204,7 @@ function pintarLadrillos(
       alMultiplo(v, deAncho),
     );
     const tono = tonos[fila * 8 + (Math.floor(corrida) % 8)] ?? 1;
-    return [
-      mezclar(tono, JUNTA_DE_LADRILLO, cubrir(lejos, junta, Math.max(largo, ancho) / lado)),
-      0,
-    ];
+    tinta.claridad = mezclar(tono, JUNTA_DE_LADRILLO, cubrir(lejos, junta, punto));
   };
   return { largo, ancho, pintor };
 }
@@ -208,9 +212,10 @@ function pintarLadrillos(
 /** El costado de un bordillo: una tapa que sobresale y su sombra sobre la base. */
 function pintarMoldura({ alto, tapa }: Extract<Dibujo, { tipo: 'moldura' }>) {
   // De arriba hacia abajo. El filo queda gastado, del color de encima.
-  const pintor: Pintor = (_, v) => {
-    if (v < tapa) return [1, Math.min(v / 0.03, 1)];
-    return [mezclar(0.6, 1, Math.min((v - tapa) / 0.07, 1)), 1];
+  const pintor: Pintor = (_, v, tinta) => {
+    const enLaTapa = v < tapa;
+    tinta.claridad = enLaTapa ? 1 : mezclar(0.6, 1, Math.min((v - tapa) / 0.07, 1));
+    tinta.otro = enLaTapa ? Math.min(v / 0.03, 1) : 1;
   };
   return { largo: 1, ancho: alto, eje: 0, pintor };
 }

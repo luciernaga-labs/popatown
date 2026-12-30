@@ -1,5 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Dibujo } from '../ciudad/contrato.ts';
+import type { Pintor } from './dibujos.ts';
 
 type Empedrado = Extract<Dibujo, { tipo: 'empedrado' }>;
 
@@ -43,9 +44,11 @@ export function pintarEmpedrado(
   /** Las nueve piedras de alrededor. Se reusan: hacer listas nuevas en cada punto tarda el doble. */
   const [enA, enB, lejos] = [new Float64Array(9), new Float64Array(9), new Float64Array(9)];
 
-  /** Busca las nueve y devuelve cuál de ellas es la del punto, y cuál es en toda la muestra. */
-  const buscar = (a: number, b: number): readonly [mia: number, piedra: number] => {
-    let [cuantas, mia, suya] = [0, 0, 0];
+  /** Cuál de las nueve es la del punto, y cuál es en toda la muestra. */
+  let mia = 0;
+  let piedraMia = 0;
+  const buscar = (a: number, b: number): void => {
+    let cuantas = 0;
     const primera = Math.floor(a) - 1;
     for (let hilada = primera; hilada < primera + 3; hilada++) {
       const fila = vuelta(hilada, HILADAS);
@@ -55,37 +58,42 @@ export function pintarEmpedrado(
         const piedra = fila * PIEDRAS_POR_HILADA + vuelta(cual, PIEDRAS_POR_HILADA);
         const suA = hilada + 0.5 + (corridos[piedra * 2] ?? 0);
         const suB = cual + 0.5 + traba + (corridos[piedra * 2 + 1] ?? 0);
-        const distancia = (suA - a) ** 2 + (suB - b) ** 2 - (ventajas[piedra] ?? 0);
+        const da = suA - a;
+        const db = suB - b;
+        const distancia = da * da + db * db - (ventajas[piedra] ?? 0);
         enA[cuantas] = suA;
         enB[cuantas] = suB;
         lejos[cuantas] = distancia;
         if (cuantas === 0 || distancia < (lejos[mia] ?? 0)) {
           mia = cuantas;
-          suya = piedra;
+          piedraMia = piedra;
         }
         cuantas++;
       }
     }
-    return [mia, suya];
   };
 
-  const pintor = (u: number, v: number): readonly [claridad: number, otro: number] => {
+  const pintor: Pintor = (u, v, tinta) => {
     // Medido en piedras y no en metros: así las alargadas se reparten como si fueran redondas.
-    const [mia, piedra] = buscar(u / dePiedra, v / deAncho);
-    const [miA = 0, miB = 0, miLejos = 0] = [enA[mia], enB[mia], lejos[mia]];
+    buscar(u / dePiedra, v / deAncho);
+    const miA = enA[mia] ?? 0;
+    const miB = enB[mia] ?? 0;
+    const miLejos = lejos[mia] ?? 0;
     let suma = LEJANA;
     for (let otra = 0; otra < 9; otra++) {
       if (otra === mia) continue;
-      const [da, db] = [(enA[otra] ?? 0) - miA, (enB[otra] ?? 0) - miB];
+      const da = (enA[otra] ?? 0) - miA;
+      const db = (enB[otra] ?? 0) - miB;
       const alMedio = ((lejos[otra] ?? 0) - miLejos) / (2 * Math.sqrt(da * da + db * db));
       if (alMedio < LOMO) suma += Math.exp(-alMedio / REDONDEZ) - LEJANA;
     }
     /** Hasta la orilla de la piedra. Al sumar a todas las vecinas, las puntas salen redondas. */
     const alBorde = -REDONDEZ * Math.log(suma);
     const lomo = suave(alBorde / LOMO);
-    const claridad = mezclar(CLARIDAD_DEL_BORDE, CLARIDAD_DEL_LOMO, lomo) * (tonos[piedra] ?? 1);
+    const claridad = mezclar(CLARIDAD_DEL_BORDE, CLARIDAD_DEL_LOMO, lomo) * (tonos[piedraMia] ?? 1);
     const tapa = Math.min(Math.max((junta / 2 - alBorde * menor) / punto + 0.5, 0), 1);
-    return [mezclar(claridad, 1, tapa), mezclar(cafes[piedra] ?? 0, 1, tapa)];
+    tinta.claridad = mezclar(claridad, 1, tapa);
+    tinta.otro = mezclar(cafes[piedraMia] ?? 0, 1, tapa);
   };
   return { largo, ancho, pintor };
 }

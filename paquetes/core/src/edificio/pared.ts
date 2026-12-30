@@ -52,6 +52,10 @@ export const muradasDe = (parte: Parte): Fachada[] =>
     return tramo && huecos.length > 0 ? [{ tramo, huecos }] : [];
   });
 
+/** La que empieza en ese punto. */
+export const muradaEn = (muradas: readonly Fachada[], { x, z }: Punto): Fachada | undefined =>
+  muradas.find(({ tramo: { origen } }) => Math.hypot(origen.x - x, origen.z - z) < 0.001);
+
 /** Una pared plana menos sus huecos. */
 export function ponerPared(
   malla: Malla,
@@ -83,10 +87,7 @@ export function ponerMurosDeCalle(
     return;
   }
   for (const lado of ladosDe(alinear(anillo))) {
-    const [a] = lado;
-    const murada = muradas.find(
-      ({ tramo: { origen } }) => Math.hypot(origen.x - a.x, origen.z - a.z) < 0.001,
-    );
+    const murada = muradaEn(muradas, lado[0]);
     if (murada)
       ponerPared(
         malla,

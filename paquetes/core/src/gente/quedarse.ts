@@ -1,4 +1,4 @@
-import type { Vector } from '../malla/malla.ts';
+import { sumar, type Vector } from '../malla/malla.ts';
 import {
   alcanzar,
   armar,
@@ -8,7 +8,6 @@ import {
   mirar,
   type Pie,
   type Postura,
-  sumar,
 } from './andar.ts';
 import type { Gesto } from './gesto.ts';
 import type { Ocupante, Sitio } from './sitio.ts';

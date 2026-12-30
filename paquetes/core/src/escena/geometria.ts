@@ -33,7 +33,9 @@ function normalesCortas(normales: readonly number[]): BufferAttribute {
   const vertices = normales.length / 3;
   const cortas = new Int16Array(vertices * 4);
   for (let i = 0; i < vertices; i++) {
-    for (let k = 0; k < 3; k++) cortas[i * 4 + k] = Math.round((normales[i * 3 + k] ?? 0) * 32767);
+    cortas[i * 4] = Math.round((normales[i * 3] ?? 0) * 32767);
+    cortas[i * 4 + 1] = Math.round((normales[i * 3 + 1] ?? 0) * 32767);
+    cortas[i * 4 + 2] = Math.round((normales[i * 3 + 2] ?? 0) * 32767);
   }
   return new BufferAttribute(cortas, 4, true);
 }
@@ -47,18 +49,24 @@ export function coloresCortos(colores: ArrayLike<number>): BufferAttribute {
   const vertices = colores.length / 3;
   const cortos = new Uint16Array(vertices * 4);
   const color = new Color();
-  let [antesR, antesG, antesB] = [Number.NaN, Number.NaN, Number.NaN];
+  // Three.js lee el cuarto como opacidad.
+  cortos.fill(65535);
+  let antesR = Number.NaN;
+  let antesG = Number.NaN;
+  let antesB = Number.NaN;
   for (let i = 0; i < vertices; i++) {
-    const [r = 0, g = 0, b = 0] = [colores[i * 3], colores[i * 3 + 1], colores[i * 3 + 2]];
+    const r = colores[i * 3] ?? 0;
+    const g = colores[i * 3 + 1] ?? 0;
+    const b = colores[i * 3 + 2] ?? 0;
     if (r !== antesR || g !== antesG || b !== antesB) {
       color.setRGB(r, g, b, SRGBColorSpace);
-      [antesR, antesG, antesB] = [r, g, b];
+      antesR = r;
+      antesG = g;
+      antesB = b;
     }
     cortos[i * 4] = Math.round(color.r * 65535);
     cortos[i * 4 + 1] = Math.round(color.g * 65535);
     cortos[i * 4 + 2] = Math.round(color.b * 65535);
-    // Three.js lee el cuarto como opacidad.
-    cortos[i * 4 + 3] = 65535;
   }
   return new BufferAttribute(cortos, 4, true);
 }

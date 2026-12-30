@@ -1,4 +1,5 @@
 import type { Baile, Figura } from '../ciudad/contrato.ts';
+import { sumar } from '../malla/malla.ts';
 import {
   alcanzar,
   armar,
@@ -8,7 +9,6 @@ import {
   ESTIRADO,
   type Pie,
   type Postura,
-  sumar,
 } from './andar.ts';
 import { AL_BAILAR, correr } from './formacion.ts';
 import { suavizar } from './persona.ts';

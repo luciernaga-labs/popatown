@@ -2,7 +2,7 @@ import type { Detalle, Edificio, Estilo } from '../ciudad/contrato.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
 import { alinear } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
-import { type Hueco, muradasDe } from './pared.ts';
+import { type Hueco, muradaEn, muradasDe } from './pared.ts';
 import { conDetalles, type Parte, partir } from './partes.ts';
 import { type Tramo, ubicar } from './tramo.ts';
 
@@ -48,10 +48,7 @@ function murosDe(parte: Parte): Lado[] {
   const muradas = muradasDe(parte);
   return parte.anillos.flatMap((anillo) =>
     ladosDe(alinear(anillo)).flatMap((lado): Lado[] => {
-      const [a] = lado;
-      const murada = muradas.find(
-        ({ tramo: { origen } }) => Math.hypot(origen.x - a.x, origen.z - a.z) < 0.001,
-      );
+      const murada = muradaEn(muradas, lado[0]);
       const portales = (murada?.huecos ?? [])
         .filter(esPortal)
         .toSorted((uno, otro) => uno.centro - otro.centro);
