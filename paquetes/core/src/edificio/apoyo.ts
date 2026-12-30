@@ -5,8 +5,8 @@ import { ladosDe } from '../malla/planos.ts';
 import { restar } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { lugaresDe } from './fachada.ts';
-import { frentesDe, partir } from './partes.ts';
-import { elMasLargo, type Tramo, ubicar } from './tramo.ts';
+import { frentesDe, partir, tramoDe } from './partes.ts';
+import { type Tramo, ubicar } from './tramo.ts';
 
 /** Cómo se para una casa en un terreno inclinado. Metros sobre el origen. */
 export interface Apoyo {
@@ -118,7 +118,7 @@ export function vanosDe(
     .flatMap((parte) =>
       (parte.acabado?.frentes ?? []).flatMap((frente) => {
         const tramos = frentesDe(parte, frente.mira);
-        const tramo = elMasLargo(tramos);
+        const tramo = tramoDe(parte, frente);
         if (!tramo) return [];
         const sueltos = (frente.detalles ?? []).flatMap((detalle) =>
           detalle.tipo === 'vano' && detalle.base < parte.altura / 2

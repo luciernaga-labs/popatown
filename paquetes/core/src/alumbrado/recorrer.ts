@@ -1,7 +1,7 @@
 import type { Ciudad, Detalle } from '../ciudad/contrato.ts';
 import { GROSOR_MURO } from '../edificio/pared.ts';
-import { frentesDe, partir } from '../edificio/partes.ts';
-import { elMasLargo, type Tramo, ubicar } from '../edificio/tramo.ts';
+import { partir, tramoDe } from '../edificio/partes.ts';
+import { type Tramo, ubicar } from '../edificio/tramo.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 
 /** Una copia de un detalle con el muro donde va. `centro` se mide a lo largo de ese muro. */
@@ -22,9 +22,10 @@ export const recorrerDetalles = (
     .filter(({ fachada }) => fachada)
     .flatMap((edificio) =>
       partir(edificio, estilo, proyeccion).flatMap((parte, i) =>
-        (parte.acabado?.frentes ?? []).flatMap(({ mira, detalles = [] }) => {
-          const tramo = elMasLargo(frentesDe(parte, mira));
-          const id = `${edificio.id}-${i}-${mira}`;
+        (parte.acabado?.frentes ?? []).flatMap((frente) => {
+          const { mira, muro, detalles = [] } = frente;
+          const tramo = tramoDe(parte, frente);
+          const id = [edificio.id, i, mira, ...(muro === undefined ? [] : [muro])].join('-');
           return tramo ? ponerEnElMuro(edificio.id, id, tramo, detalles) : [];
         }),
       ),

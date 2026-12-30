@@ -4,7 +4,7 @@ import { Malla } from '../malla/malla.ts';
 import { type Anillo, giro } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { ponerEdificio } from './edificio.ts';
-import { frentesDe, partir } from './partes.ts';
+import { frentesDe, partir, tramoDe } from './partes.ts';
 
 const TEJA = 0x000005;
 const estilo: Estilo = {
@@ -56,6 +56,28 @@ function dibujar(edificio: Edificio) {
     color: Math.round((malla.colores[i * 3 + 2] ?? 0) * 255),
   }));
 }
+
+test('un frente va en el muro más largo, o en el que diga', () => {
+  const enEle: Edificio = {
+    ...casa({ techo: 'teja', frentes }),
+    contorno: [
+      [0, 0],
+      [20, 0],
+      [20, 5],
+      [30, 5],
+      [30, 20],
+      [0, 20],
+    ].map(([x = 0, z = 0]) => proyeccion.aCoordenada({ x, z })),
+  };
+  const [parte] = partir(enEle, estilo, proyeccion);
+  if (!parte) throw new Error('No hay parte');
+  const largo = (muro?: number) =>
+    tramoDe(parte, { mira: 'norte', pisos: [], ...(muro !== undefined && { muro }) })?.largo;
+  expect(largo()).toBeCloseTo(20, 1);
+  expect(largo(0)).toBeCloseTo(20, 1);
+  expect(largo(1)).toBeCloseTo(10, 1);
+  expect(largo(2)).toBeUndefined();
+});
 
 describe('cuerpos', () => {
   test('lo que nace del piso ocupa el lugar del edificio, sin perder ni repetir área', () => {

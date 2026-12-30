@@ -3,8 +3,8 @@ import type { Malla } from '../malla/malla.ts';
 import { ladosDe, ponerMuro, ponerMuros } from '../malla/planos.ts';
 import { type Anillo, alinear, orientar, triangular } from '../malla/poligonos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { frentesDe, type Parte } from './partes.ts';
-import { elMasLargo, type Rango, type Tramo, ubicar } from './tramo.ts';
+import { type Parte, tramoDe } from './partes.ts';
+import { type Rango, type Tramo, ubicar } from './tramo.ts';
 import { type De, ladosDelArco, trazarVano } from './trazo.ts';
 
 /** Metros de muro que se ven en un vano abierto. */
@@ -46,9 +46,9 @@ export const huecosDe = ({ largo }: Tramo, detalles: readonly Detalle[]): Hueco[
 
 /** Los muros de la parte que tienen algún hueco. */
 export const muradasDe = (parte: Parte): Fachada[] =>
-  (parte.acabado?.frentes ?? []).flatMap(({ mira, detalles = [] }) => {
-    const tramo = elMasLargo(frentesDe(parte, mira));
-    const huecos = tramo ? huecosDe(tramo, detalles) : [];
+  (parte.acabado?.frentes ?? []).flatMap((frente) => {
+    const tramo = tramoDe(parte, frente);
+    const huecos = tramo ? huecosDe(tramo, frente.detalles ?? []) : [];
     return tramo && huecos.length > 0 ? [{ tramo, huecos }] : [];
   });
 
