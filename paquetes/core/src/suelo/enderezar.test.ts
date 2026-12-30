@@ -149,9 +149,9 @@ test('una calle no pasa de angosta a muy ancha en una esquina', () => {
 
 test('no toca las calles de piedra, ni la esquina pegada a ellas, ni las que no tienen nombre', () => {
   const { nombre: _, ...entrada } = calle('entrada', '', 3, [
-    [50, 0],
-    [52, 9],
-    [50, 20],
+    [50, 30],
+    [52, 39],
+    [50, 50],
   ]);
   const piedra: Via = {
     ...calle('piedra', 'Calle', 6, [
@@ -175,4 +175,62 @@ test('no toca las calles de piedra, ni la esquina pegada a ellas, ni las que no 
   expect(vias[1]).toBe(piedra);
   expect(vias[2]).toBe(entrada);
   expect(ejes(vias)[0]?.eje.at(-1)).toEqual([expect.closeTo(100, 2), expect.closeTo(0, 2)]);
+});
+
+test('una entrada sin nombre sigue llegando a su calle cuando la calle se corre', () => {
+  const { nombre: _, ...entrada } = calle('entrada', '', 3, [
+    [50, 0],
+    [50, 30],
+  ]);
+  const vias = enderezarCalles(
+    [
+      calle('a', 'Calle', 6, [
+        [0, 0],
+        [100, 0],
+      ]),
+      entrada,
+    ],
+    [casa(0, -20, 100, -1)],
+    ORIGEN,
+  );
+  const [a, corrida] = ejes(vias);
+  const z = a?.eje[0]?.[1] ?? 0;
+  expect(z).toBeGreaterThan(1);
+  expect(corrida?.eje[0]?.[1]).toBeCloseTo(z, 1);
+  expect(corrida?.eje.at(-1)).toEqual([expect.closeTo(50, 2), expect.closeTo(30, 2)]);
+});
+
+test('si las casas dan un salto en un cruce, cada cuadra va por su centro y la calle se corre allí', () => {
+  const vias = enderezarCalles(
+    [
+      calle('a', 'Calle', 4, [
+        [-100, 0],
+        [0, 0],
+      ]),
+      calle('b', 'Calle', 4, [
+        [0, 0],
+        [100, 0],
+      ]),
+      calle('cruza', 'Carrera', 6, [
+        [0, -100],
+        [0, 100],
+      ]),
+    ],
+    [
+      // Seis metros entre muros en las dos cuadras, pero la segunda va 2 m más al sur.
+      casa(-95, -20, -4, -4),
+      casa(-95, 2, -4, 20),
+      casa(4, -20, 95, -2),
+      casa(4, 4, 95, 20),
+    ],
+    ORIGEN,
+  );
+  const [a, b] = ejes(vias);
+  const [bocaA, bocaB] = [a?.eje.at(-2), b?.eje[1]];
+  expect(bocaA?.[1]).toBeCloseTo(-1, 0);
+  expect(bocaB?.[1]).toBeCloseTo(1, 0);
+  // La esquina sigue siendo una sola.
+  expect(a?.eje.at(-1)).toEqual(b?.eje[0]);
+  // Y la boca queda junto al cruce, no a media cuadra.
+  expect(Math.abs(bocaA?.[0] ?? 100)).toBeLessThan(6);
 });

@@ -3,6 +3,18 @@ import { expect, test } from 'vitest';
 import { popayan } from '../index.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
+const distancia = (a: Punto, b: Punto) => Math.hypot(b.x - a.x, b.z - a.z);
+/** Metros. En la boca de un cruce la calle se puede correr hacia un lado: eso lo mide `continuas.test.ts`. */
+const EN_LA_BOCA = 6;
+/** De esquina a esquina. */
+function sinBocas(eje: readonly Punto[]): Punto[] {
+  return eje.filter(
+    (p, i) =>
+      i === 0 ||
+      i === eje.length - 1 ||
+      [eje[i - 1], eje[i + 1]].every((otro) => otro && distancia(p, otro) > EN_LA_BOCA),
+  );
+}
 const calles = popayan.vias
   .filter(({ nombre, superficie = 'calzada' }) => nombre && superficie === 'calzada')
   .map(({ id, nombre = '', ancho, trazado }) => ({
@@ -11,6 +23,7 @@ const calles = popayan.vias
     ancho,
     eje: trazado.map(proyeccion.aMetros),
   }));
+const deEsquinaAEsquina = calles.map((calle) => ({ ...calle, eje: sinBocas(calle.eje) }));
 /** Dónde dan una curva de verdad, casi todas en las afueras. Las demás van rectas de esquina a esquina. */
 const CURVAS = new Set([
   'via-32405482', // Calle 5, al occidente
@@ -33,7 +46,6 @@ const QUIEBRE = 4.5;
 /** Una punta a menos de esto de otra de la misma calle es la misma esquina. */
 const MISMA_ESQUINA = 4.5;
 
-const distancia = (a: Punto, b: Punto) => Math.hypot(b.x - a.x, b.z - a.z);
 const sitio = ({ x, z }: Punto) => `${x.toFixed(0)}, ${z.toFixed(0)}`;
 /** Grados que dobla quien va de `a` a `b` y de ahí a `c`. */
 const giro = (a: Punto, b: Punto, c: Punto) => {
@@ -41,8 +53,8 @@ const giro = (a: Punto, b: Punto, c: Punto) => {
   return (((dobla * 180) / Math.PI + 540) % 360) - 180;
 };
 /** Cada par de cuadras seguidas de una misma calle, con sus dos puntas y lo que sigue de cada una. */
-const empalmes = calles.flatMap((una, i) =>
-  calles.slice(i + 1).flatMap((otra) =>
+const empalmes = deEsquinaAEsquina.flatMap((una, i) =>
+  deEsquinaAEsquina.slice(i + 1).flatMap((otra) =>
     una.nombre !== otra.nombre
       ? []
       : [una.eje, una.eje.toReversed()].flatMap((a) =>
@@ -64,7 +76,7 @@ test('cada cuadra empieza justo donde termina la anterior', () => {
 
 test('ninguna calle se tuerce, menos en sus curvas de verdad', () => {
   const quiebres = [
-    ...calles.flatMap(({ id, nombre, eje }) =>
+    ...deEsquinaAEsquina.flatMap(({ id, nombre, eje }) =>
       eje
         .slice(1, -1)
         .map((b, i) => ({ ids: [id], nombre, a: eje[i] ?? b, b, c: eje[i + 2] ?? b })),

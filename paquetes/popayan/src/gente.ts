@@ -230,7 +230,7 @@ export function poblarCalles(vias: readonly Via[]): Gente {
       vias: queSalen.map(({ id }) => id),
       senderos: senderosDelHumilladero,
       // Estimado: menos que en el parque, y cada vez menos hacia las afueras.
-      densidad: 5.5,
+      densidad: 4.9,
       alcance: 1500,
     },
   };

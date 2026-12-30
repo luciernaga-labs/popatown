@@ -161,11 +161,25 @@ function enElEje(red: Red, pasos: readonly Paso[], avance: number, adelanta: boo
   const { x = 0, z = 0 } = red.nodos[tramo?.desde ?? -1] ?? {};
   if (!paso || !tramo) return { x, z, carril: 0 };
   const metros = avance - paso.inicio;
+  const lado = ladoEn(tramo, metros);
   return {
-    x: x + tramo.rumbo.x * metros,
-    z: z + tramo.rumbo.z * metros,
+    x: x + tramo.rumbo.x * metros - tramo.rumbo.z * lado,
+    z: z + tramo.rumbo.z * metros + tramo.rumbo.x * lado,
     carril: carrilEn(red, pasos, paso, avance, adelanta),
   };
+}
+
+/** Cuánto se aparta ahí el centro de la calle de la línea entre sus dos esquinas. */
+function ladoEn({ bocas, largo }: Tramo, metros: number): number {
+  let antes = { avance: 0, lado: 0 };
+  for (const boca of [...bocas, { avance: largo, lado: 0 }]) {
+    if (metros < boca.avance) {
+      const t = Math.max(0, metros - antes.avance) / (boca.avance - antes.avance);
+      return antes.lado + (boca.lado - antes.lado) * t;
+    }
+    antes = boca;
+  }
+  return 0;
 }
 
 /** El carril cambia de a poco alrededor de cada esquina: si no, el carro saltaría de lado. */

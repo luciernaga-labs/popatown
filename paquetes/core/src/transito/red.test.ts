@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Transito, Via } from '../ciudad/contrato.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { dondeVa } from './carro.ts';
 import { crearRed, type Red } from './red.ts';
 
 const proyeccion = crearProyeccion([10, 45]);
@@ -219,3 +220,27 @@ const LARGA = [
   [100, 0],
   [200, 0],
 ] as const;
+
+test('donde la calle se corre en un cruce sigue habiendo una sola esquina, y los carros van por el centro', () => {
+  const corrida = calle('occidente', [
+    [200, 0],
+    [105, 1],
+    [100, 0],
+    [95, -1],
+    [5, -1],
+    [0, 0],
+    [-200, 0],
+  ]);
+  const [recta, red] = [crear(conPuntos), crear(cambiar(corrida))];
+  expect(red.nodos).toHaveLength(recta.nodos.length);
+  expect(red.tramos).toHaveLength(recta.tramos.length);
+
+  const cuadra = red.tramos.findIndex(({ nombre, desde, hasta }) => {
+    const [a, b] = [red.nodos[desde], red.nodos[hasta]];
+    return nombre === 'occidente' && Math.round(a?.x ?? 0) === 100 && Math.round(b?.x ?? 1) === 0;
+  });
+  const tramo = red.tramos[cuadra];
+  // Va hacia el occidente, así que el norte le queda a la derecha.
+  const enLaMitad = dondeVa(red, [cuadra], 50);
+  expect(enLaMitad.z).toBeCloseTo(-1 - (tramo?.carril ?? 0), 1);
+});

@@ -38,6 +38,15 @@ const SIN_ROZAR = 1.4;
 const ROCE = 200;
 /** Coseno del quiebre más grande que todavía se endereza. */
 const CASI_DERECHO = Math.cos((12 * Math.PI) / 180);
+/** Metros desde el cruce hasta la boca de la cuadra. De ahí para adentro la calle va recta. */
+const BOCA = 5;
+/** Metros. Correr una cuadra menos que esto no se nota, y más ya no parece la misma calle. */
+const CORRIDA_MINIMA = 0.15;
+const CORRIDA_MAXIMA = 2;
+/** Medidas con el andén muy angosto desde las que vale la pena correr la cuadra. */
+const APRETADAS = 2;
+/** Metros. Una entrada que termina así de cerca del eje ya llega a su calle. */
+const YA_LLEGA = 0.3;
 const VUELTAS = 60;
 /** Metros. Si en una vuelta ninguna esquina se mueve más, ya están en su sitio. */
 const QUIETAS = 0.003;
@@ -50,6 +59,7 @@ interface Esquina extends Punto {
 interface Tramo {
   readonly a: number;
   readonly b: number;
+  readonly rumbo: Punto;
   readonly normal: Punto;
   readonly largo: number;
   /** Metros hasta los muros, a la izquierda y a la derecha, cada `PASO`. */
@@ -64,8 +74,9 @@ interface Casa {
 
 /**
  * Endereza las calles con nombre: cada una sigue recta de esquina a esquina, las que se cruzan
- * comparten el punto del cruce, y el eje se corre hasta quedar entre los muros. La calzada de cada
- * cuadra tiene un solo ancho: el pedido o el que quepa. Las casas no se mueven.
+ * comparten el punto del cruce, y el eje se corre hasta quedar entre los muros. Donde las casas dan un
+ * salto de una cuadra a la otra, cada cuadra va por su centro y la calle se corre dentro del cruce. La
+ * calzada de cada cuadra tiene un solo ancho: el pedido o el que quepa. Las casas no se mueven.
  *
  * Donde cambia el ancho parte la vía: el primer pedazo conserva el `id` y los demás llevan `/2`, `/3`.
  */
@@ -81,7 +92,7 @@ export function enderezarCalles(
     .filter((via) => (via.superficie ?? 'calzada') !== 'calzada')
     .flatMap(({ trazado }) => trazado.map(aMetros));
   const calles = vias.filter(esCalle);
-  const { esquinas, caminos } = juntarEsquinas(
+  const { esquinas, caminos, sonCruce } = juntarEsquinas(
     calles.map((via) => ({ nombre: via.nombre ?? '', puntos: via.trazado.map(aMetros) })),
     quietos,
   );
@@ -101,12 +112,20 @@ export function enderezarCalles(
     esquinas,
     calles.map(({ nombre = '', ancho }, i) => ({ nombre, ancho, tramos: tramos[i] ?? [] })),
   );
+  const ejes = calles.map(({ ancho }, i) =>
+    (tramos[i] ?? []).map((tramo) => {
+      const conElPedido = centrarEnLaCuadra(tramo, corridas, sonCruce, ancho);
+      // Si no cabe, se centra otra vez con el ancho que sí: así no pide campo para lo que no se va a dibujar.
+      const cabe = anchoQueCabe(tramo, conElPedido, ancho);
+      return cabe < ancho ? centrarEnLaCuadra(tramo, corridas, sonCruce, cabe) : conElPedido;
+    }),
+  );
   const anchosDe = emparejarAnchos(
     calles.map(({ nombre = '', ancho }, i) =>
-      (tramos[i] ?? []).map((tramo) => ({
+      (tramos[i] ?? []).map((tramo, k) => ({
         nombre,
         tramo,
-        ancho: anchoQueCabe(tramo, corridas, ancho),
+        ancho: anchoQueCabe(tramo, ejes[i]?.[k] ?? [], ancho),
       })),
     ),
   );
@@ -114,29 +133,66 @@ export function enderezarCalles(
     calles.map((via, i) => {
       const suyos = tramos[i] ?? [];
       const anchos = anchosDe[i] ?? [];
-      const pedazos: { ancho: number; puntos: number[] }[] = [];
-      for (const [k, { a, b }] of suyos.entries()) {
+      const enSuSitio = (esquina: number) => sumar(esquinas[esquina], corridas[esquina]);
+      const pedazos: { ancho: number; puntos: Punto[] }[] = [];
+      for (const [k, tramo] of suyos.entries()) {
         const ancho = anchos[k] ?? via.ancho;
+        const [a, b] = [enSuSitio(tramo.a), enSuSitio(tramo.b)];
+        const bocas = (ejes[i]?.[k] ?? []).slice(1, -1).map(({ avance, corrida }) => {
+          const recto = sumar(esquinas[tramo.a], por(tramo.rumbo, avance));
+          return sumar(recto, por(tramo.normal, corrida));
+        });
         const anterior = pedazos.at(-1);
-        if (anterior?.ancho === ancho) anterior.puntos.push(b);
-        else pedazos.push({ ancho, puntos: [a, b] });
+        if (anterior?.ancho === ancho) anterior.puntos.push(...bocas, b);
+        else pedazos.push({ ancho, puntos: [a, ...bocas, b] });
       }
-      const enSuSitio = (esquina: number): Coordenada => {
-        const { x, z } = sumar(esquinas[esquina], corridas[esquina]);
-        return aCoordenada({ x, z });
-      };
       return [
         via.id,
         pedazos.map(({ ancho, puntos }, k) => ({
           ...via,
           id: k === 0 ? via.id : `${via.id}/${k + 1}`,
           ancho,
-          trazado: puntos.map(enSuSitio),
+          trazado: puntos.map(aCoordenada),
         })),
       ] as const;
     }),
   );
-  return vias.flatMap((via) => (esCalle(via) ? (nuevas.get(via.id) ?? [via]) : [via]));
+  const antes = calles.map(({ id, trazado }) => ({ id, eje: trazado.map(aMetros) }));
+  /** Una entrada sin nombre sigue terminando en el eje de su calle: si no, le abre un hueco al andén de enfrente. */
+  const seguir = (punta: Coordenada): Coordenada => {
+    const p = aMetros(punta);
+    const cerca = antes
+      .map(({ id, eje }) => ({ id, metros: distancia(p, masCercano(eje, p)) }))
+      .reduce((a, b) => (b.metros < a.metros ? b : a), { id: '', metros: MISMA_ESQUINA });
+    const suyas = nuevas.get(cerca.id) ?? [];
+    if (suyas.length === 0) return punta;
+    const eje = suyas.flatMap(({ trazado }) => trazado.map(aMetros));
+    const nueva = masCercano(eje, p);
+    return distancia(p, nueva) < YA_LLEGA ? punta : aCoordenada(nueva);
+  };
+  const esEntrada = ({ nombre, superficie = 'calzada' }: Via) =>
+    nombre === undefined && superficie === 'calzada';
+  return vias.flatMap((via) => {
+    if (esCalle(via)) return nuevas.get(via.id) ?? [via];
+    if (!esEntrada(via)) return [via];
+    const ultimo = via.trazado.length - 1;
+    const trazado = via.trazado.map((p, i) => (i === 0 || i === ultimo ? seguir(p) : p));
+    return [trazado.every((p, i) => p === via.trazado[i]) ? via : { ...via, trazado }];
+  });
+}
+
+/** El punto de una línea que queda más cerca de otro. */
+function masCercano(linea: readonly Punto[], p: Punto): Punto {
+  const candidatos = linea.map((b, i) => {
+    const a = linea[i - 1] ?? b;
+    const { avance, largo } = situar(a, b, p);
+    const t = Math.max(0, Math.min(1, avance / largo));
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+  });
+  return candidatos.reduce((a, b) => (distancia(b, p) < distancia(a, p) ? b : a), {
+    x: Number.POSITIVE_INFINITY,
+    z: 0,
+  });
 }
 
 const CERO: Punto = { x: 0, z: 0 };
@@ -210,6 +266,7 @@ function juntarEsquinas(
   };
   return {
     esquinas,
+    sonCruce: grupos.map(({ calles: suyas }) => suyas.size > 1),
     caminos: completos.map((camino) => quitarQuiebres(camino, esquinas, esEsquina)),
   };
 }
@@ -303,6 +360,7 @@ function medirTramo(
     a,
     b,
     largo,
+    rumbo: { x: (hasta.x - desde.x) / largo, z: (hasta.z - desde.z) / largo },
     normal: { x: -(hasta.z - desde.z) / largo, z: (hasta.x - desde.x) / largo },
     libres,
   };
@@ -458,13 +516,79 @@ function correrEsquinas(
 
 const por = ({ x, z }: Punto, cuanto: number): Punto => ({ x: x * cuanto, z: z * cuanto });
 
+/** Un punto del eje de una cuadra: metros desde su inicio y metros que se corre hacia su `normal`. */
+interface Corrida {
+  readonly avance: number;
+  readonly corrida: number;
+}
+
+const corridaEn = (eje: readonly Corrida[], avance: number): number => {
+  const k = eje.findIndex((punto, i) => i > 0 && punto.avance >= avance);
+  const [antes, despues] = [eje.at(k === -1 ? -2 : k - 1), eje.at(k)];
+  if (!antes || !despues) return 0;
+  const t = (avance - antes.avance) / (despues.avance - antes.avance);
+  return antes.corrida + (despues.corrida - antes.corrida) * t;
+};
+
+/**
+ * El eje de una cuadra. Va recto de cruce a cruce, menos donde así le quitaría el andén a un lado: entonces
+ * se corre, y la diferencia con la cuadra que sigue queda entre las dos bocas del cruce, donde no hay andén.
+ */
+function centrarEnLaCuadra(
+  tramo: Tramo,
+  corridas: readonly Punto[],
+  sonCruce: readonly boolean[],
+  ancho: number,
+): Corrida[] {
+  const { a, b, rumbo, normal, largo, libres } = tramo;
+  const [corridaA, corridaB] = [corridas[a] ?? CERO, corridas[b] ?? CERO];
+  // La esquina también se corre a lo largo de la cuadra: la boca se mide desde donde quedó.
+  const [inicio, fin] = [punto(corridaA, rumbo), largo + punto(corridaB, rumbo)];
+  const recto = [
+    { avance: inicio, corrida: punto(corridaA, normal) },
+    { avance: fin, corrida: punto(corridaB, normal) },
+  ];
+  const adentro = fin - inicio - BOCA * 2;
+  const minimo = CALZADA_MINIMA / 2 + ANDEN_MINIMO;
+  const apretadas = libres.filter(([avance, izquierda, derecha]) => {
+    const corrida = corridaEn(recto, avance);
+    return Math.min(izquierda + corrida, derecha - corrida) < minimo - 0.05;
+  });
+  if (adentro < BOCA * 2 || apretadas.length < APRETADAS) return recto;
+  const limites = limitesDe(tramo, ancho).flatMap((limite) => {
+    const avance = limite.parte * largo;
+    const t = (avance - inicio - BOCA) / adentro;
+    return t < 0 || t > 1 ? [] : [{ ...limite, t, antes: corridaEn(recto, avance) }];
+  });
+  // En `x` va lo que se corre al inicio y en `z` lo del final.
+  let mejor = CERO;
+  for (let vuelta = 0; vuelta < VUELTAS; vuelta++) {
+    const pedidos = new Pedidos();
+    for (const { t, antes, lado, tope, peso } of limites) {
+      const corrida = antes + mejor.x * (1 - t) + mejor.z * t;
+      if (corrida * lado > tope) pedidos.pedir({ x: 1 - t, z: t }, tope * lado - antes, peso);
+    }
+    const nueva = pedidos.resolver();
+    // A medio camino: un paso entero salta de un muro al del frente sin quedarse en el centro.
+    mejor = { x: (mejor.x + nueva.x) / 2, z: (mejor.z + nueva.z) / 2 };
+  }
+  if (Math.max(Math.abs(mejor.x), Math.abs(mejor.z)) < CORRIDA_MINIMA) return recto;
+  const bocas = [
+    { avance: inicio + BOCA, cuanto: mejor.x, cruce: sonCruce[a] },
+    { avance: fin - BOCA, cuanto: mejor.z, cruce: sonCruce[b] },
+  ].flatMap(({ avance, cuanto, cruce }) => {
+    if (!cruce) return [];
+    const corto = Math.max(-CORRIDA_MAXIMA, Math.min(CORRIDA_MAXIMA, cuanto));
+    return [{ avance, corrida: corridaEn(recto, avance) + corto }];
+  });
+  return [...recto.slice(0, 1), ...bocas, ...recto.slice(1)];
+}
+
 /** Un solo ancho para toda la cuadra: el pedido o el que deja andén a los dos lados. */
-function anchoQueCabe(tramo: Tramo, corridas: readonly Punto[], pedido: number): number {
-  const { a, b, normal, largo, libres } = tramo;
-  const [enA, enB] = [a, b].map((cual) => punto(corridas[cual] ?? CERO, normal));
+function anchoQueCabe({ libres }: Tramo, eje: readonly Corrida[], pedido: number): number {
   const lados = libres
     .map(([avance, izquierda, derecha]) => {
-      const corrida = (enA ?? 0) + ((enB ?? 0) - (enA ?? 0)) * (avance / largo);
+      const corrida = corridaEn(eje, avance);
       return Math.min(izquierda + corrida, derecha - corrida);
     })
     .sort((uno, otro) => uno - otro);
