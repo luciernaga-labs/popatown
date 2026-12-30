@@ -165,6 +165,21 @@ const ventas: readonly Venta[] = [
       ['mayor', [0.75, 1.1]],
     ],
   },
+  // La caseta de periódicos, contra la Gobernación por la carrera 7. El sitio se vio en una foto; quien vende y
+  // quien compra son supuestos.
+  {
+    id: 'periodicos-1',
+    modelo: 'caseta-periodicos',
+    x: -22.75,
+    z: -73.2,
+    giro: 287.7,
+    vende: {
+      personaje: 'vendedor',
+      en: [2.45, 0.1],
+      rutina: [paso('esperar', 14), paso('entregar', 3)],
+    },
+    clientes: [['mayor', [1.75, 0.85]]],
+  },
   // Las sombrillas de colores entre el Palacio y la Torre.
   {
     id: 'sombrilla-1',
