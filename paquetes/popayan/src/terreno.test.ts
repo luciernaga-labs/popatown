@@ -109,6 +109,21 @@ describe('a pie', () => {
     revisar(caminar(esquinasDe('calle4').slice(0, -1)));
   });
 
+  test.each([
+    ['la carrera 4, de la calle 4 a la 5', 'via-673991134'],
+    ['la carrera 3, de la calle 5 a la 4', 'via-1598011866'],
+  ])('se camina %s, por la calzada y por los dos andenes', (_, id) => {
+    const [a, b] = (popayan.vias.find((via) => via.id === id)?.trazado ?? []).map(
+      proyeccion.aMetros,
+    );
+    if (!a || !b) throw new Error(`No está ${id}`);
+    const largo = Math.hypot(b.x - a.x, b.z - a.z);
+    const u = { x: (b.x - a.x) / largo, z: (b.z - a.z) / largo };
+    for (const lado of [-3.8, 0, 3.8]) {
+      revisar(caminar([a, b].map(({ x, z }): Punto => ({ x: x + u.z * lado, z: z - u.x * lado }))));
+    }
+  });
+
   test('se sube de la calle a la puerta de la Ermita por las gradas y por el paso inclinado', () => {
     const puerta = { x: 389, z: 178.6 };
     const abajo = { x: 374.5, z: 171 };

@@ -1,6 +1,7 @@
 import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles } from './adornos.ts';
 import { asomar, canal, sobreLaCalle } from './calle-4.ts';
+import { esquinaDeLaCalle5 } from './carrera-3.ts';
 import {
   alNorte,
   alSur,
@@ -826,13 +827,14 @@ const casaDeLaCarrera3: Receta = {
         faroles(enLaDeLaCarrera3([110.2]), 2.6),
         desagues(enLaDeLaCarrera3([113.6, 120.2, 125.4]), 4.3),
       ],
+      occidente: esquinaDeLaCalle5,
     },
   ),
   contorno: [
     [-76.603315, 2.4405207],
     [-76.6031528, 2.4404759],
     [-76.6030498, 2.4408485],
-    [-76.6032119, 2.4408933],
+    [-76.6031907, 2.4408929],
   ],
 };
 

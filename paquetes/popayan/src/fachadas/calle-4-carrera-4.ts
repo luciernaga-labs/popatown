@@ -10,7 +10,16 @@ import {
   relieve,
   sobreLaCalle,
 } from './calle-4.ts';
-import { casona, desdeLaIzquierda, parejos, peldanos, puertas, rejas, ventanas } from './casona.ts';
+import {
+  barandas,
+  casona,
+  desdeLaIzquierda,
+  parejos,
+  peldanos,
+  puertas,
+  rejas,
+  ventanas,
+} from './casona.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 4, de la carrera 4 a la 3. Los puestos se calcularon por perspectiva sobre fotos de Wikimedia Commons
@@ -332,12 +341,14 @@ const carmen: Receta = {
 // --- Casa Rosada de Posgrados, en la esquina de la carrera 4 ---
 
 const PIEDRA_OCRE = 0x84745f;
-const LARGO_DE_LA_ROSADA = 49.2;
+const LARGO_DE_LA_ROSADA = 45.8;
+/** Los puestos se midieron sobre el contorno del mapa, que se metía 3,3 m en la carrera 4. */
+const RECORTE = LARGO_DE_LA_ROSADA / 48.9;
 const ALTO_DE_LA_ROSADA = 8.5;
 const PISO_DE_LA_ROSADA = 4.55;
 /** Desde la carrera 4, que queda a la derecha de quien mira. */
 const enLaRosada = (puestos: readonly number[]) =>
-  puestos.map((puesto) => LARGO_DE_LA_ROSADA / 2 - puesto);
+  puestos.map((puesto) => (24.6 - puesto) * RECORTE);
 const BALCONES_ROSADA = enLaRosada([4.2, 7.9, 11.6, 22.2, 27.9, 32.9, 44.3]);
 const SOBRE_PORTADA = enLaRosada([17.5, 39.6]);
 const PORTADAS_ROSADA = enLaRosada([7.9, 17.5, 39.6]);
@@ -356,17 +367,18 @@ const balconesDePiedra = (en: readonly number[], ancho = 1.6): readonly Detalle[
   relieve(en, 1.95, 7.47, 0.13, 0.26, PIEDRA_OCRE),
 ];
 
-const LARGO_CARRERA_4 = 47.6;
+const LARGO_CARRERA_4 = 47.74;
 /** Desde la esquina de la calle 4, que queda a la izquierda. */
 const haciaElSur = (puestos: readonly number[]) => desdeLaIzquierda(LARGO_CARRERA_4, puestos);
-// La foto muestra los tres primeros. Los demás siguen el mismo ritmo: estimados.
-const BALCONES_CARRERA_4 = haciaElSur([3.6, 8.2, 12.8, 18, 23, 28, 33, 38, 43]);
+// Los siete se ven en las fotos de Mapillary de la carrera (augusto_ibarra, 02-10-2016), con ±1 m.
+const BALCONES_CARRERA_4 = haciaElSur([4, 9.3, 15.4, 22.7, 30, 36.6, 42.7]);
+const REJAS_CARRERA_4 = haciaElSur([9.6, 17.8, 26.2, 32.9, 39.8, 45.8]);
 
 const casaRosada: Receta = {
   contorno: [
-    [-76.6040758, 2.4411824],
-    [-76.6040947, 2.4411888],
-    [-76.6039577, 2.4415943],
+    // El muro de la carrera 4 va 3,3 m más adentro que en el mapa, que ahí deja una calle de 3,7 m.
+    [-76.6040691, 2.4411796],
+    [-76.6039281, 2.4415849],
     [-76.6035367, 2.4414572],
     [-76.6035968, 2.4412796],
     [-76.6035416, 2.441261],
@@ -419,12 +431,27 @@ const casaRosada: Receta = {
         { tipo: 'relieve', base: 4.3, alto: 0.2, vuelo: 0.1, color: PIEDRA_OCRE },
         { tipo: 'relieve', base: 8, alto: 0.24, vuelo: 0.2, color: PIEDRA_OCRE },
         ...balconesDePiedra(BALCONES_CARRERA_4),
-        ventanas(haciaElSur([3.9]), 0.7, 2.6, 1.3),
-        rejas(haciaElSur([3.9]), 0.7, 2.6, 1.3),
-        ventanas(haciaElSur([8.6, 18, 28, 38]), 1.1, 1.6, 0.95),
-        rejas(haciaElSur([8.6, 18, 28, 38]), 1.1, 1.6, 0.95),
-        puertas(haciaElSur([13.2, 23, 33, 43])),
-        bajantes(haciaElSur([5.3, 20.5, 35.5]), ALTO_DE_LA_ROSADA, 4.6, HIERRO),
+        // La de la esquina es más grande y tiene dintel negro.
+        ventanas(haciaElSur([4.1]), 0.75, 2.6, 1.3),
+        rejas(haciaElSur([4.1]), 0.75, 2.6, 1.3),
+        relieve(haciaElSur([4.1]), 1.6, 3.35, 0.14, 0.2, 0x2a2421),
+        ventanas(REJAS_CARRERA_4, 1.15, 1.75, 0.95),
+        { ...barandas(REJAS_CARRERA_4, 1.05, 1.1, 1.85, 0.12), cantidad: 5 },
+        // La cresta de hierro de cada reja.
+        relieve(REJAS_CARRERA_4, 0.65, 2.97, 0.14, 0.1, HIERRO),
+        puertas(haciaElSur([14, 21.6, 29.4, 36.2, 42.9]), 1.05, 0x2c211d),
+        faroles(haciaElSur([20.5, 38.3]), 2.7, 0.75),
+        bajantes(haciaElSur([17.6, 25.2, 32.4, 39.4, 45.2]), ALTO_DE_LA_ROSADA, 4.6, HIERRO),
+        // Sillares a la vista en la esquina.
+        ...(
+          [
+            [0.55, 0, 0.75],
+            [0.4, 0.75, 0.65],
+            [0.6, 1.4, 0.7],
+          ] as const
+        ).map(([ancho, base, alto]) =>
+          relieve([(ancho - LARGO_CARRERA_4) / 2], ancho, base, alto, 0.05, PIEDRA_OCRE),
+        ),
       ],
     },
   ),

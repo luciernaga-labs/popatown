@@ -44,7 +44,7 @@ interface Casa {
 
 interface Fila {
   readonly calle: readonly [keyof typeof EN, keyof typeof EN];
-  readonly acera: 'norte' | 'sur';
+  readonly acera: 'norte' | 'sur' | 'oriente';
   /** Cuántas son o, si se contaron en las fotos, dónde termina cada una. */
   readonly casas: number | readonly Casa[];
   /** Metros de la calle hacia adentro. */
@@ -141,6 +141,14 @@ export const filas: Readonly<Record<string, Fila>> = {
     casas: 3,
     fondo: 15,
     libre: [16, AL_MURO],
+  },
+  // De la calle 4 a la 5: la casa que queda entre las dos esquinas, contada en fotos de Mapillary.
+  'carrera-3-oriente': {
+    calle: ['calle4k3', 'calle5k3'],
+    acera: 'oriente',
+    casas: casas([53.3, 1]),
+    fondo: 12,
+    libre: [27.9, 0],
   },
 };
 

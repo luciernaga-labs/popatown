@@ -43,7 +43,7 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
     entreMuros: 9.2,
     anden: 1.3,
     trazado: [
-      [-76.6039499, 2.4416086],
+      [-76.6039687, 2.4416148],
       [-76.6048433, 2.4419051],
     ],
   },
@@ -95,6 +95,27 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
   // Carrera 8, de la calle 5 hacia el norte. Medida contra un bus en fotos de 2016 junto a San José: 7,2 m, con
   // ±12 %. El andén es lo que sobra para que pasen los carros. Que siga igual de angosta después de la calle 4 es un supuesto.
   'via-39649708': { entreMuros: 7.2, anden: 0.8 },
+  // Carrera 4, de la calle 4 a la 5. En trece fotos de 2016 hay 9,8 m entre muros, con ±1 m, y andenes de unos 2.
+  // OpenStreetMap la dejaba en 3,7 m junto a la calle 4.
+  'via-673991134': {
+    entreMuros: 9.6,
+    anden: 1.8,
+    trazado: [
+      [-76.6039561, 2.4416359],
+      [-76.6042577, 2.4407687],
+    ],
+  },
+  // Carrera 3, de la calle 5 a la 4. En diez fotos de 2018 hay entre 8,7 y 9,8 m entre muros y andenes de 1,5 a 2;
+  // en los contornos del mapa caben 9,4.
+  'via-1598011866': {
+    entreMuros: 9.4,
+    anden: 1.7,
+    trazado: [
+      // La esquina exacta de los datos: corrida, deja un hilo de bordillo atravesado en la boca de la Ermita.
+      [-76.6033706, 2.4404895],
+      [-76.6030802, 2.4413616],
+    ],
+  },
   // Carrera 7, de la calle 3 a la 4. Es peatonal desde que terminó la obra, según Alejandro (29-dic-2026).
   // Que quedara en losa, como la del parque, es un supuesto.
   'via-1473865885': { entreMuros: 10.8, anden: 2, peatonal: true },
@@ -183,6 +204,16 @@ export const calles: Readonly<Record<string, Partial<Via>>> = {
       [-76.6048937, 2.4438506],
     ],
   },
+  // Carrera 4, los primeros 12 m al sur de la calle 5. Entre sus muros no caben 6 m de calzada: se abría solo
+  // en la esquina y dejaba un escalón en el bordillo.
+  'via-939618107-esquina': {
+    ancho: 3.7,
+    trazado: [
+      [-76.6042648, 2.4407709],
+      [-76.6042886, 2.4407032],
+      [-76.6042919, 2.4406662],
+    ],
+  },
   // Entrada de carros a un lote de la calle 5 que hoy tapa el edificio de la esquina: sin su primer tramo,
   // que partía el andén.
   'via-746033720': {
@@ -216,6 +247,43 @@ const BAJO_UNA_CASA = new Set(['via-712155050', 'via-712155051']);
 
 export const sinTapadas = (vias: readonly Via[]): Via[] =>
   vias.filter(({ id }) => !BAJO_UNA_CASA.has(id));
+
+interface Corte {
+  readonly en: Coordenada;
+  /** Cuántos puntos del trazado quedan antes. */
+  readonly tras: number;
+  /** El id de lo que queda antes. Lo demás conserva el suyo. */
+  readonly antes: string;
+}
+
+/** Vías que OpenStreetMap lleva con un solo ancho por donde aquí cambia. */
+const CORTES: Readonly<Record<string, Corte>> = {
+  // La carrera 4, en la calle 4: solo de ahí a la calle 5 está medida.
+  'via-673991134': {
+    en: [-76.6039544, 2.4416353],
+    tras: 6,
+    antes: 'via-673991134-norte',
+  },
+  // La que sigue al sur de la calle 5, a 12 m de la esquina.
+  'via-939618107': {
+    en: [-76.6042919, 2.4406662],
+    tras: 1,
+    antes: 'via-939618107-esquina',
+  },
+};
+
+/** Hay que cortarlas antes de ponerles su ancho. */
+export const porCuadras = (vias: readonly Via[]): Via[] =>
+  vias.flatMap((via) => {
+    const corte = CORTES[via.id];
+    if (!corte) return [via];
+    const { en, tras, antes } = corte;
+    const resto = via.trazado.slice(tras).filter(([lon, lat]) => lon !== en[0] || lat !== en[1]);
+    return [
+      { ...via, id: antes, trazado: [...via.trazado.slice(0, tras), en] },
+      { ...via, trazado: [en, ...resto] },
+    ];
+  });
 
 /** Las cuadras de muro a muro. */
 export const franjasDe = (vias: readonly Via[]) =>

@@ -1,6 +1,7 @@
 import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles, materas } from './adornos.ts';
 import { casaDeUnPiso, EN_LA_CARRERA_4, JUNTO_A_LA_IGLESIA } from './calle-4-carrera-5.ts';
+import { claustroEnLaCarrera4, claustroHundido } from './carrera-4.ts';
 import {
   alSur,
   barandas,
@@ -288,8 +289,11 @@ const santoDomingo: Receta = {
     [-76.604743, 2.4409597],
     [-76.6046478, 2.4409297],
     [-76.6042858, 2.4408161],
-    [-76.6041096, 2.441333],
-    [-76.6040846, 2.4413245],
+    // Sobre la carrera 4, el quiebre que se ve en las fotos.
+    [-76.6041542, 2.4411978],
+    [-76.6041593, 2.4411995],
+    [-76.6041125, 2.441334],
+    [-76.6041072, 2.4413327],
     EN_LA_CARRERA_4,
     JUNTO_A_LA_IGLESIA,
     [-76.6042731, 2.4416123],
@@ -327,6 +331,7 @@ const santoDomingo: Receta = {
           bajantes(entre(BALCONES_LEVANTE, [0, 1, 3, 4, 5, 6, 7]), ALERO, PISO),
         ],
       },
+      { mira: 'oriente', pisos: [], detalles: claustroEnLaCarrera4 },
     ],
     cuerpos: [
       casaDeUnPiso,
@@ -375,6 +380,7 @@ const santoDomingo: Receta = {
         colores: { muro: SALMON, techo: TEJA, carpinteria: 0x2a2c2e, piedra: YESO },
         frentes: [{ mira: 'sur', pisos: [], detalles: paraninfo }],
       },
+      claustroHundido,
     ],
   },
 };

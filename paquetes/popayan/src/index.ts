@@ -16,6 +16,8 @@ import { calle5Carrera4 } from './fachadas/calle-5-carrera-4.ts';
 import { calle5Carrera5 } from './fachadas/calle-5-carrera-5.ts';
 import { calle5Carrera6 } from './fachadas/calle-5-carrera-6.ts';
 import { calle5Carrera7 } from './fachadas/calle-5-carrera-7.ts';
+import { carrera3 } from './fachadas/carrera-3.ts';
+import { carrera4 } from './fachadas/carrera-4.ts';
 import { carrera8 } from './fachadas/carrera-8.ts';
 import { conDesgaste } from './fachadas/desgaste.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
@@ -30,7 +32,7 @@ import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
 import { humo, negocios, objetosDePuestos } from './puestos.ts';
-import { andenesDe, calles, franjasDe, sinCarros, sinTapadas } from './suelo/calles.ts';
+import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
@@ -43,7 +45,9 @@ const { edificios, vias, suelos } = centro as unknown as Required<
   Pick<Ciudad, 'edificios' | 'vias' | 'suelos'>
 >;
 
-const viasDeCarros = sinCarros(sinTapadas(aplicarRecetas([...vias, ...oriente.vias], calles)));
+const viasDeCarros = sinCarros(
+  sinTapadas(aplicarRecetas(porCuadras([...vias, ...oriente.vias]), calles)),
+);
 const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
 
 /** Tienen detalles medidos sobre su muro. Las de las calles 4 y 5 no van: su contorno ya respeta la calle. */
@@ -92,6 +96,8 @@ export const popayan: Ciudad = {
       ...calle5Carrera7,
       ...calle4Carrera7,
       ...carrera8,
+      ...carrera4,
+      ...carrera3,
     }),
     franjasDe(viasDeCarros),
     ORIGEN,

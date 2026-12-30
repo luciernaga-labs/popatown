@@ -1,5 +1,5 @@
 import type { Coordenada, Cuerpo, Detalle } from '@popatown/core';
-import { bajantes, faroles, materas } from './adornos.ts';
+import { bajantes, desagues, faroles, materas } from './adornos.ts';
 import {
   asomar,
   canal,
@@ -562,14 +562,22 @@ const santoDomingo: Receta = {
 
 // --- La casa de un piso, en la esquina de la carrera 4 con el claustro detrás ---
 
-/** Las dos puntas del frente, a ras de Santo Domingo, como en las fotos. El mapa lo adelantaba 2,7 m. */
+/**
+ * Las dos puntas del frente, a ras de Santo Domingo, como en las fotos. El mapa lo adelantaba 2,7 m sobre la
+ * calle 4 y otros 2,5 sobre la carrera.
+ */
 export const JUNTO_A_LA_IGLESIA: Coordenada = [-76.6042621, 2.4416684];
-export const EN_LA_CARRERA_4: Coordenada = [-76.6039976, 2.4415804];
+export const EN_LA_CARRERA_4: Coordenada = [-76.6040185, 2.4415878];
 const enElClaustro = sobreLaCalle(JUNTO_A_LA_IGLESIA, EN_LA_CARRERA_4);
-const LARGO_DE_LA_BAJA = 31;
+const LARGO_DE_LA_BAJA = 28.5;
 const ALTO_DE_LA_BAJA = 4.5;
-/** Desde la carrera 4, que queda a la izquierda. */
-const enLaBaja = (puestos: readonly number[]) => desdeLaIzquierda(LARGO_DE_LA_BAJA, puestos);
+/** Desde la carrera 4, que queda a la izquierda. Los puestos se midieron cuando el frente tenía 31 m. */
+const enLaBaja = (puestos: readonly number[]) =>
+  desdeLaIzquierda(31, puestos).map((puesto) => (puesto * LARGO_DE_LA_BAJA) / 31);
+const COSTADO_DE_LA_BAJA = 30.1;
+/** Desde la calle 4, que queda a la derecha. */
+const haciaElSur = (puestos: readonly number[]) =>
+  puestos.map((puesto) => COSTADO_DE_LA_BAJA / 2 - puesto);
 const REJAS_BAJAS = enLaBaja([2.8, 8.4, 13.4, 24.4]);
 
 /** Va en la receta de `conjunto-7969080`, que está en `calle-5-carrera-5.ts`: la manzana da a las dos calles. */
@@ -588,9 +596,13 @@ export const casaDeUnPiso: Cuerpo = {
         relieve(enLaBaja([5.7]), 0.55, 1.95, 0.55, 0.03, 0xb7a68a),
       ],
       oriente: [
-        canal(30.1, ALTO_DE_LA_BAJA, 0x2b211c),
-        ...deRejaSalida(parejos(30.1, 6)),
-        faroles([12.5], 2.3, 0.65),
+        // Vistos en la serie de la carrera 4: ver `carrera-4.ts`.
+        canal(COSTADO_DE_LA_BAJA, ALTO_DE_LA_BAJA, 0x2b211c),
+        ...deRejaSalida(haciaElSur([3.5, 8.7, 13.5, 18.2, 23])),
+        puertas(haciaElSur([27.3]), 1.2, 0x2b211c),
+        faroles(haciaElSur([7.2, 26.2]), 2.5, 0.7),
+        relieve(haciaElSur([10.9]), 0.4, 2.2, 0.5, 0.05, 0x4a4038),
+        desagues(haciaElSur([5.6, 11.6, 16.4, 21, 25.2]), ALTO_DE_LA_BAJA),
       ],
     },
   ).fachada,
@@ -598,7 +610,7 @@ export const casaDeUnPiso: Cuerpo = {
   contorno: asomar([
     JUNTO_A_LA_IGLESIA,
     EN_LA_CARRERA_4,
-    [-76.6040846, 2.4413245],
+    [-76.6041072, 2.4413327],
     enElClaustro(22.1, 30),
     enElClaustro(22.1, 8.1),
     // El hombro que comparte con la iglesia.
