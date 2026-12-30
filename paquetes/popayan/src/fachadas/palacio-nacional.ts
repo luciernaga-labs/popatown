@@ -22,7 +22,7 @@ import {
 import { faroles } from './adornos.ts';
 import { alNorte, alSur, barandas, ventanas } from './casona.ts';
 import { HIERRO } from './colores.ts';
-import { conMarco, portadaDeArco, relieve } from './piezas.ts';
+import { circulo, conMarco, plano, portadaDeArco, relieve, type Trazo, tabla } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Palacio Nacional «Francisco de Paula Santander», calle 3 # 3-31, hoy Palacio de Justicia. Lo hizo el Ministerio de
@@ -100,30 +100,6 @@ const cornisa = (base: number, vuelo = 0.35): Detalle => ({
   vuelo,
   color: CLARO,
 });
-
-type Trazo = readonly (readonly [lado: number, alto: number])[];
-
-const tabla = (ancho: number, alto: number, x = 0, y = 0): Trazo => [
-  [x - ancho / 2, y],
-  [x - ancho / 2, y + alto],
-  [x + ancho / 2, y + alto],
-  [x + ancho / 2, y],
-];
-
-/** Solo la cara de una forma, a esa distancia del muro: sin cantos ni espalda cuesta muy pocos triángulos. */
-const plano = (
-  en: Puestos,
-  base: number,
-  vuelo: number,
-  puntos: Trazo,
-  color: number,
-): Detalle => ({ tipo: 'silueta', en, base, puntos, vuelo, soloCara: true, color });
-
-const circulo = (radio: number, lados = 8): Trazo =>
-  Array.from({ length: lados }, (_, i) => {
-    const angulo = (i / lados) * Math.PI * 2;
-    return [Math.cos(angulo) * radio, Math.sin(angulo) * radio] as const;
-  });
 
 const COPETE: Trazo = [
   [-0.86, 0],
