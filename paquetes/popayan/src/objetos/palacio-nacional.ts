@@ -8,7 +8,8 @@ import {
 } from '../suelo/palacio-nacional.ts';
 
 // Lo que está en la plazoleta alta del Palacio Nacional. Se vio en fotos de Mapillary (ejegg, 08-02-2020). Las
-// medidas son estimadas. El pedestal y la postura de la estatua salen de dos fotos que no se publican.
+// medidas son estimadas. El pedestal y la postura de la estatua salen de dos fotos que no se publican. El sombrero, la
+// espada y la losa del pedestal, de una de Roarboleda (12-04-2015) en Wikimedia Commons.
 
 const SILLAR = 0x837b6f;
 const PEDESTAL = 0x93614b;
@@ -84,9 +85,12 @@ const estatua: Modelo = {
     {
       forma: 'caja',
       centro: [0, 2.02, 0],
-      medidas: [1.05, 0.16, 1.05],
+      medidas: [1.2, 0.16, 1.2],
       color: PEDESTAL,
     },
+    // La losa del frente, con su placa. La placa dice «Popayán a Obando»: aquí va sin letras.
+    { forma: 'caja', centro: [0, 1.05, 0.56], medidas: [0.62, 1.5, 0.26], color: 0xa3705a },
+    { forma: 'caja', centro: [0, 1.35, 0.69], medidas: [0.42, 0.34, 0.03], color: BRONCE },
     // Las piernas, la casaca, la cabeza y los brazos.
     miembro(BRONCE, [[-0.14, 0.06, 0.08], 0.11], [[-0.12, 0.5, 0.03], 0.1], [[-0.1, 1, 0], 0.14]),
     miembro(BRONCE, [[0.15, 0.06, -0.05], 0.11], [[0.13, 0.5, 0], 0.1], [[0.1, 1, 0], 0.14]),
@@ -105,6 +109,23 @@ const estatua: Modelo = {
       [[-0.3, 0.95, 0.24], 0.06],
     ),
     miembro(BRONCE, [[0.28, 1.55, 0], 0.09], [[0.42, 1.22, 0], 0.08], [[0.4, 0.88, 0.1], 0.06]),
+    // Las charreteras, el sombrero de dos picos en la mano derecha y la espada en la izquierda, hacia el piso.
+    ...[-0.25, 0.25].map(
+      (lado): Pieza => ({
+        forma: 'caja',
+        centro: [lado, ALTO_DEL_PEDESTAL + 1.61, 0],
+        medidas: [0.17, 0.05, 0.2],
+        color: BRONCE,
+      }),
+    ),
+    miembro(
+      BRONCE,
+      [[-0.36, 0.84, -0.02], 0.02],
+      [[-0.38, 0.92, 0.2], 0.09],
+      [[-0.34, 0.84, 0.42], 0.02],
+    ),
+    miembro(BRONCE, [[0.33, 0.87, 0.12], 0.025], [[0.48, 0.87, 0.12], 0.025]),
+    miembro(BRONCE, [[0.4, 0.95, 0.1], 0.022], [[0.5, 0.06, 0.3], 0.012]),
   ],
   solidos: [{ en: [0, 0], radio: 0.95 }],
 };

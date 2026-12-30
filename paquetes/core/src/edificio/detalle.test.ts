@@ -124,6 +124,19 @@ test('la silueta tiene cuerpo a los dos lados del muro', () => {
   expect(Math.max(...z.map((punto) => punto.z))).toBeGreaterThan(-5);
 });
 
+test('la silueta de solo cara es plana y no lleva cantos', () => {
+  const puntos = [
+    [-1, 0],
+    [0, 1],
+    [1, 0],
+  ] as const;
+  const cara = dibujar('norte', [
+    { tipo: 'silueta', en: [0], base: 8, puntos, vuelo: 0.2, soloCara: true },
+  ]);
+  expect(cara).toHaveLength(3);
+  for (const { z } of cara) expect(z).toBeCloseTo(-5.2);
+});
+
 test('el reloj marca las 3, no las 9', () => {
   const reloj = dibujar('norte', [{ tipo: 'reloj', en: [0], base: 5, radio: 1 }]);
   // Las agujas van por delante de los números, y la de la hora carga el promedio hacia un lado.

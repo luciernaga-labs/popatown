@@ -96,8 +96,9 @@ export const topes: Readonly<Record<string, number>> = {
   'conjunto-7969311': 2800,
 
   // --- calle3Carrera4 ---
-  // El Palacio Nacional: 58 m de frente, torre y tres costados a la vista. Propuesto, falta acordarlo.
-  'conjunto-19746648': 7800,
+  // El Palacio Nacional: 58 m de frente, torre y tres costados a la vista. Tiene 50 arcos en la galería, 23 balcones con
+  // ventana de reja y 57 copas. Propuesto, falta acordarlo.
+  'conjunto-19746648': 12300,
 
   // --- calle3Carrera5 ---
   // El Acueducto: 34 m por la calle 3 y 44 por la carrera 4, con ocho ventanas de barriga. Propuesto.
