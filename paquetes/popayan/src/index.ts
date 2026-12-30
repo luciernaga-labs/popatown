@@ -30,6 +30,7 @@ import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { modelosDeSanFrancisco, objetosDeSanFrancisco } from './objetos/san-francisco.ts';
 import { modelosDeSantoDomingo, objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
+import { enPie, occidente } from './occidente.ts';
 import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
@@ -42,6 +43,7 @@ import { subidaDeLaErmita } from './suelo/ermita.ts';
 import { laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
 import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { revestimientosDelHumilladero } from './suelo/ladrillo.ts';
+import { pradosDelOccidente, suelosDelOccidente } from './suelo/occidente.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
@@ -58,14 +60,26 @@ const { edificios, vias, suelos } = centro as unknown as Required<
 >;
 
 const viasDeCarros = sinCarros(
-  sinTapadas(aplicarRecetas(porCuadras([...vias, ...oriente.vias, ...norte.vias]), calles)),
+  sinTapadas(
+    aplicarRecetas(
+      porCuadras([...vias, ...oriente.vias, ...norte.vias, ...occidente.vias]),
+      calles,
+    ),
+  ),
 );
 /** Tienen detalles medidos sobre su muro. Las de las calles 4 y 5 no van: su contorno ya respeta la calle. */
 const casasFijas = new Set(Object.keys(parqueCaldas));
 
 const casas = abrirCalles(
   aplicarRecetas(
-    [...edificios, ...oriente.edificios, ...norte.edificios, ...lotesDelMolino, ...lotesDeLaCalle6],
+    enPie([
+      ...edificios,
+      ...oriente.edificios,
+      ...norte.edificios,
+      ...occidente.edificios,
+      ...lotesDelMolino,
+      ...lotesDeLaCalle6,
+    ]),
     juntarRecetas(cuadras),
   ),
   franjasDe(viasDeCarros),
@@ -113,9 +127,12 @@ export const popayan: Ciudad = {
     ...anillo,
     ...suelos,
     ...oriente.suelos,
+    ...occidente.suelos,
     ...laderaDelMolino(viasRectas),
+    ...pradosDelOccidente(viasRectas),
     ...suelosDelHumilladero,
     ...suelosDeLaLadera,
+    ...suelosDelOccidente,
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...franjasDeLaPlazoleta,
     ...atrioDeSanJose,

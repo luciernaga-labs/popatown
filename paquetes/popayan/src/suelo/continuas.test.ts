@@ -5,7 +5,31 @@ import { medirCalles } from './medir.ts';
 const { cuadras, empalmes } = medirCalles(popayan);
 /** Metros desde el parque. Más lejos las calles dan curvas de verdad y casi nadie llega a pie. */
 const CENTRO = 400;
-const delCentro = ({ x, z }: { x: number; z: number }) => Math.hypot(x, z) < CENTRO;
+/** Por dónde se camina de la calle 6 a la Lotería, en metros: la carrera 11 y la calle 1. */
+const RECORRIDO = [
+  [-296, 63],
+  [-562, -28],
+  [-553, -63],
+  [-517, -149],
+  [-417, -195],
+  [-374, -304],
+  [-335, -403],
+  [-313, -465],
+  [-303, -492],
+  [-108, -463],
+  [30, -443],
+] as const;
+/** Metros a cada lado del recorrido. */
+const AL_LADO = 25;
+const delRecorrido = ({ x, z }: { x: number; z: number }) =>
+  RECORRIDO.slice(1).some(([bx, bz], i) => {
+    const [ax, az] = RECORRIDO[i] ?? [bx, bz];
+    const [dx, dz] = [bx - ax, bz - az];
+    const t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0), 1);
+    return Math.hypot(ax + dx * t - x, az + dz * t - z) < AL_LADO;
+  });
+const delCentro = (punto: { x: number; z: number }) =>
+  Math.hypot(punto.x, punto.z) < CENTRO || delRecorrido(punto);
 
 /** Metros. Con menos ya no se camina derecho: toca bajarse a la calzada. */
 const ANDEN_MINIMO = 0.5;
@@ -35,6 +59,11 @@ const SIN_CAMPO: Readonly<Record<string, readonly [metros: number, motivo: strin
     'Es la del frente de la casa que se sale.',
   ],
   'Calle 6, Carrera 8 a Carrera 9: edificio-750591151': [5, 'Hay 4,7 m entre las dos casas.'],
+  'Calle 6, Carrera 9 a Carrera 10: edificio-754717468': [6, 'Se cierra hasta 4,6 m entre casas.'],
+  'Calle 6, Carrera 9 a Carrera 10: edificio-754717469': [6, 'Se cierra hasta 4,6 m entre casas.'],
+  'Calle 6, Carrera 9 a Carrera 10: edificio-754717582': [10, 'Se cierra hasta 4,6 m entre casas.'],
+  'Calle 5, Carrera 12 a Carrera 11: edificio-1001267750': [2, 'Es la punta de la esquina.'],
+  'Calle 2, Carrera 11 a Carrera 12: edificio-95177750': [18, 'Hay 4,6 m entre las casas.'],
 };
 /** Donde el bordillo sí da un salto, con su motivo. */
 const CON_DIENTE: Readonly<Record<string, string>> = {
@@ -44,6 +73,12 @@ const CON_DIENTE: Readonly<Record<string, string>> = {
   'Carrera 6, Calle 1 a Calle 1N': 'Le llegan entradas sin nombre.',
   'Calle 1A, Carrera 4 a sin cruce': 'Da una curva de verdad.',
   'Calle 1A, sin cruce a Carrera 4A': 'Da una curva de verdad.',
+  'Carrera 8, Calle 1 Bis a Carrera 7': 'Da la curva hacia la glorieta.',
+  'Calle 1, Carrera 9 a Carrera 10': 'Se juntan las dos calzadas de la avenida.',
+  'Calle 1, Carrera 11 a Carrera 9': 'Se juntan las dos calzadas de la avenida.',
+  'Calle 1, sin cruce a sin cruce': 'Sale en curva de la avenida al barrio.',
+  'Carrera 11, sin cruce a Calle 1': 'Se abre en dos calzadas.',
+  'Carrera 11, Calle 1 a sin cruce': 'Se abre en dos calzadas.',
 };
 const CORRIDOS: Readonly<Record<string, string>> = {
   'Calle 6 en 291, 253':
@@ -52,6 +87,19 @@ const CORRIDOS: Readonly<Record<string, string>> = {
 const DOBLAN: Readonly<Record<string, string>> = {
   'Calle 1A en 301, -226': 'Da una curva de verdad.',
   'Carrera 7 en 58, -331': 'Da la curva hacia el río.',
+  'Calle 1 en -40, -345': 'Sale de la carrera 8 en diagonal, junto al río.',
+  'Calle 5 en -517, -149': 'La cuadra curva entre las carreras 10 y 11.',
+  'Calle 5 en -504, -135': 'La cuadra curva entre las carreras 10 y 11.',
+  'Carrera 11 en -553, -63': 'Dobla un poco al cruzar la calle 5A.',
+  'Carrera 11 en -532, -117': 'Llega en curva a la calle 5.',
+  'Carrera 11 en -517, -149': 'Va en diagonal de la calle 5 a la 4.',
+  'Carrera 11 en -417, -195': 'Va en diagonal de la calle 5 a la 4.',
+  'Carrera 11 en -313, -465': 'Se abre en dos calzadas.',
+  'Carrera 11 en -303, -492': 'Se abre en dos calzadas.',
+  'Calle 1 en -303, -492': 'La avenida dobla en la carrera 11.',
+  'Calle 1 en -301, -500': 'La avenida dobla en la carrera 11.',
+  'Calle 1 en -307, -492': 'La avenida dobla en la carrera 11.',
+  'Calle 1 en -307, -500': 'La avenida dobla en la carrera 11.',
 };
 
 const llamar = ({ nombre, entre }: (typeof cuadras)[number]) => `${nombre}, ${entre.join(' a ')}`;
@@ -99,7 +147,8 @@ test('en el centro cada calle sigue derecho al pasar un cruce', () => {
   const sitio = ({ nombre, en }: (typeof empalmes)[number]) =>
     `${nombre} en ${en.x.toFixed(0)}, ${en.z.toFixed(0)}`;
   const cerca = empalmes.filter(({ en }) => delCentro(en));
-  expect(cerca.filter(({ giro }) => giro > GIRO).map(sitio)).toEqual(Object.keys(DOBLAN).reverse());
+  const doblan = new Set(cerca.filter(({ giro }) => giro > GIRO).map(sitio));
+  expect([...doblan].sort()).toEqual(Object.keys(DOBLAN).sort());
   expect(cerca.filter(({ corrido }) => corrido > CORRIDO).map(sitio)).toEqual(
     Object.keys(CORRIDOS),
   );

@@ -20,6 +20,8 @@ const ZONAS = {
   oriente: '2.4390,-76.6033,2.4426,-76.5984',
   /** Al otro lado del río Molino, donde llega el Puente del Humilladero. */
   norte: '2.4449,-76.6062,2.4462,-76.6035',
+  /** La calle 6 hasta la carrera 11, y de ahí hasta la Lotería del Cauca, con media cuadra de sobra. */
+  occidente: '2.4407,-76.6119,2.4467,-76.6058',
 };
 const nombres = Object.keys(ZONAS) as (keyof typeof ZONAS)[];
 const zona = nombres.find((nombre) => nombre === process.argv[2]);
@@ -177,7 +179,8 @@ if (omitidos > 0) console.log(`${omitidos} edificios omitidos: su borde viene en
 
 /** Las vías que no dicen su sentido son casi todas entradas a predios: quedan sin carros. */
 function leerTransito(tags: Readonly<Record<string, string>>): Transito | undefined {
-  const sentido = SENTIDOS[tags['oneway'] ?? ''];
+  // Una glorieta va en un solo sentido aunque no lo diga: así lo define OpenStreetMap.
+  const sentido = SENTIDOS[tags['oneway'] ?? (tags['junction'] === 'roundabout' ? 'yes' : '')];
   const velocidad = VELOCIDADES[tags['highway'] ?? ''];
   return sentido && velocidad
     ? { sentido, velocidad: Math.round((velocidad / 3.6) * 10) / 10 }

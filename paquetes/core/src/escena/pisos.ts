@@ -1,8 +1,6 @@
 import {
-  type BufferGeometry,
   Color,
   DataArrayTexture,
-  Float32BufferAttribute,
   LinearFilter,
   LinearMipmapLinearFilter,
   type MeshLambertMaterial,
@@ -24,18 +22,15 @@ const REPETIR_MANCHAS = 13;
 
 /**
  * Pinta los dibujos del piso sin sumar triángulos ni llamadas: una textura con una capa por dibujo y
- * dos lecturas por píxel. `tendido` es lo que devuelve `ponerSuelo`. Entre un dibujo y otro llama a
- * `ceder`, con la parte que lleva.
+ * dos lecturas por píxel. La geometría debe traer en `piso` lo que anota `ponerSuelo`. Entre un dibujo y otro
+ * llama a `ceder`, con la parte que lleva.
  */
 export async function pintarPisos(
-  geometria: BufferGeometry,
   material: MeshLambertMaterial,
-  tendido: readonly number[],
   dibujos: readonly Dibujo[],
   ceder: (parte: number) => Promise<void>,
 ): Promise<void> {
   if (dibujos.length === 0) return;
-  geometria.setAttribute('piso', new Float32BufferAttribute(tendido, 3));
   const muestras: Muestra[] = [];
   for (const dibujo of dibujos) {
     muestras.push(pintarDibujo(dibujo, LADO));

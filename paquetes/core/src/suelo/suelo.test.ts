@@ -13,7 +13,8 @@ import {
 } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { NIVEL_CALZADA, type ParteDeSuelo, repartirSuelo } from './repartir.ts';
-import { ponerSuelo } from './suelo.ts';
+import { empezarSuelo, ponerSuelo } from './suelo.ts';
+import { crearTerreno } from './terreno.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
 const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
@@ -438,4 +439,34 @@ test('un muro lleva su dibujo también por los costados, con las piezas paradas'
   expect(liso.costado.every(({ cual }) => cual === -1)).toBe(true);
   expect(pintado.costado.every(({ alto, largo, cual }) => cual === 0 && largo === alto)).toBe(true);
   expect(pintado.vertices).toBe(liso.vertices);
+});
+
+test('puesto por partes es el mismo piso: ni falta, ni sobra, ni queda un borde en el corte', () => {
+  const alturas = Array.from({ length: 13 }, (_, j) =>
+    Array.from({ length: 13 }, (_, i) => ((i * j) % 5) / 10),
+  );
+  const terreno = crearTerreno({ esquina: en(-120, -120), paso: 20, alturas }, proyeccion);
+  const partes = repartirSuelo(ciudad, proyeccion);
+  const caras = ({ posiciones, colores, normales }: Malla) =>
+    Array.from({ length: posiciones.length / 9 }, (_, i) =>
+      [posiciones, colores, normales].map((datos) => datos.slice(i * 9, i * 9 + 9).join()).join(),
+    ).sort();
+  const entera = new Malla();
+  ponerSuelo(entera, partes, estilo, {}, terreno);
+
+  const poner = empezarSuelo(partes, estilo, {}, terreno);
+  const [cerca, lejos] = [new Malla(), new Malla()];
+  const [tendidoCerca, tendidoLejos]: [number[], number[]] = [[], []];
+  poner(cerca, tendidoCerca, ({ x1, z1 }) => x1 > 25 && z1 > -30);
+  poner(lejos, tendidoLejos, ({ x1 }) => x1 > -20);
+  poner(lejos, tendidoLejos);
+  expect(cerca.posiciones.length).toBeGreaterThan(0);
+  expect(lejos.posiciones.length).toBeGreaterThan(0);
+  expect(tendidoCerca).toHaveLength(cerca.posiciones.length);
+  expect(tendidoLejos).toHaveLength(lejos.posiciones.length);
+  expect([...caras(cerca), ...caras(lejos)].sort()).toEqual(caras(entera));
+
+  const yaNoFalta = lejos.posiciones.length;
+  poner(lejos, tendidoLejos);
+  expect(lejos.posiciones).toHaveLength(yaNoFalta);
 });

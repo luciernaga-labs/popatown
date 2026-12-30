@@ -122,9 +122,9 @@ function repartir<Algo extends Punto>(unos: readonly Algo[], lado: number) {
 
 const limite = (popayan.paseo?.limite ?? []).map(proyeccion.aMetros);
 /** Puntos cada 20 m por todo el terreno que se puede recorrer. */
-const dondeSeCamina = Array.from({ length: 70 * 45 }, (_, i) => ({
-  x: -420 + (i % 70) * 20,
-  z: -420 + Math.floor(i / 70) * 20,
+const dondeSeCamina = Array.from({ length: 90 * 55 }, (_, i) => ({
+  x: -820 + (i % 90) * 20,
+  z: -620 + Math.floor(i / 90) * 20,
 })).filter((punto) => rodea(limite, punto));
 
 const alrededor = ({ x, z }: Punto): Punto[] => [
@@ -242,7 +242,7 @@ describe('con la semilla de la ciudad', () => {
     const cercanos = crearCercanos(200, Number.POSITIVE_INFINITY);
     cercanos.agregar(enAndenes);
     const mayor = Math.max(...dondeSeCamina.map((punto) => cercanos.buscar(punto).length));
-    expect(mayor).toBeLessThanOrEqual(260);
+    expect(mayor).toBeLessThanOrEqual(280);
   });
 
   test('hay un puesto de cada oficio, y además gente sentada', () => {

@@ -42,7 +42,7 @@ const SE_ENCOGE = 160;
 /** Metros. Los andenes tienen su gente desde antes de que se alcancen a ver. */
 const VECINDAD = { lista: LEJOS + 15, alistar: LEJOS + 80 };
 /** De los andenes, a la vez. Las mallas se reservan con esto y no crecen con cada calle. */
-const CUPO_EN_ANDENES = 260;
+const CUPO_EN_ANDENES = 280;
 /** Caminantes en un aparato táctil. Quienes están en un sitio salen todos. */
 const CAMINANTES_EN_CELULAR = 140;
 const ZAPATO = 0x2a2725;

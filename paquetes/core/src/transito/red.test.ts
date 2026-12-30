@@ -244,3 +244,35 @@ test('donde la calle se corre en un cruce sigue habiendo una sola esquina, y los
   const enLaMitad = dondeVa(red, [cuadra], 50);
   expect(enLaMitad.z).toBeCloseTo(-1 - (tramo?.carril ?? 0), 1);
 });
+
+test('por una glorieta y por una curva de quiebres pegados se va en una sola fila', () => {
+  const vuelta = Array.from({ length: 13 }, (_, i): readonly [number, number] => {
+    const angulo = ((i % 12) * Math.PI) / 6;
+    return [Math.round(Math.cos(angulo) * 20), Math.round(Math.sin(angulo) * 20)];
+  });
+  const { nodos, tramos, sitios } = crear([
+    calle('glorieta', vuelta),
+    calle('llega', [
+      [-150, 60],
+      [-60, 60],
+      [-50, 56],
+      [-44, 48],
+      [-20, 0],
+    ]),
+    calle('sale', [
+      [20, 0],
+      [150, 0],
+    ]),
+  ]);
+  const deLaCalle = (cual: string) => tramos.filter(({ nombre }) => nombre === cual);
+  expect(deLaCalle('glorieta').length).toBeGreaterThan(5);
+  for (const { carril, alAdelantar } of deLaCalle('glorieta')) expect(alAdelantar).toBe(carril);
+  const curva = deLaCalle('llega').filter(({ largo }) => largo < 16);
+  expect(curva).toHaveLength(2);
+  for (const { carril, alAdelantar } of curva) expect(alAdelantar).toBe(carril);
+  // Un carro que apareciera entre dos cruces pegados trancaría a los dos.
+  for (const { tramo } of sitios) {
+    const { desde = -1, hasta = -1, largo = 0 } = tramos[tramo] ?? {};
+    expect(largo < 16 && nodos[desde]?.cruce && nodos[hasta]?.cruce).toBeFalsy();
+  }
+});

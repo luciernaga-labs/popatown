@@ -1,9 +1,11 @@
 import {
   armar,
   avanzar,
+  avanzarTrafico,
   crearAzar,
   crearCalles,
   crearChoques,
+  crearCirculacion,
   crearMundo,
   crearProyeccion,
   crearRed,
@@ -23,6 +25,9 @@ const SIN_CARROS = {
   'via-673991253': 'Calle 3, su última punta: sigue por vías sin sentido anotado.',
   'via-833933948': 'Calle 3, más al oriente: lo mismo.',
   'via-36979231': 'Carrera 2, detrás de la Ermita: pide devolverse en una horquilla.',
+  'via-37054642':
+    'Carrera 12, su última punta: llega a la calle 1 del barrio, sin sentido anotado.',
+  'via-556761233': 'Carrera 11, al sur de la calle 7A: el mapa se acaba ahí y nadie entra ni sale.',
   'via-1598009215': 'Calle 6, de la carrera 2 a la 3: solo se llega por esa carrera.',
 };
 
@@ -131,6 +136,23 @@ test('los modelos caben en el presupuesto y en sus medidas', () => {
     }
   }
 });
+
+test('en la avenida de la calle 1, con sus cruces pegados, nadie se queda trancado', () => {
+  const calles = crearCalles(popayan, proyeccion);
+  if (!calles || !popayan.trafico) throw new Error('Popayán se quedó sin carros');
+  // La carrera 11, la carrera 9 y la glorieta, cada una con un arranque en que antes se trababan.
+  for (const { x, z, semilla } of [
+    { x: -303, z: -492, semilla: 4 },
+    { x: -108, z: -463, semilla: 2 },
+    { x: 50, z: -440, semilla: 1 },
+  ]) {
+    const foco = { x, z };
+    let trafico = crearCirculacion(calles, { ...popayan.trafico, semilla }, foco);
+    for (let i = 0; i < 180 * 30; i++) trafico = avanzarTrafico(trafico, calles, { foco }, 1 / 30);
+    const quietos = trafico.carros.filter(({ espera, quieto }) => espera <= 0 && quieto > 60);
+    expect(quietos.length, `cerca de ${x}, ${z}`).toBeLessThan(5);
+  }
+}, 60_000);
 
 test('quien corre entre los carros nunca queda atrapado, y al irse la calle se despeja', () => {
   const entorno = {

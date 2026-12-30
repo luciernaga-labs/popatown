@@ -125,8 +125,8 @@ const VALLE = {
   x: 60,
   z: -440,
   bajan: [
-    [0, 0.5, 0.4, 0.3, 0.5, 0.6, 0.5, 0.4, 0.1, 0, 0],
-    [0, 1.8, 1.4, 1, 1.4, 1.5, 1.4, 1.1, 0.5, 0.1, 0],
+    [0, 1.8, 1.4, 1, 0.8, 0.6, 0.5, 0.4, 0.1, 0, 0],
+    [0, 1.9, 1.5, 1, 1.4, 1.5, 1.4, 1.1, 0.5, 0.1, 0],
     [0, 3, 2.5, 1.8, 2.4, 2.6, 2.5, 1.9, 1.1, 0.4, 0],
     [0, 3.8, 3.6, 3, 3.8, 4, 3.9, 3.1, 2, 0.8, 0.1],
     [0, 4.3, 4.4, 4.3, 5, 5.2, 5.2, 4.2, 3, 1.5, 0.3],
@@ -167,13 +167,39 @@ export const bajadas: Readonly<Record<string, readonly Esquina[]>> = {
     [59, -331, -4.6],
     [57, -359, -4.2],
     [51, -377, -3.8],
-    [32, -430, -2],
+    [32, -430, -2.2],
   ],
   carrera9: [
     [-223, -134, 0],
     [-188, -229, -5.2],
     [-162, -304, -9],
     [-147, -342, -9.6],
+    [-127, -406, -9.1],
+    [-109, -463, -7],
+  ],
+  carrera10: [
+    [-236, -264, -5.7],
+    [-213, -339, -9],
+  ],
+  carrera11: [
+    [-415, -194, 0],
+    [-388, -264, -3.6],
+    [-373, -304, -5.7],
+    [-349, -364, -8.5],
+    [-332, -407, -9.4],
+    [-300, -500, -9.6],
+  ],
+  carrera12: [
+    [-513, -230, 0],
+    [-469, -342, -5.8],
+    [-449, -402, -8.5],
+    [-432, -446, -9.8],
+  ],
+  carrera8Norte: [
+    [-42, -340, -9.2],
+    [-15, -412, -5.9],
+    [-2, -430, -4.6],
+    [31, -432, -2.4],
   ],
   calle3: [
     [4, -161, 0],
@@ -181,10 +207,20 @@ export const bajadas: Readonly<Record<string, readonly Esquina[]>> = {
     [-188, -229, -5.2],
     [-242, -245, -5],
   ],
+  calle3Occidente: [
+    [-373, -304, -5.7],
+    [-469, -342, -5.8],
+  ],
   calle2: [
     [-69, -262, -8],
     [-82, -266, -8.75],
     [-162, -304, -9],
+    [-213, -339, -9],
+    [-332, -407, -9.4],
+  ],
+  calle2Occidente: [
+    [-349, -364, -8.5],
+    [-449, -402, -8.5],
   ],
   /** El jardín del Reloj de Sol es casi plano. */
   jardin: [
@@ -195,10 +231,29 @@ export const bajadas: Readonly<Record<string, readonly Esquina[]>> = {
     [113, -323, -5],
     [59, -331, -4.6],
     [-42, -346, -9.2],
+    [-87, -386, -9.4],
+    [-127, -406, -9.1],
+  ],
+  calle1Bis: [
+    [-14, -412, -5.9],
+    [-40, -421, -6.5],
+    [-89, -414, -8.3],
+    [-106, -424, -8.3],
+  ],
+  /** La avenida, al otro lado del río: de la glorieta hacia el occidente. */
+  calle1Avenida: [
+    [48, -440, -2],
+    [30, -443, -2.3],
+    [-109, -463, -7],
+    [-204, -476, -9],
+    [-300, -496, -9.6],
+    [-432, -490, -9.8],
   ],
 };
 /** Lo que ya estaba publicado y no se mueve: la calle 4, el teatro y la biblioteca. */
 const QUIETO: readonly Esquina[] = [
+  [-603, -262, 0],
+  [-513, -230, 0],
   [-415, -192, 0],
   [-223, -134, 0],
   [-128, -99, 0],
@@ -213,7 +268,9 @@ const delRio = [QUIETO, ...Object.values(bajadas)].flatMap((una) => enTramos(una
 /** Al sur de esta línea, que deja adentro las casas de la calle 4 y del marco del parque, no hay ladera. */
 const AL_SUR = [
   [-1000, 1000],
-  [-1000, -206],
+  [-1000, -423],
+  [-603, -276],
+  [-513, -243],
   [-415, -206],
   [-223, -148],
   [-128, -113],
@@ -226,19 +283,21 @@ const AL_SUR = [
   [1000, 1000],
 ].map(([x = 0, z = 0]): Punto => ({ x, z }));
 
-/** La ladera de las carreras 9, 8 y 7. Al occidente y al norte vuelve a cero, donde ya no se camina. */
-const LADERA = { x0: -400, x1: 60, z0: -460 };
+/** La ladera de las carreras 12 a 7. Al occidente y al norte vuelve a cero, donde ya no se camina. */
+const LADERA = { x0: -760, x1: 60, z0: -680 };
 const alturaDeLaLadera = (punto: Punto) =>
-  punto.x > LADERA.x1 || rodea(AL_SUR, punto)
+  (punto.x > LADERA.x1 && punto.z >= VALLE.z) || rodea(AL_SUR, punto)
     ? 0
     : alturaDeCalles(punto, delRio) *
-      suavizar((punto.x - LADERA.x0) / 140) *
-      suavizar((punto.z - LADERA.z0) / 60);
+      suavizar((punto.x - LADERA.x0) / 220) *
+      // Al oriente de la glorieta, más allá del valle, se acaba poco a poco.
+      suavizar(1 - (punto.x - LADERA.x1) / 140) *
+      suavizar((punto.z - LADERA.z0) / 160);
 
 const enLasCalles = ({ x, z }: Punto) =>
   x > CALLES.x0 && x < CALLES.x1 && z > CALLES.z0 && z < CALLES.z1;
 
-const ESQUINA = { x: LADERA.x0, z: VALLE.z - PASO };
+const ESQUINA = { x: LADERA.x0, z: LADERA.z0 };
 const COLUMNAS = (CALLES.x1 - ESQUINA.x) / PASO + 1;
 const FILAS = (CALLES.z1 - ESQUINA.z) / PASO + 1;
 

@@ -67,6 +67,8 @@ interface Suelto extends Omit<Tramo, 'siguientes' | 'porSalir'> {}
 const CASI_JUNTOS = 4;
 /** Metros. Tan cerca de una esquina, un punto del trazado no es otra: es la boca de la cuadra. */
 const EN_LA_BOCA = 6;
+/** Metros. Al enderezar las calles, las que se cruzan comparten el punto. */
+const MISMO_PUNTO = 0.05;
 /** Coseno del giro más cerrado que se permite: un poco más que una esquina recta. */
 const GIRO_MAXIMO = -0.22;
 /** Metros. En una calle de un sentido de este ancho cabe una moto al lado de una buseta. */
@@ -76,6 +78,8 @@ const CASI_RECTO = 0.95;
 /** Metros a la derecha del eje: quien va en fila, y quien adelanta por la izquierda. */
 const EN_FILA = 0.8;
 const ADELANTANDO = -1.65;
+/** Metros. Entre dos cruces más pegados no cabe un carro parado sin estorbar en alguno. */
+const ENTRE_CRUCES = 16;
 /** Metros entre dos sitios donde se pueden poner carros. */
 export const CADA_SITIO = 10;
 
@@ -90,12 +94,16 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion:
     const conocido = puntos.findIndex((otro) => distancia(punto, otro) < CASI_JUNTOS);
     return conocido === -1 ? puntos.push(punto) - 1 : conocido;
   };
-  const conCarros = lineas
-    .filter(({ via }) => via.transito)
-    .map(({ via, puntos: linea }) => {
-      const bocas = linea.filter((_, i) => esBoca(linea, i));
-      return { via, bocas, nodos: linea.filter((punto) => !bocas.includes(punto)).map(nodoEn) };
-    });
+  const deCarros = lineas.filter(({ via }) => via.transito);
+  /** Por donde pasan dos calles hay una esquina, aunque la siguiente quede a pocos metros. */
+  const seCruzan = (punto: Punto, propia: readonly Punto[]) =>
+    deCarros.some(
+      ({ puntos: otra }) => otra !== propia && otra.some((p) => distancia(p, punto) < MISMO_PUNTO),
+    );
+  const conCarros = deCarros.map(({ via, puntos: linea }) => {
+    const bocas = linea.filter((punto, i) => esBoca(linea, i) && !seCruzan(punto, linea));
+    return { via, bocas, nodos: linea.filter((punto) => !bocas.includes(punto)).map(nodoEn) };
+  });
   const sueltos = conCarros.flatMap(({ via, bocas, nodos }) => {
     const camino = conEsquinas(nodos, puntos);
     return camino.slice(1).flatMap((hasta, i) => {
@@ -137,14 +145,18 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion:
 
   const nuevo = new Map(sueltos.flatMap((_, i) => (sirve(i) ? [i] : [])).map((i, k) => [i, k]));
   const renumerar = (indices: readonly number[] = []) => indices.flatMap((i) => nuevo.get(i) ?? []);
-  const tramos = [...nuevo.keys()].flatMap((i) => {
+  const deCorrido = [...nuevo.keys()].flatMap((i) => {
     const tramo = sueltos[i];
     return tramo
       ? [{ ...tramo, siguientes: renumerar(siguientes[i]), porSalir: porSalir[i] ?? 0 }]
       : [];
   });
   /** Si en esa punta la calle dobla y venían dos en fila: a la par no caben en la curva. */
-  const doblan = (entradas: readonly number[], salidas: readonly number[]) =>
+  const doblan = (
+    tramos: readonly Tramo[],
+    entradas: readonly number[],
+    salidas: readonly number[],
+  ) =>
     entradas.some((i) =>
       salidas.some((j) => {
         const [antes, despues] = [tramos[i], tramos[j]];
@@ -152,15 +164,22 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion:
         return coseno(antes, despues) < CASI_RECTO;
       }),
     );
-  const nodos = puntos.map((punto, nodo) => {
-    const entradas = renumerar(vecinos[nodo]?.entradas);
-    const salidas = renumerar(vecinos[nodo]?.salidas);
-    const lados = new Set([
-      ...entradas.map((i) => tramos[i]?.desde),
-      ...salidas.map((i) => tramos[i]?.hasta),
-    ]);
-    return { ...punto, entradas, salidas, cruce: lados.size > 2 || doblan(entradas, salidas) };
-  });
+  const conCruces = (tramos: readonly Tramo[]) =>
+    puntos.map((punto, nodo) => {
+      const entradas = renumerar(vecinos[nodo]?.entradas);
+      const salidas = renumerar(vecinos[nodo]?.salidas);
+      const lados = new Set([
+        ...entradas.map((i) => tramos[i]?.desde),
+        ...salidas.map((i) => tramos[i]?.hasta),
+      ]);
+      return {
+        ...punto,
+        entradas,
+        salidas,
+        cruce: lados.size > 2 || doblan(tramos, entradas, salidas),
+      };
+    });
+  const { tramos, nodos } = enFilaPorLasCurvas(deCorrido, conCruces);
   const parejos = ponerSemaforos(
     emparejarCarriles(tramos, nodos),
     nodos,
@@ -170,8 +189,10 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion:
     nodos,
     tramos: parejos,
     entradas: renumerar(entran),
-    sitios: parejos.flatMap(({ desde, rumbo, largo }, tramo) => {
+    sitios: parejos.flatMap(({ desde, hasta, rumbo, largo }, tramo) => {
       const { x, z } = nodos[desde] ?? { x: 0, z: 0 };
+      // Entre dos cruces tan pegados nadie espera: quien apareciera ahí los trancaría a los dos.
+      if (largo < ENTRE_CRUCES && nodos[desde]?.cruce && nodos[hasta]?.cruce) return [];
       return Array.from({ length: Math.round(largo / CADA_SITIO) }, (_, i) => {
         const avance = (i + 0.5) * CADA_SITIO;
         return { tramo, avance, x: x + rumbo.x * avance, z: z + rumbo.z * avance };
@@ -213,6 +234,30 @@ function ponerSemaforos(
     const semaforo = donde.get(i);
     return semaforo === undefined ? tramo : { ...tramo, semaforo };
   });
+}
+
+/**
+ * En una curva hecha de varios quiebres pegados se va en una sola fila. Con dos, cada quiebre pide turno y entre uno
+ * y otro no cabe quien espera.
+ */
+function enFilaPorLasCurvas(
+  antes: readonly Tramo[],
+  conCruces: (tramos: readonly Tramo[]) => readonly Nodo[],
+): { readonly tramos: readonly Tramo[]; readonly nodos: readonly Nodo[] } {
+  const nodos = conCruces(antes);
+  const esQuiebre = ({ entradas, salidas, cruce }: Nodo) =>
+    cruce && entradas.length === 1 && salidas.length === 1;
+  const pegados = ({ desde, hasta, largo, carril, alAdelantar }: Tramo) => {
+    const [a, b] = [nodos[desde], nodos[hasta]];
+    if (carril === alAdelantar || largo >= ENTRE_CRUCES || !a?.cruce || !b?.cruce) return false;
+    return esQuiebre(a) || esQuiebre(b);
+  };
+  if (!antes.some(pegados)) return { tramos: antes, nodos };
+  const enFila = antes.map((tramo) =>
+    pegados(tramo) ? { ...tramo, carril: 0, alAdelantar: 0 } : tramo,
+  );
+  // Donde ya no hay quiebre, la fila sigue: puede quedar otro pegado más adelante.
+  return enFilaPorLasCurvas(emparejarCarriles(enFila, conCruces(enFila)), conCruces);
 }
 
 /**
@@ -272,6 +317,9 @@ const esBoca = (linea: readonly Punto[], i: number) => {
   return Math.min(llega, sale) < EN_LA_BOCA && Math.max(llega, sale) > EN_LA_BOCA;
 };
 
+/** Termina donde empieza. Ahí se va en fila: con dos carriles, cada quiebre del círculo sería un cruce. */
+const esGlorieta = ({ trazado }: Via) => String(trazado[0]) === String(trazado.at(-1));
+
 function enSuSentido(
   via: Via,
   a: number,
@@ -290,7 +338,7 @@ function enSuSentido(
     const carriles =
       sentido === 'ambos'
         ? { carril: ancho / 4, alAdelantar: ancho / 4 }
-        : ancho < ANCHO_PARA_ADELANTAR
+        : ancho < ANCHO_PARA_ADELANTAR || esGlorieta(via)
           ? { carril: 0, alAdelantar: 0 }
           : { carril: EN_FILA, alAdelantar: ADELANTANDO };
     const suyas = bocas

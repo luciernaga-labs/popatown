@@ -1,5 +1,5 @@
 import type { Terreno } from '../ciudad/contrato.ts';
-import { cabe, cajaDe, seTocan } from '../malla/cajas.ts';
+import { type Caja, cabe, cajaDe, seTocan } from '../malla/cajas.ts';
 import type { Lado } from '../malla/planos.ts';
 import { type Anillo, giro, recortar, redondear, restar } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
@@ -12,9 +12,16 @@ export interface TerrenoPuesto {
   readonly fondo: number;
   /** Parte una zona en pedazos que caen cada uno en un plano. */
   cortar(anillos: readonly Anillo[]): (readonly Anillo[])[];
+  /** Lo mismo, pero por partes: cada vez entrega solo los pedazos que falten y estén donde se pide. */
+  empezarCorte(anillos: readonly Anillo[]): Corte;
   /** Parte un lado en los sitios donde el terreno se dobla. */
   cortarLado(lado: Lado): readonly Lado[];
 }
+
+/** Dónde se quiere el piso. Si dice que sí a una caja, también a cualquiera más grande que la encierre. */
+export type Donde = (caja: Caja) => boolean;
+export type Corte = (donde?: Donde) => (readonly Anillo[])[];
+export const EN_TODAS_PARTES: Donde = () => true;
 
 /** Metros. Un doblez menor no se ve. */
 const DOBLEZ = 1e-6;
@@ -57,12 +64,28 @@ const loLlena = ([anillo = [], ...otros]: readonly Anillo[], bloque: Anillo) =>
   anillo.length === bloque.length &&
   Math.abs(giro(anillo) - giro(bloque)) < 1e-6;
 
+interface PorCortar {
+  readonly zona: readonly Anillo[];
+  readonly bloque: Bloque;
+}
+
+/** Lo que es de un solo plano no se corta: sale completo la primera vez. */
+function entero(anillos: readonly Anillo[]): Corte {
+  let falta = true;
+  return () => {
+    if (!falta) return [];
+    falta = false;
+    return [anillos];
+  };
+}
+
 export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): TerrenoPuesto {
   if (!terreno || !proyeccion) {
     return {
       fondo: 0,
       terrenoEn: () => 0,
       cortar: (anillos) => [anillos],
+      empezarCorte: entero,
       cortarLado: (lado) => [lado],
     };
   }
@@ -105,9 +128,18 @@ export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): Terren
     punto(i1, j1),
     punto(i0, j1),
   ];
-  /** Por mitades: cortar cada celda contra la zona entera tarda minutos. */
-  const partir = (zona: readonly Anillo[], bloque: Bloque): (readonly Anillo[])[] => {
+  /** Por mitades: cortar cada celda contra la zona entera tarda minutos. Lo que no se pide queda en `faltan`, sin cortar. */
+  const partir = (
+    zona: readonly Anillo[],
+    bloque: Bloque,
+    donde: Donde,
+    faltan: PorCortar[],
+  ): (readonly Anillo[])[] => {
     if (zona.length === 0) return [];
+    if (!donde(cajaDe(contornoDe(bloque)))) {
+      faltan.push({ zona, bloque });
+      return [];
+    }
     if (esPlano(bloque)) return [zona];
     const { i0, i1, j0, j1 } = bloque;
     // En campo abierto la zona llena el bloque: sus mitades ya se saben.
@@ -136,20 +168,30 @@ export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): Terren
           ];
     return mitades.flatMap((mitad) => {
       const contorno = contornoDe(mitad);
-      return partir(llena ? [contorno] : recortarBloque(zona, contorno), mitad);
+      return partir(llena ? [contorno] : recortarBloque(zona, contorno), mitad, donde, faltan);
     });
   };
   const todo: Bloque = { i0: 0, i1: celdasX, j0: 0, j1: celdasZ };
 
+  const empezarCorte = (anillos: readonly Anillo[]): Corte => {
+    if (esPlano(todo)) return entero(anillos);
+    const afuera = restarBloque(anillos, contornoDe(todo));
+    // Lo que queda por fuera de la cuadrícula es plano y llega hasta el horizonte: se entrega de una vez.
+    const deAfuera = entero(afuera);
+    let faltan: PorCortar[] = [{ zona: recortarBloque(anillos, contornoDe(todo)), bloque: todo }];
+    return (donde = EN_TODAS_PARTES) => {
+      const ahora = faltan;
+      faltan = [];
+      const adentro = ahora.flatMap(({ zona, bloque }) => partir(zona, bloque, donde, faltan));
+      return [...(afuera.length > 0 ? deAfuera() : []), ...adentro];
+    };
+  };
+
   return {
     terrenoEn,
     fondo: Math.min(0, ...alturas.flat()),
-    cortar(anillos) {
-      if (esPlano(todo)) return [anillos];
-      const afuera = restarBloque(anillos, contornoDe(todo));
-      const adentro = partir(recortarBloque(anillos, contornoDe(todo)), todo);
-      return afuera.length > 0 ? [afuera, ...adentro] : adentro;
-    },
+    cortar: (anillos) => empezarCorte(anillos)(),
+    empezarCorte,
     cortarLado([a, b]) {
       const entre = (t: number): Punto => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
       const enCuadros = ({ x, z }: Punto) => {
