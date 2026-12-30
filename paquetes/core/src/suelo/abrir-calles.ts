@@ -1,4 +1,5 @@
 import type { Coordenada, Edificio, Via } from '../ciudad/contrato.ts';
+import { cajaDe, seTocan } from '../malla/cajas.ts';
 import { type Anillo, engrosar, giro, orientar, restar } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 
@@ -20,10 +21,14 @@ export function abrirCalles(
   const franjas = calles.flatMap(({ trazado, ancho }) =>
     engrosar([trazado.map(aMetros)], ancho, 'rectas'),
   );
+  const cajas = franjas.map(cajaDe);
   return edificios.map((edificio) => {
     if (fijas.has(edificio.id)) return edificio;
     const contorno = orientar([edificio.contorno.map(aMetros)]);
-    const restos = restar(contorno, franjas);
+    const suya = cajaDe(contorno.flat());
+    const cercanas = franjas.filter((_, i) => seTocan(cajas[i] ?? suya, suya));
+    if (cercanas.length === 0) return edificio;
+    const restos = restar(contorno, cercanas);
     const perdido = sumarAreas(contorno) - sumarAreas(restos);
     const [mayor] = restos.toSorted((a, b) => giro(b) - giro(a));
     if (perdido < ROCE || !mayor) return edificio;

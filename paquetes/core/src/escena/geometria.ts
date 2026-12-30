@@ -27,12 +27,12 @@ export const crearMaterial = () =>
  */
 export function aLineal(colores: Float32BufferAttribute): Float32BufferAttribute {
   const color = new Color();
-  let anterior = [Number.NaN, Number.NaN, Number.NaN];
+  let [antesR, antesG, antesB] = [Number.NaN, Number.NaN, Number.NaN];
   for (let i = 0; i < colores.count; i++) {
     const [r, g, b] = [colores.getX(i), colores.getY(i), colores.getZ(i)];
-    if (r !== anterior[0] || g !== anterior[1] || b !== anterior[2]) {
+    if (r !== antesR || g !== antesG || b !== antesB) {
       color.setRGB(r, g, b, SRGBColorSpace);
-      anterior = [r, g, b];
+      [antesR, antesG, antesB] = [r, g, b];
     }
     colores.setXYZ(i, color.r, color.g, color.b);
   }

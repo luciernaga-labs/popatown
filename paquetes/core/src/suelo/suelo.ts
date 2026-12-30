@@ -34,11 +34,13 @@ export function ponerSuelo(
   { terrenoEn, fondo, cortar, cortarLado }: TerrenoPuesto = PLANO,
 ): number[] {
   const { posiciones } = malla;
+  const verticeEn = (i: number) =>
+    [posiciones[i] ?? 0, posiciones[i + 1] ?? 0, posiciones[i + 2] ?? 0] as const;
   let subidos = posiciones.length;
   /** Las normales siguen derechas: en una calle de 5 % la luz casi no cambia, y así no se notan los cortes. */
   const subir = (alturaEn: CotaPuesta = terrenoEn) => {
     for (; subidos < posiciones.length; subidos += 3) {
-      const [x = 0, y = 0, z = 0] = posiciones.slice(subidos, subidos + 3);
+      const [x, y, z] = verticeEn(subidos);
       posiciones[subidos + 1] = y + alturaEn({ x, z });
     }
   };
@@ -47,7 +49,7 @@ export function ponerSuelo(
   /** Anota el dibujo de los vértices que se acaban de poner. */
   const anotar = (cual = LISO, medir?: (x: number, y: number, z: number) => readonly number[]) => {
     for (let i = tendido.length; i < malla.posiciones.length; i += 3) {
-      const [x = 0, y = 0, z = 0] = malla.posiciones.slice(i, i + 3);
+      const [x, y, z] = verticeEn(i);
       const [largo = 0, ancho = 0] = medir?.(x, y, z) ?? [];
       tendido.push(largo, ancho, cual);
     }

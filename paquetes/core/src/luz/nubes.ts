@@ -12,7 +12,10 @@ export function crearManchas(lado: number): Uint8Array {
   const suma = new Float32Array(lado * lado);
   for (let capa = 0; capa < CAPAS; capa++) sumarCapa(suma, lado, MANCHAS * 2 ** capa, 0.5 ** capa);
   const orden = suma.toSorted();
-  const cortes = Array.from({ length: 255 }, (_, i) => orden[((i + 1) * orden.length) >> 8] ?? 0);
+  const cortes = Float32Array.from(
+    { length: 255 },
+    (_, i) => orden[((i + 1) * orden.length) >> 8] ?? 0,
+  );
   return Uint8Array.from(suma, (valor) => contarMenores(cortes, valor));
 }
 
@@ -26,22 +29,26 @@ function sumarCapa(suma: Float32Array, lado: number, veces: number, peso: number
     const parte = lugar - desde;
     return { desde, parte: parte * parte * (3 - 2 * parte) };
   });
-  for (const [fila, y] of ejes.entries()) {
-    for (const [columna, x] of ejes.entries()) {
-      const mezclar = (altura: number) => {
-        const a = nudo(x.desde, altura);
-        return a + (nudo(x.desde + 1, altura) - a) * x.parte;
-      };
-      const arriba = mezclar(y.desde);
-      const valor = arriba + (mezclar(y.desde + 1) - arriba) * y.parte;
-      const lugar = fila * lado + columna;
-      suma[lugar] = (suma[lugar] ?? 0) + valor * peso;
+  /** Cada línea de nudos, ya mezclada a lo ancho. Muchas filas seguidas usan las mismas dos. */
+  const lineas = Array.from({ length: veces + 1 }, (_, altura) =>
+    Float64Array.from(ejes, ({ desde, parte }) => {
+      const a = nudo(desde, altura);
+      return a + (nudo(desde + 1, altura) - a) * parte;
+    }),
+  );
+  let lugar = 0;
+  for (const { desde, parte } of ejes) {
+    const [arriba, abajo] = [lineas[desde], lineas[desde + 1]];
+    for (let columna = 0; columna < lado; columna++) {
+      const a = arriba?.[columna] ?? 0;
+      suma[lugar] = (suma[lugar] ?? 0) + (a + ((abajo?.[columna] ?? 0) - a) * parte) * peso;
+      lugar++;
     }
   }
 }
 
 /** Cuántos de la lista, que va en orden, no pasan de ese valor. */
-function contarMenores(orden: readonly number[], valor: number): number {
+function contarMenores(orden: Float32Array, valor: number): number {
   let [desde, hasta] = [0, orden.length];
   while (desde < hasta) {
     const medio = (desde + hasta) >> 1;

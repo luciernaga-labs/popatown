@@ -27,7 +27,7 @@ interface Piezas {
   readonly mundo: Scene;
   readonly pintor: WebGLRenderer;
   readonly suelo: Mesh;
-  readonly edificios: Mesh;
+  readonly edificios: Object3D;
   /** Lado del mapa de sombra, en puntos. */
   readonly ladoSombra: number;
   /** Veces que se calcula la sombra en un día. */
@@ -62,8 +62,10 @@ function iluminarPorHoras(
   mundo.fog = niebla;
   mundo.add(cielo.malla, relleno, reflejo, ...soles.map(({ directa }) => directa));
 
-  edificios.castShadow = true;
-  edificios.receiveShadow = true;
+  edificios.traverse((cuadro) => {
+    cuadro.castShadow = true;
+    cuadro.receiveShadow = true;
+  });
   suelo.castShadow = true;
   suelo.receiveShadow = true;
   pintor.shadowMap.enabled = true;

@@ -12,7 +12,9 @@ export class Malla {
     if (!normal) return;
     const alReves = punto(normal, afuera) < 0;
     const hacia = alReves ? invertir(normal) : normal;
-    for (const vertice of alReves ? [a, c, b] : [a, b, c]) this.poner(vertice, hacia, color);
+    this.poner(a, hacia, color);
+    this.poner(alReves ? c : b, hacia, color);
+    this.poner(alReves ? b : c, hacia, color);
   }
 
   /** Una normal por punta: las caras vecinas se funden y parecen una sola curva. */
@@ -27,8 +29,8 @@ export class Malla {
   }
 
   private poner(vertice: Vector, normal: Vector, color: number): void {
-    this.posiciones.push(...vertice);
-    this.normales.push(...normal);
+    this.posiciones.push(vertice[0], vertice[1], vertice[2]);
+    this.normales.push(normal[0], normal[1], normal[2]);
     this.colores.push(((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255);
   }
 
@@ -127,7 +129,8 @@ function normalDe(a: Vector, b: Vector, c: Vector): Vector | undefined {
   const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-  const largo = Math.hypot(x, y, z);
+  // `Math.hypot` es varias veces más lento, y esto corre en cada triángulo de la ciudad.
+  const largo = Math.sqrt(x * x + y * y + z * z);
   return largo > 1e-9 ? [x / largo, y / largo, z / largo] : undefined;
 }
 

@@ -94,11 +94,11 @@ function aGeometria({ posiciones, normales, colores, hojas }: Follaje): BufferGe
   const normal = new Int8Array(vertices * 4);
   const color = new Uint16Array(vertices * 4);
   const hoja = new Int16Array(vertices * 4);
-  const lineales = aLineal(new Float32BufferAttribute(colores, 3));
+  const { array: lineales } = aLineal(new Float32BufferAttribute(colores, 3));
   for (let i = 0; i < vertices; i++) {
     for (let k = 0; k < 3; k++) {
       normal[i * 4 + k] = Math.round((normales[i * 3 + k] ?? 0) * 127);
-      color[i * 4 + k] = Math.round(lineales.getComponent(i, k) * 65535);
+      color[i * 4 + k] = Math.round((lineales[i * 3 + k] ?? 0) * 65535);
       hoja[i * 4 + k] = Math.round(((hojas[i * 4 + k] ?? 0) / HOJA_MAXIMA) * 32767);
     }
     color[i * 4 + 3] = 65535;

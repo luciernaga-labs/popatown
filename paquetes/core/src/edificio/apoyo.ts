@@ -1,4 +1,5 @@
 import type { Ciudad, Edificio, Estilo } from '../ciudad/contrato.ts';
+import { cabe, cajaDe } from '../malla/cajas.ts';
 import type { Malla } from '../malla/malla.ts';
 import { ladosDe } from '../malla/planos.ts';
 import { restar } from '../malla/poligonos.ts';
@@ -34,21 +35,28 @@ const AL_PISO = 0.05;
 /** Metros. Menos no se nota. */
 const PAREJO = 0.001;
 
+/** Metros. Los recortes de polígonos redondean al milímetro. */
+const REDONDEO = 0.01;
+
 /** Calcula una sola vez el apoyo de cada casa: si cada quien lo hiciera aparte, un letrero se despegaría. */
 export function apoyarCasas(
   { edificios, estilo, suelos = [] }: Pick<Ciudad, 'edificios' | 'estilo' | 'suelos'>,
   proyeccion: Proyeccion,
   terrenoEn: (punto: Punto) => number,
 ): Apoyos {
-  const zonas = suelos.flatMap(({ contorno, cota }) =>
-    typeof cota === 'number' ? [{ contorno: contorno.map(proyeccion.aMetros), cota }] : [],
-  );
+  const zonas = suelos.flatMap(({ contorno, cota }) => {
+    if (typeof cota !== 'number') return [];
+    const zona = contorno.map(proyeccion.aMetros);
+    return [{ zona, caja: cajaDe(zona), cota }];
+  });
   /** La última zona de altura fija donde cabe entera. Una rampa no sirve: la casa quedaría en el aire. */
-  const zonaDe = ({ contorno }: Edificio) =>
-    zonas.findLast(({ contorno: zona }) => {
-      const casa = contorno.map(proyeccion.aMetros);
-      return restar([casa], [zona]).length === 0;
-    });
+  const zonaDe = ({ contorno }: Edificio) => {
+    const casa = contorno.map(proyeccion.aMetros);
+    const suya = cajaDe(casa);
+    return zonas.findLast(
+      ({ zona, caja }) => cabe(suya, caja, REDONDEO) && restar([casa], [zona]).length === 0,
+    );
+  };
   const apoyos = new Map(
     edificios.map((edificio) => {
       const cota = zonaDe(edificio)?.cota;

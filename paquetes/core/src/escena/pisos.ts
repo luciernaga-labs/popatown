@@ -13,7 +13,7 @@ import {
 import type { Dibujo } from '../ciudad/contrato.ts';
 import { NEUTRO, pintarDibujo } from '../suelo/dibujos.ts';
 import { agregar } from './programa.ts';
-import { crearManchas } from './ruido.ts';
+import { pedirManchas } from './ruido.ts';
 
 /** Puntos por lado de cada dibujo: menos de un centímetro por punto. */
 const LADO = 512;
@@ -35,7 +35,7 @@ export function pintarPisos(
   if (dibujos.length === 0) return;
   geometria.setAttribute('piso', new Float32BufferAttribute(tendido, 3));
   const muestras = dibujos.map((dibujo) => pintarDibujo(dibujo, LADO));
-  const manchas = crearManchas();
+  const manchas = pedirManchas();
   const uniformes = {
     dibujos: { value: apilar(muestras.map(({ datos }) => datos)) },
     manchas: { value: manchas },
@@ -94,7 +94,7 @@ export function pintarPisos(
 /** Desde qué valor de mancha queda por encima esa parte del total. Con cero, ninguna llega. */
 function umbral(manchas: ArrayLike<number> | null, parte: number): number {
   if (parte <= 0 || !manchas) return 2;
-  const orden = Array.from(manchas).sort((a, b) => a - b);
+  const orden = Uint8Array.from(manchas).sort();
   return (orden[Math.floor((1 - parte) * (orden.length - 1))] ?? 0) / 255;
 }
 

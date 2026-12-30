@@ -127,23 +127,25 @@ function pintarLosetas(
   const bandas = franjas.map((una, i) => {
     const desde = borde;
     borde += una;
-    return { desde, hasta: borde, ancho: una, esCinta: i % 2 === 0 };
+    const aLoAncho = una / Math.max(1, Math.round(una / deLoseta));
+    return { desde, hasta: borde, aLoAncho, esCinta: i % 2 === 0 };
   });
   /** La cinta atravesada va partida: media al comienzo y media al final. */
   const libre = largo - cruzada.ancho;
   const aLoLargo = libre / Math.max(1, Math.round(libre / deLoseta));
+  // Un número entero de piezas: si no, se vería el corte donde el dibujo se repite.
+  const enPiezas = (total: number) => total / Math.round(total / PIEZA_DE_CINTA);
+  const piezas = { largo: enPiezas(largo), ancho: enPiezas(ancho) };
   const figura = motivo === 'abanico' ? pintarAbanico : pintarCirculos;
   const pintor: Pintor = (u, v) => {
     const banda = bandas.find(({ hasta }) => v < hasta) ?? bandas[0];
     if (!banda) return [1, 0];
     const enCruzada = u < cruzada.ancho / 2 || u > largo - cruzada.ancho / 2;
     if (banda.esCinta || enCruzada) {
-      const [en, total] = banda.esCinta ? [u, largo] : [v, ancho];
-      // Un número entero de piezas: si no, se vería el corte donde el dibujo se repite.
-      const lejos = alMultiplo(en, total / Math.round(total / PIEZA_DE_CINTA));
+      const lejos = banda.esCinta ? alMultiplo(u, piezas.largo) : alMultiplo(v, piezas.ancho);
       return [mezclar(1, JUNTA_DE_LADRILLO, cubrir(lejos, 0.008, punto)), 1];
     }
-    const aLoAncho = banda.ancho / Math.max(1, Math.round(banda.ancho / deLoseta));
+    const { aLoAncho } = banda;
     const [a, b] = [u - cruzada.ancho / 2, v - banda.desde];
     const claridad = figura(a, b, aLoLargo, aLoAncho, punto);
     const lejos = Math.min(alMultiplo(a, aLoLargo), alMultiplo(b, aLoAncho));
@@ -160,7 +162,8 @@ const pintarAbanico: Figura = (a, b, largo, ancho, punto) => {
     a - Math.round(a / (largo * 2)) * largo * 2,
     b - Math.round(b / (ancho * 2)) * ancho * 2,
   ];
-  const lejos = Math.hypot(x, z);
+  // `Math.hypot` es varias veces más lento, y esto se repite en cientos de miles de puntos.
+  const lejos = Math.sqrt(x * x + z * z);
   const arco = Math.floor(lejos / PIEDRITA);
   const radio = (arco + 0.5) * PIEDRITA;
   const cuantas = Math.max(4, Math.round((Math.PI * 2 * radio) / (PIEDRITA * 1.25)));

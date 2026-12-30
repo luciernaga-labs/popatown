@@ -37,6 +37,8 @@ const TIRA_MINIMA = 0.003;
 /** Con milímetros, el redondeo abre hilos entre dos aguas casi alineadas y se cuela una lejana. */
 const DECIMALES = 5;
 const MARGEN_CIMA = 0.02;
+/** Metros cuadrados. Si las aguas dejan menos que esto, lo que sobra es más angosto que el margen: no hay cima. */
+const CIMA_MINIMA = 0.001;
 
 export const alturaEn = ({ a, b, c }: Plano, { x, z }: Punto) => x * a + z * b + c;
 
@@ -63,6 +65,8 @@ export function repartirAguas(alero: readonly Anillo[], pendiente: number, tope:
     return [{ anillos, plano: { a: a * pendiente, b: b * pendiente, c: c * pendiente } }];
   });
 
+  if (sumarAreas(alero) - sumarAreas(aguas.flatMap(({ anillos }) => anillos)) < CIMA_MINIMA)
+    return aguas;
   const resto = restar(
     alero,
     aguas.flatMap(({ anillos }) => anillos),
@@ -71,6 +75,10 @@ export function repartirAguas(alero: readonly Anillo[], pendiente: number, tope:
   if (cima.length === 0) return aguas;
   return [...aguas, { anillos: cima, plano: { a: 0, b: 0, c: tope * pendiente } }];
 }
+
+/** Los patios giran al revés, así que se restan solos. */
+const sumarAreas = (anillos: readonly Anillo[]) =>
+  Math.abs(anillos.reduce((suma, anillo) => suma + giro(anillo), 0)) / 2;
 
 function levantarBordes(anillo: Anillo, tope: number): Borde[] {
   const puntos = anillo.filter((p, i) => {

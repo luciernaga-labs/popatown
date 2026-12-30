@@ -7,22 +7,23 @@ import {
 import type { Desgaste } from '../ciudad/contrato.ts';
 import type { Gasto } from '../edificio/desgaste.ts';
 import { agregar } from './programa.ts';
-import { crearManchas } from './ruido.ts';
+import { pedirManchas } from './ruido.ts';
 
-/** Envejece los muros sin sumar triángulos ni llamadas: una textura pequeña y dos lecturas por píxel. */
-export function envejecer(
-  geometria: BufferGeometry,
-  material: MeshLambertMaterial,
-  { largo, alto: altos, parte }: Gasto,
-  { color, alto, fuerza }: Desgaste,
-): void {
+/** Le da a cada vértice lo que el material de `envejecer` necesita saber de su muro. */
+export function ponerGasto(geometria: BufferGeometry, { largo, alto, parte }: Gasto): void {
   // Todo en decimales: en un byte suelto, algunas tarjetas de celular leen desalineado y más lento.
   const muro = new Float32BufferAttribute(largo.length * 3, 3);
-  for (const [i, metros] of largo.entries()) muro.setXYZ(i, metros, altos[i] ?? 0, parte[i] ?? 0);
+  for (const [i, metros] of largo.entries()) muro.setXYZ(i, metros, alto[i] ?? 0, parte[i] ?? 0);
   geometria.setAttribute('muro', muro);
+}
 
+/**
+ * Envejece los muros sin sumar triángulos ni llamadas: una textura pequeña y dos lecturas por píxel.
+ * Las geometrías que lo usen deben pasar por `ponerGasto`.
+ */
+export function envejecer(material: MeshLambertMaterial, { color, alto, fuerza }: Desgaste): void {
   const uniformes = {
-    manchas: { value: crearManchas() },
+    manchas: { value: pedirManchas() },
     humedad: { value: new Color(color) },
     altoHumedad: { value: alto },
     fuerza: { value: fuerza },

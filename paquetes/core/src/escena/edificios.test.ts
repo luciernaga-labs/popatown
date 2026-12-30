@@ -1,0 +1,82 @@
+import { type BufferGeometry, Mesh } from 'three';
+import { expect, test } from 'vitest';
+import type { Ciudad, Edificio } from '../ciudad/contrato.ts';
+import { SIN_DESNIVEL } from '../edificio/apoyo.ts';
+import type { Proyeccion } from '../mapa/proyeccion.ts';
+import { crearEdificios } from './edificios.ts';
+
+const ciudad: Ciudad = {
+  id: 'cuadros',
+  nombre: 'Cuadros',
+  origen: [0, 0],
+  estilo: {
+    pisosPorDefecto: 1,
+    alturaPiso: 4,
+    colores: {
+      cielo: 0,
+      suelo: 1,
+      via: 2,
+      muro: 0xf8f6f1,
+      techo: 4,
+      carpinteria: 5,
+      hierro: 6,
+      piedra: 7,
+    },
+    desgaste: { color: 0xe0d3bf, alto: 1.35, fuerza: 1 },
+  },
+  edificios: [],
+  vias: [],
+  creditos: [],
+};
+
+/** Una casa de 10 por 10 m con su centro a esos metros del origen. */
+const casa = (id: string, x: number, z: number): Edificio => ({
+  id,
+  contorno: [
+    [x - 5, z - 5],
+    [x + 5, z - 5],
+    [x + 5, z + 5],
+    [x - 5, z + 5],
+  ],
+});
+
+/** Las coordenadas de la prueba ya van en metros. */
+const enMetros: Proyeccion = {
+  aMetros: ([x, z]) => ({ x, z }),
+  aCoordenada: ({ x, z }) => [x, z],
+};
+
+function crear(edificios: readonly Edificio[]): Mesh<BufferGeometry>[] {
+  const plano = { terrenoEn: () => 0 };
+  const { children } = crearEdificios({ ...ciudad, edificios }, enMetros, plano, SIN_DESNIVEL);
+  return children.filter((parte) => parte instanceof Mesh);
+}
+
+const cuantos = (mallas: readonly Mesh<BufferGeometry>[]) =>
+  mallas.reduce((suma, { geometry }) => suma + (geometry.getAttribute('position')?.count ?? 0), 0);
+
+const cercanas = [casa('a', 20, 20), casa('b', 50, 50)];
+const lejana = casa('c', 200, 20);
+
+test('las casas vecinas comparten malla y las lejanas van en otra', () => {
+  expect(crear(cercanas)).toHaveLength(1);
+  expect(crear([...cercanas, lejana])).toHaveLength(2);
+});
+
+test('repartir no quita ni repite triángulos', () => {
+  const porSeparado = [...cercanas, lejana].map((una) => cuantos(crear([una])));
+  const suma = porSeparado.reduce((total, uno) => total + uno, 0);
+  expect(cuantos(crear([...cercanas, lejana]))).toBe(suma);
+});
+
+test('un edificio sobre la línea va entero a un solo cuadro', () => {
+  expect(crear([casa('d', 76, 20)])).toHaveLength(1);
+});
+
+test('todos los cuadros comparten el material y llevan su desgaste', () => {
+  const mallas = crear([...cercanas, lejana]);
+  expect(new Set(mallas.map(({ material }) => material)).size).toBe(1);
+  for (const { geometry } of mallas) {
+    expect(geometry.getAttribute('muro')?.count).toBe(geometry.getAttribute('position')?.count);
+  }
+});

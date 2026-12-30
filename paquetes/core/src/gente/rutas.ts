@@ -1,6 +1,14 @@
 // Adaptado de Bogotown (dist/vida.js y dist/carriles.js), © 2026 Julián Núñez y colaboradores. MIT: apps/juego/public/licencias/bogotown.txt
 import type { Ciudad, Via } from '../ciudad/contrato.ts';
-import { type Anillo, desplazar, engrosar, orientar, restar, unir } from '../malla/poligonos.ts';
+import { type Caja, cajaDe, seTocan } from '../malla/cajas.ts';
+import {
+  type Anillo,
+  desplazar,
+  engrosar,
+  orientar,
+  restarCercanos,
+  unir,
+} from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { ponerEn, solidosDe } from '../objetos/solidos.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
@@ -289,7 +297,7 @@ function buscarZonas(
   return [...new Set(piso.map(({ nivel }) => nivel))].map((nivel) => {
     const partes = piso.filter((parte) => parte.nivel === nivel);
     const junto = desplazar(cercanos(partes.flatMap(({ anillos }) => anillos)), RENDIJA);
-    const libre = restar(desplazar(unir(junto), -RENDIJA - CUERPO), estorbos);
+    const libre = restarCercanos(desplazar(unir(junto), -RENDIJA - CUERPO), estorbos);
     return { nivel, franjas: enFranjas(libre) };
   });
 }
@@ -299,7 +307,9 @@ export function lejosDe({ desde, hasta, largo }: Ruta, { x, z }: Punto): number 
   const [ux, uz] = [(hasta.x - desde.x) / largo, (hasta.z - desde.z) / largo];
   const avance = (x - desde.x) * ux + (z - desde.z) * uz;
   const t = Math.min(Math.max(avance, 0), largo);
-  return Math.hypot(desde.x + ux * t - x, desde.z + uz * t - z);
+  const [dx, dz] = [desde.x + ux * t - x, desde.z + uz * t - z];
+  // `Math.hypot` es varias veces más lento, y se compara cada ruta con todas.
+  return Math.sqrt(dx * dx + dz * dz);
 }
 
 /** Un polígono que contiene el círculo completo. */
@@ -311,21 +321,6 @@ function circulo({ x, z }: Punto, radio: number): Anillo {
     return { x: x + Math.cos(angulo) * esquina, z: z + Math.sin(angulo) * esquina };
   });
 }
-
-interface Caja {
-  readonly x0: number;
-  readonly x1: number;
-  readonly z0: number;
-  readonly z1: number;
-}
-
-function cajaDe(anillo: Anillo): Caja {
-  const xs = anillo.map(({ x }) => x);
-  const zs = anillo.map(({ z }) => z);
-  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
-}
-
-const seTocan = (a: Caja, b: Caja) => a.x0 <= b.x1 && a.x1 >= b.x0 && a.z0 <= b.z1 && a.z1 >= b.z0;
 
 const nivelDe = (zonas: readonly Zona[], punto: Punto) =>
   zonas.find(({ franjas }) => estaAdentro(punto, franjas))?.nivel;
