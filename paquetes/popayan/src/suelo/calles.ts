@@ -170,6 +170,28 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
       [-76.6053993, 2.4430563],
     ],
   },
+  // Calle 3, de la carrera 5 a la 4, por el Acueducto. En fotos de 2008 a 2020 se ven unos 9,5 m entre muros, con
+  // ±1; los contornos del mapa dejan de 11 a 12, y aquí no se corren las casas hacia la calle.
+  'via-36979218-acueducto': {
+    entreMuros: 11,
+    anden: 2.2,
+    trazado: [
+      [-76.6045191, 2.4427655],
+      [-76.6036523, 2.4425033],
+    ],
+  },
+  // Calle 3, de la carrera 4 a la 3, por el Palacio Nacional. En las fotos hay unos 10 m entre muros, con ±1. El eje
+  // va paralelo al Palacio, y sus gradas ocupan el andén.
+  'via-36979218': {
+    entreMuros: 10,
+    anden: 2,
+    trazado: [
+      [-76.6036497, 2.4425118],
+      [-76.6036203, 2.4425057],
+      [-76.6028244, 2.4422461],
+      [-76.6027819, 2.4422287],
+    ],
+  },
   // Carrera 7, de la calle 5 a la 7
   'via-673991258': {
     entreMuros: 12.4,
@@ -265,11 +287,12 @@ interface Corte {
 const CORTES: Readonly<Record<string, readonly Corte[]>> = {
   // La carrera 4, en la calle 4: solo de ahí a la calle 5 está medida.
   'via-673991134': [{ en: [-76.6039544, 2.4416353], tras: 6, antes: 'via-673991134-norte' }],
-  // La calle 3, en las carreras 7, 6 y 5: solo esas dos cuadras están medidas.
+  // La calle 3, en las carreras 7, 6, 5 y 4.
   'via-36979218': [
     { en: [-76.6062681, 2.4433094], tras: 5, antes: 'via-36979218-occidente' },
     { en: [-76.6053993, 2.4430563], tras: 7, antes: 'via-36979218-teatro' },
     { en: [-76.6045148, 2.442778], tras: 8, antes: 'via-36979218-mosquera' },
+    { en: [-76.6036497, 2.4425118], tras: 9, antes: 'via-36979218-acueducto' },
   ],
   // El camino que sube entre la biblioteca y el museo, hasta donde terminan los dos.
   'via-32405492': [{ en: [-76.6052308, 2.443529], tras: 1, antes: 'via-32405492-plazoleta' }],

@@ -1,5 +1,7 @@
 import { biblioteca } from './biblioteca.ts';
 import { calle3 } from './calle-3.ts';
+import { calle3Carrera4 } from './calle-3-carrera-4.ts';
+import { calle3Carrera5 } from './calle-3-carrera-5.ts';
 import { calle3Carrera6 } from './calle-3-carrera-6.ts';
 import { calle4Carrera1 } from './calle-4-carrera-1.ts';
 import { calle4Carrera2 } from './calle-4-carrera-2.ts';
@@ -31,6 +33,8 @@ import { teatro } from './teatro.ts';
 export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   parqueCaldas,
   calle3,
+  calle3Carrera4,
+  calle3Carrera5,
   calle3Carrera6,
   calle4Carrera1,
   calle4Carrera2,
@@ -75,6 +79,14 @@ export const topes: Readonly<Record<string, number>> = {
   // Cada uno junta una casa de dos pisos y una de uno. Artes da además a la carrera 6.
   'conjunto-10302438': 2000,
   'conjunto-7969311': 2800,
+
+  // --- calle3Carrera4 ---
+  // El Palacio Nacional: 58 m de frente, torre y tres costados a la vista. Propuesto, falta acordarlo.
+  'conjunto-19746648': 7800,
+
+  // --- calle3Carrera5 ---
+  // El Acueducto: 34 m por la calle 3 y 44 por la carrera 4, con ocho ventanas de barriga. Propuesto.
+  'conjunto-10302743': 2000,
 
   // --- calle3Carrera6 ---
   'conjunto-9900462': 3000,

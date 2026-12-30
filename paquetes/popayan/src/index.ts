@@ -14,6 +14,7 @@ import { luz } from './luz.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
+import { modelosDelPalacio, objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { oriente } from './oriente.ts';
@@ -24,6 +25,7 @@ import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
 import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
+import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
 import { terreno } from './terreno.ts';
@@ -88,6 +90,7 @@ export const popayan: Ciudad = {
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...franjasDeLaPlazoleta,
     ...plataformaDeLaBiblioteca,
+    ...plazoletaDelPalacio,
     ...trazado,
   ],
   vehiculos,
@@ -101,6 +104,7 @@ export const popayan: Ciudad = {
     ...modelosDeBailes,
     ...modelosDeJardin,
     ...modelosDeLaErmita,
+    ...modelosDelPalacio,
   },
   objetos: [
     ...objetos,
@@ -108,9 +112,10 @@ export const popayan: Ciudad = {
     ...objetosDeBailes,
     ...objetosDeJardin,
     ...objetosDeLaErmita,
+    ...objetosDelPalacio,
   ],
   negocios: { ...negocios, ...horariosDeBaile },
-  gente: poblarCalles(viasDeCarros),
+  gente: poblarCalles(viasRectas),
   animales,
   paseo,
   creditos: [

@@ -200,9 +200,8 @@ describe('con la semilla de la ciudad', () => {
       });
     });
     expect(cuantos.length).toBeGreaterThan(500);
-    // Lo que falta son pedazos de las carreras 3, 4, 5, 8 y 9 y las puntas de las calles, lejos del parque:
-    // ahí las casas del mapa no dejan andén por donde caminar.
-    expect(cuantos.filter((n) => n < 2).length / cuantos.length).toBeLessThan(0.04);
+    // Lo que falta son pedazos donde las casas del mapa no dejan andén por donde caminar.
+    expect(cuantos.filter((n) => n < 2).length / cuantos.length).toBeLessThan(0.03);
   });
 
   test('en las calles 4 y 5 se camina por los cuatro andenes de cada cuadra', () => {

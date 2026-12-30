@@ -252,6 +252,50 @@ function flor(x: number, y: number, z: number, color: number): Pieza {
   };
 }
 
+/** Canasta con flores que cuelga de un gancho en el muro. `base` es la de la canasta. */
+export function canastas(en: readonly number[], base: number, flores: number): Detalle {
+  return {
+    tipo: 'adorno',
+    en,
+    base,
+    separacion: 0.34,
+    piezas: [
+      {
+        forma: 'torno',
+        pie: [0, 0, 0],
+        perfil: [
+          [0.08, 0],
+          [0.2, 0.2],
+        ],
+        lados: 5,
+        color: 0x5a3b28,
+      },
+      {
+        forma: 'torno',
+        pie: [0, 0.2, 0],
+        perfil: [
+          [0.27, 0],
+          [0.24, 0.1],
+        ],
+        lados: 5,
+        color: HOJAS,
+      },
+      // De lejos solo se ven las flores: van juntas en un montón.
+      {
+        forma: 'torno',
+        pie: [0, 0.3, 0],
+        perfil: [
+          [0.26, 0],
+          [0.17, 0.15],
+          [0, 0.2],
+        ],
+        lados: 5,
+        color: flores,
+      },
+    ],
+  };
+}
+
 /** Macetero de barro en el piso del balcón, detrás de la reja, con una mata baja y pocas flores. */
 export function maceteros(en: readonly number[], piso: number, flores: number): Detalle {
   return {

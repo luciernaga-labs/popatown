@@ -16,6 +16,8 @@ const { edificios, vias, suelos } = datos as unknown as Required<
 
 /** Las esquinas, como están en OpenStreetMap. */
 export const EN = {
+  calle3k5: [-76.6045148, 2.442778],
+  calle3k4: [-76.6036497, 2.4425118],
   calle3k3: [-76.6027819, 2.4422287],
   calle3k2: [-76.6019148, 2.4419668],
   calle3k1: [-76.6009982, 2.4416669],
@@ -70,6 +72,23 @@ const MURO = 0.4;
  * lo es en todas.
  */
 export const filas: Readonly<Record<string, Fila>> = {
+  // Un lote junto al parqueadero: en las fotos los techos siguen de largo, pero la casa es estimada.
+  'calle-3-norte-k5': {
+    calle: ['calle3k5', 'calle3k4'],
+    acera: 'norte',
+    casas: casas([61.6, 1]),
+    fondo: 10,
+    libre: [53.5, 0],
+  },
+  // Frente al Palacio Nacional. Las tres primeras y las dos últimas se vieron en fotos de Mapillary; sus linderos
+  // tienen ±4 m. La cuarta es estimada.
+  'calle-3-norte-k4': {
+    calle: ['calle3k4', 'calle3k3'],
+    acera: 'norte',
+    casas: casas([23, 2], [38, 1], [54, 1], [70, 1], [85, 1], [94.9, 1]),
+    fondo: 18,
+    libre: [3.8, 0],
+  },
   'calle-3-sur-k3': { calle: ['calle3k3', 'calle3k2'], acera: 'sur', casas: 6, fondo: 46 },
   'calle-3-sur-k2': { calle: ['calle3k2', 'calle3k1'], acera: 'sur', casas: 7, fondo: 46 },
   // En la esquina de la carrera 3 está el SENA.

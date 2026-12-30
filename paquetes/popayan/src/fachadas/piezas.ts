@@ -1,4 +1,4 @@
-import { type Coordenada, crearProyeccion, type Detalle } from '@popatown/core';
+import { type Coordenada, crearProyeccion, type Detalle, type Pieza } from '@popatown/core';
 import { ORIGEN } from '../origen.ts';
 import { barandas, rejas, ventanas } from './casona.ts';
 import { HIERRO } from './colores.ts';
@@ -95,6 +95,65 @@ export const deRejaSalida = (en: readonly number[]): readonly Detalle[] => [
   relieve(en, 1.55, 3.12, 0.12, 0.24, 0x2e2621),
 ];
 
+interface DeBarriga {
+  readonly ancho?: number;
+  readonly base?: number;
+  readonly alto?: number;
+  /** El de la madera: cornisa, travesaños y marco. */
+  readonly madera: number;
+  /** El de los postigos que se ven entre los barrotes. */
+  readonly postigos?: number;
+}
+
+/** Ventana de reja salida que se abomba abajo, con cornisa y dos travesaños de madera. */
+export const deBarriga = (
+  en: readonly number[],
+  { ancho = 1.25, base = 0.95, alto = 2.3, madera, postigos = 0x33211b }: DeBarriga,
+): readonly Detalle[] => {
+  const travesano = (y: number, sale: number, grueso: number, sobra: number): Pieza => ({
+    forma: 'caja',
+    centro: [0, y, sale / 2],
+    medidas: [ancho + sobra, grueso, sale],
+    color: madera,
+  });
+  return [
+    {
+      tipo: 'vano',
+      en,
+      ancho,
+      base,
+      alto,
+      fondo: 0.2,
+      marco: { ancho: 0.08, color: madera },
+      color: postigos,
+    },
+    {
+      tipo: 'adorno',
+      en,
+      base,
+      piezas: [
+        travesano(alto + 0.07, 0.42, 0.14, 0.4),
+        travesano(alto * 0.68, 0.3, 0.08, 0.16),
+        travesano(alto * 0.34, 0.34, 0.08, 0.16),
+        travesano(-0.05, 0.3, 0.1, 0.24),
+        ...Array.from({ length: 5 }, (_, i): Pieza => {
+          const lado = (i / 4 - 0.5) * (ancho - 0.04);
+          return {
+            forma: 'tubo',
+            puntos: [
+              [[lado, 0, 0.24], 0.016],
+              [[lado, alto * 0.18, 0.38], 0.016],
+              [[lado, alto, 0.28], 0.016],
+            ],
+            lados: 3,
+            color: HIERRO,
+          };
+        }),
+      ],
+    },
+  ];
+};
+
 interface VanoConMarco {
   readonly ancho: number;
   readonly base: number;
@@ -143,6 +202,8 @@ export const balconesConMarco = (
 ];
 
 interface PortadaDeArco {
+  /** Altura del umbral. El alto se sigue contando desde la calle. */
+  readonly piso?: number;
   /** El del vano. */
   readonly ancho?: number;
   /** Hasta lo más alto del arco. */
@@ -159,6 +220,7 @@ interface PortadaDeArco {
 export function portadaDeArco(
   en: number,
   {
+    piso = 0,
     ancho = 1.8,
     alto = 3,
     marco = 0.28,
@@ -177,8 +239,8 @@ export function portadaDeArco(
       tipo: 'vano',
       en: [en],
       ancho,
-      base: 0,
-      alto,
+      base: piso,
+      alto: alto - piso,
       forma: 'arco',
       fondo: 0.4,
       color: hoja,
