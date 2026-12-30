@@ -11,6 +11,7 @@ import { calle4Carrera4 } from './calle-4-carrera-4.ts';
 import { calle4Carrera5 } from './calle-4-carrera-5.ts';
 import { calle4Carrera6 } from './calle-4-carrera-6.ts';
 import { calle4Carrera7 } from './calle-4-carrera-7.ts';
+import { calle4Carrera8 } from './calle-4-carrera-8.ts';
 import { calle5Carrera3 } from './calle-5-carrera-3.ts';
 import { calle5Carrera4 } from './calle-5-carrera-4.ts';
 import { calle5Carrera5 } from './calle-5-carrera-5.ts';
@@ -53,6 +54,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle4Carrera5,
   calle4Carrera6,
   calle4Carrera7,
+  calle4Carrera8,
   calle5Carrera3,
   calle5Carrera4,
   calle5Carrera5,
@@ -82,6 +84,8 @@ export const topes: Readonly<Record<string, number>> = {
   // --- carrera 8, hacia el río ---
   // Dan también a la calle 4 y a la calle 3.
   'conjunto-9900474': 1900,
+  // La esquina de ladrillo: 30 m por la calle 4 y 25 por la carrera 8, con quince balcones.
+  'conjunto-9900479': 2050,
   // Un portal de trece arcos y tres pisos de ventanas, en 51 m de frente.
   'edificio-745996527': 2500,
 
@@ -147,6 +151,12 @@ export const topes: Readonly<Record<string, number>> = {
   // La Cosecha: esquina muy visible desde el parque, con siete puertas-balcón y balcón corrido en el chaflán.
   'conjunto-9900492': 2200,
 
+  // --- calle4Carrera8 ---
+  // Diez balcones y siete puertas o ventanas en 42 m.
+  'conjunto-9900483': 2150,
+  // La portada de piedra de la Registraduría, con su balcón redondo.
+  'edificio-712154964': 1800,
+
   // --- calle5Carrera3 ---
   'edificio-94796859': 3000,
 
@@ -180,6 +190,8 @@ export const topes: Readonly<Record<string, number>> = {
   'conjunto-9900478': 2200,
 
   // --- carrera8 ---
+  // La casa larga: 60 m por la calle 4 y 46 por la carrera 8.
+  'edificio-712154973': 2150,
   // San José: dos torres abiertas, con cornisa en ondas, y la portada dentro de un nicho hondo. Propuesto.
   'edificio-238624950': 6400,
 
