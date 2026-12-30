@@ -226,6 +226,10 @@ test.each([
   // Dan a dos calles.
   ['edificio-94796882', 2000],
   ['edificio-746033736', 2000],
+  ['conjunto-19746647', 1500],
+  ...edificios
+    .filter(({ id }) => id.startsWith('estimada-calle-4-'))
+    .map(({ id }): [string, number] => [id, 2000]),
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);

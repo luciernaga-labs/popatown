@@ -24,7 +24,10 @@ test('la zona nueva no repite nada del centro', () => {
 });
 
 test('están todas las casas estimadas y ninguna se mete en otra', () => {
-  const pedidas = Object.values(filas).reduce((suma, { casas }) => suma + casas, 0);
+  const pedidas = Object.values(filas).reduce(
+    (suma, { casas }) => suma + (typeof casas === 'number' ? casas : casas.length),
+    0,
+  );
   expect(estimadas).toHaveLength(pedidas);
   const metidas = estimadas.flatMap((casa) => {
     const adentro = muestra(casa.borde);
