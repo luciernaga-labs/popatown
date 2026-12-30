@@ -197,7 +197,7 @@ export const gente: Gente = {
     densidad: 3,
     alcance: 750,
   },
-  semilla: 14,
+  semilla: 15,
   puestos: [...puestos, ...descansan],
   ambulantes,
   ocupacion: 0.3,

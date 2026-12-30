@@ -209,8 +209,9 @@ test.each([
   ['conjunto-10302741', 6000],
   ['conjunto-10303018', 4500],
   ['conjunto-10303017', 1500],
-  // El Paraninfo y sus dos alas en la calle 5, 94 m, y la casa de la calle 4. Falta acordarlo con Rendimiento.
-  ['conjunto-7969080', 4800],
+  // El Paraninfo y sus dos alas en la calle 5, 94 m, 61 m sobre la carrera 4 y la casa de la calle 4.
+  // Falta acordarlo con Rendimiento.
+  ['conjunto-7969080', 5700],
   ['edificio-746033693', 1500],
   ['conjunto-10303009', 1500],
   ['conjunto-10303008', 1500],
@@ -234,8 +235,14 @@ test.each([
   ['estimada-calle-5-sur-k3-4', 1500],
   // Dan a dos calles.
   ['edificio-94796882', 2000],
-  ['edificio-746033736', 2000],
+  ['edificio-746033736', 2600],
   ['conjunto-19746647', 1500],
+  ['edificio-746033748', 1500],
+  ['edificio-746033749', 1500],
+  ['conjunto-10303014', 1500],
+  ['edificio-746033738', 1500],
+  ['edificio-746033739', 1500],
+  ['estimada-carrera-3-oriente-1', 1500],
   ...edificios
     .filter(({ id }) => id.startsWith('estimada-calle-4-'))
     .map(({ id }): [string, number] => [id, 2000]),

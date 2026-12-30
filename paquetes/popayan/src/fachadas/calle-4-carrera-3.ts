@@ -9,6 +9,7 @@ import {
   relieve,
 } from './calle-4.ts';
 import { DOS_PISOS, NARANJA, OCRE, vecina, zocalo } from './calle-4-oriente.ts';
+import { esquinaDeLaCalle4 } from './carrera-3.ts';
 import { balcones, barandas, casona, franja, parejos, puertas, rejas, ventanas } from './casona.ts';
 import type { Receta } from './receta.ts';
 
@@ -93,6 +94,27 @@ const esquinaDeLaTercera = vecina({
     rejas(en(11), 0.9, 1.9, 1.1),
   ],
 });
+
+/** Con su costado por la carrera 3, donde solo llega hasta la casa que sigue. */
+const conLaCarrera3 = ([id, receta]: readonly [string, Receta]): readonly [string, Receta] => [
+  id,
+  {
+    ...receta,
+    contorno: [
+      [-76.6030539, 2.4413058],
+      [-76.6029512, 2.4412727],
+      [-76.6030153, 2.4410763],
+      [-76.6031182, 2.4411102],
+    ],
+    fachada: {
+      ...receta.fachada,
+      frentes: [
+        ...receta.fachada.frentes,
+        { mira: 'occidente', pisos: [], detalles: esquinaDeLaCalle4 },
+      ],
+    },
+  },
+];
 
 const altaYLisa = vecina({
   fila: sur,
@@ -222,7 +244,7 @@ export const calle4Carrera3: Readonly<Record<string, Receta>> = Object.fromEntri
   deBalconesConFlores,
   dePuertasOcres,
   esquinaNoroccidental,
-  esquinaDeLaTercera,
+  conLaCarrera3(esquinaDeLaTercera),
   altaYLisa,
   baja,
   deLaPortadaTallada,

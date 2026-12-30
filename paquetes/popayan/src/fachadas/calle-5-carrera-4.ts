@@ -65,8 +65,8 @@ const edificioNuevo: Receta = {
     },
   ),
   contorno: [
-    [-76.6042045, 2.4407909],
-    [-76.6041469, 2.4409709],
+    [-76.6042043, 2.440791],
+    [-76.6041423, 2.4409692],
     [-76.6038561, 2.4408738],
     [-76.6038734, 2.4408189],
     [-76.6039121, 2.4407018],
@@ -228,6 +228,7 @@ const arcos = (
   base: number,
   alto: number,
   marco: number,
+  color?: number,
 ): Detalle => ({
   tipo: 'vano',
   en,
@@ -237,6 +238,7 @@ const arcos = (
   forma: 'arco',
   fondo: 0.25,
   marco: { ancho: marco },
+  ...(color !== undefined && { color }),
 });
 
 /** Moldura entre pisos y cornisa de dientes: dan la vuelta a la esquina. */
@@ -258,10 +260,51 @@ const pilastras = (en: readonly number[], ancho: number): Detalle => ({
 });
 
 const LARGO_CARRERA_3 = 22.56;
-/** De metros desde la esquina de la calle 5, que queda a la izquierda, a metros desde el centro. */
-const [BALCON_A = 0, BALCON_B = 0, PILASTRA_CARRERA_3 = 0] = [5.3, 11, 0.45].map(
-  (puesto) => puesto - LARGO_CARRERA_3 / 2,
-);
+const COLORES_DE_LOS_BALCONES = {
+  muro: 0xf3f2ee,
+  techo: 0x6f4d3f,
+  carpinteria: 0x2b2624,
+  hierro: HIERRO,
+  piedra: 0xf8f7f3,
+};
+
+// Por la carrera 3 la misma casa sigue 49,5 m. En metros desde la esquina de la calle 5, que queda a la
+// izquierda. Los dos primeros balcones se midieron desde la calle 5; los otros, sobre fotos de la carrera
+// (kaxtillo, 17-08-2018), donde van a paso parejo: puede sobrar o faltar uno.
+const BALCONES_CARRERA_3 = [5.3, 11, 15.5, 20, 24.5, 29, 33.4, 37.9, 42.4, 46.9];
+const VENTANAS_DE_ARCO = [2.7, 19, 29.7, 34.3, 43];
+const PUERTAS_DE_ARCO = [13.8, 24, 46.5];
+const VENTANA_DE_REPISA = 7.9;
+const PORTON_DE_ARCO = 38.2;
+const FAROLES_CARRERA_3 = [10.6, 31.9, 44.8];
+
+/** El tramo que le toca a cada edificio en que OpenStreetMap parte esa fachada. */
+export function fachadaDeLosBalcones(desde: number, hasta: number) {
+  const en = (puestos: readonly number[]) =>
+    puestos.filter((p) => p >= desde && p < hasta).map((p) => p - (desde + hasta) / 2);
+  const altos = en(BALCONES_CARRERA_3);
+  const bajas = en(VENTANAS_DE_ARCO);
+  const deRepisa = en([VENTANA_DE_REPISA]);
+  const detalles: readonly Detalle[] = [
+    ...molduras,
+    pilastras(en([0.45, 49.2]), 0.6),
+    arcos(altos, 1.6, PISO_ALTO, 2.9, 0.3),
+    { ...barandas(altos, 2.3, PISO_ALTO, 1, 0.5), cantidad: 8 },
+    arcos(bajas, 1, 1.2, 2.5, 0.12),
+    { ...barandas(bajas, 1, 1.2, 1.9, 0.12), cantidad: 5 },
+    arcos(deRepisa, 1.2, 0.8, 3, 0.16),
+    { ...barandas(deRepisa, 1.2, 0.8, 0.8, 0), cantidad: 5 },
+    { tipo: 'relieve', en: deRepisa, ancho: 1.8, base: 0.62, alto: 0.18, vuelo: 0.2 },
+    arcos(en(PUERTAS_DE_ARCO), 1.05, 0, 3.1, 0.12),
+    arcos(en([PORTON_DE_ARCO]), 1.7, 0, 3.5, 0.16, 0x5b3a26),
+    faroles(en(FAROLES_CARRERA_3), 2.75, 0.75),
+  ];
+  return {
+    altura: CORNISA,
+    colores: COLORES_DE_LOS_BALCONES,
+    detalles: detalles.filter((detalle) => !('en' in detalle) || detalle.en?.length !== 0),
+  };
+}
 
 /** La teja empieza un metro adentro: por la calle remata la cornisa. */
 const TEJADO: readonly Coordenada[] = [
@@ -271,18 +314,11 @@ const TEJADO: readonly Coordenada[] = [
   [-76.6034945, 2.4407827],
 ];
 
-/** Sobre la carrera 3 las fotos solo dejan ver los dos primeros balcones. */
 const casaDeLosBalcones: Receta = {
   altura: CORNISA,
   fachada: {
     techo: 'plano',
-    colores: {
-      muro: 0xf3f2ee,
-      techo: 0x6f4d3f,
-      carpinteria: 0x2b2624,
-      hierro: HIERRO,
-      piedra: 0xf8f7f3,
-    },
+    colores: COLORES_DE_LOS_BALCONES,
     frentes: [
       {
         mira: 'sur',
@@ -300,12 +336,7 @@ const casaDeLosBalcones: Receta = {
       {
         mira: 'oriente',
         pisos: [],
-        detalles: [
-          ...molduras,
-          pilastras([PILASTRA_CARRERA_3], 0.6),
-          arcos([BALCON_A, BALCON_B], 1.6, PISO_ALTO, 2.9, 0.3),
-          { ...barandas([BALCON_A, BALCON_B], 2.3, PISO_ALTO, 1, 0.5), cantidad: 8 },
-        ],
+        detalles: fachadaDeLosBalcones(0, LARGO_CARRERA_3).detalles,
       },
     ],
     cuerpos: [
