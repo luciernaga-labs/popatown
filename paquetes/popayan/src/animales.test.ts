@@ -20,7 +20,9 @@ import { popayan } from './index.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
 const suelo = repartirSuelo(popayan, proyeccion);
-const estorbos = reunirEstorbos(popayan, suelo, proyeccion);
+const { muros, postes, negocios } = reunirEstorbos(popayan, suelo, proyeccion);
+/** Con todos los negocios abiertos. */
+const estorbos = { muros, postes: [...postes, ...negocios.flatMap((negocio) => negocio.postes)] };
 const animales = reunirAnimales(popayan, suelo, proyeccion, false);
 const lejos = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
 

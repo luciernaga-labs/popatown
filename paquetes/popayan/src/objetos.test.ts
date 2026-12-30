@@ -221,7 +221,8 @@ test('cada carrito que se empuja tiene por dónde ir, cabe en su giro y tiene la
 test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
   const solidos = solidosDe(popayan, proyeccion);
   const conCuerpo = [...objetos, ...objetosDePuestos].filter(
-    ({ modelo }) => modelo !== 'luces-de-piso',
+    // La brasa va dentro del asador, que ya ocupa su sitio.
+    ({ modelo }) => modelo !== 'luces-de-piso' && modelo !== 'brasa-chuzos',
   );
   expect(new Set(solidos.map(({ de }) => de)).size).toBe(conCuerpo.length);
   const rutas = trazarRutas(popayan, suelo, proyeccion);

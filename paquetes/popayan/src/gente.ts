@@ -154,6 +154,14 @@ export const gente: Gente = {
       delantal: { parte: 0.45, colores: delantales },
       peso: 0,
     },
+    'vendedora-de-chuzos': {
+      altura: 1.6,
+      peloLargo: true,
+      colores: { piel, pelo, arriba: [0x4f6f8f, 0x8a5a50], abajo: [0x2b3442, 0x4a4d54] },
+      gorra: { parte: 1, colores: [0x7a2f38, 0x2f5a4a] },
+      delantal: { parte: 1, colores: [0xefe9da] },
+      peso: 0,
+    },
     vendedora: {
       altura: 1.57,
       peloLargo: true,

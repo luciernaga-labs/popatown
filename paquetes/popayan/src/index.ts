@@ -16,7 +16,7 @@ import { modelosDePuestos } from './objetos/puestos.ts';
 import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
-import { objetosDePuestos } from './puestos.ts';
+import { negocios, objetosDePuestos } from './puestos.ts';
 import { andenesDe, calles, franjasDe } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
@@ -74,6 +74,7 @@ export const popayan: Ciudad = {
   arboles,
   modelos: { ...modelos, ...modelosDePuestos, ...modelosDeJardin },
   objetos: [...objetos, ...objetosDePuestos, ...objetosDeJardin],
+  negocios,
   gente,
   animales,
   paseo,

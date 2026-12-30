@@ -43,6 +43,7 @@ export type {
   Luz,
   Medida,
   Modelo,
+  Negocio,
   Objeto,
   Paseo,
   Paso,
@@ -95,9 +96,16 @@ export {
   type Mundo,
   type Orden,
   PASO,
+  ponerHora,
   RADIO_JUGADOR,
   repartirTiempo,
 } from './mundo/mundo.ts';
+export {
+  abrirNegocios,
+  enHorario,
+  type NegocioPuesto,
+  postesAbiertos,
+} from './negocios/negocios.ts';
 export { armar } from './objetos/modelo.ts';
 export { escogerNivel, triangulosPorNivel } from './objetos/niveles.ts';
 export { ponerEn, solidosDe } from './objetos/solidos.ts';

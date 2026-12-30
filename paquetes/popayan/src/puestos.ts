@@ -1,5 +1,6 @@
 import {
   type Ambulante,
+  type Ciudad,
   type Coordenada,
   crearProyeccion,
   type Objeto,
@@ -321,7 +322,60 @@ const montar = ({ id, modelo, x, z, giro, vende, acompana, clientes }: Venta) =>
   };
 };
 
-const montadas = ventas.map(montar);
+/**
+ * Alejandro contó que abre «casi a las 5», del lado de la Catedral. El cierre, el punto exacto y los
+ * clientes son supuestos.
+ */
+export const negocios: NonNullable<Ciudad['negocios']> = { chuzos: { abre: 17, cierra: 21 } };
+
+const asador: Objeto = {
+  id: 'chuzos-asador',
+  modelo: 'asador-chuzos',
+  en: aCoordenada({ x: -21.6, z: 35.2 }),
+  giro: 199,
+  negocio: 'chuzos',
+};
+const chuzos = {
+  objetos: [
+    asador,
+    { ...asador, id: 'chuzos-brasa', modelo: 'brasa-chuzos' },
+    { ...asador, id: 'chuzos-mesa', modelo: 'mesa-chuzos', en: junto(asador, [-1.3, 0]) },
+  ],
+  gente: [
+    {
+      id: 'vende-chuzos',
+      personaje: 'vendedora-de-chuzos',
+      en: junto(asador, [0, -0.62]),
+      giro: 199,
+      rutina: [
+        paso('voltear', 9),
+        paso('abanicar', 6),
+        paso('voltear', 5),
+        paso('entregar', 3),
+        paso('abanicar', 7),
+        paso('esperar', 3),
+      ],
+      negocio: 'chuzos',
+    },
+    ...(
+      [
+        ['mujer-jean', [0.05, 1.15], 14],
+        ['hombre-jean', [0.85, 1.05], -22],
+      ] as const
+    ).map(
+      ([personaje, en, giro], i): Puesto => ({
+        id: `cliente-chuzos-${i + 1}`,
+        personaje,
+        en: junto(asador, en),
+        giro: 19 + giro,
+        grupo: 'clientes-chuzos',
+        negocio: 'chuzos',
+      }),
+    ),
+  ] satisfies readonly Puesto[],
+};
+
+const montadas = [...ventas.map(montar), chuzos];
 export const objetosDePuestos: readonly Objeto[] = [
   silla,
   maiz,

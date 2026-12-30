@@ -8,6 +8,7 @@ import type { Choques } from '../choques/choques.ts';
 import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import { pasarHora } from '../luz/dia.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
+import { abrirNegocios, type NegocioPuesto, postesAbiertos } from '../negocios/negocios.ts';
 
 /** Lo que se le pide al jugador en un paso, venga de teclas, de dedos o de una prueba. */
 export interface Orden {
@@ -32,6 +33,8 @@ export interface Mundo {
   readonly hora: number;
   readonly jugador: Jugador;
   readonly animales: EstadoDeAnimales;
+  /** Claves de los negocios abiertos. No sale solo de la hora: el que abre espera a que el jugador se quite. */
+  readonly abiertos: readonly string[];
 }
 
 /** Quiénes son los animales. No cambia al jugar: lo que cambia está en `Mundo`. */
@@ -55,14 +58,27 @@ const CORRIENDO = 5.25;
 export function crearMundo(
   { origen, paseo, luz }: Pick<Ciudad, 'origen' | 'paseo' | 'luz'>,
   animales?: Animales,
+  negocios: readonly NegocioPuesto[] = [],
 ): Mundo {
   const punto = crearProyeccion(origen).aMetros(paseo?.desde ?? origen);
+  const hora = luz?.entrada ?? MEDIODIA;
   return {
     paso: 0,
-    hora: luz?.entrada ?? MEDIODIA,
+    hora,
     jugador: { ...punto, rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180 },
     animales: animales?.inicio ?? {},
+    abiertos: abrirNegocios(negocios, [], hora, { ...punto, radio: RADIO_JUGADOR }),
   };
+}
+
+/** Lleva el mundo a una hora, con los negocios que abren a esa hora. */
+export function ponerHora(
+  mundo: Mundo,
+  hora: number,
+  negocios: readonly NegocioPuesto[] = [],
+): Mundo {
+  const jugador = { ...mundo.jugador, radio: RADIO_JUGADOR };
+  return { ...mundo, hora, abiertos: abrirNegocios(negocios, mundo.abiertos, hora, jugador) };
 }
 
 /**
@@ -75,14 +91,19 @@ export function avanzar(
   choques: Choques,
   ritmo?: readonly Ritmo[],
   fauna?: Fauna,
+  negocios: readonly NegocioPuesto[] = [],
 ): Mundo {
   const paso = mundo.paso + 1;
   const hora = ritmo ? pasarHora(mundo.hora, PASO, ritmo) : mundo.hora;
+  // Abren antes de que el jugador se mueva: así choca con ellos desde este mismo paso.
+  const { abiertos } = ponerHora(mundo, hora, negocios);
+  const puestos = postesAbiertos(negocios, abiertos);
   if (!fauna) {
-    return { ...mundo, paso, hora, jugador: moverJugador(mundo.jugador, orden, choques, []) };
+    const jugador = moverJugador(mundo.jugador, orden, choques, puestos);
+    return { ...mundo, paso, hora, jugador, abiertos };
   }
   const { animales, quietos } = fauna;
-  const estorbos = estorbosDeAnimales(animales, mundo.animales);
+  const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos];
   const jugador = moverJugador(mundo.jugador, orden, choques, estorbos);
   // Van después: así miran dónde quedó de verdad quien camina, y nunca se le meten encima.
   const visita = { ahora: jugador, radio: RADIO_JUGADOR, segundos: PASO };
@@ -91,6 +112,7 @@ export function avanzar(
     hora,
     jugador,
     animales: moverAnimales(animales, mundo.animales, { ...visita, quietos }),
+    abiertos,
   };
 }
 

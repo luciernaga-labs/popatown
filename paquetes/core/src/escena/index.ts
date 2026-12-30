@@ -100,7 +100,7 @@ export function crearEscena(
   const lucesDeNoche = crearLucesDeNoche(ciudad, partes, proyeccion);
   if (lucesDeNoche) {
     const alumbrados = [suelo, edificios, arboles, gente.grupo, animales.grupo];
-    if (objetos) alumbrados.push(objetos);
+    if (objetos) alumbrados.push(objetos.malla);
     if (telas) alumbrados.push(telas.malla);
     for (const material of materialesConLuz(alumbrados)) {
       lucesDeNoche.alumbrar(material);
@@ -110,7 +110,7 @@ export function crearEscena(
   const generar = performance.now() - antes;
   mundo.add(suelo, edificios, arboles, gente.grupo, animales.grupo);
   if (letreros) mundo.add(letreros);
-  if (objetos) mundo.add(objetos);
+  if (objetos) mundo.add(objetos.malla);
   if (telas) mundo.add(telas.malla);
   const { ladoSombra, paradasDelSol } = calidad;
   const ponerLuz = iluminar(ciudad, {
@@ -142,6 +142,7 @@ export function crearEscena(
   const menosMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
   let segundos = 0;
   let horaFija = false;
+  let abiertos: readonly string[] | undefined;
   gente.mover(segundos, menosMovimiento.matches);
   /** Pinta y dice a cuántos cuadros por segundo seguir. */
   const pintar = (pasaron = 0): number => {
@@ -150,6 +151,12 @@ export function crearEscena(
     const ritmo = quietos || horaFija ? undefined : ciudad.luz?.ritmo;
     const anda = !toma && paseo.seguir(avance, quietos, ritmo);
     if (toma) paseo.esperar(avance, quietos);
+    const cambiaron = paseo.abiertos !== abiertos;
+    if (cambiaron) {
+      abiertos = paseo.abiertos;
+      objetos?.abrir(abiertos);
+      gente.abrir(abiertos);
+    }
     ponerCamara();
     ponerLuz(paseo.hora);
     animales.mover(paseo.animales, quietos ? 0 : paseo.segundos);
@@ -160,7 +167,8 @@ export function crearEscena(
     if (!quietos && hayGente) segundos += avance;
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
     // Sin avance también: la cámara pudo girar, y solo está puesta la gente que se veía.
-    if (hayGente && (anda || !quietos))
+    // Al cerrar un negocio hay que quitar a los suyos aunque ya no quede nadie más a la vista.
+    if (cambiaron || (hayGente && (anda || !quietos)))
       gente.mover(segundos, quietos, { camara, ...(toma ? {} : { jugador: paseo.en }) });
     pintor.render(mundo, camara);
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
@@ -176,11 +184,21 @@ export function crearEscena(
     densidad.medir(cuadro);
     return pintar(cuadro.pasaron);
   });
-  const choques = crearChoques(reunirEstorbos(ciudad, partes, proyeccion));
+  const estorbos = reunirEstorbos(ciudad, partes, proyeccion);
+  const choques = crearChoques(estorbos);
   const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
   const entrada = crearEntrada(lienzo, rumbo, bucle.pedir, avisos.alMoverPalanca);
   const conVaiven = !menosMovimiento.matches;
-  const paseo = crearPaseo(ciudad, partes, choques, fauna, entrada, conVaiven, avisos.alArrancar);
+  const paseo = crearPaseo(
+    ciudad,
+    partes,
+    choques,
+    fauna,
+    estorbos.negocios,
+    entrada,
+    conVaiven,
+    avisos.alArrancar,
+  );
 
   menosMovimiento.addEventListener('change', ({ matches }) => {
     gente.mover(segundos, matches);
