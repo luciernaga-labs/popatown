@@ -22,6 +22,7 @@ import { crearLetreros } from './letreros.ts';
 import { iluminar } from './luz.ts';
 import { crearObjetos } from './objetos.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
+import { pesarMallas } from './peso.ts';
 import { crearSuelo } from './suelo.ts';
 import { crearTelas } from './telas.ts';
 import { crearTransito } from './transito.ts';
@@ -48,7 +49,9 @@ export interface Contadores {
   readonly triangulos: number;
   readonly geometrias: number;
   readonly texturas: number;
-  /** Milisegundos que tomó generar la ciudad. */
+  /** Megas de las mallas. En un mismo equipo da siempre lo mismo. */
+  readonly peso: number;
+  /** Milisegundos que tomó dejar la ciudad lista para el primer cuadro. */
   readonly generar: number;
   /** Tamaño del lienzo en píxeles reales. */
   readonly ancho: number;
@@ -85,13 +88,13 @@ export function crearEscena(
   ciudad: Ciudad,
   avisos: Avisos = {},
 ): Escena {
+  const antes = performance.now();
   const proyeccion = crearProyeccion(ciudad.origen);
 
   const tactil = matchMedia('(pointer: coarse)').matches;
   const calidad = elegirCalidad(tactil);
   const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
   const mundo = new Scene();
-  const antes = performance.now();
   const brisa = crearBrisa(ciudad.viento);
   const relieve = crearRelieve(ciudad, proyeccion);
   const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn);
@@ -122,7 +125,6 @@ export function crearEscena(
     }
     mundo.add(lucesDeNoche.grupo);
   }
-  const generar = performance.now() - antes;
   mundo.add(suelo, edificios, arboles, gente.grupo, animales.grupo);
   if (letreros) mundo.add(letreros);
   if (objetos) mundo.add(objetos.malla);
@@ -265,6 +267,7 @@ export function crearEscena(
     bucle.pedir();
   }).observe(lienzo);
 
+  const generar = performance.now() - antes;
   return {
     mover(nueva) {
       const primera = !toma;
@@ -289,6 +292,7 @@ export function crearEscena(
       triangulos: pintor.info.render.triangles,
       geometrias: pintor.info.memory.geometries,
       texturas: pintor.info.memory.textures,
+      peso: pesarMallas(mundo),
       generar,
       ancho: lienzo.width,
       alto: lienzo.height,

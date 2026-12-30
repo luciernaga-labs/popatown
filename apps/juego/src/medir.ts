@@ -226,7 +226,7 @@ function primeros(intervalos: readonly number[], ms: number): number[] {
 }
 
 /** Mira la carga desde ya y entrega lo que alcanzó a ver. */
-function observarCarga(): () => Pick<Medicion, 'primerDibujo' | 'bloqueo' | 'memoria'> {
+function observarCarga(): () => Pick<Medicion, 'primerDibujo' | 'bloqueo'> {
   let primerDibujo = 0;
   // El primer cuadro se pinta después del primer aviso; en el segundo ya está listo.
   requestAnimationFrame(() =>
@@ -242,20 +242,7 @@ function observarCarga(): () => Pick<Medicion, 'primerDibujo' | 'bloqueo' | 'mem
     });
     vigia.observe({ type: 'longtask', buffered: true });
   }
-  return () => {
-    const memoria = leerMemoria();
-    return {
-      primerDibujo,
-      ...(bloqueo === undefined ? {} : { bloqueo }),
-      ...(memoria === undefined ? {} : { memoria }),
-    };
-  };
-}
-
-/** Solo Chrome y sus parientes la dan, y no está en los tipos del navegador. */
-function leerMemoria(): number | undefined {
-  const { memory } = performance as Performance & { memory?: { usedJSHeapSize: number } };
-  return memory && memory.usedJSHeapSize / 2 ** 20;
+  return () => ({ primerDibujo, ...(bloqueo === undefined ? {} : { bloqueo }) });
 }
 
 /** Sin esto, muchos celulares apagan la pantalla a los 30 segundos. Si no se puede, se mide igual. */
