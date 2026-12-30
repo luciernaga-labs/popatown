@@ -16,7 +16,6 @@ const CIEGOS: Readonly<Record<string, readonly Rumbo[]>> = {
   'edificio-238624950': TODOS, // San José
   'conjunto-10302741': ['oriente'], // El Carmen: el costado de la iglesia
   'edificio-94796859': TODOS, // La Ermita
-  'edificio-197022286': TODOS, // San Francisco: falta su receta
   'edificio-558023042': TODOS, // San Agustín: no hay foto de su fachada
   'edificio-95176831': TODOS, // Belén: falta su receta
 

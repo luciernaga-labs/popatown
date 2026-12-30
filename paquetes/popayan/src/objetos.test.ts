@@ -22,6 +22,7 @@ import { objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
 import { objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
+import { objetosDeSanFrancisco } from './objetos/san-francisco.ts';
 import { objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
 import { ambulantes, objetosDePuestos } from './puestos.ts';
 import { objetosDeSemaforo } from './semaforos.ts';
@@ -232,16 +233,19 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDePuestos,
     ...objetosDeBailes,
     ...objetosDelPalacio,
+    ...objetosDeSanFrancisco,
     ...objetosDeSemaforo,
     ...objetosDeLaLadera,
     ...objetosDeLaErmita,
     ...objetosDeSantoDomingo,
   ].filter(
-    // La brasa va dentro del asador, que ya ocupa su sitio, los pilares son del suelo y el farol va sobre un muro.
+    // La brasa va dentro del asador y los bombillos en su farol, que ya ocupan su sitio; los pilares son del suelo y
+    // el farol de poste va sobre un muro.
     ({ modelo }) =>
       ![
         'luces-de-piso',
         'brasa-chuzos',
+        'bombillos-san-francisco',
         'pilar-del-palacio',
         'reja-del-palacio',
         'mata',
