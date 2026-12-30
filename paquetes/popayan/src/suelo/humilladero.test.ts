@@ -15,7 +15,6 @@ import {
   ARCOS,
   CUSTODIA,
   type Eje,
-  ESCALERA_OCCIDENTAL,
   ESCALERA_ORIENTAL,
   HUMILLADERO,
   medirEje,
@@ -118,10 +117,6 @@ describe('por debajo y alrededor', () => {
 
   test.each([
     [
-      'la escalera del occidente',
-      [p(127, -198), p(131.1, -213.5), p(...ESCALERA_OCCIDENTAL.hasta), p(127, -235)],
-    ],
-    [
       'la escalera del oriente',
       [p(136, -211), p(141, -215.4), p(...ESCALERA_ORIENTAL.hasta), p(160, -216)],
     ],
@@ -135,6 +130,12 @@ describe('por debajo y alrededor', () => {
       const { llega, pasos } = caminar(puntos);
       expect(llega, JSON.stringify(pasos.at(-1))).toBe(true);
       expect(saltoMayor(pasos)).toBeLessThan(0.4);
+    }
+  });
+
+  test('entre la rampa y el puente el pretil no deja caer a nadie', () => {
+    for (const x of [122, 126, 129, 131, 133]) {
+      expect(caminar([p(127, -198), p(x, -212), p(x, -226)]).llega, `en ${x}`).toBe(false);
     }
   });
 

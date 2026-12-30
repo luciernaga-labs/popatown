@@ -17,7 +17,6 @@ import {
   type Arco,
   CUSTODIA,
   type Eje,
-  ESCALERA_OCCIDENTAL,
   ESCALERA_ORIENTAL,
   type Escalera,
   formaDe,
@@ -379,7 +378,19 @@ function barandaDeEscalera(
   ];
   const baja = (avance: number) => ((alturas[1] - alturas[0]) * avance) / largo;
   const piezas = lados.flatMap((lado): Pieza[] => {
-    const [a, b] = [(ancho / 2) * lado, (ancho / 2 + 0.36) * lado];
+    // Un poco metida en las gradas: a ras, las dos caras parpadean.
+    const [a, b] = [(ancho / 2 - 0.03) * lado, (ancho / 2 + 0.36) * lado];
+    /** El machón tapa la punta cortada de la baranda. */
+    const machon = (desde: number, hasta: number, piso: number): Pieza => ({
+      forma: 'casco',
+      cortes: [desde, hasta].map((avance) => [
+        en(avance, a - 0.05 * lado, alturas[1] - 0.8),
+        en(avance, b + 0.05 * lado, alturas[1] - 0.8),
+        en(avance, b + 0.05 * lado, piso + 1.05),
+        en(avance, a - 0.05 * lado, piso + 1.05),
+      ]),
+      color: CLARO,
+    });
     const corte = (avance: number): Medida[] => [
       en(avance, a, alturas[1] - 0.8),
       en(avance, b, alturas[1] - 0.8),
@@ -394,13 +405,14 @@ function barandaDeEscalera(
         lados: 8,
         color: CLARO,
       },
+      machon(-0.2, 0.3, 0),
+      machon(largo - 0.3, largo + 0.2, alturas[1]),
     ];
   });
   return { pie: { x: desde[0] - u[0] * ATRAS, z: desde[1] - u[1] * ATRAS }, modelo: { piezas } };
 }
 
 const barandas: Readonly<Record<string, Puesto>> = {
-  'baranda-escalera-occidental': barandaDeEscalera(ESCALERA_OCCIDENTAL, [1, -1]),
   // Por el otro lado va pegada al muro.
   'baranda-escalera-oriental': barandaDeEscalera(ESCALERA_ORIENTAL, [-1]),
 };
