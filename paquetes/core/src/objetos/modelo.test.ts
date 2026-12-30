@@ -234,3 +234,23 @@ describe('revisarCiudad', () => {
     expect(problemas[0]).toContain(aviso);
   });
 });
+
+test('un casco queda cerrado, con las caras hacia afuera y sin importar el orden de los cortes', () => {
+  const aro = (z: number, lado: number): Medida[] => [
+    [-lado, 0, z],
+    [lado, 0, z],
+    [lado, 2 * lado, z],
+    [-lado, 2 * lado, z],
+  ];
+  const cortes = [aro(-2, 0.5), aro(0, 1), aro(2, 0.7)];
+  for (const orden of [cortes, cortes.toReversed()]) {
+    const { posiciones, normales } = armar([{ forma: 'casco', cortes: orden, color: 0xffffff }]);
+    const puntos = ternas(posiciones);
+    // Dos tapas de 2 triángulos y dos vueltas de 8.
+    expect(puntos).toHaveLength(20 * 3);
+    for (const [i, [nx, ny, nz]] of ternas(normales).entries()) {
+      const [x, y, z] = puntos[i] ?? [0, 0, 0];
+      expect(nx * x + ny * (y - 0.75) + nz * z).toBeGreaterThan(0);
+    }
+  }
+});

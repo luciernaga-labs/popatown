@@ -11,6 +11,7 @@ export function armar(piezas: readonly Pieza[]): Malla {
     if (pieza.forma === 'caja') ponerCaja(malla, pieza);
     else if (pieza.forma === 'torno') ponerTorno(malla, pieza);
     else if (pieza.forma === 'tubo') ponerTubo(malla, pieza);
+    else if (pieza.forma === 'casco') ponerCasco(malla, pieza);
     else ponerLamina(malla, pieza);
   }
   return malla;
@@ -42,6 +43,34 @@ function ponerCaja(malla: Malla, { centro, medidas, tapa, color }: Forma<'caja'>
     if (a && b && c && d) malla.cuadro(a, b, c, d, afuera, color);
   }
 }
+
+function ponerCasco(malla: Malla, { cortes, color }: Forma<'casco'>): void {
+  const centros = cortes.map(centroDe);
+  for (const [j, corte] of cortes.entries()) {
+    const [centro, otro] = [centros[j], centros[j === 0 ? 1 : j - 1]];
+    const [a] = corte;
+    if (!centro || !otro || !a) continue;
+    if (j === 0 || j === cortes.length - 1) {
+      const afuera = sumar(centro, otro, -1);
+      for (const [i, b] of corte.entries()) {
+        const c = corte[i + 1];
+        if (i > 0 && c) malla.triangulo(a, b, c, afuera, color);
+      }
+    }
+    const antes = cortes[j - 1];
+    if (!antes) continue;
+    for (const [i, d] of corte.entries()) {
+      const k = (i + 1) % corte.length;
+      const [e, f, g] = [antes[i], antes[k], corte[k]];
+      if (!e || !f || !g) continue;
+      const afuera = sumar(centroDe([d, e, f, g]), centroDe([centro, otro]), -1);
+      malla.cuadro(e, f, g, d, afuera, color);
+    }
+  }
+}
+
+const centroDe = (puntos: readonly Medida[]): Medida =>
+  puntos.reduce<Medida>((suma, punto) => sumar(suma, punto, 1 / puntos.length), [0, 0, 0]);
 
 function ponerTorno(malla: Malla, { pie, perfil, lados, color }: Forma<'torno'>): void {
   const subido = perfil.map(([radio, y]) => [radio, y + pie[1]] as const);

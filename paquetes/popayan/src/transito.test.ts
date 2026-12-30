@@ -1,11 +1,17 @@
 import {
+  armar,
+  avanzar,
   avanzarTrafico,
+  crearAzar,
+  crearChoques,
   crearCirculacion,
+  crearMundo,
   crearProyeccion,
   crearRed,
+  crearRelieve,
   dondeVa,
   type Pose,
-  type Vehiculo,
+  reunirEstorbos,
 } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from './index.ts';
@@ -79,20 +85,13 @@ test('nadie entra ni sale del mapa cerca del parque', () => {
   }
 });
 
-/** Una mezcla supuesta, con muchas motos. */
-const vehiculos: Readonly<Record<string, Vehiculo>> = {
-  moto: { largo: 2, ancho: 0.8, velocidad: 9, aceleracion: 3.6, frenado: 7.8, peso: 50 },
-  carro: { largo: 4, ancho: 1.7, velocidad: 8.3, aceleracion: 3.6, frenado: 7.8, peso: 42 },
-  buseta: { largo: 7, ancho: 2.1, velocidad: 7, aceleracion: 2.5, frenado: 7, peso: 4 },
-  carga: { largo: 5.5, ancho: 2, velocidad: 7, aceleracion: 2.5, frenado: 7, peso: 4 },
-};
-const DENSIDAD = 6.7;
+const { vehiculos = {}, trafico = { densidad: 0, semilla: 0 } } = popayan;
 
 test.each([1, 2, 3])(
   'diez minutos sin trancones y sin carros encimados (semilla %i)',
   (semilla) => {
     const problemas = new Set<string>();
-    let actual = crearCirculacion(red, vehiculos, { densidad: DENSIDAD, semilla });
+    let actual = crearCirculacion(red, vehiculos, { ...trafico, semilla });
     expect(actual.carros.length).toBeGreaterThan(100);
     for (let paso = 0; paso < 10 * 60 * 30; paso++) {
       actual = avanzarTrafico(actual, red, vehiculos, [], 1 / 30);
@@ -114,6 +113,95 @@ test.each([1, 2, 3])(
     expect(actual.carros.reduce((suma, { viaje }) => suma + viaje, 0)).toBeGreaterThan(300);
   },
 );
+
+const proyeccion = crearProyeccion(popayan.origen);
+const relieve = crearRelieve(popayan, proyeccion);
+
+test('todas las calles con carros van a ras de la calzada, menos la punta de la calle 7', () => {
+  // El dibujo pone los carros en el terreno menos el escalón: mirar cada zona sería lento.
+  const altos = red.tramos.flatMap(({ nombre, desde, rumbo, largo }) => {
+    const { x = 0, z = 0 } = red.nodos[desde] ?? {};
+    return Array.from({ length: Math.ceil(largo / 5) }, (_, i) => {
+      const punto = { x: x + rumbo.x * i * 5, z: z + rumbo.z * i * 5 };
+      return { nombre, alto: relieve.alturaEn(punto) - relieve.terrenoEn(punto) };
+    }).filter(({ alto }) => Math.abs(alto + 0.15) > 0.01);
+  });
+  expect(new Set(altos.map(({ nombre }) => nombre))).toEqual(new Set(['Calle 7']));
+  expect(altos.length).toBeLessThan(3);
+});
+
+test('los modelos caben en el presupuesto y en sus medidas', () => {
+  const entradas = Object.entries(vehiculos);
+  const pesoDe = (moto: boolean) =>
+    entradas
+      .filter(([, { ancho }]) => ancho < 1 === moto)
+      .reduce((suma, [, { peso }]) => suma + peso, 0);
+  expect(pesoDe(true)).toBe(pesoDe(false));
+  for (const [clave, { largo, ancho, modelo }] of entradas) {
+    for (const [version, tope] of [
+      [modelo.cerca, 1900],
+      [modelo.lejos, 400],
+    ] as const) {
+      const { posiciones } = armar([...version.fijas, ...version.pintadas, ...version.luces]);
+      expect(posiciones.length / 9, clave).toBeLessThanOrEqual(tope);
+      const xs = posiciones.filter((_, i) => i % 3 === 0);
+      const ys = posiciones.filter((_, i) => i % 3 === 1);
+      const zs = posiciones.filter((_, i) => i % 3 === 2);
+      expect(Math.min(...ys), clave).toBeGreaterThan(-0.02);
+      expect(Math.min(...ys), clave).toBeLessThan(0.04);
+      // Los espejos se salen un poco del ancho.
+      expect(Math.max(...xs.map(Math.abs)) * 2, clave).toBeLessThan(ancho + 0.45);
+      expect(Math.max(...zs.map(Math.abs)) * 2, clave).toBeLessThan(largo + 0.15);
+    }
+  }
+});
+
+test('quien corre entre los carros nunca queda atrapado, y al irse la calle se despeja', () => {
+  const calles = { red, vehiculos };
+  const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion));
+  const azar = crearAzar(3, 'paseo', 'entre carros');
+  let mundo = crearMundo(popayan, undefined, [], calles);
+  // En la carrera 5 con calle 4, la esquina con más tránsito.
+  mundo = { ...mundo, jugador: { x: 164, z: -4, rumbo: 0 } };
+  const andar = (de: typeof mundo, rumbo: number, adelante = 1) =>
+    avanzar(
+      de,
+      { adelante, lado: 0, rumbo, correr: true },
+      choques,
+      undefined,
+      undefined,
+      [],
+      calles,
+    );
+  let rumbo = 0;
+  let pegado = 0;
+  for (let paso = 0; paso < 60 * 60 * 5; paso++) {
+    if (paso % 40 === 0) {
+      // Vuelve siempre a la esquina para no salirse del tránsito.
+      const { x, z } = mundo.jugador;
+      const lejos = Math.hypot(164 - x, -4 - z) > 12;
+      rumbo = lejos ? Math.atan2(164 - x, z + 4) : azar() * Math.PI * 2;
+    }
+    const antes = mundo.jugador;
+    const quieto = paso % 200 > 120;
+    mundo = andar(mundo, rumbo, quieto ? 0 : 1);
+    const andado = Math.hypot(mundo.jugador.x - antes.x, mundo.jugador.z - antes.z);
+    if (quieto) expect(andado).toBe(0);
+    expect(andado).toBeLessThan(0.2);
+    if (quieto || andado > 0.01) continue;
+    pegado++;
+    const sale = [0, 1, 2, 3, 4, 5, 6, 7].some((i) => {
+      const { x, z } = andar(mundo, (i * Math.PI) / 4).jugador;
+      return Math.hypot(x - mundo.jugador.x, z - mundo.jugador.z) > 0.03;
+    });
+    expect(sale).toBe(true);
+  }
+  expect(pegado).toBeGreaterThan(0);
+  mundo = { ...mundo, jugador: { x: 0, z: 0, rumbo: 0 } };
+  for (let paso = 0; paso < 60 * 90; paso++) mundo = andar(mundo, 0, 0);
+  const quietos = mundo.circulacion?.carros.map(({ quieto }) => quieto) ?? [];
+  expect(Math.max(...quietos)).toBeLessThan(30);
+}, 60_000);
 
 interface Caja extends Pose {
   readonly largo: number;

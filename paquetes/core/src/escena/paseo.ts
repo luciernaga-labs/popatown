@@ -9,11 +9,14 @@ import {
   crearMundo,
   type Orden,
   PASO,
+  PASOS_POR_CARRO,
   ponerHora,
   repartirTiempo,
 } from '../mundo/mundo.ts';
 import type { NegocioPuesto } from '../negocios/negocios.ts';
 import type { Relieve } from '../suelo/relieve.ts';
+import type { Circulacion } from '../transito/avanzar.ts';
+import type { Calles } from '../transito/esquivar.ts';
 import type { Entrada } from './entrada.ts';
 
 /** Metros. Así ni la esquina de la imagen alcanza el muro en el que uno se recuesta. */
@@ -29,6 +32,10 @@ export interface Paseo {
   readonly animales: EstadoDeAnimales;
   /** Claves de los negocios abiertos. Mientras no cambie, es la misma lista. */
   readonly abiertos: readonly string[];
+  /** Los carros antes y después de su último paso, y cuánto va de uno a otro, de 0 a 1. */
+  readonly circulacion:
+    | { readonly antes: Circulacion; readonly ahora: Circulacion; readonly parte: number }
+    | undefined;
   /** Segundos de juego. */
   readonly segundos: number;
   /** Pasa el tiempo y dice si quien camina o su mirada siguen moviéndose. Sin `ritmo`, la hora no cambia. */
@@ -47,12 +54,14 @@ export function crearPaseo(
   choques: Choques,
   animales: Animales,
   negocios: readonly NegocioPuesto[],
+  calles: Calles | undefined,
   entrada: Entrada,
   conVaiven: boolean,
   alArrancar?: () => void,
 ): Paseo {
-  let mundo = crearMundo(ciudad, animales, negocios);
+  let mundo = crearMundo(ciudad, animales, negocios, calles);
   let antes = mundo;
+  let carrosAntes = mundo.circulacion;
   let guardado = 0;
   let arranco = false;
   let en: Punto = mundo.jugador;
@@ -64,7 +73,8 @@ export function crearPaseo(
     guardado = reparto.guardado;
     for (let i = 0; i < reparto.pasos; i++) {
       antes = mundo;
-      mundo = avanzar(mundo, orden, choques, ritmo, { animales, quietos }, negocios);
+      mundo = avanzar(mundo, orden, choques, ritmo, { animales, quietos }, negocios, calles);
+      if (mundo.circulacion !== antes.circulacion) carrosAntes = antes.circulacion;
     }
   };
 
@@ -83,6 +93,12 @@ export function crearPaseo(
     },
     get abiertos() {
       return mundo.abiertos;
+    },
+    get circulacion() {
+      const { circulacion: ahora, paso } = mundo;
+      if (!ahora || !carrosAntes) return undefined;
+      const parte = ((paso % PASOS_POR_CARRO) + guardado / PASO) / PASOS_POR_CARRO;
+      return { antes: carrosAntes, ahora, parte: Math.min(parte, 1) };
     },
     get segundos() {
       return mundo.paso * PASO + guardado;

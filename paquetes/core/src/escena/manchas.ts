@@ -1,4 +1,5 @@
 import {
+  type BufferGeometry,
   CircleGeometry,
   Float32BufferAttribute,
   InstancedMesh,
@@ -14,7 +15,7 @@ export const RADIO_MANCHA = 0.36;
 export const SIN_DIBUJAR = new Matrix4().makeScale(0, 0, 0);
 
 /** La sombra de quien se mueve: una mancha redonda que se desvanece hacia el borde. */
-export function crearManchas(cuantas: number): InstancedMesh {
+export function crearManchas(cuantas: number): InstancedMesh<BufferGeometry, MeshBasicMaterial> {
   const circulo = new CircleGeometry(RADIO_MANCHA, 10).rotateX(-Math.PI / 2);
   const { count } = circulo.getAttribute('position');
   // El primer punto es el centro; los demás van en el borde.

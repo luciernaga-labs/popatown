@@ -13,6 +13,7 @@ import type {
   Horario,
   Luz,
   Modelo,
+  ModeloDeVehiculo,
   Pieza,
   Suelo,
   Terreno,
@@ -66,7 +67,9 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     }
   }
   for (const [clave, vehiculo] of Object.entries(ciudad.vehiculos ?? {})) {
-    for (const [nombre, medida] of Object.entries(vehiculo)) revisarMedida(clave, nombre, medida);
+    const { modelo, ...medidas } = vehiculo;
+    for (const [nombre, medida] of Object.entries(medidas)) revisarMedida(clave, nombre, medida);
+    revisarVehiculo(clave, modelo, problemas);
   }
   if (ciudad.trafico) {
     revisarMedida('trafico', 'densidad', ciudad.trafico.densidad);
@@ -583,6 +586,24 @@ function revisarModelo(clave: string, modelo: Modelo, problemas: string[]): void
   for (const [, alto] of asientos) revisarMedida(clave, 'altura de un asiento', alto);
 }
 
+function revisarVehiculo(clave: string, modelo: ModeloDeVehiculo, problemas: string[]): void {
+  const { cerca, lejos, pinturas } = modelo;
+  if (pinturas.length === 0) problemas.push(`${clave}: necesita al menos una pintura.`);
+  if (pinturas.some(colorMalo)) {
+    problemas.push(`${clave}: una pintura no está entre 0 y 0xffffff.`);
+  }
+  for (const [version, partes] of Object.entries({ cerca, lejos })) {
+    for (const [parte, piezas] of Object.entries<readonly Pieza[]>({ ...partes })) {
+      const nombre = `${clave}, ${parte} de ${version}`;
+      if (piezas.length === 0) problemas.push(`${nombre}: no tiene piezas.`);
+      for (const [j, pieza] of piezas.entries()) {
+        revisarPieza(`${nombre}, ${pieza.forma} ${j + 1}`, pieza, problemas);
+        if (esTela(pieza)) problemas.push(`${nombre}: al viento solo va en un adorno de fachada.`);
+      }
+    }
+  }
+}
+
 function revisarPieza(id: string, pieza: Pieza, problemas: string[]): void {
   const tonos = 'tonos' in pieza && pieza.tonos ? [pieza.tonos.arriba, pieza.tonos.abajo] : [];
   if ([pieza.color, ...tonos].some(colorMalo)) {
@@ -603,6 +624,14 @@ function tieneForma(pieza: Pieza): boolean {
       return pieza.perfil.length > 1 && pieza.perfil.every(([radio]) => radio >= 0);
     case 'tubo':
       return pieza.puntos.length > 1 && positivas(pieza.puntos.map(([, radio]) => radio));
+    case 'casco': {
+      const [primero = []] = pieza.cortes;
+      return (
+        pieza.cortes.length > 1 &&
+        primero.length > 2 &&
+        pieza.cortes.every(({ length }) => length === primero.length)
+      );
+    }
     case 'lamina': {
       const [primera = []] = pieza.filas;
       return (

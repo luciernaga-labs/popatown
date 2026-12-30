@@ -6,6 +6,7 @@ import {
   type Detalle,
   type Fachada,
   type Luz,
+  type Pieza,
   revisarCiudad,
   type Suelo,
 } from './index.ts';
@@ -257,8 +258,12 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  const llanta: Pieza = { forma: 'caja', centro: [0, 0, 0], medidas: [1, 1, 1], color: 0 };
   test('revisa los vehículos y que el tráfico tenga alguno', () => {
-    const moto = { largo: 2, ancho: 0.8, velocidad: 9, aceleracion: 3, frenado: 7, peso: 1 };
+    const version = { fijas: [llanta], pintadas: [llanta], luces: [llanta] };
+    const modelo = { cerca: version, lejos: version, pinturas: [0xffffff] };
+    const medidas = { largo: 2, ancho: 0.8, velocidad: 9, aceleracion: 3, frenado: 7, peso: 1 };
+    const moto = { ...medidas, modelo };
     const trafico = { densidad: 6, semilla: 1 };
     expect(revisarCiudad({ ...ciudad, vehiculos: { moto }, trafico })).toEqual([]);
     expect(revisarCiudad({ ...ciudad, trafico: { ...trafico, densidad: 0 } })).toEqual([
@@ -268,6 +273,24 @@ describe('revisión de la ciudad', () => {
     const sinFreno = { ...moto, frenado: 0 };
     expect(revisarCiudad({ ...ciudad, vehiculos: { sinFreno } })).toEqual([
       'sinFreno: frenado debe ser mayor que cero.',
+    ]);
+    const torcida: Pieza = {
+      forma: 'casco',
+      cortes: [[[0, 0, 0]], [[0, 0, 1]]],
+      color: 0,
+    };
+    const malHecha = {
+      ...medidas,
+      modelo: {
+        cerca: { ...version, luces: [torcida] },
+        lejos: { ...version, fijas: [] },
+        pinturas: [],
+      },
+    };
+    expect(revisarCiudad({ ...ciudad, vehiculos: { malHecha } })).toEqual([
+      'malHecha: necesita al menos una pintura.',
+      'malHecha, luces de cerca, casco 1: tiene una medida inválida o le faltan puntos.',
+      'malHecha, fijas de lejos: no tiene piezas.',
     ]);
   });
 

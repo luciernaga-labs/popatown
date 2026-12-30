@@ -8,6 +8,7 @@ import { apoyarCasas } from '../edificio/apoyo.ts';
 import type { Palanca } from '../mandos/dedos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
+import { crearRed } from '../transito/red.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 import { crearAnimales } from './animales.ts';
 import { crearArboles } from './arboles.ts';
@@ -23,12 +24,15 @@ import { crearObjetos } from './objetos.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
 import { crearSuelo } from './suelo.ts';
 import { crearTelas } from './telas.ts';
+import { crearTransito } from './transito.ts';
 import { crearBrisa, crearCercania, esferasDe } from './viento.ts';
 
 /** Segundos. Tras una pausa la gente sigue donde iba, sin dar un salto. */
 const AVANCE_MAXIMO = 0.1;
 /** Metros. Una toma suele ser desde el aire, y un valor grande evita que lo lejano parpadee. */
 const CERCA_EN_UNA_TOMA = 1;
+/** Metros. Una toma más alta ya no está en la calle. */
+const DESDE_EL_AIRE = 12;
 
 /** Una cámara puesta a mano, sin ajustes. Las alturas se cuentan desde el terreno. */
 export interface Toma {
@@ -101,12 +105,18 @@ export function crearEscena(
   const gente = crearGente(ciudad, relieve, proyeccion, tactil);
   const fauna = reunirAnimales(ciudad, relieve.partes, proyeccion, tactil);
   const animales = crearAnimales(fauna, relieve);
+  const calles =
+    ciudad.trafico && ciudad.vehiculos
+      ? { red: crearRed(ciudad, proyeccion), vehiculos: ciudad.vehiculos }
+      : undefined;
+  const transito = calles && crearTransito(ciudad, calles, relieve);
   const lucesDeNoche = crearLucesDeNoche(ciudad, relieve, proyeccion, apoyos);
   if (lucesDeNoche) {
     const alumbrados = [suelo, edificios, arboles, gente.grupo, animales.grupo];
     if (objetos) alumbrados.push(objetos.malla);
     if (telas) alumbrados.push(telas.malla);
     if (humo) alumbrados.push(humo.malla);
+    if (transito) alumbrados.push(transito.grupo);
     for (const material of materialesConLuz(alumbrados)) {
       lucesDeNoche.alumbrar(material);
     }
@@ -118,6 +128,7 @@ export function crearEscena(
   if (objetos) mundo.add(objetos.malla);
   if (telas) mundo.add(telas.malla);
   if (humo) mundo.add(humo.malla);
+  if (transito) mundo.add(transito.grupo);
   const { ladoSombra, paradasDelSol } = calidad;
   const ponerLuz = iluminar(ciudad, {
     mundo,
@@ -145,6 +156,12 @@ export function crearEscena(
     }
   };
 
+  /** Los carros se dibujan alrededor de quien mira. Desde el aire, alrededor de lo que mira. */
+  const dondeMirar = () => {
+    if (!toma) return paseo.en;
+    return proyeccion.aMetros(toma.altura > DESDE_EL_AIRE ? toma.hacia : toma.desde);
+  };
+
   const menosMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
   let segundos = 0;
   let horaFija = false;
@@ -169,6 +186,13 @@ export function crearEscena(
     animales.mover(paseo.animales, quietos ? 0 : paseo.segundos);
     const vistos = animales.seVe(camara);
     lucesDeNoche?.poner(paseo.hora);
+    const { circulacion } = paseo;
+    if (transito && circulacion) {
+      const { antes, ahora, parte } = circulacion;
+      transito.alumbrar(lucesDeNoche?.nivel() ?? 0);
+      transito.mover(antes, ahora, parte, dondeMirar());
+    }
+    const hayCarros = transito?.seVe(camara) ?? false;
     const sopla = brisa.soplar(avance, paseo.hora, quietos);
     const hayHumo = humo?.poner(paseo.abiertos, avance, quietos) ?? false;
     const hayGente = gente.seVe(camara);
@@ -180,7 +204,7 @@ export function crearEscena(
       gente.mover(segundos, quietos, { camara, ...(toma ? {} : { jugador: paseo.en }) });
     pintor.render(mundo, camara);
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
-    if ((hayGente || vistos.alguno) && !quietos) return calidad.cuadros;
+    if ((hayGente || hayCarros || vistos.alguno) && !quietos) return calidad.cuadros;
     if ((sopla && alVientoCerca(camara)) || (hayHumo && humo?.seVe(camara))) {
       return calidad.cuadrosAlViento;
     }
@@ -205,6 +229,7 @@ export function crearEscena(
     choques,
     fauna,
     estorbos.negocios,
+    calles,
     entrada,
     conVaiven,
     avisos.alArrancar,

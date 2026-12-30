@@ -54,13 +54,14 @@ test.each([30, 60, 75, 90, 144])(
       girar: () => false,
       orden: () => ({ adelante: 0, lado: 0, rumbo: 0, correr: false }),
       inclinacion: () => 0,
-    } as unknown as Parameters<typeof crearPaseo>[5];
+    } as unknown as Parameters<typeof crearPaseo>[6];
     const paseo = crearPaseo(
       ciudad,
       { alturaEn: () => 0 },
       crearChoques({ muros: [], postes: [] }),
       animales,
       [],
+      undefined,
       entrada,
       false,
     );

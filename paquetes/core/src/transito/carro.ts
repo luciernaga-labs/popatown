@@ -1,7 +1,11 @@
 // Preferir seguir derecho y suavizar las esquinas con tres puntos se adaptan de Bogotown (MIT). Ver CREDITOS.md.
 import { crearAzar } from '../azar/azar.ts';
+import type { Vehiculo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Red } from './red.ts';
+
+/** Para mover los carros no hace falta saber cómo se ven. */
+export type Vehiculos = Readonly<Record<string, Omit<Vehiculo, 'modelo'>>>;
 
 /** Un vehículo en la calle. Son solo datos: se puede guardar y seguir después. */
 export interface Carro {
