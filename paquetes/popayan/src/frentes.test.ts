@@ -387,6 +387,9 @@ const FRENTES: readonly Medida[] = [
   ['bicentenario', 0, 'norte', 46, -239, 67, -233],
   ['bicentenario', 0, 'oriente', 67, -233, 63, -219.8],
   ['bicentenario', 0, 'occidente', 26, -216.6, 35, -246],
+  ['edificio-556832992', 0, 'oriente', -199.37, -211.41, -213.29, -170.39],
+  ['edificio-556832992', 1, 'sur', -216.56, -160.62, -241.95, -169.24],
+  ['edificio-556832992', 1, 'oriente', -213.25, -170.38, -216.56, -160.62],
   ['conjunto-9900474', 0, 'occidente', -122.26, -102.42, -110.71, -134.17],
   ['conjunto-10302438', 0, 'occidente', 10, -164.8, 18.9, -193.5],
 ];

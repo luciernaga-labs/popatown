@@ -29,6 +29,7 @@ import { carrera8Calle2 } from './carrera-8-calle-2.ts';
 import { carrera8Calle3 } from './carrera-8-calle-3.ts';
 import { carrera8Calle4 } from './carrera-8-calle-4.ts';
 import { conventoDeSanFrancisco } from './convento-san-francisco.ts';
+import { escuelaTaller } from './escuela-taller.ts';
 import { museoValencia } from './museo-valencia.ts';
 import { parqueCaldas } from './parque-caldas.ts';
 import type { Receta } from './receta.ts';
@@ -72,6 +73,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera8Calle3,
   carrera8Calle2,
   biblioteca,
+  { 'edificio-556832992': escuelaTaller },
   { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },
   { 'edificio-197022286': sanFrancisco, 'conjunto-9900484': conventoDeSanFrancisco },
 ];
@@ -89,6 +91,9 @@ export const topes: Readonly<Record<string, number>> = {
   // Un portal de trece arcos y tres pisos de ventanas, en 51 m de frente.
   'edificio-745996527': 2500,
 
+  // --- escuela-taller ---
+  // Frente de yeso con siete ejes, frontones, balaustres y dos portones de hierro, y 54 m sobre la carrera 9. Propuesto.
+  'edificio-556832992': 2900,
   // --- calle3Carrera8 ---
   // Tres casas en un contorno, con 52 m de frente y once rejas de hierro. Propuesto, falta acordarlo.
   'conjunto-9900481': 3200,
