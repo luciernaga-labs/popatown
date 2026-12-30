@@ -2,6 +2,7 @@ import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles, materas } from './adornos.ts';
 import { casaDeUnPiso, EN_LA_CARRERA_4, JUNTO_A_LA_IGLESIA } from './calle-4-carrera-5.ts';
 import { claustroEnLaCarrera4, claustroHundido } from './carrera-4.ts';
+import { alaEnLaCarrera5, claustroEnLaCarrera5, esquinaEnLaCarrera5 } from './carrera-5.ts';
 import {
   alNorte,
   alSur,
@@ -14,6 +15,7 @@ import {
   ventanasDeReja,
 } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
+import { piedrasDeEsquina } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 5, de la carrera 5 a la 4. Los puestos salen de catorce fotos seguidas de kaxtillo (29-07-2016),
@@ -52,6 +54,11 @@ const marcosDeLadrillo = (
   fondo: 0.35,
   marco: { ancho: 0.32, color: LADRILLO },
 });
+
+const EN_LA_CARRERA_5 = {
+  cinta,
+  puertaDeLadrillo: marcosDeLadrillo,
+};
 
 /** Ventanas altas y angostas, sin marco. */
 const rendijas = (en: readonly number[]) => ventanas(en, 1.1, 2.2, 0.75);
@@ -96,23 +103,6 @@ const BALCONES_LEVANTE = alLevante([53.4, 57.9, 63, 66.2, 70.6, 74.3, 79.8, 87.1
 
 const [PORTADA_PONIENTE = 0] = alPoniente([24.6]);
 const [PORTADA_LEVANTE = 0] = alLevante([79.1]);
-
-/** Bloques de piedra a la vista en la esquina de la carrera 5. */
-const bloques = (orilla: number, hacia: 1 | -1): readonly Detalle[] =>
-  (
-    [
-      [1.1, 0, 0.9],
-      [0.8, 0.9, 0.9],
-    ] as const
-  ).map(([ancho, base, alto]) => ({
-    tipo: 'relieve',
-    en: [orilla + (hacia * ancho) / 2],
-    ancho,
-    base,
-    alto,
-    vuelo: 0.04,
-    color: 0x857d72,
-  }));
 
 const ALA: readonly Coordenada[] = [
   [-76.6050921, 2.4410692],
@@ -331,6 +321,7 @@ const santoDomingo: Receta = {
         ],
       },
       { mira: 'oriente', pisos: [], detalles: claustroEnLaCarrera4 },
+      { mira: 'occidente', pisos: [], detalles: claustroEnLaCarrera5(EN_LA_CARRERA_5) },
     ],
     cuerpos: [
       casaDeUnPiso,
@@ -356,20 +347,17 @@ const santoDomingo: Receta = {
                 0xb5473a,
               ),
               bajantes(entre(BALCONES_PONIENTE, [0, 1, 2, 3, 4, 5, 6, 7]), ALERO, PISO),
-              ...bloques(-PARANINFO_DESDE / 2, 1),
+              // Por esta calle solo asoma el canto de la piedra de la esquina.
+              ...piedrasDeEsquina(-PARANINFO_DESDE / 2, 1, [
+                [0.3, 0.38],
+                [0.24, 0.38],
+                [0.3, 0.38],
+                [0.24, 0.36],
+                [0.3, 0.36],
+              ]),
             ],
           },
-          {
-            // Sobre la carrera 5 se ven una puerta y un balcón junto a la esquina. Su puesto es estimado.
-            mira: 'occidente',
-            pisos: [],
-            detalles: [
-              cinta,
-              marcosDeLadrillo([2.6]),
-              ventanas([2.6], PISO, 2.4, 1),
-              ...bloques(6.36, -1),
-            ],
-          },
+          { mira: 'occidente', pisos: [], detalles: alaEnLaCarrera5(EN_LA_CARRERA_5) },
         ],
       },
       {
@@ -439,8 +427,7 @@ const casaDeLaEsquina: Receta = {
         faroles(enLaEsquina([13.3]), 2.05),
         bajantes(enLaEsquina([4.6, 9.5, 14.8, 20.1]), ALERO_ESQUINA, PISO_ESQUINA),
       ],
-      // Sobre la carrera 5 solo se dobla la cornisa: sus vanos no se han mirado.
-      occidente: molduraDeEsquina,
+      occidente: esquinaEnLaCarrera5(molduraDeEsquina, ALERO_ESQUINA),
     },
   ),
   contorno: [

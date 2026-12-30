@@ -2,7 +2,16 @@ import type { Cuerpo, Detalle, Medida, Pieza } from '@popatown/core';
 import { desagues, faroles } from './adornos.ts';
 import { alNorte, barandas, casona, desdeLaIzquierda, puertas, ventanas } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
-import { asomar, canal, MADERA, PIEDRA_CAFE, relieve, sobreLaCalle } from './piezas.ts';
+import {
+  asomar,
+  canal,
+  cuadro,
+  MADERA,
+  PIEDRA_CAFE,
+  relieve,
+  sobreLaCalle,
+  TONOS_DE_ARENISCA,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Casa Mosquera, calle 3 con carrera 5. La mandó hacer José María Mosquera y Figueroa entre 1780 y 1788. En 1864
@@ -32,15 +41,6 @@ const enElArchivo = alNorte(53.7, 53.7 + LINDERO);
 const enElMuseo = alNorte(53.7 + LINDERO, 53.7 + LARGO);
 /** Metros desde la esquina con la calle 3. */
 const enLaCarrera = (puestos: readonly number[]) => desdeLaIzquierda(POR_LA_CARRERA, puestos);
-
-const cuadro = (x: number, y: number, ancho: number, alto: number, color: number): Pieza => ({
-  forma: 'lamina',
-  filas: [y, y + alto].map((altura) => [
-    [x - ancho / 2, altura, 0],
-    [x + ancho / 2, altura, 0],
-  ]),
-  color,
-});
 
 /** Reja de caja: sale del muro y sus travesaños vuelven a él por los lados. Es lo que le da sombra a la ventana. */
 function rejaDeCaja(
@@ -92,10 +92,15 @@ const ventanasDeCaja = (en: readonly number[]): readonly Detalle[] => [
 
 /** Bloques de arenisca de distinto tono, uno sobre otro. */
 const sillares = (x: number, ancho: number, altos: readonly number[]): readonly Pieza[] => {
-  const tonos = [0x8f7a5c, 0x7c6c58, 0xa08a66, 0x6f6455];
   let y = 0;
   return altos.map((alto, i) => {
-    const pieza = cuadro(x, y + 0.01, ancho, alto - 0.02, tonos[i % tonos.length] ?? PIEDRA_CAFE);
+    const pieza = cuadro(
+      x,
+      y + 0.01,
+      ancho,
+      alto - 0.02,
+      TONOS_DE_ARENISCA[i % TONOS_DE_ARENISCA.length] ?? PIEDRA_CAFE,
+    );
     y += alto;
     return pieza;
   });

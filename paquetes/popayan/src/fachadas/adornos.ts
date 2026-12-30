@@ -240,13 +240,18 @@ export function matas(
   return { tipo: 'adorno', en, base: pasamanos, separacion: 0.5, piezas };
 }
 
-/** Matera pequeña colgada en la baranda, con una mata baja y pocas flores. */
-export function materas(en: readonly number[], pasamanos: number, flores: number): Detalle {
+/** Matera pequeña colgada en la baranda, con una mata baja y pocas flores. `separacion` va del muro a su centro. */
+export function materas(
+  en: readonly number[],
+  pasamanos: number,
+  flores: number,
+  separacion = 0.62,
+): Detalle {
   return {
     tipo: 'adorno',
     en,
     base: pasamanos,
-    separacion: 0.62,
+    separacion,
     piezas: [
       { forma: 'caja', centro: [0, -0.1, 0], medidas: [0.25, 0.2, 0.2], color: 0x2b2624 },
       {

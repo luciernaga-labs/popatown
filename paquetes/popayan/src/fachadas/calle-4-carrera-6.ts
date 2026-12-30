@@ -2,12 +2,12 @@ import type { Acabado, Detalle } from '@popatown/core';
 import { bajantes, faroles, matas, materas } from './adornos.ts';
 import { LARGO_NORTE } from './alcaldia.ts';
 import { balconEsquinero } from './balcon-esquinero.ts';
+import { casaLargaEnLaCarrera5 } from './carrera-5.ts';
 import {
   balcones,
   barandas,
   casona,
   desdeLaIzquierda,
-  franja,
   orejas,
   parejos,
   portada,
@@ -320,16 +320,7 @@ const casaDeLaCarrera5: Acabado = {
         bajantes(enLaCasa([13.6, 35.8]), ALTO_DE_LA_CASA, 4.3),
       ],
     },
-    // La carrera 5 no se ve en las fotos: sigue el mismo ritmo. Estimado.
-    {
-      mira: 'oriente',
-      pisos: [],
-      detalles: [
-        franja(3.85, 0.45, 0.16),
-        ventanas(parejos(47.28, 11), 4.5, 2.5, 1.05),
-        ventanas(parejos(47.28, 11), REJA_BAJA.base, REJA_BAJA.alto),
-      ],
-    },
+    { mira: 'oriente', pisos: [], detalles: casaLargaEnLaCarrera5(deReja) },
   ],
 };
 

@@ -1,7 +1,9 @@
 import type { Coordenada, Detalle, Rumbo } from '@popatown/core';
 import { bajantes, desagues, faroles, matas, materas } from './adornos.ts';
+import { casaEnLaCarrera5, piedraDeLaCasa } from './carrera-5.ts';
 import { balcones, casona, entre, franja, PIEDRA, puertas, rejas, ventanas } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
+import { piedrasDeEsquina } from './piezas.ts';
 import type { Receta } from './receta.ts';
 import { ala, ejesDe } from './torreon.ts';
 
@@ -73,7 +75,9 @@ const casaDelNorte: Receta = {
         ...portadaBaja(EJE_PORTADA),
         faroles([EJE_PORTADA - 1.95, EJE_PORTADA + 1.95, ...alNorte([52.4, 30, 6.3])], 2.65),
         desagues(entre(EJES, [0, 2, 4, 6, 8, 10, 12, 14]), 7),
+        ...piedraDeLaCasa(LARGO_NORTE / 2, -1),
       ],
+      oriente: casaEnLaCarrera5(balconesDelNorte, ventanasDelNorte),
     },
   ),
   // OpenStreetMap, con el muro sur en la línea de la calle.
@@ -242,22 +246,14 @@ const cruzDeYeso = (en: number): readonly Detalle[] => {
 };
 
 /** Las piedras de la esquina de la carrera 5, que asoman bajo el revoque. */
-const sillares = (orilla: number, hacia: 1 | -1): readonly Detalle[] =>
-  (
-    [
-      [1.3, 0, 0.75],
-      [2.4, 0.75, 0.4],
-      [0.9, 1.15, 0.8],
-    ] as const
-  ).map(([ancho, base, alto]) => ({
-    tipo: 'relieve',
-    en: [orilla + (hacia * ancho) / 2],
-    ancho,
-    base,
-    alto,
-    vuelo: 0.03,
-    color: PIEDRA_CAFE,
-  }));
+const sillares = (orilla: number, hacia: 1 | -1) =>
+  piedrasDeEsquina(orilla, hacia, [
+    [1.3, 0.38],
+    [1.3, 0.37],
+    [2.4, 0.4],
+    [0.9, 0.4],
+    [0.75, 0.4],
+  ]);
 
 const ARCOS = [-1.45, 1.45] as const;
 
@@ -383,7 +379,21 @@ const encarnacion: Receta = {
       {
         mira: 'oriente',
         pisos: [],
-        detalles: [...cornisa(REPISA), faroles([3.1], 2.6), ...sillares(LARGO_ORIENTE / 2, -1)],
+        detalles: [
+          ...cornisa(REPISA),
+          faroles([3.1], 2.6),
+          // Ventana honda y angosta, al sur del camarín.
+          {
+            tipo: 'vano',
+            en: [-3.4],
+            ancho: 0.8,
+            base: 1.85,
+            alto: 1.75,
+            forma: 'arco',
+            fondo: 0.45,
+          },
+          ...sillares(LARGO_ORIENTE / 2, -1),
+        ],
       },
     ],
     cuerpos: [
