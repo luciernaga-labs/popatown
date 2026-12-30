@@ -104,7 +104,7 @@ export const filas: Readonly<Record<string, Fila>> = {
   'calle-4-sur-k3': {
     calle: ['calle4k3', 'calle4k2'],
     acera: 'sur',
-    casas: casas([17, 2], [30, 2], [40, 1], [55, 1], [69, 1], [79, 1], [87, 2], [96, 1]),
+    casas: casas([17, 1], [30, 1], [40, 1], [55, 1], [69, 1], [79, 1], [87, 2], [96, 1]),
     fondo: 43,
   },
   'calle-4-sur-k2': {

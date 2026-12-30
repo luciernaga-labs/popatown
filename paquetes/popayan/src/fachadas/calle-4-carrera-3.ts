@@ -9,7 +9,7 @@ import {
   relieve,
 } from './calle-4.ts';
 import { DOS_PISOS, NARANJA, OCRE, vecina, zocalo } from './calle-4-oriente.ts';
-import { esquinaDeLaCalle4 } from './carrera-3.ts';
+import { esquinaDeLaCalle4, ZOCALO } from './carrera-3.ts';
 import { balcones, barandas, casona, franja, parejos, puertas, rejas, ventanas } from './casona.ts';
 import type { Receta } from './receta.ts';
 
@@ -82,16 +82,17 @@ const esquinaNoroccidental = vecina({
   ],
 });
 
+/** Un piso: se ve de lado en una foto de augusto_ibarra (07-10-2016). Los puestos son estimados. */
 const esquinaDeLaTercera = vecina({
   fila: sur,
   numero: 1,
-  altura: DOS_PISOS,
   canal: HIERRO,
   detalles: (en) => [
-    ...balcones(en(7.5, 11, 14.5)),
-    puertas(en(7.5, 14.5), 1.3, MADERA),
-    ventanas(en(11), 0.9, 1.9, 1.1),
-    rejas(en(11), 0.9, 1.9, 1.1),
+    zocalo(ZOCALO, 1.15),
+    ventanas(en(10, 15.2), 1.2, 2.2, 0.95),
+    rejas(en(10, 15.2), 1.2, 2.2, 0.95),
+    ventanas(en(7.4, 12.6), 0, 3.1, 0.85, HIERRO),
+    faroles(en(5.9, 16.4), 2.6, 0.75),
   ],
 });
 
@@ -116,14 +117,15 @@ const conLaCarrera3 = ([id, receta]: readonly [string, Receta]): readonly [strin
   },
 ];
 
-const altaYLisa = vecina({
+/** También de un piso, en la misma foto: el portón de dintel rojizo se ve; lo demás es estimado. */
+const delDintelRojizo = vecina({
   fila: sur,
   numero: 2,
-  altura: DOS_PISOS + 0.4,
+  canal: HIERRO,
   detalles: (en) => [
-    ventanas(en(19.5, 23.5, 27.5), 4.6, 1.5, 1.1),
-    puertas(en(19.5, 27.5), 1.3, MADERA),
-    ventanas(en(23.5), 0.9, 1.9, 1.1),
+    ventanas(en(20.6), 0, 2.7, 2.4, MADERA),
+    relieve(en(20.6), 2.9, 2.7, 0.3, 0.1, 0x8a5140),
+    ...deRejaSalida(en(24.6, 28)),
   ],
 });
 
@@ -245,7 +247,7 @@ export const calle4Carrera3: Readonly<Record<string, Receta>> = Object.fromEntri
   dePuertasOcres,
   esquinaNoroccidental,
   conLaCarrera3(esquinaDeLaTercera),
-  altaYLisa,
+  delDintelRojizo,
   baja,
   deLaPortadaTallada,
   deZocaloDePiedra,

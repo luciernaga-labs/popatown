@@ -178,7 +178,8 @@ test('los balcones del costado occidental son 5, 2, 5 y 4, de sur a norte', () =
 /** Los topes que puso Rendimiento para celular. */
 test.each([
   ['edificio-197016003', 4500],
-  ['conjunto-9900472', 4500],
+  // La Gobernación y la Secretaría subieron de 4500 y 1500 por el frente nuevo de la carrera 6.
+  ['conjunto-9900472', 5200],
   ['edificio-197016016', 2000],
   ['conjunto-9820285', 3000],
   // La Alcaldía, con sus dos frentes, y la casa larga que la sigue.
@@ -193,7 +194,7 @@ test.each([
   ['edificio-712155047', 1500],
   ['edificio-712154931', 2400],
   ['edificio-767338827', 1500],
-  ['conjunto-9900473', 1500],
+  ['conjunto-9900473', 2200],
   ['edificio-558077068', 3000],
   ['edificio-558082364', 3000],
   ['conjunto-9820277', 1500],
@@ -264,6 +265,19 @@ test.each([
   ['conjunto-9900474', 1500],
   // Solo La Cosecha: esquina muy visible desde el parque, con siete puertas-balcón y balcón corrido en el chaflán.
   ['conjunto-9900492', 2200],
+  // Biblioteca del Banco de la República: 28 columnas
+  ['edificio-558017227', 3000],
+  // Carrera 6, de la calle 4 a la 3
+  ['conjunto-9900471', 1500],
+  ['edificio-712154899', 1500],
+  ['edificio-712154904', 1500],
+  ['conjunto-9900468', 1500],
+  // Calle 3, de la carrera 6 a la 5
+  ['conjunto-9900462', 3000],
+  ['conjunto-9900470', 1500],
+  ['conjunto-9900469', 1500],
+  // Museo Guillermo Valencia
+  ['conjunto-9900463', 3000],
   // Carrera 8, de la calle 5 a la 4
   ['edificio-238624950', 3000],
   ['edificio-712154973', 1500],
@@ -276,9 +290,9 @@ test.each([
   // Carrera 7, de la calle 4 a la 3. El conjunto junta la casa de balcones y la Plaza Colonial.
   ['conjunto-9900478', 2200],
   ['edificio-712154914', 1500],
-  // Calle 3, de la carrera 7 a la 6. Cada uno junta una casa de dos pisos y una de uno.
+  // Calle 3, de la carrera 7 a la 6. Cada uno junta una casa de dos pisos y una de uno; Artes da además a la carrera 6.
   ['conjunto-10302438', 2000],
-  ['conjunto-7969311', 2000],
+  ['conjunto-7969311', 2800],
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);

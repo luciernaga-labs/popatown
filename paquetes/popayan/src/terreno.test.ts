@@ -11,6 +11,7 @@ import {
 import { describe, expect, test } from 'vitest';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { popayan } from './index.ts';
+import { PISO_DE_LA_BIBLIOTECA } from './suelo/biblioteca.ts';
 import { PISO_DE_LA_IGLESIA } from './suelo/ermita.ts';
 import { calles, terreno } from './terreno.ts';
 
@@ -78,7 +79,7 @@ describe('las casas', () => {
         ];
         expect(base + desde - relieve.terrenoEn({ x, z })).toBeGreaterThan(-0.02);
       }
-      if (base === PISO_DE_LA_IGLESIA) continue;
+      if (base === PISO_DE_LA_IGLESIA || base === PISO_DE_LA_BIBLIOTECA) continue;
       for (const punto of edificio.contorno) {
         expect(pie).toBeLessThan(relieve.terrenoEn(proyeccion.aMetros(punto)) + 0.001);
       }
@@ -112,6 +113,9 @@ describe('a pie', () => {
   test.each([
     ['la carrera 4, de la calle 4 a la 5', 'via-673991134'],
     ['la carrera 3, de la calle 5 a la 4', 'via-1598011866'],
+    ['la carrera 6, de la calle 4 a la 3', 'via-172705877'],
+    ['la calle 3, de la carrera 6 a la 5', 'via-36979218-mosquera'],
+    ['la plazoleta de la biblioteca', 'via-32405492-plazoleta'],
   ])('se camina %s, por la calzada y por los dos andenes', (_, id) => {
     const [a, b] = (popayan.vias.find((via) => via.id === id)?.trazado ?? []).map(
       proyeccion.aMetros,
@@ -139,6 +143,22 @@ describe('a pie', () => {
       revisar(caminar(camino));
     }
     expect(relieve.alturaEn({ x: 389.3, z: 178.6 })).toBe(PISO_DE_LA_IGLESIA);
+  });
+
+  test('se sube a la biblioteca por la carrera 6 y por la calle 3, y se le da la vuelta a la galería', () => {
+    const puerta = { x: 97.8, z: -154.3 };
+    revisar(caminar([{ x: 106, z: -151.5 }, puerta]));
+    revisar(
+      caminar([
+        { x: 80, z: -140.5 },
+        { x: 79.2, z: -146.2 },
+        { x: 92.8, z: -142 },
+        puerta,
+        { x: 108, z: -184.5 },
+        { x: 80, z: -194.6 },
+      ]),
+    );
+    expect(relieve.alturaEn(puerta)).toBe(PISO_DE_LA_BIBLIOTECA);
   });
 });
 

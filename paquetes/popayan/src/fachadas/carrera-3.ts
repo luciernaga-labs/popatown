@@ -97,7 +97,7 @@ const casaDeLosMarcosDentados: Receta = casona(
 
 const enLaDeLaCalle4 = alOriente(LINDERO_NORTE, 97.3);
 const REJAS_ALTAS = enLaDeLaCalle4([77.2, 81.4, 86.2, 90.7, 94.8]);
-const ZOCALO = 0xa58f74;
+export const ZOCALO = 0xa58f74;
 
 /** La casa de la esquina de la calle 4, por la carrera: rejas altas y puertas angostas sobre un zócalo de piedra. */
 export const esquinaDeLaCalle4: readonly Detalle[] = [

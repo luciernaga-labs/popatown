@@ -11,6 +11,7 @@ import {
   relieve,
   sobreLaCalle,
 } from './calle-4.ts';
+import { ALTO_DE_ARTES, artesEnLaCarrera6 } from './carrera-6.ts';
 import {
   alNorte,
   alSur,
@@ -114,8 +115,6 @@ const aceraNorte = casona(ALTO, { muro: BLANCO, techo: TEJA, hierro: HIERRO }, {
 // --- Acera sur: la Facultad de Artes de la Universidad del Cauca ---
 
 const sur = sobreLaCalle([-76.6059185, 2.4431674], [-76.6054704, 2.4430254]);
-/** El mismo de su frente por la carrera 6, medido allá en fotos. */
-const ALTO_DE_ARTES = 8.8;
 const LARGO_SUR = 52.3;
 const LINDERO_SUR = 20;
 const enLaEsquina = alSur(0, LINDERO_SUR);
@@ -148,8 +147,8 @@ const artes: readonly Detalle[] = [
 
 const facultadDeArtes = casona(
   ALTO_DE_ARTES,
-  { muro: BLANCO, techo: TEJA, hierro: HIERRO },
-  { norte: artes },
+  { muro: BLANCO, techo: TEJA, carpinteria: 0x33261f, hierro: HIERRO },
+  { norte: artes, oriente: artesEnLaCarrera6 },
 );
 
 export const calle3: Readonly<Record<string, Receta>> = {

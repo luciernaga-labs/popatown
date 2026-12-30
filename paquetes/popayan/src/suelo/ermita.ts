@@ -9,6 +9,7 @@ import {
 } from '@popatown/core';
 import { EN } from '../oriente.ts';
 import { ORIGEN } from '../origen.ts';
+import { desdeElMuro } from './sitio.ts';
 
 // La subida de la Ermita, según la ficha 12. En las fotos se cuentan las gradas y se ve qué va en cada
 // sitio; las medidas son estimadas.
@@ -24,19 +25,6 @@ const MURO = 0x59534b;
 const LINEA = 0x4b473f;
 /** Las lajas del paso inclinado. Estimado. */
 const LAJA = 0x7d7a74;
-
-/** Metros, a partir de una esquina de la iglesia: a lo largo de un muro y alejándose de él. */
-type Sitio = (alejado: number, aLoLargo: number) => Punto;
-
-function desdeElMuro(esquina: Coordenada, hasta: Coordenada, lado: 1 | -1): Sitio {
-  const [a, b] = [aMetros(esquina), aMetros(hasta)];
-  const largo = Math.hypot(b.x - a.x, b.z - a.z);
-  const [x, z] = [(b.x - a.x) / largo, (b.z - a.z) / largo];
-  return (alejado, aLoLargo) => ({
-    x: a.x + x * aLoLargo - z * alejado * lado,
-    z: a.z + z * aLoLargo + x * alejado * lado,
-  });
-}
 
 // Las mismas esquinas del contorno de OpenStreetMap.
 const NOROCCIDENTE: Coordenada = [-76.6027984, 2.4403085];

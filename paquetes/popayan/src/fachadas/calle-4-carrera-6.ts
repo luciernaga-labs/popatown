@@ -63,11 +63,14 @@ const hotelDelVirrey: Receta = casona(
       ...portada(enElVirrey([14.1])[0] ?? 0, { alto: 2.75, dintel: 0.3, piedra: 0x5c4a40 }),
       faroles(enElVirrey([12.3, 0.5]), 2.6),
     ],
-    // De la carrera 6 se ven las dos puertas de la esquina y balcones iguales. Sus puestos son estimados.
+    // Los seis balcones de la carrera 6 se cuentan en las fotos de alejo1595 (08-08-2016). Las puertas son estimadas.
     occidente: [
-      ...balcones(parejos(21.6, 5), { ancho: 1.5, barrotes: 8 }),
+      ...balcones(desdeLaIzquierda(21.6, [1.3, 5.2, 8.5, 11.7, 15.9, 19.2]), {
+        ancho: 1.5,
+        barrotes: 7,
+      }),
       puertas(parejos(21.6, 5), 1.2, MADERA),
-      bajantes([-4.3, 4.3], ALTO_DEL_VIRREY, 2.9),
+      bajantes([-7.4, 3.2], ALTO_DEL_VIRREY, 2.9),
     ],
   },
 );
