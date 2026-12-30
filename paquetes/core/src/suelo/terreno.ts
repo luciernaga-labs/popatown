@@ -1,6 +1,7 @@
 import type { Terreno } from '../ciudad/contrato.ts';
+import { cabe, cajaDe, seTocan } from '../malla/cajas.ts';
 import type { Lado } from '../malla/planos.ts';
-import { type Anillo, recortar, restar } from '../malla/poligonos.ts';
+import { type Anillo, giro, recortar, redondear, restar } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 
 /** El terreno en metros, y cómo cortar el piso para que se doble con él. */
@@ -26,6 +27,36 @@ interface Bloque {
   readonly j1: number;
 }
 
+/** Casi todos los anillos quedan enteros a un lado o al otro de un bloque: solo hay que cortar los que lo cruzan. */
+function separar(zona: readonly Anillo[], bloque: Anillo) {
+  const caja = cajaDe(bloque);
+  const [dentro, fuera, cruzan]: [Anillo[], Anillo[], Anillo[]] = [[], [], []];
+  for (const anillo of zona) {
+    const suya = cajaDe(anillo);
+    if (cabe(suya, caja)) dentro.push(anillo);
+    else if (seTocan(suya, caja)) cruzan.push(anillo);
+    else fuera.push(anillo);
+  }
+  return { dentro, fuera, cruzan };
+}
+
+/** Lo mismo que `recortar` contra un rectángulo. */
+function recortarBloque(zona: readonly Anillo[], bloque: Anillo): readonly Anillo[] {
+  const { dentro, cruzan } = separar(zona, bloque);
+  return cruzan.length > 0 ? [...recortar(cruzan, bloque), ...dentro] : dentro;
+}
+
+/** Lo que queda por fuera de un rectángulo. */
+function restarBloque(zona: readonly Anillo[], bloque: Anillo): readonly Anillo[] {
+  const { fuera, cruzan } = separar(zona, bloque);
+  return cruzan.length > 0 ? [...restar(cruzan, [bloque]), ...fuera] : fuera;
+}
+
+const loLlena = ([anillo = [], ...otros]: readonly Anillo[], bloque: Anillo) =>
+  otros.length === 0 &&
+  anillo.length === bloque.length &&
+  Math.abs(giro(anillo) - giro(bloque)) < 1e-6;
+
 export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): TerrenoPuesto {
   if (!terreno || !proyeccion) {
     return {
@@ -39,7 +70,7 @@ export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): Terren
   const { x: oeste, z: norte } = proyeccion.aMetros(esquina);
   const [celdasX, celdasZ] = [(alturas[0]?.length ?? 0) - 1, alturas.length - 1];
   const en = (i: number, j: number) => alturas[j]?.[i] ?? 0;
-  const punto = (i: number, j: number): Punto => ({ x: oeste + i * paso, z: norte + j * paso });
+  const punto = (i: number, j: number) => redondear({ x: oeste + i * paso, z: norte + j * paso });
 
   const terrenoEn = ({ x, z }: Punto) => {
     const [u, v] = [(x - oeste) / paso, (z - norte) / paso];
@@ -79,12 +110,18 @@ export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): Terren
     if (zona.length === 0) return [];
     if (esPlano(bloque)) return [zona];
     const { i0, i1, j0, j1 } = bloque;
+    // En campo abierto la zona llena el bloque: sus mitades ya se saben.
+    const llena = loLlena(zona, contornoDe(bloque));
     if (i1 - i0 === 1 && j1 - j0 === 1) {
       const [inicio, final] = [punto(i0, j0), punto(i1, j1)];
-      return [
-        recortar(zona, [inicio, punto(i1, j0), final]),
-        recortar(zona, [inicio, final, punto(i0, j1)]),
-      ].filter((mitad) => mitad.length > 0);
+      const triangulos = [
+        [inicio, punto(i1, j0), final],
+        [inicio, final, punto(i0, j1)],
+      ];
+      if (llena) return triangulos.map((triangulo) => [triangulo]);
+      return triangulos
+        .map((triangulo) => recortar(zona, triangulo))
+        .filter((mitad) => mitad.length > 0);
     }
     const [i, j] = [Math.floor((i0 + i1) / 2), Math.floor((j0 + j1) / 2)];
     const mitades: readonly Bloque[] =
@@ -97,7 +134,10 @@ export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): Terren
             { ...bloque, j1: j },
             { ...bloque, j0: j },
           ];
-    return mitades.flatMap((mitad) => partir(recortar(zona, contornoDe(mitad)), mitad));
+    return mitades.flatMap((mitad) => {
+      const contorno = contornoDe(mitad);
+      return partir(llena ? [contorno] : recortarBloque(zona, contorno), mitad);
+    });
   };
   const todo: Bloque = { i0: 0, i1: celdasX, j0: 0, j1: celdasZ };
 
@@ -106,8 +146,8 @@ export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): Terren
     fondo: Math.min(0, ...alturas.flat()),
     cortar(anillos) {
       if (esPlano(todo)) return [anillos];
-      const afuera = restar(anillos, [contornoDe(todo)]);
-      const adentro = partir(recortar(anillos, contornoDe(todo)), todo);
+      const afuera = restarBloque(anillos, contornoDe(todo));
+      const adentro = partir(recortarBloque(anillos, contornoDe(todo)), todo);
       return afuera.length > 0 ? [afuera, ...adentro] : adentro;
     },
     cortarLado([a, b]) {

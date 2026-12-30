@@ -129,7 +129,7 @@ function repartir(
     const fase = crearAzar(semilla, 'fase', id)() * 2;
     const quieren = escogerTamano(crearAzar(semilla, 'compañía', id)());
     const cuantos = quieren > maximo ? 1 : quieren;
-    const { caminos, ocupa } = acompanar(ruta, rutas.filter(libre), cuantos, (i) =>
+    const { caminos, ocupa } = acompanar(ruta, { rutas, libre }, cuantos, (i) =>
       crearAzar(semilla, 'desfase', `${id}-${i}`)(),
     );
     ocupadas.push(...ocupa);
@@ -158,7 +158,7 @@ function escogerTamano(suerte: number): number {
  */
 function acompanar(
   ruta: Ruta,
-  otras: readonly Ruta[],
+  otras: { readonly rutas: readonly Ruta[]; readonly libre: (ruta: Ruta) => boolean },
   cuantos: number,
   suerte: (i: number) => number,
 ): { readonly caminos: readonly Ruta[]; readonly ocupa: readonly Ruta[] } {
@@ -182,18 +182,20 @@ function acompanar(
   const minimo = LARGO_MINIMO + FILA + DESFASE;
   const lados = [0];
   let [inicio, fin] = [0, largo];
-  const vecinas = otras
+  const vecinas = otras.rutas
     .filter((otra) => otra !== ruta && otra.nivel === nivel)
-    .map((otra) => ({ a: medir(otra.desde), b: medir(otra.hasta) }))
+    .map((otra) => ({ otra, a: medir(otra.desde), b: medir(otra.hasta) }))
     .filter(({ a, b }) => Math.abs(a.lado - b.lado) < 0.01)
     .sort((una, otra) => Math.abs(una.a.lado) - Math.abs(otra.a.lado));
-  for (const { a, b } of vecinas) {
+  for (const { otra, a, b } of vecinas) {
     if (lados.length >= (cuantos <= 3 ? cuantos : Math.ceil(cuantos / 2))) break;
     const cerca = Math.min(...lados.map((lado) => Math.abs(lado - a.lado)));
     if (cerca < SEPARACION - HOLGURA || cerca > AL_LADO) continue;
     const desdeAhi = Math.max(inicio, Math.min(a.avance, b.avance));
     const hastaAhi = Math.min(fin, Math.max(a.avance, b.avance));
     if (hastaAhi - desdeAhi < minimo) continue;
+    // De última: es la pregunta más lenta.
+    if (!otras.libre(otra)) continue;
     [inicio, fin] = [desdeAhi, hastaAhi];
     lados.push(a.lado);
   }

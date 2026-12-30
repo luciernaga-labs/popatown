@@ -27,19 +27,14 @@ export function medirGasto(
   const { posiciones, colores } = malla;
   const en = (vertice: number, eje: number) => posiciones[vertice * 3 + eje] ?? 0;
   for (let i = largo.length; i < posiciones.length / 3; i += 3) {
-    const lado = (hasta: number, eje: number) => en(i + hasta, eje) - en(i, eje);
-    const [ux, uy, uz, vx, vy, vz] = [
-      lado(1, 0),
-      lado(1, 1),
-      lado(1, 2),
-      lado(2, 0),
-      lado(2, 1),
-      lado(2, 2),
-    ];
+    const [x, y, z] = [en(i, 0), en(i, 1), en(i, 2)];
+    const [ux, uy, uz] = [en(i + 1, 0) - x, en(i + 1, 1) - y, en(i + 1, 2) - z];
+    const [vx, vy, vz] = [en(i + 2, 0) - x, en(i + 2, 1) - y, en(i + 2, 2) - z];
     const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-    const plano = Math.hypot(nx, nz);
-    const parado = plano / (Math.hypot(nx, ny, nz) || 1);
-    for (const vertice of [i, i + 1, i + 2]) {
+    // `Math.hypot` es varias veces más lento, y esto corre en cada triángulo de los edificios.
+    const plano = Math.sqrt(nx * nx + nz * nz);
+    const parado = plano / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+    for (let vertice = i; vertice < i + 3; vertice++) {
       largo.push(plano > 0 ? (en(vertice, 0) * nz - en(vertice, 2) * nx) / plano : 0);
       alto.push(en(vertice, 1) - pisoEn({ x: en(vertice, 0), z: en(vertice, 2) }));
       parte.push(parado > 0 ? propio * parado * cuantoSeGasta(colores, vertice) : 0);

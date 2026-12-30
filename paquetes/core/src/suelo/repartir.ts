@@ -6,6 +6,7 @@ import {
   engrosar,
   orientar,
   restar,
+  restarCercanos,
   unir,
 } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
@@ -84,15 +85,18 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
 
   const partes: ParteDeSuelo[] = [];
   let ocupado: Anillo[] = [];
-  const poner = (parte: ParteDeSuelo) => {
-    const anillos = restar(parte.anillos, ocupado);
-    if (anillos.length === 0) return;
-    partes.push({ ...parte, anillos });
-    ocupado = unir([...ocupado, ...anillos]);
+  /** Varias a la vez solo si no se montan entre ellas, como las zonas: cada unión repasa la ciudad entera. */
+  const poner = (...nuevas: readonly ParteDeSuelo[]) => {
+    const libres = nuevas.flatMap((parte) => {
+      const anillos = restarCercanos(parte.anillos, ocupado);
+      return anillos.length > 0 ? [{ ...parte, anillos }] : [];
+    });
+    partes.push(...libres);
+    ocupado = unir([...ocupado, ...libres.flatMap(({ anillos }) => anillos)]);
   };
   const hundidas = () => partes.filter(({ nivel }) => nivel < 0).flatMap(({ anillos }) => anillos);
 
-  for (const zona of zonas.filter(tieneAlturaPropia)) poner(zona);
+  poner(...zonas.filter(tieneAlturaPropia));
   // Un andén puede cubrir la calle entera: la calzada se abre paso por él.
   const cerradas = zonas.filter(({ superficie }) => superficie !== 'anden');
   const reservado = unir([...cercaDeMuros, ...cerradas.flatMap(({ anillos }) => anillos)]);
@@ -110,11 +114,11 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   const aRas = zonas.filter((zona) => !tieneAlturaPropia(zona));
   const esBlanda = ({ superficie }: ParteDeSuelo) =>
     superficie === 'pasto' || superficie === 'tierra';
-  for (const zona of aRas.filter((zona) => !esBlanda(zona))) poner(zona);
+  poner(...aRas.filter((zona) => !esBlanda(zona)));
   for (const superficie of ['piedra', 'anden', 'tierra', 'pasto'] as const) {
     poner({ superficie, nivel: 0, anillos: franjas(superficie) });
   }
-  for (const zona of aRas.filter(esBlanda)) poner(zona);
+  poner(...aRas.filter(esBlanda));
   poner({ superficie: 'anden', nivel: 0, anillos: alrededor(ANCHO_BORDILLO + ANCHO_ANDEN) });
   const base = Array.from({ length: LADOS_BASE }, (_, i) => {
     const angulo = (i / LADOS_BASE) * Math.PI * 2;
@@ -161,7 +165,10 @@ function repartirZonas(
   ];
   return deArribaAbajo.map((grupo) => {
     const { nivel } = grupo;
-    const anillos = restar(grupo.anillos, nivel < 0 ? [...encima, ...cercaDeMuros] : encima);
+    const anillos = restarCercanos(
+      grupo.anillos,
+      nivel < 0 ? [...encima, ...cercaDeMuros] : encima,
+    );
     encima = unir([...encima, ...anillos]);
     return { ...grupo, anillos };
   });

@@ -15,6 +15,7 @@ import {
 } from 'clipper2-ts';
 import earcut from 'earcut';
 import type { Punto } from '../mapa/proyeccion.ts';
+import { cajaDe, seTocan } from './cajas.ts';
 
 export type Anillo = readonly Punto[];
 
@@ -106,6 +107,16 @@ export function restar(
   return aAnillos(differenceD(aRutas(mayor), aRutas(menor), FillRule.NonZero, decimales));
 }
 
+/** Como `restar`, sin repasar los anillos que no tocan la zona: no la cambian. */
+export function restarCercanos(mayor: readonly Anillo[], menor: readonly Anillo[]): Anillo[] {
+  if (mayor.length === 0) return [];
+  const caja = cajaDe(mayor.flat());
+  return restar(
+    mayor,
+    menor.filter((anillo) => seTocan(cajaDe(anillo), caja)),
+  );
+}
+
 /** La parte de la zona que cae dentro de un contorno. */
 export function recortar(zona: readonly Anillo[], contorno: Anillo): Anillo[] {
   return aAnillos(intersectD(aRutas(zona), aRutas([contorno]), FillRule.NonZero, DECIMALES));
@@ -113,6 +124,8 @@ export function recortar(zona: readonly Anillo[], contorno: Anillo): Anillo[] {
 
 /** Triángulos que cubren la zona de `mayor` que no está en `menor`. */
 export function triangular(mayor: readonly Anillo[], menor: readonly Anillo[]): Punto[][] {
+  const [unico = []] = mayor;
+  if (mayor.length === 1 && menor.length === 0 && unico.length === 3) return [unico.map(redondear)];
   // El árbol ya dice de qué borde es cada hueco; buscarlo comparándolos todos es muy lento en el suelo.
   const arbol = new PolyTreeD();
   booleanOpDWithPolyTree(
@@ -149,6 +162,12 @@ function triangularBorde(borde: PolyPathD): Punto[][] {
   );
   return [...triangulos, ...huecos.flatMap(hijos).flatMap(triangularBorde)];
 }
+
+/** Como quedan los puntos después de cualquier recorte. Sin esto, dos zonas vecinas no compartirían sus puntas. */
+export const redondear = ({ x, z }: Punto): Punto => ({
+  x: Math.round(x * 10 ** DECIMALES) / 10 ** DECIMALES,
+  z: Math.round(z * 10 ** DECIMALES) / 10 ** DECIMALES,
+});
 
 const hijos = (nodo: PolyPathD): PolyPathD[] =>
   Array.from({ length: nodo.count }, (_, i) => nodo.child(i));

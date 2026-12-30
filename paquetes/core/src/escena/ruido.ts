@@ -13,8 +13,15 @@ const CAPAS = [4, 9, 21, 43];
 /** Fija: la misma mancha en cada carga y en cada equipo. */
 const SEMILLA = 1;
 
-/** Ruido suave que se repite sin costura. */
-export function crearManchas(): DataTexture {
+let hechas: DataTexture | undefined;
+
+/** Ruido suave que se repite sin costura. El piso y los muros comparten la misma textura. */
+export function pedirManchas(): DataTexture {
+  hechas ??= crearManchas();
+  return hechas;
+}
+
+function crearManchas(): DataTexture {
   const capas = CAPAS.map((celdas, i) => {
     const azar = crearAzar(SEMILLA, 'muros', `${i}`);
     const rejilla = Array.from({ length: celdas * celdas }, azar);
