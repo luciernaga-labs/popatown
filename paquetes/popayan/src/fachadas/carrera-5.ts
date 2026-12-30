@@ -1,5 +1,7 @@
 import type { Detalle } from '@popatown/core';
 import { bajantes, faroles, materas } from './adornos.ts';
+import { casaBlancaEnLaCalle6 } from './calle-6-carrera-4.ts';
+import { casaDeLosArcosEnLaCalle6 } from './calle-6-carrera-5.ts';
 import {
   balcones,
   barandas,
@@ -242,6 +244,7 @@ const casaDeLosArcos: Receta = casona(
       ventanas(ARCOS, PISO_DE_LOS_ARCOS, 2.2, 0.95),
       { ...barandas(ARCOS, 0.95, PISO_DE_LOS_ARCOS, 0.85, 0), cantidad: 4 },
     ],
+    sur: casaDeLosArcosEnLaCalle6,
   },
 );
 
@@ -375,6 +378,7 @@ const casaBlanca: Receta = casona(
       { ...barandas(EJES_DE_LA_BLANCA, 1, PISO_ORIENTAL, 0.9, 0), cantidad: 4 },
       ventanas(EJES_DE_LA_BLANCA, 0, 2.5, 1.2),
     ],
+    sur: casaBlancaEnLaCalle6,
   },
 );
 

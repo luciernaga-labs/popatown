@@ -19,6 +19,9 @@ import { calle5Carrera5 } from './calle-5-carrera-5.ts';
 import { calle5Carrera6 } from './calle-5-carrera-6.ts';
 import { calle5Carrera7 } from './calle-5-carrera-7.ts';
 import { calle5Carrera8 } from './calle-5-carrera-8.ts';
+import { calle6Carrera3 } from './calle-6-carrera-3.ts';
+import { calle6Carrera4 } from './calle-6-carrera-4.ts';
+import { calle6Carrera5 } from './calle-6-carrera-5.ts';
 import { carrera3 } from './carrera-3.ts';
 import { carrera4 } from './carrera-4.ts';
 import { carrera5 } from './carrera-5.ts';
@@ -36,6 +39,7 @@ import { parqueCaldas } from './parque-caldas.ts';
 import type { Receta } from './receta.ts';
 import { sanFrancisco } from './san-francisco.ts';
 import { teatro } from './teatro.ts';
+import { colegioUlloa } from './ulloa.ts';
 
 /**
  * Todas las cuadras con fachada. Una nueva se agrega aquí y en ningún otro sitio. Un edificio va en una sola:
@@ -64,6 +68,10 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle5Carrera6,
   calle5Carrera7,
   calle5Carrera8,
+  calle6Carrera3,
+  calle6Carrera4,
+  calle6Carrera5,
+  colegioUlloa,
   carrera3,
   carrera4,
   carrera5,
@@ -191,6 +199,10 @@ export const topes: Readonly<Record<string, number>> = {
   'conjunto-9900485': 2000,
   // Dos casas gemelas en un solo contorno: ocho balcones y dos portadas en 47 m.
   'conjunto-9900495': 1700,
+
+  // --- colegioUlloa ---
+  // El colegio: 117 m de frente en dos calles, con dos pisos de ventanales. Propuesto, falta acordarlo.
+  'conjunto-10303003': 2900,
 
   // --- carrera7 ---
   // La casa de balcones y la Plaza Colonial.

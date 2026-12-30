@@ -13,6 +13,7 @@ import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
 import { conCiegos } from './fachadas/ciegos.ts';
 import { cuadras } from './fachadas/cuadras.ts';
 import { fachadasEstimadas } from './fachadas/estimadas.ts';
+import { lotesDeLaCalle6 } from './fachadas/lotes-de-la-calle-6.ts';
 import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { poblarCalles } from './gente.ts';
@@ -64,7 +65,7 @@ const casasFijas = new Set(Object.keys(parqueCaldas));
 
 const casas = abrirCalles(
   aplicarRecetas(
-    [...edificios, ...oriente.edificios, ...norte.edificios, ...lotesDelMolino],
+    [...edificios, ...oriente.edificios, ...norte.edificios, ...lotesDelMolino, ...lotesDeLaCalle6],
     juntarRecetas(cuadras),
   ),
   franjasDe(viasDeCarros),
