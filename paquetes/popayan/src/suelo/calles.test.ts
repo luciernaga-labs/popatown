@@ -192,14 +192,23 @@ test.each([
 });
 
 test('entre los carros y los muros cabe medio carro', () => {
-  const muros = casas.map(({ id, contorno }) => ({ id, contorno, borde: cerrar(contorno) }));
+  const muros = casas.map(({ id, contorno }) => {
+    const [xs, zs] = [contorno.map(({ x }) => x), contorno.map(({ z }) => z)];
+    const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    /** Descarta los muros lejanos: medirlos todos en cada metro es muy lento. */
+    const cerca = ({ x, z }: Punto, metros: number) =>
+      x > x0 - metros && x < x1 + metros && z > z0 - metros && z < z1 + metros;
+    return { id, contorno, borde: cerrar(contorno), cerca };
+  });
   const apretadas = popayan.vias
     .filter(({ transito }) => transito)
     .flatMap(({ id, trazado, ancho, transito }) => {
       const carril = transito?.sentido === 'ambos' ? ancho / 4 : 0;
       return recorrer(enMetros(trazado), 0).flatMap(({ punto }) => {
         const roza = muros.find(
-          ({ contorno, borde }) => lejania(borde, punto) < carril + 1 || rodea(contorno, punto),
+          ({ contorno, borde, cerca }) =>
+            cerca(punto, carril + 1) &&
+            (lejania(borde, punto) < carril + 1 || rodea(contorno, punto)),
         );
         return roza ? [`${id}: ${roza.id} en ${punto.x.toFixed(0)}, ${punto.z.toFixed(0)}`] : [];
       });
