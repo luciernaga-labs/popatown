@@ -54,16 +54,20 @@ export type {
   Porte,
   Prenda,
   Puesto,
+  PuntaDeRampa,
+  Rampa,
   Ritmo,
   Rumbo,
   Suelo,
   Superficie,
+  Terreno,
   Tonos,
   Vano,
   Via,
   Viento,
 } from './ciudad/contrato.ts';
 export { revisarCiudad } from './ciudad/revisar.ts';
+export { type Apoyos, apoyarCasas, SIN_DESNIVEL, vanosDe } from './edificio/apoyo.ts';
 export { ponerEdificio } from './edificio/edificio.ts';
 export { type Estorbos, estorbosDe, type Poste } from './edificio/estorbos.ts';
 export { acomodar, letrerosDe, MAYUSCULA, RENGLON } from './edificio/letreros.ts';
@@ -112,5 +116,6 @@ export { escogerNivel, triangulosPorNivel } from './objetos/niveles.ts';
 export { ponerEn, solidosDe } from './objetos/solidos.ts';
 export { abrirCalles } from './suelo/abrir-calles.ts';
 export { nivelEn } from './suelo/nivel.ts';
+export { crearRelieve, type Relieve } from './suelo/relieve.ts';
 export { type ParteDeSuelo, repartirSuelo } from './suelo/repartir.ts';
 export { fuerzaDelViento } from './viento/viento.ts';

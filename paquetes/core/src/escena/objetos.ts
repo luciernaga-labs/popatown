@@ -5,8 +5,7 @@ import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
 import { escogerNivel, versionesDe } from '../objetos/niveles.ts';
 import { giroDe } from '../objetos/solidos.ts';
-import { nivelEn } from '../suelo/nivel.ts';
-import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 
 /** Cuánto puede aclararse u oscurecerse una copia, para que no parezcan calcadas. */
@@ -26,7 +25,7 @@ export interface ObjetosEnEscena {
  */
 export function crearObjetos(
   { objetos = [], modelos = {} }: Ciudad,
-  suelo: readonly ParteDeSuelo[],
+  relieve: Relieve,
   proyeccion: Proyeccion,
   tactil: boolean,
 ): ObjetosEnEscena | undefined {
@@ -57,7 +56,7 @@ export function crearObjetos(
     if (!guardado) return [];
     const { modelo, geometrias } = guardado;
     const punto = proyeccion.aMetros(en);
-    const sitio = new Vector3(punto.x, nivelEn(suelo, punto), punto.z);
+    const sitio = new Vector3(punto.x, relieve.alturaEn(punto), punto.z);
     const copia = grupo.addInstance(geometrias[0] ?? 0);
     grupo.setMatrixAt(copia, matriz.makeRotationY(giroDe(giro)).setPosition(sitio));
     tono.setScalar(1 + (crearAzar(0, 'tono', id)() * 2 - 1) * VARIACION);

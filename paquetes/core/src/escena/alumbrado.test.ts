@@ -8,6 +8,7 @@ import {
 } from 'three';
 import { expect, test } from 'vitest';
 import type { Ciudad } from '../ciudad/contrato.ts';
+import { SIN_DESNIVEL } from '../edificio/apoyo.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 
@@ -58,8 +59,10 @@ const ciudad: Ciudad = {
   vias: [],
   creditos: [],
 };
+const enPlano = { alturaEn: () => 0, terrenoEn: () => 0 };
 const crear = () => {
-  const luces = crearLucesDeNoche(ciudad, [], crearProyeccion(ciudad.origen));
+  const proyeccion = crearProyeccion(ciudad.origen);
+  const luces = crearLucesDeNoche(ciudad, enPlano, proyeccion, SIN_DESNIVEL);
   if (!luces) throw new Error('La ciudad de prueba tiene alumbrado.');
   return luces;
 };

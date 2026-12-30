@@ -2,7 +2,7 @@ import { InstancedMesh, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { repartirSuelo } from '../suelo/repartir.ts';
+import { crearRelieve } from '../suelo/relieve.ts';
 import { crearGente } from './gente.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
@@ -38,7 +38,7 @@ const ciudad: Ciudad = {
   creditos: [],
 };
 const crear = (otra: Ciudad, tactil = false) =>
-  crearGente(otra, repartirSuelo(otra, proyeccion), proyeccion, tactil);
+  crearGente(otra, crearRelieve(otra, proyeccion), proyeccion, tactil);
 const mirar = (desde: Vector3, hacia: Vector3) => {
   const camara = new PerspectiveCamera(50, 1.5, 1, 4000);
   camara.position.copy(desde);

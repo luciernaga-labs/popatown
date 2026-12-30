@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Ciudad } from '../ciudad/contrato.ts';
+import { SIN_DESNIVEL } from '../edificio/apoyo.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { reunirFocos } from './focos.ts';
 
@@ -56,7 +57,12 @@ test('la lámpara de un brazo queda hacia donde mira el objeto', () => {
     ],
     creditos: [],
   };
-  const [norte, oriente] = reunirFocos(ciudad, [], crearProyeccion(ciudad.origen));
+  const [norte, oriente] = reunirFocos(
+    ciudad,
+    { alturaEn: () => 0, terrenoEn: () => 0 },
+    crearProyeccion(ciudad.origen),
+    SIN_DESNIVEL,
+  );
   expect(norte?.en.x).toBeCloseTo(0);
   expect(norte?.en.z).toBeCloseTo(-2);
   expect(oriente?.en.x).toBeCloseTo(2);

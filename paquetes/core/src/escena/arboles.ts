@@ -14,6 +14,7 @@ import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { levantarArbol } from '../objetos/arbol.ts';
 import { BORDE, repartirDetalle, triangulosVisibles } from '../objetos/detalle.ts';
 import type { Follaje } from '../objetos/follaje.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 import { aLineal } from './geometria.ts';
 import { agregar } from './programa.ts';
 import { type Brisa, ONDAS } from './viento.ts';
@@ -32,6 +33,7 @@ const EN_LA_CARA = { nada: '0.3', toda: '1.0' };
  */
 export function crearArboles(
   { arboles = [], especies = {} }: Ciudad,
+  { terrenoEn }: Pick<Relieve, 'terrenoEn'>,
   proyeccion: Proyeccion,
   tactil: boolean,
   brisa: Brisa,
@@ -42,10 +44,10 @@ export function crearArboles(
     const especie = especies[arbol.especie];
     if (!especie) return [];
     const follaje = levantarArbol(arbol, especie);
-    const { x, z } = proyeccion.aMetros(arbol.en);
+    const pie = proyeccion.aMetros(arbol.en);
     const detalle = { value: 1 };
     const planta = new Mesh(aGeometria(follaje), crearMaterial(detalle, arbol.altura, brisa));
-    planta.position.set(x, 0, z);
+    planta.position.set(pie.x, terrenoEn(pie), pie.z);
     planta.castShadow = true;
     const { triangulosDeMadera, triangulosDeHojas } = follaje;
     const tamano = { triangulosDeMadera, triangulosDeHojas };
@@ -60,7 +62,8 @@ export function crearArboles(
     if (ojo.equals(anterior)) return;
     anterior.copy(ojo);
     const distancias = plantas.map(({ planta: { position }, arbol }) => {
-      const alto = Math.max(arbol.alturaLibre - ojo.y, 0, ojo.y - arbol.altura);
+      const sobreElPie = ojo.y - position.y;
+      const alto = Math.max(arbol.alturaLibre - sobreElPie, 0, sobreElPie - arbol.altura);
       const lejos = Math.hypot(position.x - ojo.x, position.z - ojo.z) - arbol.radioCopa;
       return Math.hypot(Math.max(lejos, 0), alto);
     });

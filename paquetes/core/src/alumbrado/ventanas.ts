@@ -1,5 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad, Detalle } from '../ciudad/contrato.ts';
+import type { Apoyos } from '../edificio/apoyo.ts';
 import { ubicar } from '../edificio/tramo.ts';
 import { Malla } from '../malla/malla.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
@@ -23,7 +24,7 @@ export interface Ventanas {
 }
 
 /** Escoge siempre las mismas ventanas y les pone vidrios de dos hojas. */
-export function crearVentanas(ciudad: Ciudad, proyeccion: Proyeccion): Ventanas {
+export function crearVentanas(ciudad: Ciudad, proyeccion: Proyeccion, apoyos: Apoyos): Ventanas {
   const malla = new Malla();
   const { ventanas } = ciudad.luz?.alumbrado ?? {};
   if (!ventanas) return { malla, turnos: [] };
@@ -38,7 +39,8 @@ export function crearVentanas(ciudad: Ciudad, proyeccion: Proyeccion): Ventanas 
     })
     .sort((a, b) => a.turno - b.turno)
     .map(({ puesto, detalle, turno }) => {
-      ponerVidrios(malla, puesto, detalle);
+      const { base } = apoyos(puesto.edificio);
+      ponerVidrios(malla, puesto, { ...detalle, base: base + detalle.base });
       return { turno, hasta: malla.posiciones.length / 9 };
     });
   return { malla, turnos };

@@ -19,6 +19,7 @@ import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { gente } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
+import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
@@ -28,7 +29,9 @@ import { paseo } from './paseo.ts';
 import { humo, negocios, objetosDePuestos } from './puestos.ts';
 import { andenesDe, calles, franjasDe } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
+import { subidaDeLaErmita } from './suelo/ermita.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
+import { terreno } from './terreno.ts';
 import { viento } from './viento.ts';
 
 // TypeScript lee las coordenadas del JSON como listas sin tamaño fijo; la prueba revisa que estén bien.
@@ -37,6 +40,7 @@ const { edificios, vias, suelos } = centro as unknown as Required<
 >;
 
 const viasDeCarros = aplicarRecetas([...vias, ...oriente.vias], calles);
+const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
 /** Tienen detalles medidos sobre su muro. Las de las calles 4 y 5 no van: su contorno ya respeta la calle. */
 const casasFijas = new Set(Object.keys(parqueCaldas));
 
@@ -44,6 +48,7 @@ export const popayan: Ciudad = {
   id: 'popayan',
   nombre: 'Popayán',
   origen: ORIGEN,
+  terreno,
   estilo: {
     pisosPorDefecto: 2,
     alturaPiso: 3.6,
@@ -86,12 +91,19 @@ export const popayan: Ciudad = {
   ),
   vias: [...viasDeCarros, ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
-  suelos: [...andenesDe(viasDeCarros), ...anillo, ...suelos, ...oriente.suelos, ...trazado],
+  suelos: [
+    ...andenesDe(viasDeCarros),
+    ...anillo,
+    ...suelos,
+    ...oriente.suelos,
+    ...subidaDeLaErmita(contornoDeLaErmita),
+    ...trazado,
+  ],
   dibujos,
   especies,
   arboles,
-  modelos: { ...modelos, ...modelosDePuestos, ...modelosDeJardin },
-  objetos: [...objetos, ...objetosDePuestos, ...objetosDeJardin],
+  modelos: { ...modelos, ...modelosDePuestos, ...modelosDeJardin, ...modelosDeLaErmita },
+  objetos: [...objetos, ...objetosDePuestos, ...objetosDeJardin, ...objetosDeLaErmita],
   negocios,
   gente,
   animales,
@@ -100,6 +112,11 @@ export const popayan: Ciudad = {
     {
       texto: '© Colaboradores de OpenStreetMap',
       enlace: 'https://www.openstreetmap.org/copyright',
+    },
+    {
+      texto: 'Alturas: © DLR e.V. y Airbus, Copernicus GLO-30',
+      enlace:
+        'https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM',
     },
   ],
 };

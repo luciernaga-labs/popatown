@@ -3,6 +3,7 @@ import {
   crearChoques,
   crearMundo,
   crearProyeccion,
+  crearRelieve,
   type Estorbos,
   estorbosDe,
   type Mundo,
@@ -11,7 +12,6 @@ import {
   type Punto,
   ponerHora,
   RADIO_JUGADOR,
-  repartirSuelo,
   reunirEstorbos,
   SUBIDA_MAXIMA,
   solidosDe,
@@ -21,8 +21,9 @@ import { popayan } from './index.ts';
 import { anillo } from './suelo/parque-caldas.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
-const suelo = repartirSuelo(popayan, proyeccion);
-const deCiudad = reunirEstorbos(popayan, suelo, proyeccion);
+const relieve = crearRelieve(popayan, proyeccion);
+const { partes: suelo } = relieve;
+const deCiudad = reunirEstorbos(popayan, relieve, proyeccion);
 const { negocios } = deCiudad;
 /** Con todos los negocios abiertos: es cuando más estorba la ciudad. */
 const estorbos: Estorbos = {

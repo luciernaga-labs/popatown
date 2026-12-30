@@ -9,7 +9,12 @@ const ciudad = {
   humo: ['una', 'otra'].map((id) => ({ id, en: [0, 0], altura: 1, radio: 0.3, negocio: 'cena' })),
 } as unknown as Ciudad;
 const crear = () => {
-  const humo = crearHumo(ciudad, [], crearProyeccion([0, 0]), crearBrisa(undefined));
+  const humo = crearHumo(
+    ciudad,
+    { alturaEn: () => 0 },
+    crearProyeccion([0, 0]),
+    crearBrisa(undefined),
+  );
   if (!humo) throw new Error('La ciudad de prueba tiene humo.');
   return humo;
 };
@@ -54,5 +59,7 @@ test('solo se ve de cerca y de frente', () => {
 
 test('una ciudad sin humo no dibuja nada', () => {
   const sin = { ...ciudad, humo: [] };
-  expect(crearHumo(sin, [], crearProyeccion([0, 0]), crearBrisa(undefined))).toBeUndefined();
+  expect(
+    crearHumo(sin, { alturaEn: () => 0 }, crearProyeccion([0, 0]), crearBrisa(undefined)),
+  ).toBeUndefined();
 });

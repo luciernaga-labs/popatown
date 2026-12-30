@@ -234,12 +234,30 @@ export interface Suelo {
   readonly superficie: Superficie;
   readonly contorno: readonly Coordenada[];
   readonly huecos?: readonly (readonly Coordenada[])[];
-  /** Altura en metros respecto al andén, que está en cero. Negativa para una calle hundida, positiva para una grada. */
+  /** Altura en metros respecto al andén, que va a ras del terreno. Negativa para una calle hundida, positiva para una grada. */
   readonly nivel?: number;
+  /**
+   * En lugar de `nivel`, para lo que no sigue al terreno, como una grada en una calle inclinada: metros
+   * sobre el origen, o una rampa. Sus costados bajan hasta el terreno. Si una casa cabe entera en una
+   * zona de altura fija, se para en ella. No va por debajo del terreno: ahí no lleva muro ni choque.
+   */
+  readonly cota?: number | Rampa;
   /** sRGB. Si falta, usa el de su superficie. Los costados de una zona elevada son del mismo color. */
   readonly color?: number;
   /** Si falta, queda liso. */
   readonly dibujo?: DibujoPuesto;
+}
+
+/** Un plano que sube parejo de una punta a la otra y sigue igual de inclinado más allá. No cambia a lo ancho. */
+export interface Rampa {
+  readonly desde: PuntaDeRampa;
+  readonly hasta: PuntaDeRampa;
+}
+
+export interface PuntaDeRampa {
+  readonly en: Coordenada;
+  /** Metros sobre el origen. */
+  readonly altura: number;
 }
 
 /** Un dibujo puesto en su sitio. */
@@ -286,6 +304,19 @@ export type Dibujo =
       readonly ancho: number;
       readonly largo: number;
       readonly junta: number;
+    }
+  | {
+      /** Cantos de río puestos a mano, pegados con mortero. */
+      readonly tipo: 'empedrado';
+      /** De cada piedra, en promedio, a lo largo del eje. */
+      readonly largo: number;
+      /** De cada piedra, en promedio, a lo ancho. */
+      readonly ancho: number;
+      readonly junta: number;
+      /** sRGB. El de la junta: las piedras llevan el color del suelo. */
+      readonly mortero: number;
+      /** De 0 a 1. Cuánto cambia el tono entre una piedra y otra. */
+      readonly variacion: number;
     }
   | {
       readonly tipo: 'cesped';
@@ -739,6 +770,19 @@ export interface Paseo {
   readonly limite?: readonly Coordenada[];
 }
 
+/** Las alturas del suelo en una cuadrícula alineada con el norte. */
+export interface Terreno {
+  /** La esquina noroccidental. */
+  readonly esquina: Coordenada;
+  /** Metros entre un punto y el siguiente. */
+  readonly paso: number;
+  /**
+   * Metros sobre el origen. Filas de norte a sur, cada una de occidente a oriente. El borde va en cero,
+   * porque por fuera todo es plano.
+   */
+  readonly alturas: readonly (readonly number[])[];
+}
+
 /** Todo lo que el core necesita saber de una ciudad. */
 export interface Ciudad {
   readonly id: string;
@@ -751,6 +795,8 @@ export interface Ciudad {
   /** Mueve las hojas y las banderas. Si falta, están quietas. */
   readonly viento?: Viento;
   readonly humo?: readonly FuenteDeHumo[];
+  /** Si falta, todo es plano. */
+  readonly terreno?: Terreno;
   readonly edificios: readonly Edificio[];
   readonly vias: readonly Via[];
   /**

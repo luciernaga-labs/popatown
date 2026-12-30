@@ -4,13 +4,13 @@ import {
   crearChoques,
   crearMundo,
   crearProyeccion,
+  crearRelieve,
   dondeEsta,
   Malla,
   nivelEn,
   type Punto,
   poblar,
   ponerEdificio,
-  repartirSuelo,
   reunirAnimales,
   reunirEstorbos,
   trazarRutas,
@@ -19,8 +19,9 @@ import { describe, expect, test } from 'vitest';
 import { popayan } from './index.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
-const suelo = repartirSuelo(popayan, proyeccion);
-const { muros, postes, negocios } = reunirEstorbos(popayan, suelo, proyeccion);
+const relieve = crearRelieve(popayan, proyeccion);
+const { partes: suelo } = relieve;
+const { muros, postes, negocios } = reunirEstorbos(popayan, relieve, proyeccion);
 /** Con todos los negocios abiertos. */
 const estorbos = { muros, postes: [...postes, ...negocios.flatMap((negocio) => negocio.postes)] };
 const animales = reunirAnimales(popayan, suelo, proyeccion, false);

@@ -4,9 +4,10 @@ import { campoAPie, campoDeToma } from '../camara/lente.ts';
 import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
+import { apoyarCasas } from '../edificio/apoyo.ts';
 import type { Palanca } from '../mandos/dedos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { repartirSuelo } from '../suelo/repartir.ts';
+import { crearRelieve } from '../suelo/relieve.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 import { crearAnimales } from './animales.ts';
 import { crearArboles } from './arboles.ts';
@@ -29,7 +30,7 @@ const AVANCE_MAXIMO = 0.1;
 /** Metros. Una toma suele ser desde el aire, y un valor grande evita que lo lejano parpadee. */
 const CERCA_EN_UNA_TOMA = 1;
 
-/** Una cámara puesta a mano, sin ajustes. */
+/** Una cámara puesta a mano, sin ajustes. Las alturas se cuentan desde el terreno. */
 export interface Toma {
   readonly desde: Coordenada;
   readonly altura: number;
@@ -88,18 +89,19 @@ export function crearEscena(
   const mundo = new Scene();
   const antes = performance.now();
   const brisa = crearBrisa(ciudad.viento);
-  const partes = repartirSuelo(ciudad, proyeccion);
-  const suelo = crearSuelo(partes, ciudad);
-  const edificios = crearEdificios(ciudad, proyeccion);
-  const letreros = crearLetreros(ciudad, proyeccion);
-  const arboles = crearArboles(ciudad, proyeccion, tactil, brisa);
-  const telas = crearTelas(ciudad, proyeccion, brisa);
-  const humo = crearHumo(ciudad, partes, proyeccion, brisa);
-  const objetos = crearObjetos(ciudad, partes, proyeccion, tactil);
-  const gente = crearGente(ciudad, partes, proyeccion, tactil);
-  const fauna = reunirAnimales(ciudad, partes, proyeccion, tactil);
-  const animales = crearAnimales(fauna);
-  const lucesDeNoche = crearLucesDeNoche(ciudad, partes, proyeccion);
+  const relieve = crearRelieve(ciudad, proyeccion);
+  const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn);
+  const suelo = crearSuelo(relieve, ciudad);
+  const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos);
+  const letreros = crearLetreros(ciudad, proyeccion, apoyos);
+  const arboles = crearArboles(ciudad, relieve, proyeccion, tactil, brisa);
+  const telas = crearTelas(ciudad, proyeccion, brisa, apoyos);
+  const humo = crearHumo(ciudad, relieve, proyeccion, brisa);
+  const objetos = crearObjetos(ciudad, relieve, proyeccion, tactil);
+  const gente = crearGente(ciudad, relieve, proyeccion, tactil);
+  const fauna = reunirAnimales(ciudad, relieve.partes, proyeccion, tactil);
+  const animales = crearAnimales(fauna, relieve);
+  const lucesDeNoche = crearLucesDeNoche(ciudad, relieve, proyeccion, apoyos);
   if (lucesDeNoche) {
     const alumbrados = [suelo, edificios, arboles, gente.grupo, animales.grupo];
     if (objetos) alumbrados.push(objetos.malla);
@@ -136,8 +138,8 @@ export function crearEscena(
     if (toma) {
       const ojo = proyeccion.aMetros(toma.desde);
       const mira = proyeccion.aMetros(toma.hacia);
-      camara.position.set(ojo.x, toma.altura, ojo.z);
-      camara.lookAt(mira.x, toma.alturaHacia, mira.z);
+      camara.position.set(ojo.x, relieve.terrenoEn(ojo) + toma.altura, ojo.z);
+      camara.lookAt(mira.x, relieve.terrenoEn(mira) + toma.alturaHacia, mira.z);
     } else {
       paseo.ponerCamara(camara);
     }
@@ -191,14 +193,14 @@ export function crearEscena(
     densidad.medir(cuadro);
     return pintar(cuadro.pasaron);
   });
-  const estorbos = reunirEstorbos(ciudad, partes, proyeccion);
+  const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
   const choques = crearChoques(estorbos);
   const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
   const entrada = crearEntrada(lienzo, rumbo, bucle.pedir, avisos.alMoverPalanca);
   const conVaiven = !menosMovimiento.matches;
   const paseo = crearPaseo(
     ciudad,
-    partes,
+    relieve,
     choques,
     fauna,
     estorbos.negocios,

@@ -12,7 +12,7 @@ import {
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { avivar, reunirHumo, SUBE } from '../humo/humo.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
-import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 import { crearEstreno } from './estreno.ts';
 import { agregar } from './programa.ts';
 import { type Brisa, crearCercania, ONDAS } from './viento.ts';
@@ -38,11 +38,11 @@ export interface Humo {
 /** Todo el humo de la ciudad en un dibujo. */
 export function crearHumo(
   ciudad: Ciudad,
-  suelo: readonly ParteDeSuelo[],
+  relieve: Pick<Relieve, 'alturaEn'>,
   proyeccion: Proyeccion,
   { uniformes }: Brisa,
 ): Humo | undefined {
-  const fuentes = reunirHumo(ciudad, suelo, proyeccion);
+  const fuentes = reunirHumo(ciudad, relieve, proyeccion);
   if (fuentes.length === 0) return undefined;
   const bocanadas = fuentes.flatMap((fuente, i) =>
     fuente.bocanadas.map((bocanada) => ({ ...bocanada, en: fuente.en, i })),

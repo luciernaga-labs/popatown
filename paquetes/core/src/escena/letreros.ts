@@ -7,6 +7,7 @@ import {
   RGFormat,
 } from 'three';
 import type { Ciudad } from '../ciudad/contrato.ts';
+import type { Apoyos } from '../edificio/apoyo.ts';
 import {
   acomodar,
   armarLetreros,
@@ -27,8 +28,14 @@ const PROPORCION = 0.716;
 export function crearLetreros(
   { edificios, estilo }: Ciudad,
   proyeccion: Proyeccion,
+  apoyos: Apoyos,
 ): Mesh | undefined {
-  const letreros = edificios.flatMap((edificio) => letrerosDe(edificio, estilo, proyeccion));
+  const letreros = edificios.flatMap((edificio) =>
+    letrerosDe(edificio, estilo, proyeccion).map((letrero) => ({
+      ...letrero,
+      base: letrero.base + apoyos(edificio.id).base,
+    })),
+  );
   const lienzo = document.createElement('canvas');
   const pincel = lienzo.getContext('2d');
   if (letreros.length === 0 || !pincel) return undefined;

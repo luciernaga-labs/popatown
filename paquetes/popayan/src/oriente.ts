@@ -15,7 +15,7 @@ const { edificios, vias, suelos } = datos as unknown as Required<
 >;
 
 /** Las esquinas, como están en OpenStreetMap. */
-const EN = {
+export const EN = {
   calle3k3: [-76.6027819, 2.4422287],
   calle3k2: [-76.6019148, 2.4419668],
   calle3k1: [-76.6009982, 2.4416669],

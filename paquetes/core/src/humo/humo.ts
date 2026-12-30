@@ -1,8 +1,7 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad, FuenteDeHumo } from '../ciudad/contrato.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
-import { nivelEn } from '../suelo/nivel.ts';
-import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 
 /** Metros que sube antes de deshacerse. Más arriba casi no le llegaría la luz de los faroles. */
 export const SUBE = 2.1;
@@ -36,13 +35,13 @@ export interface Bocanada {
 
 export const reunirHumo = (
   { humo = [] }: Pick<Ciudad, 'humo'>,
-  suelo: readonly ParteDeSuelo[],
+  { alturaEn }: Pick<Relieve, 'alturaEn'>,
   proyeccion: Proyeccion,
 ): HumoPuesto[] =>
   humo.map(({ id, en, altura, radio, negocio }) => {
     const pie = proyeccion.aMetros(en);
     return {
-      en: [pie.x, nivelEn(suelo, pie) + altura, pie.z],
+      en: [pie.x, alturaEn(pie) + altura, pie.z],
       ...(negocio === undefined ? {} : { negocio }),
       bocanadas: repartir({ id, radio }),
     };

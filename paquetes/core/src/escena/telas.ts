@@ -1,5 +1,6 @@
 import { Float32BufferAttribute, Mesh, Sphere, Vector3 } from 'three';
 import type { Ciudad } from '../ciudad/contrato.ts';
+import { type Apoyos, subir } from '../edificio/apoyo.ts';
 import { ponerTelas, type Telas } from '../edificio/telas.ts';
 import { Malla } from '../malla/malla.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
@@ -18,6 +19,7 @@ export function crearTelas(
   { edificios, estilo }: Ciudad,
   proyeccion: Proyeccion,
   { uniformes }: Brisa,
+  apoyos: Apoyos,
 ): Banderas | undefined {
   const telas: Telas = { malla: new Malla(), suelto: [], afuera: [] };
   const { posiciones } = telas.malla;
@@ -25,6 +27,7 @@ export function crearTelas(
     const desde = posiciones.length;
     ponerTelas(telas, edificio, estilo, proyeccion);
     if (posiciones.length === desde) return [];
+    subir(telas.malla, desde, apoyos(edificio.id));
     const puntos = Array.from({ length: (posiciones.length - desde) / 3 }, (_, i) =>
       new Vector3().fromArray(posiciones, desde + i * 3),
     );

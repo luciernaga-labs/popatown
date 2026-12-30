@@ -12,7 +12,7 @@ function ponerMuro(malla: Malla, color: number): void {
 
 function medir(poner: (malla: Malla) => void, propio = 1): Gasto {
   const malla = new Malla();
-  const gasto: Gasto = { largo: [], parte: [] };
+  const gasto: Gasto = { largo: [], alto: [], parte: [] };
   poner(malla);
   medirGasto(gasto, malla, propio);
   return gasto;
@@ -34,7 +34,7 @@ test('se gasta la cal, pero no la madera ni el techo', () => {
 
 test('cada edificio lleva su propio desgaste', () => {
   const malla = new Malla();
-  const gasto: Gasto = { largo: [], parte: [] };
+  const gasto: Gasto = { largo: [], alto: [], parte: [] };
   for (const propio of [0.5, 1.5]) {
     ponerMuro(malla, CAL);
     medirGasto(gasto, malla, propio);

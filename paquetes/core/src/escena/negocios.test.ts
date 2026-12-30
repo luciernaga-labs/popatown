@@ -2,7 +2,7 @@ import type { BatchedMesh } from 'three';
 import { expect, test } from 'vitest';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { repartirSuelo } from '../suelo/repartir.ts';
+import { crearRelieve } from '../suelo/relieve.ts';
 import { crearGente } from './gente.ts';
 import { crearObjetos } from './objetos.ts';
 
@@ -51,10 +51,10 @@ const ciudad: Ciudad = {
   },
   creditos: [{ texto: 'Prueba', enlace: 'https://example.com' }],
 };
-const suelo = repartirSuelo(ciudad, proyeccion);
+const relieve = crearRelieve(ciudad, proyeccion);
 
 test('solo se ven los objetos de los abiertos', () => {
-  const objetos = crearObjetos(ciudad, suelo, proyeccion, false);
+  const objetos = crearObjetos(ciudad, relieve, proyeccion, false);
   if (!objetos) throw new Error('Faltan los objetos');
   const visibles = (malla: BatchedMesh) => [0, 1, 2].map((i) => malla.getVisibleAt(i));
   objetos.abrir([]);
@@ -64,7 +64,7 @@ test('solo se ven los objetos de los abiertos', () => {
 });
 
 test('con el negocio se va quien vende y también quien se sentó en su silla', () => {
-  const gente = crearGente(ciudad, suelo, proyeccion, false);
+  const gente = crearGente(ciudad, relieve, proyeccion, false);
   const cuantos = (abiertos: readonly string[], quietos: boolean) => {
     gente.abrir(abiertos);
     gente.mover(1, quietos);

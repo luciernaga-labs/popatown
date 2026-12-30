@@ -24,17 +24,20 @@ const ciudad = {
     { especie: 'perro', id: 'perro', color: 0xb98a55, en: en(6, 0), radio: 1.5 },
   ],
 } as unknown as Ciudad;
+const enPlano = { terrenoEn: () => 0 };
 const animales = reunirAnimales(ciudad, [], proyeccion, false);
 
 test('gasta dos llamadas y no da sombra al sol', () => {
-  const { grupo } = crearAnimales(animales);
+  const { grupo } = crearAnimales(animales, enPlano);
   expect(grupo.children).toHaveLength(2);
   expect(grupo.children.some(({ castShadow }) => castShadow)).toBe(false);
-  expect(crearAnimales({ ...animales, bandadas: [], perros: [] }).grupo.children).toHaveLength(0);
+  expect(
+    crearAnimales({ ...animales, bandadas: [], perros: [] }, enPlano).grupo.children,
+  ).toHaveLength(0);
 });
 
 test('sabe si la cámara ve alguno', () => {
-  const escena = crearAnimales(animales);
+  const escena = crearAnimales(animales, enPlano);
   escena.mover(animales.inicio, 0);
   const camara = new PerspectiveCamera(50, 1.5, 0.1, 4000);
   camara.position.set(0, 2, 12);
@@ -54,7 +57,7 @@ test.each([30, 60, 75, 90, 144])(
     } as unknown as Parameters<typeof crearPaseo>[5];
     const paseo = crearPaseo(
       ciudad,
-      [],
+      { alturaEn: () => 0 },
       crearChoques({ muros: [], postes: [] }),
       animales,
       [],

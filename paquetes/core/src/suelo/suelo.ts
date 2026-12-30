@@ -1,9 +1,12 @@
 import type { Ciudad, Estilo } from '../ciudad/contrato.ts';
 import type { Malla } from '../malla/malla.ts';
-import { type Lado, ladosDe, ponerMuro, ponerMuros, ponerPlano } from '../malla/planos.ts';
+import { type Lado, ladosDe, ponerMuro, ponerPlano } from '../malla/planos.ts';
 import { triangular, unir } from '../malla/poligonos.ts';
+import type { Punto } from '../mapa/proyeccion.ts';
+import type { CotaPuesta } from './cota.ts';
 import { type Tramo, tramosDe } from './eje.ts';
 import type { ParteDeSuelo } from './repartir.ts';
+import { crearTerreno, type TerrenoPuesto } from './terreno.ts';
 
 /** En milímetros, la precisión con que se reparte el suelo. */
 const clave = (lado: Lado): string =>
@@ -12,19 +15,33 @@ const clave = (lado: Lado): string =>
 /** Metros por debajo de lo más hondo. */
 const BAJO_EL_SUELO = 0.25;
 
+const PLANO = crearTerreno();
+
 /** Para los vértices sin dibujo. */
 const LISO = -1;
 
 /**
  * Devuelve tres números por vértice, para pintar el dibujo: metros a lo largo, metros a lo ancho y
  * cuál de `Ciudad.dibujos` es, o -1 si va liso.
+ *
+ * Cada parte se arma plana, cortada por donde se dobla el terreno, y luego sube a su altura.
  */
 export function ponerSuelo(
   malla: Malla,
   partes: readonly ParteDeSuelo[],
   { colores }: Estilo,
   dibujos: NonNullable<Ciudad['dibujos']> = {},
+  { terrenoEn, fondo, cortar, cortarLado }: TerrenoPuesto = PLANO,
 ): number[] {
+  const { posiciones } = malla;
+  let subidos = posiciones.length;
+  /** Las normales siguen derechas: en una calle de 5 % la luz casi no cambia, y así no se notan los cortes. */
+  const subir = (alturaEn: CotaPuesta = terrenoEn) => {
+    for (; subidos < posiciones.length; subidos += 3) {
+      const [x = 0, y = 0, z = 0] = posiciones.slice(subidos, subidos + 3);
+      posiciones[subidos + 1] = y + alturaEn({ x, z });
+    }
+  };
   const claves = Object.keys(dibujos);
   const tendido: number[] = [];
   /** Anota el dibujo de los vértices que se acaban de poner. */
@@ -46,20 +63,27 @@ export function ponerSuelo(
     bordillo,
     base: colores.suelo,
   };
-  const alturas = new Map(
-    partes.flatMap(({ anillos, nivel }) =>
-      anillos.flatMap(ladosDe).map((lado) => [clave(lado), nivel] as const),
+  const vecinas = new Map(
+    partes.flatMap((parte) =>
+      parte.anillos.flatMap(ladosDe).map((lado) => [clave(lado), parte] as const),
     ),
   );
-  for (const { superficie, anillos, nivel, color: propio, dibujo } of partes) {
+  const alturaDe = ({ cota, nivel }: Pick<ParteDeSuelo, 'cota' | 'nivel'>, punto: Punto) =>
+    cota?.(punto) ?? terrenoEn(punto) + nivel;
+  for (const parte of partes) {
+    const { superficie, anillos, nivel, cota, color: propio, dibujo } = parte;
+    /** Lo que tiene altura fija ya es un plano. */
+    const pedazos = cota ? [anillos] : cortar(anillos);
     const cual = dibujo ? claves.indexOf(dibujo.cual) : LISO;
     // La moldura va en los costados; los demás dibujos, encima.
     const deCostado = dibujos[dibujo?.cual ?? '']?.tipo === 'moldura';
     if (cual === LISO || deCostado) {
-      ponerPlano(malla, anillos, nivel, propio ?? color[superficie]);
+      for (const pedazo of pedazos) {
+        ponerPlano(malla, pedazo, nivel, propio ?? color[superficie]);
+      }
       anotar();
     } else {
-      const triangulos = triangular(anillos, []);
+      const triangulos = pedazos.flatMap((pedazo) => triangular(pedazo, []));
       for (const tramo of tramosDe(dibujo?.eje ?? [])) {
         for (const pedazo of triangulos.map(tramo.recortar)) {
           ponerPedazo(malla, pedazo, nivel, propio ?? color[superficie]);
@@ -67,15 +91,26 @@ export function ponerSuelo(
         anotar(cual, (x, _, z) => tramo.medir({ x, z }));
       }
     }
-    if (nivel <= 0) continue;
+    subir(cota);
+    if (!cota && nivel <= 0) continue;
     for (const lado of anillos.flatMap(ladosDe)) {
       const [a, b] = lado;
       // Un vecino igual o más alto tapa este costado.
-      if ((alturas.get(clave([b, a])) ?? 0) >= nivel) continue;
-      ponerMuro(malla, lado, [0, nivel], propio ?? bordillo);
-      if (deCostado) anotar(cual, (x, y, z) => [Math.hypot(x - a.x, z - a.z), nivel - y]);
+      const vecina = vecinas.get(clave([b, a])) ?? { nivel: 0 };
+      if (lado.every((punta) => alturaDe(vecina, punta) >= alturaDe(parte, punta))) continue;
+      for (const pedazo of cortarLado(lado)) {
+        if (cota) {
+          const color = propio ?? bordillo;
+          ponerCostado(malla, pedazo, terrenoEn, cota, color);
+          continue;
+        }
+        ponerMuro(malla, pedazo, [0, nivel], propio ?? bordillo);
+      }
+      if (cota) subidos = posiciones.length;
+      if (deCostado && !cota) anotar(cual, (x, y, z) => [Math.hypot(x - a.x, z - a.z), nivel - y]);
       else anotar();
     }
+    subir();
   }
 
   // Los bordes de lo hundido. Se recorren desde abajo, para no levantar un muro en el borde del mundo.
@@ -86,18 +121,46 @@ export function ponerSuelo(
     const abajo = niveles[i - 1];
     if (abajo === undefined) continue;
     const hondo = unir(partes.filter(({ nivel }) => nivel <= abajo).flatMap((p) => p.anillos));
-    for (const anillo of hondo)
-      ponerMuros(malla, anillo.toReversed(), [abajo, arriba], caraDeBordillo);
+    for (const lado of hondo
+      .flatMap((anillo) => ladosDe(anillo.toReversed()))
+      .flatMap(cortarLado)) {
+      ponerMuro(malla, lado, [abajo, arriba], caraDeBordillo);
+    }
   }
 
+  subir();
+
   // Donde se tocan dos partes puede quedar una rendija de menos de un píxel; esto evita que se vea el cielo.
+  // Va plano, por debajo de todo: doblarlo con el terreno costaría miles de triángulos que nadie ve.
   const base = partes.find(({ superficie }) => superficie === 'base');
   const [contorno] = base?.anillos ?? [];
   if (contorno) {
-    ponerPlano(malla, [contorno], Math.min(...niveles) - BAJO_EL_SUELO, color.base);
+    ponerPlano(malla, [contorno], fondo + Math.min(...niveles) - BAJO_EL_SUELO, color.base);
   }
   anotar();
   return tendido;
+}
+
+/** El costado de una zona de altura fija, del terreno hacia arriba. */
+function ponerCostado(
+  malla: Malla,
+  [a, b]: Lado,
+  terrenoEn: CotaPuesta,
+  cota: CotaPuesta,
+  color: number,
+) {
+  const [abajoA, abajoB] = [terrenoEn(a), terrenoEn(b)];
+  // Donde el terreno la alcanza, la grada se entierra: no hay costado.
+  const [arribaA, arribaB] = [Math.max(cota(a), abajoA), Math.max(cota(b), abajoB)];
+  if (arribaA === abajoA && arribaB === abajoB) return;
+  malla.cuadro(
+    [a.x, abajoA, a.z],
+    [a.x, arribaA, a.z],
+    [b.x, arribaB, b.z],
+    [b.x, abajoB, b.z],
+    [b.z - a.z, 0, a.x - b.x],
+    color,
+  );
 }
 
 /** Un triángulo recortado es convexo: se cubre con triángulos desde su primera punta. */

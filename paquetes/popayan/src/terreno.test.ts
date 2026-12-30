@@ -1,0 +1,151 @@
+import {
+  apoyarCasas,
+  crearProyeccion,
+  crearRelieve,
+  type Punto,
+  reunirEstorbos,
+  rodea,
+  SUBIDA_MAXIMA,
+  vanosDe,
+} from '@popatown/core';
+import { describe, expect, test } from 'vitest';
+import { parqueCaldas } from './fachadas/parque-caldas.ts';
+import { popayan } from './index.ts';
+import { PISO_DE_LA_IGLESIA } from './suelo/ermita.ts';
+import { calles, terreno } from './terreno.ts';
+
+const proyeccion = crearProyeccion(popayan.origen);
+const relieve = crearRelieve(popayan, proyeccion);
+const apoyos = apoyarCasas(popayan, proyeccion, relieve.terrenoEn);
+
+/** Un punto cada medio metro. */
+function caminar(esquinas: readonly Punto[]): Punto[] {
+  return esquinas.slice(1).flatMap((b, i) => {
+    const a = esquinas[i] ?? b;
+    const pasos = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * 2);
+    return Array.from({ length: pasos }, (_, k) => ({
+      x: a.x + ((b.x - a.x) * k) / pasos,
+      z: a.z + ((b.z - a.z) * k) / pasos,
+    }));
+  });
+}
+const esquinasDe = (calle: string) => (calles[calle] ?? []).map(({ en }) => proyeccion.aMetros(en));
+
+describe('el terreno', () => {
+  test('cada esquina queda cerca de su altura', () => {
+    for (const { en, metros } of Object.values(calles).flat()) {
+      expect(Math.abs(relieve.terrenoEn(proyeccion.aMetros(en)) - metros)).toBeLessThan(0.4);
+    }
+  });
+
+  test('ninguna calle se pasa de inclinada', () => {
+    for (const calle of Object.keys(calles)) {
+      const puntos = caminar(esquinasDe(calle));
+      for (const [i, punto] of puntos.entries()) {
+        const mas = puntos[i + 10];
+        if (!mas) break;
+        const largo = Math.hypot(mas.x - punto.x, mas.z - punto.z);
+        const sube = Math.abs(relieve.terrenoEn(mas) - relieve.terrenoEn(punto));
+        expect(sube / largo).toBeLessThan(0.055);
+      }
+    }
+  });
+
+  test('el parque y las casas que lo rodean quedan planos', () => {
+    for (const { id, contorno } of popayan.edificios) {
+      if (!(id in parqueCaldas)) continue;
+      expect(apoyos(id)).toEqual({ base: 0, pie: 0 });
+      for (const punto of contorno) {
+        expect(relieve.terrenoEn(proyeccion.aMetros(punto))).toBe(0);
+      }
+    }
+  });
+
+  test('la cuadrícula cubre todo lo que se dobla', () => {
+    const borde = [terreno.alturas[0], terreno.alturas.at(-1)].flatMap((fila) => fila ?? []);
+    expect(Math.max(...borde.map(Math.abs))).toBe(0);
+  });
+});
+
+describe('las casas', () => {
+  test('ninguna puerta queda enterrada ni ninguna casa en el aire', () => {
+    for (const edificio of popayan.edificios) {
+      const { base, pie } = apoyos(edificio.id);
+      for (const { tramo, centro, base: desde } of vanosDe(edificio, popayan.estilo, proyeccion)) {
+        const [x, z] = [
+          tramo.origen.x + tramo.u.x * centro + tramo.n.x * 0.3,
+          tramo.origen.z + tramo.u.z * centro + tramo.n.z * 0.3,
+        ];
+        expect(base + desde - relieve.terrenoEn({ x, z })).toBeGreaterThan(-0.02);
+      }
+      if (base === PISO_DE_LA_IGLESIA) continue;
+      for (const punto of edificio.contorno) {
+        expect(pie).toBeLessThan(relieve.terrenoEn(proyeccion.aMetros(punto)) + 0.001);
+      }
+    }
+  });
+});
+
+describe('a pie', () => {
+  const { muros } = reunirEstorbos(popayan, relieve, proyeccion);
+  const cruza = (a: Punto, b: Punto) =>
+    muros.some(([c, d]) => {
+      const lado = (p: Punto, q: Punto, r: Punto) =>
+        Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x));
+      return lado(a, b, c) !== lado(a, b, d) && lado(c, d, a) !== lado(c, d, b);
+    });
+  const revisar = (camino: readonly Punto[]) => {
+    for (const [i, punto] of camino.entries()) {
+      const mas = camino[i + 1];
+      if (!mas) break;
+      const salto = Math.abs(relieve.alturaEn(mas) - relieve.alturaEn(punto));
+      expect(salto).toBeLessThanOrEqual(SUBIDA_MAXIMA);
+      expect(cruza(punto, mas)).toBe(false);
+    }
+  };
+
+  test('se llega del parque a la carrera 1 Este por las dos calles sin un salto', () => {
+    revisar(caminar(esquinasDe('calle5')));
+    revisar(caminar(esquinasDe('calle4').slice(0, -1)));
+  });
+
+  test('se sube de la calle a la puerta de la Ermita por las gradas y por el paso inclinado', () => {
+    const puerta = { x: 389, z: 178.6 };
+    const abajo = { x: 374.5, z: 171 };
+    const porLasGradas = [abajo, { x: 374.9, z: 176.5 }, puerta];
+    const porElPaso = [
+      abajo,
+      { x: 374, z: 181.5 },
+      { x: 384.6, z: 184 },
+      { x: 386.5, z: 181 },
+      puerta,
+    ];
+    for (const camino of [porLasGradas, porElPaso]) {
+      revisar(caminar(camino));
+    }
+    expect(relieve.alturaEn({ x: 389.3, z: 178.6 })).toBe(PISO_DE_LA_IGLESIA);
+  });
+});
+
+test('la subida de la Ermita es solo para caminar, entre andenes más altos', () => {
+  const via = popayan.vias.find(({ id }) => id === 'via-566815061');
+  expect(via?.superficie).toBe('piedra');
+  const [a = { x: 0, z: 0 }, b = a] = via?.trazado.map(proyeccion.aMetros) ?? [];
+  const largo = Math.hypot(b.x - a.x, b.z - a.z);
+  const [x, z] = [(b.x - a.x) / largo, (b.z - a.z) / largo];
+  const pisoEn = (metros: number, alSur: number) => {
+    const punto = { x: a.x + x * metros - z * alSur, z: a.z + z * metros + x * alSur };
+    const parte = relieve.partes.find(
+      ({ anillos }) => anillos.filter((anillo) => rodea(anillo, punto)).length % 2 === 1,
+    );
+    return parte && `${parte.superficie} ${parte.nivel}`;
+  };
+  // Sin las bocas, que son de las carreras. El andén del sur llega hasta las gradas.
+  for (let metros = 5; metros < largo - 4; metros++) {
+    expect(pisoEn(metros, 0)).toBe('piedra -0.15');
+  }
+  for (let metros = 6; metros < 38; metros++) {
+    expect(pisoEn(metros, 4.6)).toBe('anden 0');
+    expect(pisoEn(metros, -4.6)).toBe('anden 0');
+  }
+});

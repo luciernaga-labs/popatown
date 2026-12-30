@@ -1,5 +1,6 @@
 import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles } from './adornos.ts';
+import { asomar, canal, sobreLaCalle } from './calle-4.ts';
 import {
   alNorte,
   alSur,
@@ -90,7 +91,10 @@ const GRUESO = 0.95;
 const ALERO_NAVE = 7.9;
 const PIE_ESPADANA = 10.35;
 const TOPE_ESPADANA = 13.95;
-const PORTON = 0x3a2a22;
+const PORTON = 0x5e3c33;
+/** El frente mira al occidente y casi siempre está en sombra: sin otro tono, lo que sale del muro no se lee. */
+const MOLDURA = 0xdcd7cd;
+const BAJO_MOLDURA = 0xb3aca0;
 
 const bloque = (
   en: readonly number[],
@@ -98,7 +102,64 @@ const bloque = (
   base: number,
   alto: number,
   vuelo: number,
-): Detalle => ({ tipo: 'relieve', en, ancho, base, alto, vuelo });
+  color?: number,
+): Detalle => ({
+  tipo: 'relieve',
+  en,
+  ancho,
+  base,
+  alto,
+  vuelo,
+  ...(color !== undefined && { color }),
+});
+
+/** Cornisa con su sombra por debajo. */
+const cornisa = (
+  en: readonly number[],
+  ancho: number,
+  base: number,
+  alto: number,
+  vuelo: number,
+): readonly Detalle[] => [
+  bloque(en, ancho, base, alto, vuelo, MOLDURA),
+  bloque(en, ancho - 0.16, base - 0.07, 0.07, vuelo - 0.08, BAJO_MOLDURA),
+];
+
+/** Ventana de cuadrícula: marco de madera y vidrios pequeños. */
+const deCuadricula = (
+  en: number,
+  base: number,
+  [ancho, alto]: readonly [number, number],
+  [columnas, filas]: readonly [number, number],
+): Detalle => {
+  const reparte = (largo: number, partes: number) =>
+    Array.from({ length: partes - 1 }, (_, i) => (largo * (i + 1)) / partes);
+  return {
+    tipo: 'vano',
+    en: [en],
+    ancho,
+    base,
+    alto,
+    fondo: 0.2,
+    color: 0x55604f,
+    dentro: [
+      { tipo: 'relieve', en: [0], ancho, base, alto, vuelo: 0.07, borde: 0.1, color: 0x5a463a },
+      bloque(
+        reparte(ancho, columnas).map((puesto) => puesto - ancho / 2),
+        0.045,
+        base,
+        alto,
+        0.05,
+        0x8a7355,
+      ),
+      ...reparte(alto, filas).map((puesto) =>
+        bloque([0], ancho, base + puesto - 0.022, 0.045, 0.04, 0x8a7355),
+      ),
+    ],
+  };
+};
+
+const PILASTRAS = [-1.95, 1.95] as const;
 
 /** Arco entre pilastras, con cornisa y un frontón que se abre para dejar subir la ventana. */
 const portada: readonly Detalle[] = [
@@ -111,45 +172,75 @@ const portada: readonly Detalle[] = [
     forma: 'arco',
     fondo: 0.5,
     color: PORTON,
-    marco: { ancho: 0.3 },
+    marco: { ancho: 0.3, color: MOLDURA },
+    // La junta de las dos hojas.
+    dentro: [bloque([0], 0.06, 0, 4.2, 0.02, 0x33211c)],
   },
-  bloque([-1.85, 1.85], 0.75, 0, 5.6, 0.2),
+  bloque(PILASTRAS, 0.8, 0, 5.5, 0.26, MOLDURA),
+  bloque(PILASTRAS, 0.98, 0, 0.45, 0.34, MOLDURA),
   // Las impostas donde nace el arco.
-  bloque([-1.75, 1.75], 1, 3, 0.18, 0.28),
-  bloque([0], 4.5, 4.75, 0.25, 0.26),
-  bloque([0], 5, 5.55, 0.3, 0.42),
-  ...([-1, 1] as const).map(
-    (lado): Detalle => ({
+  ...cornisa(PILASTRAS, 1.05, 3, 0.18, 0.38),
+  ...cornisa(PILASTRAS, 1.05, 4.75, 0.2, 0.38),
+  ...cornisa([0], 5.1, 5.5, 0.32, 0.56),
+  // Cada mitad del frontón: el fondo, la moldura inclinada y su sombra.
+  ...([-1, 1] as const).flatMap((lado): readonly Detalle[] => [
+    {
       tipo: 'silueta',
       en: [0],
-      base: 5.85,
+      base: 5.82,
       puntos: [
-        [lado * 2.65, 0],
-        [lado * 2.55, 0.15],
-        [lado * 2, 0.6],
-        [lado * 1.25, 0.85],
-        [lado * 1.2, 0.7],
-        [lado * 1.75, 0],
+        [lado * 2.5, 0],
+        [lado * 1.15, 0.85],
+        [lado * 1.15, 0],
       ],
-      vuelo: 0.44,
-      fondo: 0.2,
-    }),
-  ),
+      vuelo: 0.16,
+      fondo: 0,
+      color: MOLDURA,
+    },
+    {
+      tipo: 'silueta',
+      en: [0],
+      base: 5.82,
+      puntos: [
+        [lado * 2.3, 0],
+        [lado * 1.15, 0.73],
+        [lado * 1.15, 0.84],
+        [lado * 2.45, 0.02],
+      ],
+      vuelo: 0.34,
+      fondo: 0,
+      color: BAJO_MOLDURA,
+    },
+    {
+      tipo: 'silueta',
+      en: [0],
+      base: 5.82,
+      puntos: [
+        [lado * 2.7, 0],
+        [lado * 2.7, 0.12],
+        [lado * 1.08, 1.12],
+        [lado * 1.08, 0.86],
+        [lado * 2.42, 0],
+      ],
+      vuelo: 0.46,
+      fondo: 0,
+      color: MOLDURA,
+    },
+  ]),
   {
     tipo: 'torneado',
     en: [-1.8, 1.8],
-    base: 6.5,
-    separacion: 0.22,
+    base: 6.85,
+    separacion: 0.16,
     perfil: [
-      [0.13, 0],
-      [0.08, 0.35],
-      [0.15, 0.55],
-      [0, 0.9],
+      [0.1, 0],
+      [0.06, 0.2],
+      [0.11, 0.35],
+      [0, 0.6],
     ],
-    color: BLANCO,
+    color: MOLDURA,
   },
-  ventanas([0], 5.87, 2.35, 1.55, 0x3f4a42),
-  rejas([0], 5.87, 2.35, 1.55),
+  deCuadricula(0, 5.87, [1.55, 2.35], [4, 6]),
 ];
 
 /** Lo que sube del muro: las dos aguas y el pie de la espadaña. */
@@ -336,10 +427,9 @@ const ermita: Receta = {
                 alto: 2.75,
                 fondo: 0.3,
                 color: PORTON,
-                marco: { ancho: 0.35 },
+                marco: { ancho: 0.35, color: MOLDURA },
               },
-              ventanas([-0.5], 4.05, 1.65, 1.2),
-              rejas([-0.5], 4.05, 1.65, 1.2),
+              deCuadricula(-0.45, 4.05, [1.25, 1.75], [3, 5]),
               // Una sola agua, que baja hacia el sur.
               {
                 tipo: 'silueta',
@@ -386,6 +476,8 @@ const ermita: Receta = {
 const AZUL_GRIS = 0x8794a0;
 const enLaCural = alSur(157.5, 170.6);
 const PISO_CURAL = 3.9;
+const PARES_CURAL = [-0.6, 3] as const;
+const PUERTA_CURAL = -3.6;
 const [BALCON_CURAL_A = 0, BALCON_CURAL_B = 0] = enLaCural([160.6, 165]);
 
 /**
@@ -436,6 +528,32 @@ const casaCural: Receta = {
         },
         bajantes(enLaCural([162.8]), 7.2, 0.3, AZUL_GRIS),
       ],
+      // Lo que asoma sobre los techos al subir: pares de ventanas de arco y, hacia la calle, una puerta
+      // alta con su balcón. Se ven dos pares; que sigan hasta el fondo es estimado.
+      occidente: [
+        {
+          tipo: 'vano',
+          en: PARES_CURAL.flatMap((en) => [en - 0.42, en + 0.42]),
+          ancho: 0.55,
+          base: 4.7,
+          alto: 1.5,
+          forma: 'arco',
+          fondo: 0.2,
+          marco: { ancho: 0.12, color: MOLDURA },
+        },
+        bloque(PARES_CURAL, 1.8, 4.52, 0.14, 0.16, MOLDURA),
+        {
+          tipo: 'vano',
+          en: [PUERTA_CURAL],
+          ancho: 1.2,
+          base: PISO_CURAL,
+          alto: 2.5,
+          forma: 'rebajado',
+          fondo: 0.25,
+          marco: { ancho: 0.14, color: MOLDURA },
+        },
+        barandas([PUERTA_CURAL], 1.9, PISO_CURAL, 0.95, 0.5),
+      ],
     },
   ),
   contorno: [
@@ -460,42 +578,143 @@ const TAPIA: readonly Coordenada[] = [
 // --- Acera sur ---
 
 const enLaDelPilar = alSur(108.4, 124);
-const COLOR_PILAR = 0x5d5048;
-const ZOCALO = 0xa38460;
+const LADRILLO = 0x9f8070;
+const MORTERO = 0x85786b;
+/** Los grises y cafés de las piedras, para que no haya dos iguales juntas. */
+const PIEDRAS = [0xa0958a, 0x8d8277, 0xb2a89c, 0x938274, 0xa89b8c] as const;
+const CANAL_CAFE = 0x5b4a3e;
 
-/** Esquina con la carrera 3: pilar de piedra café, zócalo ocre bajo y vanos altos y angostos. */
-const casaDelPilar: Receta = {
+/** De abajo hacia arriba: alto de cada hilada y ancho de sus piezas, en partes. Las de una pieza son de ladrillo. */
+const HILADAS: readonly (readonly [alto: number, piezas: readonly number[]])[] = [
+  [0.42, [5, 4, 3]],
+  [0.36, [3, 4, 5]],
+  [0.2, [1]],
+  [0.38, [4, 3, 5]],
+  [0.34, [6, 5]],
+  [0.18, [1]],
+  [0.36, [3, 5, 3]],
+  [0.3, [5, 4]],
+  [0.14, [1]],
+  [0.34, [4, 5]],
+  [0.3, [3, 3, 4]],
+  [0.12, [1]],
+  [0.32, [5, 3]],
+  [0.24, [4, 4]],
+];
+
+/**
+ * Pilar de piedra sin emparejar, con hiladas de ladrillo entre medio. `orilla` es el borde de la esquina, y
+ * `hacia` el lado al que crece. Los tamaños de las piedras son estimados; las hiladas de ladrillo se ven.
+ */
+const pilarDePiedra = (
+  orilla: number,
+  hacia: 1 | -1,
+  anchoEn: (base: number) => number,
+): readonly Detalle[] => {
+  let base = 0;
+  return HILADAS.flatMap(([alto, piezas], fila) => {
+    const desde = base;
+    base += alto;
+    const ancho = anchoEn(desde);
+    const total = piezas.reduce((suma, parte) => suma + parte, 0);
+    let corrido = 0;
+    return [
+      bloque([orilla + (hacia * ancho) / 2], ancho, desde, alto, 0.03, MORTERO),
+      ...piezas.map((parte, i) => {
+        const largo = (ancho * parte) / total;
+        const centro = orilla + hacia * (corrido + largo / 2);
+        corrido += largo;
+        return bloque(
+          [centro],
+          largo - 0.03,
+          desde + 0.015,
+          alto - 0.03,
+          0.07 + ((fila * 2 + i) % 3) * 0.012,
+          piezas.length === 1
+            ? LADRILLO
+            : (PIEDRAS[(fila * 2 + i * 3) % PIEDRAS.length] ?? MORTERO),
+        );
+      }),
+    ];
+  });
+};
+
+const ANCHO_DEL_PILAR = 1.1;
+const POR_LA_CALLE = 0.75;
+const enLaEsquina = sobreLaCalle([-76.6033394, 2.4404343], [-76.6032041, 2.4403969]);
+const PILAR: readonly Coordenada[] = [
+  enLaEsquina(0, 0),
+  enLaEsquina(POR_LA_CALLE, 0),
+  enLaEsquina(POR_LA_CALLE, ANCHO_DEL_PILAR),
+  enLaEsquina(0, ANCHO_DEL_PILAR),
+];
+
+/** El cuerpo del pilar, 5 cm por fuera del muro: las piedras de cada cara no se tocan y se vería la arista blanca. */
+const conPilar = (receta: Receta): Receta => ({
+  ...receta,
+  fachada: {
+    ...receta.fachada,
+    cuerpos: [
+      {
+        contorno: asomar(PILAR, 0.05),
+        desde: 0.01,
+        altura: 4.02,
+        techo: 'plano',
+        colores: { muro: MORTERO, techo: TEJA },
+        frentes: [],
+      },
+    ],
+  },
+});
+
+/** El remate de hierro de una reja, con sus tres puntas. */
+const copete = (en: readonly number[], base: number, ancho: number): Detalle => ({
+  tipo: 'silueta',
+  en,
+  base,
+  puntos: [
+    [-ancho / 2, 0],
+    [-ancho / 2, 0.12],
+    [-ancho / 4, 0.06],
+    [0, 0.3],
+    [ancho / 4, 0.06],
+    [ancho / 2, 0.12],
+    [ancho / 2, 0],
+  ],
+  vuelo: 0.05,
+  fondo: 0,
+  color: HIERRO,
+});
+
+const REJAS_DEL_PILAR = enLaDelPilar([111.1, 115.2, 119.9, 122.4]);
+
+/** Esquina con la carrera 3: pilar de piedra y ladrillo, zócalo de ladrillo y vanos altos y angostos. */
+const casaDelPilar: Receta = conPilar({
   ...casona(
     4.1,
     { muro: 0xf0ede8, techo: 0x866453, hierro: HIERRO },
     {
       norte: [
-        {
-          tipo: 'relieve',
-          en: enLaDelPilar([108.95]),
-          ancho: 1.08,
-          base: 0,
-          alto: 4,
-          vuelo: 0.02,
-          color: COLOR_PILAR,
-        },
+        // Por la calle 5 casi solo asoma el ladrillo.
+        ...pilarDePiedra(enLaDelPilar([108.4])[0] ?? 0, -1, () => POR_LA_CALLE),
         ...(
           [
-            [109.5, 112.3],
+            [109.15, 112.3],
             [113.5, 116.6],
           ] as const
-        ).map(
-          ([desde, hasta]): Detalle => ({
-            tipo: 'relieve',
-            en: enLaDelPilar([(desde + hasta) / 2]),
-            ancho: hasta - desde,
-            base: 0,
-            alto: 0.6,
-            vuelo: 0.05,
-            color: ZOCALO,
-          }),
-        ),
-        ...ventanasDeReja(enLaDelPilar([111.1, 115.2, 119.9, 122.4]), 0.95, undefined, 0.8, 2.4),
+        ).flatMap(([desde, hasta]): readonly Detalle[] => {
+          const medio = enLaDelPilar([(desde + hasta) / 2]);
+          return [
+            bloque(medio, hasta - desde, 0, 0.8, 0.05, LADRILLO),
+            // Unas juntas, para que se lea como ladrillo.
+            ...[0.16, 0.32, 0.48, 0.64].map((base) =>
+              bloque(medio, hasta - desde, base, 0.025, 0.055, MORTERO),
+            ),
+          ];
+        }),
+        ...ventanasDeReja(REJAS_DEL_PILAR, 0.95, undefined, 0.8, 2.4),
+        copete(REJAS_DEL_PILAR, 3.2, 0.95),
+        canal(15.6, 4.1, CANAL_CAFE),
         puertas(enLaDelPilar([112.9]), 1, MADERA),
         puertas(enLaDelPilar([117.1]), 0.95, 0x9a938b),
         faroles(enLaDelPilar([113.9, 118.4]), 2.7),
@@ -503,15 +722,11 @@ const casaDelPilar: Receta = {
       ],
       // Por la carrera 3 solo se vio el pilar y el muro liso que le sigue.
       occidente: [
-        {
-          tipo: 'relieve',
-          en: [-13.45],
-          ancho: 1.1,
-          base: 0,
-          alto: 4,
-          vuelo: 0.02,
-          color: COLOR_PILAR,
-        },
+        // Se ensancha hacia abajo en dos escalones.
+        ...pilarDePiedra(-13.95, 1, (base) =>
+          base < 1.6 ? 1.35 : base < 2.6 ? 1.2 : ANCHO_DEL_PILAR,
+        ),
+        canal(27.9, 4.1, CANAL_CAFE),
       ],
     },
   ),
@@ -521,7 +736,7 @@ const casaDelPilar: Receta = {
     [-76.6032712, 2.4401544],
     [-76.6034065, 2.4401917],
   ],
-};
+});
 
 const enLaDelMedio = alSur(124, 139.2);
 
@@ -535,6 +750,7 @@ const casaDelMedio: Receta = {
         puertas(enLaDelMedio([128.3]), 1.1, MADERA),
         faroles(enLaDelMedio([126.9, 138.4]), 2.6),
         desagues(enLaDelMedio([129.5, 135.2]), 4.2),
+        canal(15.2, 4.2, CANAL_CAFE),
       ],
     },
   ),
@@ -548,7 +764,9 @@ const casaDelMedio: Receta = {
 
 const enLaDelAtrio = alSur(139.2, 153.2);
 
-/** La última antes del atrio: puerta y ventana con marco crema. */
+const VENTANA_DEL_ATRIO = enLaDelAtrio([150.4]);
+
+/** La última antes del atrio: puerta con marco crema y ventana de reja salida. */
 const casaDelAtrio: Receta = {
   ...casona(
     4.3,
@@ -566,7 +784,19 @@ const casaDelAtrio: Receta = {
           color: MADERA,
           marco: { ancho: 0.28, color: CREMA },
         },
-        ...ventanasDeReja(enLaDelAtrio([150.4]), 1.1, CREMA, 0.95, 1.75),
+        // Reja salida sobre una repisa. En otra foto, sin fecha, el marco es blanco y no crema.
+        ventanas(VENTANA_DEL_ATRIO, 0.95, 1.9, 1.1),
+        { ...barandas(VENTANA_DEL_ATRIO, 1.25, 0.95, 1.9, 0.24), cantidad: 7 },
+        bloque(VENTANA_DEL_ATRIO, 1.5, 0.77, 0.18, 0.3, BLANCO),
+        // Canecillos de madera bajo el alero.
+        bloque(
+          enLaDelAtrio([140.6, 142.9, 145.2, 147.4, 149.4, 151.4]),
+          0.14,
+          3.84,
+          0.14,
+          0.75,
+          MADERA,
+        ),
         faroles(enLaDelAtrio([140.2]), 2.6),
         desagues(enLaDelAtrio([142.4, 146.9]), 4.3),
       ],
