@@ -124,6 +124,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 ### Hora, luz y sombras
 
 - **La hora es un dato de `Mundo`.** Avanza en `avanzar`, al ritmo que diga `Ciudad.luz.ritmo`, y puede ir más rápido en unas horas que en otras. Sol, sombras, cielo y nubes salen solo de ella: con la misma hora se ve siempre lo mismo. En Popayán el día dura 18 minutos.
+- **Se entra a la hora real de la ciudad.** La saca `apps/juego/src/hora.ts` con `luz.utc`; `core` no mira el reloj. `luz.entrada` queda para `?medir` y las fotos, que necesitan siempre la misma.
 - **La hora se puede fijar.** `Escena.fijarHora` la detiene. La página la usa con `?hora=17:30`, y `?medir` se queda en la de entrada para comparar siempre lo mismo. Con «reducir movimiento» el día tampoco avanza.
 - **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en algunos momentos del día y `core/src/luz/dia.ts` mezcla los dos más cercanos.
 - **La sombra va por paradas y nunca salta.** Hay dos soles seguidos que se reparten la luz: mientras uno se apaga, el otro se enciende. Cada mapa se rehace solo cuando su sol no alumbra, cada 1° en celular y cada 0,5° en computador, y de noche ninguno. Mover la cámara no los rehace. La gente recibe la sombra de los edificios, pero la suya es una mancha suave en el piso.
