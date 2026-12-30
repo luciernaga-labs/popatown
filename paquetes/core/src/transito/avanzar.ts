@@ -11,6 +11,7 @@ import {
   ubicarCuerpos,
   VISTA,
 } from './cuerpos.ts';
+import { buscarDesvio } from './desvio.ts';
 import type { Red, Tramo } from './red.ts';
 import { afuera, type Foco, haySalto, reubicar, sembrar } from './reparto.ts';
 import { colorDe } from './semaforos.ts';
@@ -58,6 +59,9 @@ const REACCION = 0.45;
 /** Metros por segundo al doblar una esquina recta, sin afán y con afán. */
 const AL_DOBLAR = 3.5;
 const DOBLANDO_DE_AFAN = 5;
+/** Metros por segundo. Por debajo está quieto, y hasta el otro apenas arranca. */
+const DETENIDO = 0.1;
+const ARRANCANDO = 1;
 /** Coseno del giro que ya pide frenar. */
 const CURVA_SUAVE = 0.9;
 
@@ -90,7 +94,8 @@ export function crearCirculacion(
 
 /**
  * Un paso de `dt` segundos. Los carros siempre andan cerca del foco: ver `reubicar`. En cada cruce
- * pasan a la vez los que no se estorban, y solo entra quien cabe al otro lado: así no se trancan.
+ * pasan a la vez los que no se estorban, y solo entra quien cabe al otro lado. Si no cabe y lleva rato
+ * esperando, coge por otra calle: así no se trancan.
  */
 export function avanzarTrafico(
   antes: Circulacion,
@@ -122,8 +127,15 @@ export function avanzarTrafico(
   };
   const vigentes = soltarTurnos(antes.cruces, carros);
   const turnos = repartirTurnos(red, enLaCalle, cuerpos, vigentes, cerrado);
+  const desvios = new Map(
+    enLaCalle.flatMap((uno) => {
+      const ruta = buscarDesvio(red, semilla, uno, cuerpos, turnos);
+      return ruta ? [[uno.carro.id, { ...uno.carro, ruta }] as const] : [];
+    }),
+  );
   const paradas = new Map(enLaCalle.map((uno) => [uno.carro.id, paradaDe(uno, turnos)]));
-  const siguientes = carros.map((carro): Carro => {
+  const siguientes = carros.map((viejo): Carro => {
+    const carro = desvios.get(viejo.id) ?? viejo;
     const { id, ruta, avance, marcha, quieto, espera } = carro;
     const vehiculo = vehiculos[carro.vehiculo];
     if (!vehiculo || espera > 0) return carro;
@@ -143,9 +155,18 @@ export function avanzarTrafico(
     );
     const llega = avance + nueva * dt;
     if (llega >= largoDe(red, ruta)) return afuera(carro);
-    return { ...carro, avance: llega, marcha: nueva, quieto: nueva < 0.1 ? quieto + dt : 0 };
+    return { ...carro, avance: llega, marcha: nueva, quieto: esperaDe(quieto, nueva, dt) };
   });
   return { ...nuevo, carros: siguientes, cruces: soltarTurnos(turnos, siguientes) };
+}
+
+/**
+ * Un empujón de centímetros no borra la espera. Si la borrara, quien recibe el turno y lo devuelve porque
+ * se llenó la salida quedaría de último una y otra vez, y con él toda su fila.
+ */
+function esperaDe(quieto: number, marcha: number, dt: number): number {
+  if (marcha < DETENIDO) return quieto + dt;
+  return marcha < ARRANCANDO ? quieto : 0;
 }
 
 /** Lo más rápido que puede ir el carro con lo que tiene adelante. */

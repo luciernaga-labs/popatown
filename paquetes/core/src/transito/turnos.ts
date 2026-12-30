@@ -83,6 +83,17 @@ const esSuyo = (
     (turno) => turno.carro === id && turno.viaje === viaje && Math.abs(turno.hasta - salida) < 0.01,
   ) ?? false;
 
+/** Los próximos cruces sin turno. Si entre dos no cabe el carro, los pide juntos. */
+export function enUnaSolaPasada({ carro, cruces }: EnLaCalle, turnos: Turnos): CruceCercano[] {
+  const primero = cruces.findIndex((cruce) => !esSuyo(turnos[cruce.nodo], carro, cruce));
+  const juntos: CruceCercano[] = [];
+  for (const otro of primero === -1 ? [] : cruces.slice(primero)) {
+    if (otro.parada >= (juntos.at(-1)?.salida ?? Number.POSITIVE_INFINITY)) break;
+    juntos.push(otro);
+  }
+  return juntos;
+}
+
 /** Da los cruces libres. Pasa primero quien lleva más tiempo esperando, y detrás de él su fila. */
 export function repartirTurnos(
   red: Red,
@@ -96,24 +107,18 @@ export function repartirTurnos(
   for (const uno of enLaCalle) devolverTurnos(red, uno, cuerpos, turnos, cerrado);
   /** Los cruces en que alguien ya esperó mucho: nadie más entra hasta que pase. */
   const apartados = new Set<number>();
-  /** Los tramos en que alguien espera hace rato a que le quepa el carro: nadie más se le mete. */
-  const salidasApartadas = new Set<number>();
+  /** Los carriles en que alguien espera hace rato a que le quepa el carro: nadie más se le mete. */
+  const salidasApartadas = new Set<string>();
   const enOrden = enLaCalle.toSorted(
     ({ carro: a }, { carro: b }) => b.quieto - a.quieto || a.id - b.id,
   );
   for (const uno of enOrden) {
-    const { carro, cruces } = uno;
-    const primero = cruces.findIndex((cruce) => !esSuyo(turnos[cruce.nodo], carro, cruce));
-    const pedido = cruces[primero];
+    const { carro } = uno;
+    const juntos = enUnaSolaPasada(uno, turnos);
+    const pedido = juntos[0];
     if (!pedido || pedido.parada - carro.avance > pedirDesde(carro.marcha)) continue;
-    // Si entre dos cruces no cabe el carro, los pide juntos.
-    const juntos = [pedido];
-    for (const otro of cruces.slice(primero + 1)) {
-      if (otro.parada >= (juntos.at(-1)?.salida ?? 0)) break;
-      juntos.push(otro);
-    }
     if (juntos.some(({ nodo, de }) => apartados.has(nodo) || cerrado(de))) continue;
-    const salida = juntos.at(-1)?.a ?? -1;
+    const salida = carrilDeSalida(red, juntos);
     if (salidasApartadas.has(salida)) continue;
     const campo = hayCampo(red, uno, juntos, cuerpos, turnos);
     if (campo === 'lleno' && carro.quieto > PACIENCIA) salidasApartadas.add(salida);
@@ -160,7 +165,7 @@ type Campo = 'libre' | 'lleno' | 'va detrás';
  * Si cabe al otro lado, contando a los que van adelante y todavía no terminan de pasar. Así nadie pide
  * el cruce antes que el de adelante, ni se queda parado en la mitad.
  */
-function hayCampo(
+export function hayCampo(
   red: Red,
   { carro: { id, ruta, avance }, largo }: EnLaCalle,
   juntos: readonly CruceCercano[],
@@ -205,6 +210,12 @@ function seCruzan(red: Red, uno: Paso, otro: Paso): boolean {
   if (Math.abs(giroDe(red, derecha)) > GIRO_A_LA_PAR) return true;
   if (izquierda.a === derecha.a) return !tieneDos(red, derecha.a);
   return giroDe(red, izquierda) >= giroDe(red, derecha);
+}
+
+/** Por dónde sale del último cruce. Una buseta que no cabe en la fila no detiene a quien va por el otro carril. */
+function carrilDeSalida(red: Red, juntos: readonly CruceCercano[]): string {
+  const { a = -1, adelanta = false } = juntos.at(-1) ?? {};
+  return `${a}${adelanta && tieneDos(red, a) ? ' al adelantar' : ''}`;
 }
 
 const tieneDos = (red: Red, tramo: number) =>
