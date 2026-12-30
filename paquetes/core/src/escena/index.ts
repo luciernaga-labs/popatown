@@ -17,6 +17,7 @@ import { crearArboles } from './arboles.ts';
 import { crearAvance } from './avance.ts';
 import { crearBucle } from './bucle.ts';
 import { crearDensidad, elegirCalidad } from './calidad.ts';
+import { crearCronometro } from './cronometro.ts';
 import { crearEdificios } from './edificios.ts';
 import { crearEntrada } from './entrada.ts';
 import { crearGente } from './gente.ts';
@@ -61,6 +62,22 @@ export interface Toma {
   readonly alturaHacia: number;
 }
 
+/** En qué se fue el tiempo de `crearEscena`, en milisegundos y en el orden en que pasa. */
+export interface Carga {
+  /** Trabajo para dejar la ciudad lista para el primer cuadro, sin las pausas. */
+  readonly generar: number;
+  /** El mismo trabajo, paso por paso. */
+  readonly pasos: Readonly<Record<string, number>>;
+  /** Lo que se le cedió a la página entre un paso y otro. */
+  readonly pausas: number;
+  /** Desde que la tarjeta recibe los programas hasta que están listos. */
+  readonly programas: number;
+  /** El primer cuadro: ahí suben las mallas y las texturas. */
+  readonly subir: number;
+  /** El segundo cuadro, ya con todo arriba. */
+  readonly pintar: number;
+}
+
 /** Lo que costó el último cuadro y el tamaño en que se pintó. */
 export interface Contadores {
   readonly llamadas: number;
@@ -69,8 +86,7 @@ export interface Contadores {
   readonly texturas: number;
   /** Megas de las mallas. En un mismo equipo da siempre lo mismo. */
   readonly peso: number;
-  /** Milisegundos de trabajo para dejar la ciudad lista para el primer cuadro, sin las pausas. */
-  readonly generar: number;
+  readonly carga: Carga;
   /** Tamaño del lienzo en píxeles reales. */
   readonly ancho: number;
   readonly alto: number;
@@ -79,6 +95,11 @@ export interface Contadores {
 
 /** Lo que la escena le cuenta a la página. */
 export interface Avisos {
+  /**
+   * Espera a la tarjeta en cada cuadro de la carga, para saber cuánto tarda de verdad. Solo para medir: sin
+   * esto, `Contadores.carga` cuenta lo que tarda el procesador en pedirle cada cosa.
+   */
+  readonly cronometrar?: boolean;
   /** De 0 a 1 mientras se arma la ciudad. Nunca baja, y llega a 1 cuando ya está pintada. */
   readonly alAvanzar?: (parte: number) => void;
   /** Una sola vez, cuando la persona empieza a caminar. */
@@ -113,7 +134,13 @@ export async function crearEscena(
 ): Promise<Escena> {
   const pausas = crearPausas();
   const avanzar = crearAvance(PASOS, avisos.alAvanzar);
+  const empezo = performance.now();
+  const pasos: Partial<Record<keyof typeof PASOS, number>> = {};
+  let trabajado = 0;
   const ceder = (paso: keyof typeof PASOS, parte?: number) => {
+    const ahora = pausas.trabajado();
+    pasos[paso] = (pasos[paso] ?? 0) + ahora - trabajado;
+    trabajado = ahora;
     avanzar(paso, parte);
     return pausas.ceder();
   };
@@ -204,8 +231,8 @@ export async function crearEscena(
   let horaFija = false;
   let abiertos: readonly string[] | undefined;
   gente.mover(segundos, menosMovimiento.matches);
-  /** Pinta y dice a cuántos cuadros por segundo seguir. */
-  const pintar = (pasaron = 0): number => {
+  /** Deja todo en su sitio para el cuadro que sigue y dice a cuántos por segundo seguir. */
+  const acomodar = (pasaron = 0): number => {
     const avance = Math.min(pasaron, AVANCE_MAXIMO);
     const quietos = menosMovimiento.matches;
     const ritmo = quietos || horaFija ? undefined : ciudad.luz?.ritmo;
@@ -239,13 +266,17 @@ export async function crearEscena(
     // Al cerrar un negocio hay que quitar a los suyos aunque ya no quede nadie más a la vista. Igual con los de los andenes que se alejan.
     if (cambiaron || llegaron || (hayGente && (anda || !quietos)))
       gente.mover(segundos, quietos, { camara, ...(toma ? {} : { jugador: paseo.en }) });
-    pintor.render(mundo, camara);
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
     if ((hayGente || hayCarros || vistos.alguno) && !quietos) return calidad.cuadros;
     if ((sopla && alVientoCerca(camara)) || (hayHumo && humo?.seVe(camara))) {
       return calidad.cuadrosAlViento;
     }
     return ritmo ? calidad.cuadrosDelCielo : 0;
+  };
+  const pintar = (pasaron?: number): number => {
+    const cuadros = acomodar(pasaron);
+    pintor.render(mundo, camara);
+    return cuadros;
   };
 
   const densidad = crearDensidad(calidad.densidad, (valor) => pintor.setPixelRatio(valor));
@@ -283,23 +314,32 @@ export async function crearEscena(
     camara.aspect = aspecto;
     camara.updateProjectionMatrix();
   };
-  /** Pone el lienzo a su tamaño y lo pinta. Si mide cero, no hay nada que pintar. */
-  const pintarEntero = () => {
+  /** Pone el lienzo a su tamaño. Si mide cero, no hay nada que pintar. */
+  const ajustarLienzo = (): boolean => {
     const { clientWidth, clientHeight } = lienzo;
-    if (clientWidth === 0 || clientHeight === 0) return;
+    if (clientWidth === 0 || clientHeight === 0) return false;
     ajustarLente();
     pintor.setPixelRatio(densidad.actual());
     pintor.setSize(clientWidth, clientHeight, false);
-    pintar();
+    return true;
   };
 
-  const generar = pausas.trabajado();
   await ceder('luces');
-  // En los dos primeros cuadros la tarjeta arma sus programas: que sea aquí y no al empezar a caminar.
-  pintarEntero();
-  await ceder('pintar', 0.5);
-  pintarEntero();
+  const generar = trabajado;
+  const generada = { generar, pasos: { ...pasos }, pausas: performance.now() - empezo - generar };
+  const cronometrar = crearCronometro(pintor, avisos.cronometrar);
+  const carga: Carga = { ...generada, ...(await estrenar()) };
   await ceder('pintar');
+
+  /** En los dos primeros cuadros la tarjeta arma sus programas: que sea aquí y no al empezar a caminar. */
+  async function estrenar(): Promise<Pick<Carga, 'programas' | 'subir' | 'pintar'>> {
+    if (!ajustarLienzo()) return { programas: 0, subir: 0, pintar: 0 };
+    acomodar();
+    const programas = await cronometrar(() => pintor.compileAsync(mundo, camara));
+    const subir = await cronometrar(() => pintor.render(mundo, camara));
+    await ceder('pintar', 0.5);
+    return { programas, subir, pintar: await cronometrar(() => pintar()) };
+  }
 
   // Después de la última pausa: antes la ciudad no está lista para responder.
   entrada.escuchar();
@@ -313,7 +353,7 @@ export async function crearEscena(
   });
 
   new ResizeObserver(() => {
-    pintarEntero();
+    if (ajustarLienzo()) pintar();
     bucle.pedir();
   }).observe(lienzo);
 
@@ -342,7 +382,7 @@ export async function crearEscena(
       geometrias: pintor.info.memory.geometries,
       texturas: pintor.info.memory.textures,
       peso: pesarMallas(mundo),
-      generar,
+      carga,
       ancho: lienzo.width,
       alto: lienzo.height,
       densidad: pintor.getPixelRatio(),

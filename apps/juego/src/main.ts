@@ -3,6 +3,8 @@ import { popayan } from '@popatown/popayan';
 import { leerHora } from './hora.ts';
 import { medir } from './medir.ts';
 
+/** Antes de esta línea ya se leyeron y corrieron todos los módulos, y con ellos los datos de la ciudad. */
+const evaluado = performance.now();
 const buscar = <Elemento extends HTMLElement>(selector: string): Elemento => {
   const elemento = document.querySelector<Elemento>(selector);
   if (!elemento) throw new Error(`Falta ${selector} en index.html`);
@@ -29,6 +31,7 @@ const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
 const escena = await crearEscena(lienzo, popayan, {
+  cronometrar: mide,
   alAvanzar: (parte) => {
     barra.value = parte;
   },
@@ -44,7 +47,7 @@ const escena = await crearEscena(lienzo, popayan, {
 if (hora !== undefined && !mide) escena.fijarHora(hora);
 portada.remove();
 ayuda.hidden = mide;
-if (mide) medir(escena, popayan, lienzo);
+if (mide) medir(escena, popayan, lienzo, evaluado);
 
 function dibujarPalanca(donde: Palanca | undefined): void {
   palanca.hidden = !donde;

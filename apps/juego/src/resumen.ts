@@ -1,4 +1,4 @@
-import type { Contadores } from '@popatown/core/escena';
+import type { Carga, Contadores } from '@popatown/core/escena';
 
 /** Un cuadro de más de 50 ms se siente como un salto. */
 const SALTO = 50;
@@ -19,10 +19,22 @@ export interface Muestra {
   readonly contadores: Contadores;
 }
 
+/** Momentos desde que se pidió la página, en milisegundos. */
+export interface Llegada {
+  readonly pagina: number;
+  /** Cuando terminó de bajar el código. */
+  readonly bajado: number;
+  /** Cuando el código terminó de leerse y correr, con los datos de la ciudad. */
+  readonly evaluado: number;
+  /** Lo que viajó por la red. Casi nada si el navegador ya lo tenía guardado. */
+  readonly kilobytes: number;
+}
+
 export interface Medicion {
   readonly vistas: readonly Muestra[];
   /** El mismo pedazo de recorrido, al comienzo y al final: la diferencia es el calor. */
   readonly calor: { readonly antes: readonly number[]; readonly despues: readonly number[] };
+  readonly llegada: Llegada;
   readonly primerDibujo: number;
   /** El bloqueo más largo al cargar. No todos los navegadores lo dicen. */
   readonly bloqueo?: number;
@@ -94,7 +106,8 @@ export function redactar(medicion: Medicion): string {
     `Primer dibujo: ${Math.round(primerDibujo)} ms`,
     ...(lienzo
       ? [
-          `Generar la ciudad: ${Math.round(lienzo.generar)} ms`,
+          ...repartirCarga(medicion, lienzo.carga),
+          `Generar la ciudad: ${Math.round(lienzo.carga.generar)} ms`,
           `Lienzo: ${lienzo.ancho} × ${lienzo.alto}, densidad ${decimal(lienzo.densidad)}`,
           `Geometrías: ${lienzo.geometrias}; texturas: ${lienzo.texturas}`,
           `Peso de las mallas: ${decimal(lienzo.peso)} MB`,
@@ -103,6 +116,33 @@ export function redactar(medicion: Medicion): string {
     `Bloqueo más largo: ${bloqueo === undefined ? 'el navegador no lo dice' : `${Math.round(bloqueo)} ms`}`,
     `Navegador: ${navegador}`,
   ].join('\n');
+}
+
+/** De qué está hecho el primer dibujo. Las partes suman el total: lo que no se sabe explicar también sale. */
+function repartirCarga(
+  { llegada, primerDibujo }: Medicion,
+  { generar, pasos, pausas, programas, subir, pintar }: Carga,
+): string[] {
+  const { pagina, bajado, evaluado, kilobytes } = llegada;
+  const partes: readonly (readonly [string, number])[] = [
+    ['recibir la página', pagina],
+    [`bajar el código (${Math.round(kilobytes)} KB por la red)`, bajado - pagina],
+    ['leer y correr el código', evaluado - bajado],
+    ['generar la ciudad', generar],
+    ['pausas para la página', pausas],
+    ['armar los programas de la tarjeta', programas],
+    ['subir todo y pintar el primer cuadro', subir],
+    ['pintar el segundo cuadro', pintar],
+  ];
+  const explicado = partes.reduce((suma, [, ms]) => suma + ms, 0);
+  return [
+    ...[...partes, ['sin explicar', primerDibujo - explicado] as const].map(
+      ([nombre, ms]) => `  ${nombre}: ${Math.round(ms)} ms`,
+    ),
+    `  al generar: ${Object.entries(pasos)
+      .map(([paso, ms]) => `${paso} ${Math.round(ms)}`)
+      .join(', ')}`,
+  ];
 }
 
 function perdida({ antes, despues }: Medicion['calor']): number {
