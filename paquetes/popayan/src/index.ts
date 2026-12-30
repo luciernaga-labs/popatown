@@ -27,7 +27,7 @@ import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
 import { humo, negocios, objetosDePuestos } from './puestos.ts';
-import { andenesDe, calles, franjasDe } from './suelo/calles.ts';
+import { andenesDe, calles, franjasDe, sinCarros } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
@@ -39,8 +39,9 @@ const { edificios, vias, suelos } = centro as unknown as Required<
   Pick<Ciudad, 'edificios' | 'vias' | 'suelos'>
 >;
 
-const viasDeCarros = aplicarRecetas([...vias, ...oriente.vias], calles);
+const viasDeCarros = sinCarros(aplicarRecetas([...vias, ...oriente.vias], calles));
 const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
+
 /** Tienen detalles medidos sobre su muro. Las de las calles 4 y 5 no van: su contorno ya respeta la calle. */
 const casasFijas = new Set(Object.keys(parqueCaldas));
 

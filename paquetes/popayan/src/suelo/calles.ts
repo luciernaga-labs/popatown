@@ -6,6 +6,8 @@ interface Cuadra {
   readonly entreMuros: number;
   /** El de cada lado, con su bordillo. */
   readonly anden: number;
+  /** Va a ras y toda en losa, sin bordillo. */
+  readonly peatonal?: true;
   /** Si falta, sigue el de OpenStreetMap. */
   readonly trazado?: readonly Coordenada[];
 }
@@ -90,8 +92,9 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
       [-76.6033706, 2.4404895],
     ],
   },
-  // Carrera 7, de la calle 3 a la 4. En obra desde febrero de 2026; antes era de asfalto.
-  'via-1473865885': { entreMuros: 10.8, anden: 2 },
+  // Carrera 7, de la calle 3 a la 4. Es peatonal desde que terminó la obra, según Alejandro (29-dic-2026).
+  // Que quedara en losa, como la del parque, es un supuesto.
+  'via-1473865885': { entreMuros: 10.8, anden: 2, peatonal: true },
   // Carrera 7, de la calle 5 a la 7
   'via-673991258': {
     entreMuros: 12.4,
@@ -125,9 +128,13 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
 
 export const calles: Readonly<Record<string, Partial<Via>>> = {
   ...Object.fromEntries(
-    Object.entries(cuadras).map(([id, { entreMuros, anden, trazado }]) => [
+    Object.entries(cuadras).map(([id, { entreMuros, anden, peatonal, trazado }]) => [
       id,
-      { ancho: entreMuros - anden * 2, ...(trazado ? { trazado } : {}) },
+      {
+        ancho: entreMuros - anden * 2,
+        ...(peatonal && { superficie: 'piedra' as const }),
+        ...(trazado && { trazado }),
+      },
     ]),
   ),
   // Calle 6, de la carrera 6 a la 7 y de la 7 a la 8
@@ -136,6 +143,43 @@ export const calles: Readonly<Record<string, Partial<Via>>> = {
   // Calle 5, de la carrera 3 a la 2: la subida de la Ermita es solo para caminar, según Alejandro
   // (29-dic-2026). La piedra va hundida entre sus dos andenes: la pone `ermita.ts`.
   'via-566815061': { superficie: 'piedra' },
+  // Calle 7, de la carrera 7 a la 3. En OpenStreetMap su primera media cuadra va pegada a las casas del sur.
+  'via-1597080136': {
+    trazado: [
+      [-76.607515, 2.4399721],
+      [-76.6074483, 2.4399719],
+      [-76.6069151, 2.4397787],
+      [-76.6067506, 2.4397042],
+      [-76.6066255, 2.4396613],
+      [-76.6062323, 2.4394911],
+      [-76.6057859, 2.4393294],
+      [-76.6052078, 2.4391199],
+      [-76.6049174, 2.4390146],
+      [-76.6048921, 2.4390054],
+      [-76.6040355, 2.438695],
+    ],
+  },
+  // Calle 6, de la carrera 2 a la 5. Rozaba la última casa del sur.
+  'via-1598009215': {
+    trazado: [
+      [-76.6029876, 2.439376],
+      [-76.6036869, 2.4396014],
+      [-76.6045686, 2.4398809],
+      [-76.6048014, 2.439954],
+      [-76.6054064, 2.4401605],
+      [-76.6054714, 2.4401661],
+    ],
+  },
+  // Calle 2, desde la carrera 5: rozaba las casas del norte.
+  'via-713170435': {
+    trazado: [
+      [-76.6041953, 2.4436406],
+      [-76.6043049, 2.4436505],
+      [-76.6045891, 2.4437349],
+      [-76.604713, 2.4437941],
+      [-76.6048937, 2.4438506],
+    ],
+  },
   // Entrada de carros a un lote de la calle 5 que hoy tapa el edificio de la esquina: sin su primer tramo,
   // que partía el andén.
   'via-746033720': {
@@ -150,6 +194,19 @@ export const calles: Readonly<Record<string, Partial<Via>>> = {
     ],
   },
 };
+
+/**
+ * Por donde OpenStreetMap deja pasar carros y hoy solo se camina, según Alejandro (29-dic-2026):
+ * la subida de la Ermita, por la calle 5 de la carrera 3 a la 2.
+ */
+const SOLO_A_PIE = new Set(['via-566815061']);
+
+export const sinCarros = (vias: readonly Via[]): Via[] =>
+  vias.map((via) => {
+    if (!SOLO_A_PIE.has(via.id)) return via;
+    const { transito: _, ...resto } = via;
+    return resto;
+  });
 
 /** Las cuadras de muro a muro. */
 export const franjasDe = (vias: readonly Via[]) =>

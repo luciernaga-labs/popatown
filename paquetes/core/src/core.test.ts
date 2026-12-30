@@ -236,6 +236,41 @@ describe('revisión de la ciudad', () => {
     });
   });
 
+  test('los carros solo pasan por una calzada y a una velocidad válida', () => {
+    const via = {
+      id: 'calle',
+      trazado: [
+        [10, 45],
+        [10.001, 45],
+      ],
+      ancho: 6,
+    } as const;
+    const con = (velocidad: number, superficie: 'calzada' | 'piedra') =>
+      revisarCiudad({
+        ...ciudad,
+        vias: [{ ...via, superficie, transito: { sentido: 'ida', velocidad } }],
+      });
+    expect(con(7, 'calzada')).toEqual([]);
+    expect(con(0, 'piedra')).toEqual([
+      'calle: velocidad debe ser mayor que cero.',
+      'calle: solo pasan carros por una calzada.',
+    ]);
+  });
+
+  test('revisa los vehículos y que el tráfico tenga alguno', () => {
+    const moto = { largo: 2, ancho: 0.8, velocidad: 9, aceleracion: 3, frenado: 7, peso: 1 };
+    const trafico = { densidad: 6, semilla: 1 };
+    expect(revisarCiudad({ ...ciudad, vehiculos: { moto }, trafico })).toEqual([]);
+    expect(revisarCiudad({ ...ciudad, trafico: { ...trafico, densidad: 0 } })).toEqual([
+      'trafico: densidad debe ser mayor que cero.',
+      'trafico: no hay vehículos.',
+    ]);
+    const sinFreno = { ...moto, frenado: 0 };
+    expect(revisarCiudad({ ...ciudad, vehiculos: { sinFreno } })).toEqual([
+      'sinFreno: frenado debe ser mayor que cero.',
+    ]);
+  });
+
   test('revisa los suelos', () => {
     const suelos: Suelo[] = [
       { id: 'casa', superficie: 'pasto', contorno: [[10, 45]], nivel: Number.NaN, color: -1 },

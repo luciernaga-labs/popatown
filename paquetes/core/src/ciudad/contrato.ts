@@ -342,6 +342,35 @@ export interface Via {
   readonly ancho: number;
   /** Si falta, es calzada: va hundida y con bordillo. Con otra superficie queda a ras del andén. */
   readonly superficie?: Superficie;
+  /** Si falta, no pasan carros. */
+  readonly transito?: Transito;
+}
+
+export interface Transito {
+  /** `ida` sigue el orden del trazado. */
+  readonly sentido: 'ida' | 'vuelta' | 'ambos';
+  /** En metros por segundo. */
+  readonly velocidad: number;
+}
+
+/** Un tipo de carro o de moto. */
+export interface Vehiculo {
+  /** Medidas en metros. */
+  readonly largo: number;
+  readonly ancho: number;
+  /** Metros por segundo, y metros por segundo al cuadrado. */
+  readonly velocidad: number;
+  readonly aceleracion: number;
+  readonly frenado: number;
+  /** Qué tan seguido aparece frente a los demás. */
+  readonly peso: number;
+}
+
+/** Cuántos vehículos andan por las calles. */
+export interface Trafico {
+  /** Por kilómetro de calle. */
+  readonly densidad: number;
+  readonly semilla: number;
 }
 
 /** La forma general de un árbol: por pisos, en domo, en candelabro, de palma o de copa ancha. */
@@ -824,6 +853,9 @@ export interface Ciudad {
   readonly objetos?: readonly Objeto[];
   /** Los que abren y cierran. Quien camina siempre rodea su sitio, también cerrado. */
   readonly negocios?: Readonly<Record<string, Negocio>>;
+  readonly vehiculos?: Readonly<Record<string, Vehiculo>>;
+  /** Si falta, las calles están vacías. */
+  readonly trafico?: Trafico;
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
   readonly animales?: readonly GrupoDeAnimales[];

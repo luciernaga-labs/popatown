@@ -13,7 +13,7 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, humo, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, negocios, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, humo, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, negocios, vehículos y tráfico, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene dos entradas:
 
@@ -77,6 +77,9 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **El lugar de cada persona sale del tiempo.** `core/src/gente` traza carriles por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente.
 - **Por los andenes va un solo carril.** `Gente.andenes` dice por qué calles, con cuánta gente y hasta dónde: baja parejo hasta que no queda nadie. Cada ruta sale de una cuadra y de un lado, así que nadie cruza la calzada, y sabe cuánto campo tiene para esquivar sin meterse al muro. Si la calle es peatonal, también hay carriles por el centro.
 - **Una calle más no cuesta más.** `core/src/gente/cercanos.ts` escoge a quienes están a menos de 200 m de la cámara, con un cupo de 60, y las mallas se reservan por ese cupo. Quien vuelve a entrar va donde le toca, porque su lugar sale del tiempo.
+- **Las calles forman una red.** `core/src/transito/red.ts` une las vías con `transito` en las esquinas y quita las que no llevan a ninguna parte. La red cubre todo el mapa y no se mueve con el jugador: los carros solo entran y salen por el borde.
+- **Un cruce es de un carro a la vez.** Pasa primero quien lleva más tiempo esperando, y solo si cabe al otro lado. Lo suelta según lo que recorrió, no según dónde está. `paquetes/popayan/src/transito.test.ts` simula diez minutos con tres semillas y falla si alguien espera más de 30 segundos o si dos carros se tocan.
+- **Los carros frenan, no empujan.** `avanzarTrafico` recibe los puntos ante los que se frena, como el jugador. No sabe de la gente que camina por los andenes.
 - **Los pies no resbalan.** `core/src/gente/andar.ts` fija cada pisada donde el cuerpo pasa por encima de ella y dobla la pierna para alcanzarla, también al devolverse. `core/src/escena/gente.ts` dibuja a todos con una malla por parte del cuerpo.
 - **Nadie que camina atraviesa a otro.** `poblar` pone a lo sumo una persona por carril y descarta los que cruzan uno ocupado. Quienes van juntos toman carriles vecinos y, si no caben, hacen dos filas; sus caminos miden lo mismo y van al mismo paso.
 - **Los cuerpos cambian de forma y no solo de tamaño.** `core/src/gente/aspecto.ts` sortea la contextura. El tronco se ensancha más que los brazos y las piernas, y la barriga es una forma que la malla toma en parte (`morphTargets`). La gorra y el sombrero comparten malla, y también el morral, el bolso y el delantal: cada quien esconde lo que no lleva.

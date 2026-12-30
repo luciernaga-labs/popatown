@@ -65,7 +65,8 @@ test('la calzada dibujada mide lo que pide la cuadra donde ningún muro la estre
     .filter(({ id, superficie = 'calzada' }) => superficie === 'calzada' && !cuadras[id])
     .map(({ trazado, ancho }) => ({ eje: enMetros(trazado), ancho }));
   const cortas = franjas.flatMap(({ id, eje }) => {
-    const { ancho = 0 } = calles[id] ?? {};
+    const { ancho = 0, superficie = 'calzada' } = calles[id] ?? {};
+    if (superficie !== 'calzada') return [];
     return recorrer(eje).flatMap(({ punto, u }) =>
       [1, -1].flatMap((lado) => {
         const alLado = (metros: number) =>
@@ -131,8 +132,81 @@ test('cada cuadra ensanchada existe y deja sitio para los carros', () => {
   }
 });
 
+test('por la zona peatonal no pasan carros, y su piso va a ras', () => {
+  const peatonales = popayan.vias.filter(({ superficie = 'calzada' }) => superficie !== 'calzada');
+  expect(peatonales.map(({ id }) => id)).toContain('via-1473865885');
+  expect(peatonales.filter(({ transito }) => transito)).toEqual([]);
+
+  const calzada = repartirSuelo(popayan, crearProyeccion(popayan.origen))
+    .filter(({ superficie }) => superficie === 'calzada')
+    .flatMap(({ anillos }) => anillos);
+  const { eje = [] } = franjas.find(({ id }) => id === 'via-1473865885') ?? {};
+  const puntos = recorrer(eje);
+  expect(puntos.length).toBeGreaterThan(50);
+  const hundidos = puntos.filter(
+    ({ punto }) => calzada.filter((anillo) => rodea(anillo, punto)).length % 2 === 1,
+  );
+  expect(hundidos).toEqual([]);
+});
+
+test.each([
+  ['Calle 3', 'oriente'],
+  ['Calle 4', 'occidente'],
+  ['Calle 5', 'oriente'],
+  ['Calle 6', 'occidente'],
+  ['Calle 7', 'oriente'],
+  ['Calle 8', 'occidente'],
+  ['Carrera 3', 'norte'],
+  ['Carrera 4', 'sur'],
+  ['Carrera 5', 'norte'],
+  ['Carrera 6', 'norte'],
+  ['Carrera 7', 'sur'],
+  ['Carrera 8', 'norte'],
+  ['Carrera 9', 'sur'],
+])('los carros van por la %s hacia el %s', (nombre, rumbo) => {
+  // Las del centro: más al oriente las calles dan curvas y cambian de rumbo.
+  const delCentro = new Set(centro.vias.map(({ id }) => id));
+  const vias = popayan.vias.filter(
+    ({ id, nombre: suyo, transito }) => suyo === nombre && transito && delCentro.has(id),
+  );
+  expect(vias.length).toBeGreaterThan(0);
+  const alReves = vias.filter(({ trazado, transito }) => {
+    const [a, b] = [trazado[0], trazado.at(-1)];
+    if (!a || !b || transito?.sentido === 'ambos') return true;
+    const [desde, hasta] = transito?.sentido === 'ida' ? [a, b] : [b, a];
+    const oriente = hasta[0] - desde[0];
+    const norte = hasta[1] - desde[1];
+    const va =
+      Math.abs(oriente) > Math.abs(norte)
+        ? oriente > 0
+          ? 'oriente'
+          : 'occidente'
+        : norte > 0
+          ? 'norte'
+          : 'sur';
+    return va !== rumbo;
+  });
+  expect(alReves.map(({ id }) => id)).toEqual([]);
+});
+
+test('entre los carros y los muros cabe medio carro', () => {
+  const muros = casas.map(({ id, contorno }) => ({ id, contorno, borde: cerrar(contorno) }));
+  const apretadas = popayan.vias
+    .filter(({ transito }) => transito)
+    .flatMap(({ id, trazado, ancho, transito }) => {
+      const carril = transito?.sentido === 'ambos' ? ancho / 4 : 0;
+      return recorrer(enMetros(trazado), 0).flatMap(({ punto }) => {
+        const roza = muros.find(
+          ({ contorno, borde }) => lejania(borde, punto) < carril + 1 || rodea(contorno, punto),
+        );
+        return roza ? [`${id}: ${roza.id} en ${punto.x.toFixed(0)}, ${punto.z.toFixed(0)}`] : [];
+      });
+    });
+  expect(apretadas).toEqual([]);
+});
+
 /** Un punto cada metro, sin los cruces de las puntas. */
-function recorrer(eje: readonly Punto[]) {
+function recorrer(eje: readonly Punto[], cruce = CRUCE) {
   const tramos = eje.slice(1).map((b, i) => {
     const a = eje[i] ?? b;
     const largo = Math.hypot(b.x - a.x, b.z - a.z);
@@ -144,7 +218,7 @@ function recorrer(eje: readonly Punto[]) {
     const desde = antes;
     antes += largo;
     return Array.from({ length: Math.floor(largo) }, (_, i) => i)
-      .filter((i) => desde + i > CRUCE && desde + i < total - CRUCE)
+      .filter((i) => desde + i > cruce && desde + i < total - cruce)
       .map((i) => ({ punto: avanzar(a, u, i), u }));
   });
 }

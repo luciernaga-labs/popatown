@@ -2,7 +2,7 @@
 
 ## Datos
 
-- Calles y edificios: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). El archivo `paquetes/popayan/datos/centro.json` sale de esos datos y conserva esa licencia, no la MIT del código.
+- Calles y edificios: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Los archivos `paquetes/popayan/datos/centro.json` y `oriente.json` salen de esos datos y conservan esa licencia, no la MIT del código.
 
 - Trazado del Parque Caldas: `paquetes/popayan/datos/parque-caldas.json` también deriva de OpenStreetMap y conserva la ODbL. Lo que no está en el mapa, como las jardineras y sus bordillos, se dedujo de fotos de Mapillary de `kaxtillo` (2012 y 2016) y `alejo1595` (2016), con licencia CC BY-SA 4.0, y de una de [Hernan Vanegas](https://commons.wikimedia.org/wiki/File:Popayán_Parque_Caldas.jpg) (2022), con licencia CC BY 4.0.
 
@@ -38,7 +38,7 @@ Los letreros se miraron en fotos propias del proyecto (29-12-2026), en fotos de 
 
 ## Código adaptado
 
-- [Bogotown](https://github.com/juliannunezbarrero/bogotown), © 2026 Julián Núñez y colaboradores, con [licencia MIT](apps/juego/public/licencias/bogotown.txt). De ahí se adapta el andar de la gente, y se toman los valores de velocidad, ratón y vaivén al caminar en primera persona.
+- [Bogotown](https://github.com/juliannunezbarrero/bogotown), © 2026 Julián Núñez y colaboradores, con [licencia MIT](apps/juego/public/licencias/bogotown.txt). De ahí se adapta el andar de la gente, y se toman los valores de velocidad, ratón y vaivén al caminar en primera persona. También se adapta parte del tránsito: cómo se arma la red de calles, los giros permitidos, las curvas suaves en las esquinas y la forma de acelerar y frenar.
 
 ## Inspiración
 
