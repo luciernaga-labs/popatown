@@ -193,6 +193,15 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   }
   if (ciudad.gente) {
     revisarGente(ciudad.gente, problemas);
+    const conAndenes = ciudad.gente.andenes?.vias ?? [];
+    if (new Set(conAndenes).size < conAndenes.length) {
+      problemas.push('gente: hay calles repetidas en los andenes.');
+    }
+    for (const clave of new Set(conAndenes)) {
+      if (!ciudad.vias.some(({ id }) => id === clave)) {
+        problemas.push(`gente: la calle ${clave} no existe.`);
+      }
+    }
     for (const { id, en, negocio } of ciudad.gente.puestos ?? []) {
       revisarId(id);
       revisarSuNegocio(id, negocio);
@@ -478,9 +487,16 @@ function vanosEncimados(detalles: readonly Detalle[]): (readonly [number, number
 
 function revisarGente(gente: Gente, problemas: string[]): void {
   const { personajes, densidad, alcance, puestos = [], ambulantes = [], ocupacion = 0 } = gente;
+  const { andenes } = gente;
   const revisarMedida = crearRevisor(problemas);
   revisarMedida('gente', 'densidad', densidad);
   revisarMedida('gente', 'alcance', alcance);
+  if (andenes) {
+    revisarMedida('gente', 'densidad de los andenes', andenes.densidad);
+    if (!(andenes.alcance > alcance)) {
+      problemas.push('gente: los andenes deben llegar más lejos que el alcance.');
+    }
+  }
   if (!(ocupacion >= 0 && ocupacion <= 1)) {
     problemas.push('gente: la ocupación debe estar entre 0 y 1.');
   }

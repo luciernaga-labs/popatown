@@ -4,8 +4,9 @@ import { revisarCiudad } from '../ciudad/revisar.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
 import { GIRO_DE_CARRITO, sacarAmbulantes } from './ambulantes.ts';
-import { type Caminante, dondeEsta, poblar } from './persona.ts';
-import { type Ruta, trazarRutas } from './rutas.ts';
+import { crearCercanos } from './cercanos.ts';
+import { type Caminante, dondeEsta, poblar, poblarAndenes } from './persona.ts';
+import { type Ruta, trazarAndenes, trazarRutas } from './rutas.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
 const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
@@ -242,6 +243,147 @@ describe('poblar', () => {
     const todas = Array.from({ length: 400 }, (_, i) => poblar(otra, rutas, i)).flat();
     const anas = todas.filter(({ personaje: quien }) => quien === 'ana').length;
     expect(anas / todas.length).toBeCloseTo(0.75, 1);
+  });
+});
+
+describe('andenes', () => {
+  const calle = { id: 'calle', trazado: [en(0, 0), en(400, 0)], ancho: 7 };
+  const muros = [
+    { id: 'norte', contorno: cuadrado(-20, -20, 420, -5) },
+    { id: 'sur', contorno: cuadrado(-20, 5, 420, 20) },
+  ];
+  const conCalle: Ciudad = {
+    ...ciudad,
+    vias: [calle],
+    edificios: muros,
+    gente: { ...gente, alcance: 10, andenes: { vias: ['calle'], densidad: 4, alcance: 400 } },
+  };
+  const trazarCalle = (cambios: Partial<Ciudad> = {}) => {
+    const otra = { ...conCalle, ...cambios };
+    return trazarAndenes(otra, repartirSuelo(otra, proyeccion), proyeccion);
+  };
+
+  test('van por los dos lados, entre el bordillo y el muro', () => {
+    const rutas = trazarCalle();
+    expect(rutas.filter(({ desde }) => desde.z > 0)).toHaveLength(10);
+    expect(rutas.filter(({ desde }) => desde.z < 0)).toHaveLength(10);
+    for (const { desde, hasta, margen } of rutas) {
+      expect(desde.z).toBeCloseTo(hasta.z);
+      const lado = Math.abs(desde.z);
+      expect(lado).toBeGreaterThan(3.5 + 0.39);
+      expect(lado).toBeLessThan(5 - 0.39);
+      // Al esquivar tampoco pisa la calzada ni se mete al muro.
+      for (const metros of [margen?.izquierda ?? 9, margen?.derecha ?? 9]) {
+        expect(lado - metros).toBeGreaterThan(3.5 + 0.2);
+        expect(lado + metros).toBeLessThan(5 - 0.2);
+      }
+    }
+  });
+
+  test('se corren para pasar un farol, y si no cabe se cortan', () => {
+    const farol = (radio: number) => ({
+      modelos: { farol: { piezas: [], solidos: [{ en: [0, 0] as const, radio }] } },
+      objetos: [{ id: 'farol', modelo: 'farol', en: en(20, 3.8) }],
+    });
+    const pasa = (rutas: readonly Ruta[]) =>
+      tapa(
+        rutas.filter(({ desde }) => desde.z > 0),
+        20,
+      );
+    expect(pasa(trazarCalle())).toBe(true);
+    expect(pasa(trazarCalle(farol(0.05)))).toBe(true);
+    expect(pasa(trazarCalle(farol(0.5)))).toBe(false);
+  });
+
+  test('en una calle peatonal van por todo el ancho, sin mezclar la piedra con el andén', () => {
+    const piedra = {
+      id: 'piedra',
+      superficie: 'piedra',
+      nivel: -0.15,
+      contorno: cuadrado(0, -3.5, 400, 3.5),
+    } as const;
+    const rutas = trazarCalle({
+      vias: [{ ...calle, superficie: 'piedra' }],
+      suelos: [piedra],
+    });
+    const enPiedra = rutas.filter(({ nivel }) => nivel === -0.15);
+    const enAnden = rutas.filter(({ nivel }) => nivel === 0);
+    expect(new Set(enAnden.map(({ desde }) => Math.sign(desde.z)))).toEqual(new Set([-1, 1]));
+    expect(enPiedra.length).toBeGreaterThan(enAnden.length);
+    for (const { desde, margen } of enPiedra) {
+      expect(Math.abs(desde.z) + 0.2).toBeLessThan(3.5);
+      // Al esquivar tampoco se sube al andén.
+      expect(desde.z + (margen?.derecha ?? 9)).toBeLessThan(3.5);
+      expect(desde.z - (margen?.izquierda ?? 9)).toBeGreaterThan(-3.5);
+    }
+  });
+
+  test('con menos densidad se va gente, y quienes quedan son los mismos', () => {
+    const rutas = trazarCalle();
+    const con = (densidad: number) => {
+      const { gente: suya } = conCalle;
+      if (!suya?.andenes) throw new Error('Faltan los andenes');
+      const andenes = { ...suya.andenes, densidad };
+      return poblarAndenes({ ...conCalle, gente: { ...suya, andenes } }, rutas, 3, []);
+    };
+    const [pocos, muchos] = [con(1), con(4)];
+    expect(pocos.length).toBeGreaterThan(0);
+    expect(pocos.length).toBeLessThan(muchos.length);
+    for (const quien of pocos) expect(muchos).toContainEqual(quien);
+  });
+
+  test('van solos o en pareja, y cada vez son menos', () => {
+    const rutas = trazarCalle();
+    const todas = Array.from({ length: 60 }, (_, i) => poblarAndenes(conCalle, rutas, i, []));
+    const entre = (a: number, b: number) =>
+      todas.flat().filter(({ recorrido: { desde } }) => desde.x >= a && desde.x < b).length;
+    expect(entre(0, 130)).toBeGreaterThan(entre(130, 260));
+    expect(entre(130, 260)).toBeGreaterThan(entre(260, 400) * 1.5);
+    for (const personas of todas) {
+      for (const { id } of personas) {
+        const juntos = personas.filter(({ grupo }) => grupo === id);
+        expect(juntos.length).toBeLessThanOrEqual(2);
+      }
+    }
+    expect(poblarAndenes(ciudad, rutas, 1, [])).toEqual([]);
+  });
+
+  test('de los cercanos salen los más próximos, sin pasar del cupo', () => {
+    const personas = poblarAndenes(conCalle, trazarCalle(), 3, []);
+    const cercanos = crearCercanos(personas, 60, 6);
+    const elegidos = cercanos({ x: 60, z: 0 });
+    expect(elegidos.length).toBeGreaterThan(0);
+    expect(elegidos.length).toBeLessThanOrEqual(6);
+    for (const { recorrido } of elegidos) {
+      expect(Math.min(recorrido.desde.x, recorrido.hasta.x)).toBeLessThan(130);
+    }
+    // Con cualquier cupo, una pareja sale completa o no sale.
+    expect(personas.some(({ grupo }) => grupo)).toBe(true);
+    for (let cupo = 1; cupo <= personas.length; cupo++) {
+      const salen = crearCercanos(personas, 900, cupo)({ x: 60, z: 0 });
+      expect(salen.length).toBeLessThanOrEqual(cupo);
+      for (const { grupo } of salen.filter(({ grupo }) => grupo)) {
+        const contar = (unos: readonly Caminante[]) => unos.filter((u) => u.grupo === grupo).length;
+        expect(contar(salen)).toBe(contar(personas));
+      }
+    }
+    // La misma lista mientras no se mueva mucho.
+    expect(cercanos({ x: 64, z: 0 })).toBe(elegidos);
+    expect(cercanos({ x: 900, z: 0 })).toEqual([]);
+  });
+
+  test('la revisión avisa si una calle no existe o el alcance no sirve', () => {
+    const { andenes } = conCalle.gente ?? {};
+    if (!andenes) throw new Error('Faltan los andenes');
+    const revisar = (cambios: Partial<typeof andenes>) =>
+      revisarCiudad({ ...ciudad, gente: { ...gente, andenes: { ...andenes, ...cambios } } });
+    expect(revisar({ alcance: 100, densidad: 0, vias: ['otra', 'otra'] })).toEqual([
+      'gente: densidad de los andenes debe ser mayor que cero.',
+      'gente: los andenes deben llegar más lejos que el alcance.',
+      'gente: hay calles repetidas en los andenes.',
+      'gente: la calle otra no existe.',
+    ]);
+    expect(revisarCiudad(conCalle)).toEqual([]);
   });
 });
 

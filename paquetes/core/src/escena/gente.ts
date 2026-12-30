@@ -17,11 +17,12 @@ import type { Ciudad } from '../ciudad/contrato.ts';
 import { GIRO_DE_CARRITO, sacarAmbulantes } from '../gente/ambulantes.ts';
 import { caminar, type Hueso, type Postura, pararse } from '../gente/andar.ts';
 import { type Aspecto, type Carga, vestir } from '../gente/aspecto.ts';
+import { crearCercanos } from '../gente/cercanos.ts';
 import { esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
-import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
+import { type Caminante, dondeEsta, limitar, poblar, poblarAndenes } from '../gente/persona.ts';
 import { quedarse } from '../gente/quedarse.ts';
-import { trazarRutas } from '../gente/rutas.ts';
+import { trazarAndenes, trazarRutas } from '../gente/rutas.ts';
 import { A_LOS_PIES, type Ocupante, ocupar } from '../gente/sitio.ts';
 import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
@@ -31,8 +32,10 @@ import { abrirFalda, crearPartes, type Parte } from './cuerpo.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas } from './manchas.ts';
 
-/** Metros. Más lejos alguien mide unos tres puntos en pantalla: no vale la pena moverlo. */
-const LEJOS = 400;
+/** Metros. Más lejos alguien mide unos seis puntos en pantalla: no vale la pena moverlo. */
+const LEJOS = 200;
+/** Cuántos de los andenes se tienen en cuenta a la vez. Las mallas no crecen con cada calle nueva. */
+const CUPO_EN_ANDENES = 60;
 /** Caminantes en un aparato táctil. Quienes están en un sitio salen todos. */
 const CAMINANTES_EN_CELULAR = 140;
 const ZAPATO = 0x2a2725;
@@ -60,6 +63,8 @@ export interface GenteEnEscena {
   readonly grupo: Group;
   /** Desde el próximo `mover`, de quienes son de un negocio solo salen los de estos. */
   abrir(abiertos: readonly string[]): void;
+  /** Deja listos a los de los andenes que queden cerca. Dice si son otros. */
+  acercar(camara: PerspectiveCamera): boolean;
   /** Pone a cada quien donde va en ese segundo. Quietos, no se mueven de ahí. */
   mover(segundos: number, quietos: boolean, mirada?: Mirada): void;
   /** Si la cámara alcanza a ver a alguien. No sabe si un edificio lo tapa. */
@@ -184,16 +189,24 @@ export function crearGente(
   tactil: boolean,
 ): GenteEnEscena {
   const grupo = new Group();
-  const vacio = { grupo, abrir() {}, mover() {}, seVe: () => false };
+  const vacio = { grupo, abrir() {}, acercar: () => false, mover() {}, seVe: () => false };
   if (!ciudad.gente) return vacio;
   const { semilla } = ciudad.gente;
   const { partes: suelo, terrenoEn } = relieve;
   const caminantes = poblar(ciudad, trazarRutas(ciudad, suelo, proyeccion), semilla);
-  const personas = [
+  const fijos = [
     ...(tactil ? limitar(caminantes, CAMINANTES_EN_CELULAR, semilla) : caminantes),
     ...sacarAmbulantes(ciudad, suelo, proyeccion),
     ...ocupar(ciudad, suelo, proyeccion, semilla),
   ];
+  // Van de últimos: así la ropa del parque no depende de ellos.
+  const enAndenes = poblarAndenes(
+    ciudad,
+    trazarAndenes(ciudad, suelo, proyeccion),
+    semilla,
+    caminantes,
+  );
+  const personas = [...fijos, ...enAndenes];
   if (personas.length === 0) return vacio;
   const aspectos = vestir(ciudad.gente, personas);
 
@@ -202,7 +215,11 @@ export function crearGente(
   // Compartir el material con las que cambian de forma obligaría a escoger programa en cada cuadro.
   const conFormas = new MeshLambertMaterial({ side: DoubleSide });
   const piezas = PIEZAS.flatMap((pieza) => {
-    const cuantas = aspectos.filter((aspecto) => pieza.lleva?.(aspecto) ?? true).length;
+    const contar = (unos: readonly Aspecto[]) =>
+      unos.filter((aspecto) => pieza.lleva?.(aspecto) ?? true).length;
+    const cuantas =
+      contar(aspectos.slice(0, fijos.length)) +
+      Math.min(contar(aspectos.slice(fijos.length)), CUPO_EN_ANDENES);
     if (cuantas === 0) return [];
     const { parte, formas } = pieza;
     const copias = crearCopias(partes[parte], formas ? conFormas : liso, {
@@ -212,11 +229,13 @@ export function crearGente(
     return [{ ...pieza, copias }];
   });
   const carritos = crearCarritos(ciudad, personas);
-  const manchas = crearManchas(personas.length + personas.filter(llevaCarrito).length);
+  const manchas = crearManchas(
+    fijos.length + Math.min(enAndenes.length, CUPO_EN_ANDENES) + fijos.filter(llevaCarrito).length,
+  );
   const mallas = [...piezas.map(({ copias }) => copias), ...carritos.values()];
   grupo.add(...mallas.map(({ malla }) => malla), manchas);
 
-  const gente = personas.map((persona, i) => {
+  const todos = personas.map((persona, i) => {
     const aspecto = aspectos[i];
     if (!aspecto) throw new Error(`${persona.id} no tiene aspecto`);
     return {
@@ -245,7 +264,23 @@ export function crearGente(
       manchas: llevaCarrito(persona) ? [new Matrix4(), new Matrix4()] : [new Matrix4()],
     };
   });
-  type Alguien = (typeof gente)[number];
+  type Alguien = (typeof todos)[number];
+  const siempre = todos.slice(0, fijos.length);
+  const deAndenes = new Map(todos.slice(fijos.length).map((uno) => [uno.persona.id, uno]));
+  const buscarCercanos = crearCercanos(enAndenes, LEJOS, CUPO_EN_ANDENES);
+  let cercanos: readonly Caminante[] = [];
+  let gente: readonly Alguien[] = siempre;
+  /** Cambia de lista solo si cambió alguien. */
+  const acercarA = (punto: Punto): boolean => {
+    const nuevos = buscarCercanos(punto);
+    if (nuevos === cercanos) return false;
+    cercanos = nuevos;
+    // Quien vuelva a entrar se calcula de una, aunque ese cuadro no sea su turno.
+    for (const alguien of deAndenes.values()) alguien.puesto = undefined;
+    gente = [...siempre, ...nuevos.flatMap(({ id }) => deAndenes.get(id) ?? [])];
+    return true;
+  };
+  acercarA({ x: 0, z: 0 });
 
   const cono = new Frustum();
   const vista = new Matrix4();
@@ -314,6 +349,7 @@ export function crearGente(
     abrir(cuales) {
       abiertos = cuales;
     },
+    acercar: ({ position: { x, z } }) => acercarA({ x, z }),
     mover(segundos, quietos, { camara: desde, jugador } = {}) {
       // Quietos, nadie vuelve a calcularlos cuando la cámara gira: hay que ponerlos a todos.
       const camara = quietos ? undefined : desde;

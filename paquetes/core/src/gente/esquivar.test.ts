@@ -41,3 +41,15 @@ describe('esquivar', () => {
     expect(pasar(() => ({ x: 15, z: 1.5 })).salto).toBe(0);
   });
 });
+
+test('en un andén angosto se aparta hasta donde cabe, por el lado con más campo', () => {
+  const angosta = { ...ruta, margen: { izquierda: 0.4, derecha: 0.5 } };
+  const apartarse = (z: number) => esquivar(angosta, { x: 0, z: 0 }, { x: 0.5, z }, 0, 10);
+  for (const z of [-0.8, -0.3, 0, 0.3, 0.8]) {
+    const metros = apartarse(z);
+    expect(metros).toBeGreaterThanOrEqual(-0.4);
+    expect(metros).toBeLessThanOrEqual(0.5);
+  }
+  expect(apartarse(0.3)).toBe(-0.4);
+  expect(apartarse(-0.3)).toBe(0.5);
+});
