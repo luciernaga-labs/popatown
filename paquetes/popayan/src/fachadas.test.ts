@@ -196,11 +196,36 @@ test.each([
   ['conjunto-10302745', 3000],
   ['conjunto-10302744', 1500],
   ['edificio-558019035', 3000],
-  ['conjunto-7969080', 1500],
   // Monasterio e iglesia: 92 m de frente.
   ['conjunto-10302741', 6000],
   ['conjunto-10303018', 4500],
   ['conjunto-10303017', 1500],
+  // El Paraninfo y sus dos alas en la calle 5, 94 m, y la casa de la calle 4. Falta acordarlo con Rendimiento.
+  ['conjunto-7969080', 4800],
+  ['edificio-746033693', 1500],
+  ['conjunto-10303009', 1500],
+  ['conjunto-10303008', 1500],
+  ['edificio-746033719', 1500],
+  ['conjunto-10303016', 1500],
+  ['edificio-746033735', 1500],
+  ['edificio-746033718', 1500],
+  ['conjunto-10303013', 1500],
+  ['conjunto-10303012', 1500],
+  ['edificio-94796859', 3000],
+  ['estimada-calle-5-norte-k3-1', 1500],
+  ['estimada-calle-5-norte-k3-2', 1500],
+  ['estimada-calle-5-norte-k3-3', 1500],
+  ['estimada-calle-5-norte-k3-4', 1500],
+  ['estimada-calle-5-norte-k3-5', 1500],
+  ['estimada-calle-5-norte-k3-6', 1500],
+  ['estimada-calle-5-norte-k3-7', 1500],
+  ['estimada-calle-5-sur-k3-1', 1500],
+  ['estimada-calle-5-sur-k3-2', 1500],
+  ['estimada-calle-5-sur-k3-3', 1500],
+  ['estimada-calle-5-sur-k3-4', 1500],
+  // Dan a dos calles.
+  ['edificio-94796882', 2000],
+  ['edificio-746033736', 2000],
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);

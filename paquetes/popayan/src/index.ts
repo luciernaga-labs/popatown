@@ -7,6 +7,9 @@ import { arboles, especies } from './arboles/parque-caldas.ts';
 import { calle4Carrera4 } from './fachadas/calle-4-carrera-4.ts';
 import { calle4Carrera5 } from './fachadas/calle-4-carrera-5.ts';
 import { conCalle4Carrera6 } from './fachadas/calle-4-carrera-6.ts';
+import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
+import { calle5Carrera4 } from './fachadas/calle-5-carrera-4.ts';
+import { calle5Carrera5 } from './fachadas/calle-5-carrera-5.ts';
 import { calle5Carrera6 } from './fachadas/calle-5-carrera-6.ts';
 import { conDesgaste } from './fachadas/desgaste.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
@@ -67,6 +70,9 @@ export const popayan: Ciudad = {
       ...calle4Carrera5,
       ...calle4Carrera4,
       ...calle5Carrera6,
+      ...calle5Carrera5,
+      ...calle5Carrera4,
+      ...calle5Carrera3,
     }),
     franjasDe(viasDeCarros),
     ORIGEN,

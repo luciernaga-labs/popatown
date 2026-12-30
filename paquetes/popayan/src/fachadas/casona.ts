@@ -28,6 +28,17 @@ export const parejos = (largo: number, cantidad: number) =>
 export const entre = (ejes: readonly number[], indices: readonly number[]) =>
   indices.map((i) => ((ejes[i] ?? 0) + (ejes[i + 1] ?? 0)) / 2);
 
+/**
+ * En la acera sur de una calle, de metros contados de occidente a oriente a metros desde el centro.
+ * El muro mira al norte: el occidente queda a la derecha.
+ */
+export const alSur = (desde: number, hasta: number) => (puestos: readonly number[]) =>
+  puestos.map((puesto) => (desde + hasta) / 2 - puesto);
+
+/** Lo mismo en la acera norte: el muro mira al sur y el oriente queda a la derecha. */
+export const alNorte = (desde: number, hasta: number) => (puestos: readonly number[]) =>
+  puestos.map((puesto) => puesto - (desde + hasta) / 2);
+
 interface Balcon {
   readonly piso?: number;
   /** Ancho de la baranda. */
@@ -138,6 +149,26 @@ export function ventanas(
 export function rejas(en: readonly number[], base: number, alto: number, ancho = 1): Detalle {
   return { ...barandas(en, ancho, base, alto, 0), cantidad: 5 };
 }
+
+/** Ventana de reja que baja casi hasta la mitad del muro. */
+export const ventanasDeReja = (
+  en: readonly number[],
+  ancho: number,
+  marco?: number,
+  base = 1.45,
+  alto = 2,
+): readonly Detalle[] => [
+  {
+    tipo: 'vano',
+    en,
+    ancho,
+    base,
+    alto,
+    fondo: 0.25,
+    ...(marco !== undefined && { marco: { ancho: 0.12, color: marco } }),
+  },
+  rejas(en, base, alto, ancho),
+];
 
 /** Escalón de piedra delante de una puerta. */
 export function peldanos(en: readonly number[], ancho = 1.5): Detalle {
