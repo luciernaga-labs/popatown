@@ -219,10 +219,12 @@ function ponerRemate(
   malla: Malla,
   tramo: Tramo,
   centro: number,
-  { base, puntos, vuelo, fondo = FONDO_SILUETA, color }: De<'silueta'>,
+  { base, puntos, vuelo, fondo = FONDO_SILUETA, soloCara = false, color }: De<'silueta'>,
   { muro }: Colores,
 ): void {
-  ponerTrazo(malla, tramo, [centro, base], puntos, [-fondo, vuelo], color ?? muro, fondo > 0);
+  const atras = soloCara ? vuelo : -fondo;
+  const dorso = !soloCara && fondo > 0;
+  ponerTrazo(malla, tramo, [centro, base], puntos, [atras, vuelo], color ?? muro, dorso);
 }
 
 function ponerTorneado(

@@ -85,6 +85,8 @@ export type Detalle =
       readonly vuelo: number;
       /** Metros que se mete por detrás del muro. Si falta, 0,3. En cero va pegada y no tiene dorso. */
       readonly fondo?: number;
+      /** Dibuja la cara y nada más, a `vuelo` del muro: un adorno plano que solo se ve de frente. Ignora `fondo`. */
+      readonly soloCara?: boolean;
       /** Si falta, usa el del muro. */
       readonly color?: number;
     }

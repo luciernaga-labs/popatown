@@ -455,8 +455,10 @@ function revisarDetalle(id: string, detalle: Detalle, problemas: string[]): void
     return;
   }
   if (tipo === 'silueta') {
-    const { vuelo, fondo = 0 } = detalle;
-    if (!(fondo >= 0 && vuelo > -fondo)) problemas.push(`${id}: la silueta no tiene grosor.`);
+    const { vuelo, fondo = 0, soloCara = false } = detalle;
+    const tieneCuerpo = fondo >= 0 && vuelo > -fondo;
+    if (!(soloCara ? Number.isFinite(vuelo) : tieneCuerpo))
+      problemas.push(`${id}: la silueta no tiene grosor.`);
     if (detalle.puntos.length < 3) problemas.push(`${id}: la silueta necesita al menos 3 puntos.`);
     return;
   }
