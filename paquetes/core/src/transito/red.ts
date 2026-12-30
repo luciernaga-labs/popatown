@@ -10,6 +10,14 @@ export interface Nodo extends Punto {
   readonly cruce: boolean;
 }
 
+/** La entrada o la salida de un cruce en el que la calle se corre hacia un lado. */
+export interface Boca {
+  /** Metros desde el inicio del tramo. */
+  readonly avance: number;
+  /** Metros a la derecha de la línea que une las dos esquinas. */
+  readonly lado: number;
+}
+
 /** Un pedazo recto de calle, en un solo sentido. */
 export interface Tramo {
   readonly nombre: string;
@@ -23,6 +31,8 @@ export interface Tramo {
   readonly carril: number;
   /** Por donde van los que adelantan. Es el mismo carril si no caben dos en fila. */
   readonly alAdelantar: number;
+  /** Por dónde va el centro de la calle, si no va recto de esquina a esquina. En orden de `avance`. */
+  readonly bocas: readonly Boca[];
   /** En metros por segundo. */
   readonly velocidad: number;
   /** Por dónde se puede seguir. Vacío si por aquí se sale del mapa. */
@@ -41,7 +51,7 @@ export interface Red {
   readonly entradas: readonly number[];
   /** Un punto cada tantos metros de calle: ahí se pueden poner carros. */
   readonly sitios: readonly Sitio[];
-  /** El carril más corrido del eje, en metros. */
+  /** Lo más que se aparta un carril de la línea entre dos esquinas, en metros. */
   readonly carrilMayor: number;
 }
 
@@ -55,6 +65,8 @@ interface Suelto extends Omit<Tramo, 'siguientes' | 'porSalir'> {}
 
 /** Metros. Al centrar una calle entre sus muros, su punta deja de tocar la de la otra. */
 const CASI_JUNTOS = 4;
+/** Metros. Tan cerca de una esquina, un punto del trazado no es otra: es la boca de la cuadra. */
+const EN_LA_BOCA = 6;
 /** Coseno del giro más cerrado que se permite: un poco más que una esquina recta. */
 const GIRO_MAXIMO = -0.22;
 /** Metros. En una calle de un sentido de este ancho cabe una moto al lado de una buseta. */
@@ -80,12 +92,17 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion:
   };
   const conCarros = lineas
     .filter(({ via }) => via.transito)
-    .map(({ via, puntos: linea }) => ({ via, nodos: linea.map(nodoEn) }));
-  const sueltos = conCarros.flatMap(({ via, nodos }) => {
+    .map(({ via, puntos: linea }) => {
+      const bocas = linea.filter((_, i) => esBoca(linea, i));
+      return { via, bocas, nodos: linea.filter((punto) => !bocas.includes(punto)).map(nodoEn) };
+    });
+  const sueltos = conCarros.flatMap(({ via, bocas, nodos }) => {
     const camino = conEsquinas(nodos, puntos);
     return camino.slice(1).flatMap((hasta, i) => {
       const desde = camino[i];
-      return desde === undefined || desde === hasta ? [] : enSuSentido(via, desde, hasta, puntos);
+      return desde === undefined || desde === hasta
+        ? []
+        : enSuSentido(via, desde, hasta, puntos, bocas);
     });
   });
 
@@ -162,7 +179,10 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion:
     }),
     carrilMayor: Math.max(
       0,
-      ...parejos.flatMap(({ carril, alAdelantar }) => [Math.abs(carril), Math.abs(alAdelantar)]),
+      ...parejos.map(({ carril, alAdelantar, bocas }) => {
+        const corrido = Math.max(0, ...bocas.map(({ lado }) => Math.abs(lado)));
+        return Math.max(Math.abs(carril), Math.abs(alAdelantar)) + corrido;
+      }),
     ),
   };
 }
@@ -244,7 +264,21 @@ function conEsquinas(nodos: readonly number[], puntos: readonly Punto[]): number
   });
 }
 
-function enSuSentido(via: Via, a: number, b: number, puntos: readonly Punto[]): Suelto[] {
+/** Si es un punto de en medio pegado a otro: solo pasa en la entrada de un cruce. */
+const esBoca = (linea: readonly Punto[], i: number) => {
+  const [antes, punto, despues] = [linea[i - 1], linea[i], linea[i + 1]];
+  if (!antes || !punto || !despues) return false;
+  const [llega, sale] = [distancia(antes, punto), distancia(punto, despues)];
+  return Math.min(llega, sale) < EN_LA_BOCA && Math.max(llega, sale) > EN_LA_BOCA;
+};
+
+function enSuSentido(
+  via: Via,
+  a: number,
+  b: number,
+  puntos: readonly Punto[],
+  bocas: readonly Punto[],
+): Suelto[] {
   const { transito, nombre = '', ancho } = via;
   if (!transito) return [];
   const { sentido, velocidad } = transito;
@@ -259,7 +293,14 @@ function enSuSentido(via: Via, a: number, b: number, puntos: readonly Punto[]): 
         : ancho < ANCHO_PARA_ADELANTAR
           ? { carril: 0, alAdelantar: 0 }
           : { carril: EN_FILA, alAdelantar: ADELANTANDO };
-    return [{ nombre, desde, hasta, largo, rumbo, ...carriles, velocidad }];
+    const suyas = bocas
+      .map(({ x, z }): Boca => {
+        const [dx, dz] = [x - de.x, z - de.z];
+        return { avance: dx * rumbo.x + dz * rumbo.z, lado: dz * rumbo.x - dx * rumbo.z };
+      })
+      .filter(({ avance, lado }) => avance > 0 && avance < largo && Math.abs(lado) < CASI_JUNTOS)
+      .sort((una, otra) => una.avance - otra.avance);
+    return [{ nombre, desde, hasta, largo, rumbo, ...carriles, bocas: suyas, velocidad }];
   };
   return [...(sentido === 'vuelta' ? [] : tramo(a, b)), ...(sentido === 'ida' ? [] : tramo(b, a))];
 }

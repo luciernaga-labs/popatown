@@ -46,6 +46,7 @@ Se entra a la hora que es en Popayán y desde ahí el día pasa solo, más rápi
 | `pnpm revisar` | Linter, tipos, pruebas y compilación |
 | `pnpm formato` | Arregla el formato |
 | `pnpm portada` | Con el juego abierto, repite la imagen de arriba, que también sale al compartir el enlace |
+| `pnpm calles` | Mide calzada, andenes y cruces cuadra por cuadra, de la peor a la mejor |
 | `pnpm fachadas` | Mide edificios, compara mallas y toma capturas de las fachadas |
 | `pnpm --filter @popatown/popayan datos centro` | Baja de nuevo una zona de OpenStreetMap: `centro` u `oriente` |
 
