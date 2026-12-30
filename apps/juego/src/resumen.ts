@@ -121,7 +121,7 @@ export function redactar(medicion: Medicion): string {
 /** De qué está hecho el primer dibujo. Las partes suman el total: lo que no se sabe explicar también sale. */
 function repartirCarga(
   { llegada, primerDibujo }: Medicion,
-  { generar, pasos, pausas, programas, subir, pintar }: Carga,
+  { generar, pasos, pausas, programas, subir, completar, pintar }: Carga,
 ): string[] {
   const { pagina, bajado, evaluado, kilobytes } = llegada;
   const partes: readonly (readonly [string, number])[] = [
@@ -132,7 +132,6 @@ function repartirCarga(
     ['pausas para la página', pausas],
     ['armar los programas de la tarjeta', programas],
     ['subir todo y pintar el primer cuadro', subir],
-    ['pintar el segundo cuadro', pintar],
   ];
   const explicado = partes.reduce((suma, [, ms]) => suma + ms, 0);
   return [
@@ -142,6 +141,7 @@ function repartirCarga(
     `  al generar: ${Object.entries(pasos)
       .map(([paso, ms]) => `${paso} ${Math.round(ms)}`)
       .join(', ')}`,
+    `  con la ciudad ya a la vista: ${Math.round(completar)} ms en levantar lo que falta y ${Math.round(pintar)} ms en el segundo cuadro`,
   ];
 }
 

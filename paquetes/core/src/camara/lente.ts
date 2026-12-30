@@ -4,6 +4,10 @@
  */
 export const campoAPie = (aspecto: number) => (aspecto < 1 ? 75 : 62);
 
+/** Radianes que abarca la misma vista de lado a lado. */
+export const aberturaAPie = (aspecto: number) =>
+  Math.atan(tangente(campoAPie(aspecto)) * aspecto) * 2;
+
 /** Grados de alto de una cámara puesta a mano, y el ancho que nunca pierde en una pantalla parada. */
 const CAMPO_NORMAL = 40;
 // Cambiarlo daña la comparación con las medidas viejas de los celulares.

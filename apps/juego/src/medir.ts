@@ -8,7 +8,7 @@ const SEGUNDOS_DE_CALOR = 15;
 /** Lo primero de cada vista no cuenta: el navegador todavía está subiendo datos. */
 const ESPERA = 1000;
 
-interface Vista {
+export interface Vista {
   readonly nombre: string;
   /** `giro` va de 0 a una vuelta completa, en radianes. */
   readonly toma: (giro: number) => Toma;
@@ -83,15 +83,17 @@ function crearDia(ciudad: Ciudad): Vista {
 
 /**
  * Modo escondido para medir en un equipo real. Nada sale del navegador. `evaluado` es el momento en que
- * terminaron de correr los módulos.
+ * terminaron de correr los módulos, y `aparecio`, cuando la ciudad se vio. `propias` son las vistas pesadas
+ * que solo tiene esta ciudad.
  */
 export function medir(
   escena: Escena,
   ciudad: Ciudad,
   lienzo: HTMLCanvasElement,
-  evaluado: number,
+  { evaluado, aparecio }: { readonly evaluado: number; readonly aparecio: number },
+  propias: readonly Vista[],
 ): void {
-  const carga = observarCarga();
+  const bloqueo = observarBloqueo();
   const llegada = leerLlegada(evaluado);
   escena.fijarHora();
   const panel = document.createElement('section');
@@ -126,10 +128,16 @@ export function medir(
     );
     const pantalla = await mantenerPantalla();
     try {
-      const datos = await recorrer(escena, ciudad, signal, (faltan) => {
+      const datos = await recorrer(escena, ciudad, propias, signal, (faltan) => {
         aviso.textContent = `Midiendo, no toques la pantalla. Faltan ${faltan} segundos.`;
       });
-      const medicion: Medicion = { ...datos, ...carga(), llegada, navegador: navigator.userAgent };
+      const medicion: Medicion = {
+        ...datos,
+        ...bloqueo(),
+        llegada,
+        primerDibujo: aparecio,
+        navegador: navigator.userAgent,
+      };
       ofrecer(...mostrarResultado(medicion), boton('Repetir', empezar));
     } catch (error) {
       if (!(error instanceof Interrupcion)) throw error;
@@ -144,7 +152,7 @@ export function medir(
   ofrecer(
     titulo('Prueba de fluidez'),
     parrafo(
-      'La cámara recorre la ciudad sola durante poco más de dos minutos y al final verás el resultado. Nada se envía.',
+      'La cámara recorre la ciudad sola durante casi tres minutos y al final verás el resultado. Nada se envía.',
     ),
     parrafo(
       'Antes de empezar, quita el ahorro de batería, cierra las otras aplicaciones y no toques la pantalla.',
@@ -158,11 +166,12 @@ class Interrupcion extends Error {}
 async function recorrer(
   escena: Escena,
   ciudad: Ciudad,
+  propias: readonly Vista[],
   signal: AbortSignal,
   avisar: (faltan: number) => void,
 ): Promise<Pick<Medicion, 'vistas' | 'calor'>> {
   const recorrido = crearRecorrido(ciudad);
-  let faltan = (recorrido.length + 2) * SEGUNDOS_POR_VISTA + SEGUNDOS_DE_CALOR;
+  let faltan = (recorrido.length + propias.length + 2) * SEGUNDOS_POR_VISTA + SEGUNDOS_DE_CALOR;
   const { hora } = crearMundo(ciudad);
   const pasar = async (vista: Vista, segundos: number) => {
     escena.fijarHora(hora);
@@ -182,9 +191,11 @@ async function recorrer(
   const final = await pasar(recorrido[0], SEGUNDOS_DE_CALOR);
   // Va después del calor: así lo demás se compara con las medidas de antes.
   const arranque = await pasar(crearArranque(ciudad), SEGUNDOS_POR_VISTA);
+  const pesadas: Muestra[] = [];
+  for (const vista of propias) pesadas.push(await pasar(vista, SEGUNDOS_POR_VISTA));
   const dia = await pasar(crearDia(ciudad), SEGUNDOS_POR_VISTA);
   return {
-    vistas: [...vistas, arranque, dia],
+    vistas: [...vistas, arranque, ...pesadas, dia],
     calor: {
       antes: primeros(vistas[0]?.intervalos ?? [], SEGUNDOS_DE_CALOR * 1000 - ESPERA),
       despues: final.intervalos,
@@ -251,14 +262,7 @@ function leerLlegada(evaluado: number): Llegada {
 }
 
 /** Mira la carga desde ya y entrega lo que alcanzó a ver. */
-function observarCarga(): () => Pick<Medicion, 'primerDibujo' | 'bloqueo'> {
-  let primerDibujo = 0;
-  // El primer cuadro se pinta después del primer aviso; en el segundo ya está listo.
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      primerDibujo = performance.now();
-    }),
-  );
+function observarBloqueo(): () => Pick<Medicion, 'bloqueo'> {
   let bloqueo: number | undefined;
   if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
     bloqueo = 0;
@@ -267,7 +271,7 @@ function observarCarga(): () => Pick<Medicion, 'primerDibujo' | 'bloqueo'> {
     });
     vigia.observe({ type: 'longtask', buffered: true });
   }
-  return () => ({ primerDibujo, ...(bloqueo === undefined ? {} : { bloqueo }) });
+  return () => (bloqueo === undefined ? {} : { bloqueo });
 }
 
 /** Sin esto, muchos celulares apagan la pantalla a los 30 segundos. Si no se puede, se mide igual. */

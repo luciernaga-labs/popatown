@@ -15,6 +15,7 @@ const contadores = {
     pausas: 20,
     programas: 300,
     subir: 200,
+    completar: 90,
     pintar: 10,
   },
   ancho: 750,
@@ -89,7 +90,7 @@ test('reparte el primer dibujo en partes que suman el total', () => {
   expect(texto).toContain('bajar el código (399 KB por la red): 200 ms');
   expect(texto).toContain('leer y correr el código: 150 ms');
   expect(texto).toContain('armar los programas de la tarjeta: 300 ms');
-  expect(texto).toContain('sin explicar: 124 ms');
+  expect(texto).toContain('sin explicar: 134 ms');
   expect(texto).toContain('al generar: relieve 120, suelo 60');
 });
 

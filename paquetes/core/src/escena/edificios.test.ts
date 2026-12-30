@@ -51,14 +51,14 @@ async function crear(
   ceder: () => Promise<void> = async () => {},
 ): Promise<Mesh<BufferGeometry>[]> {
   const plano = { terrenoEn: () => 0 };
-  const { children } = await crearEdificios(
+  const { grupo, levantar } = crearEdificios(
     { ...ciudad, edificios },
     enMetros,
     plano,
     SIN_DESNIVEL,
-    ceder,
   );
-  return children.filter((parte) => parte instanceof Mesh);
+  await levantar(ceder);
+  return grupo.children.filter((parte) => parte instanceof Mesh);
 }
 
 const cuantos = (mallas: readonly Mesh<BufferGeometry>[]) =>
@@ -90,6 +90,25 @@ test('todos los cuadros comparten el material y llevan su desgaste', async () =>
   for (const { geometry } of mallas) {
     expect(geometry.getAttribute('muro')?.count).toBe(geometry.getAttribute('position')?.count);
   }
+});
+
+test('levanta primero lo que se le pide y después solo lo que falta', async () => {
+  const plano = { terrenoEn: () => 0 };
+  const todos = { ...ciudad, edificios: [...cercanas, lejana] };
+  const { grupo, levantar } = crearEdificios(todos, enMetros, plano, SIN_DESNIVEL);
+  const cuantasSeVen = () => grupo.children.filter(({ visible }) => visible).length;
+  const partes: number[] = [];
+  const ceder = async (parte: number) => {
+    partes.push(parte);
+  };
+  await levantar(ceder, ({ x0 }) => x0 > 100);
+  expect(cuantasSeVen()).toBe(1);
+  const [, primera] = grupo.children.map((uno) => (uno instanceof Mesh ? uno.geometry : undefined));
+  await levantar(ceder);
+  expect(cuantasSeVen()).toBe(2);
+  expect(partes).toEqual([1, 1]);
+  const lejos = grupo.children[1];
+  expect(lejos instanceof Mesh && lejos.geometry).toBe(primera);
 });
 
 test('con pausas salen los mismos vértices y en el mismo orden', async () => {

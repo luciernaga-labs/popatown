@@ -2,6 +2,7 @@ import { crearEscena, type Palanca } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
 import { leerHora } from './hora.ts';
 import { medir } from './medir.ts';
+import { llegadaAlPuente } from './puente.ts';
 
 /** Antes de esta línea ya se leyeron y corrieron todos los módulos, y con ellos los datos de la ciudad. */
 const evaluado = performance.now();
@@ -30,8 +31,14 @@ for (const { texto, enlace } of popayan.creditos) {
 const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
+let aparecio = 0;
 const escena = await crearEscena(lienzo, popayan, {
   cronometrar: mide,
+  alPintar: () => {
+    aparecio = performance.now();
+    // Con `?hora` se alcanzaría a ver la ciudad a otra hora.
+    if (hora === undefined || mide) mostrar();
+  },
   alAvanzar: (parte) => {
     barra.value = parte;
   },
@@ -43,11 +50,16 @@ const escena = await crearEscena(lienzo, popayan, {
   barra.replaceWith('No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.');
   throw error;
 });
-// Todo seguido: si no, con `?hora` se alcanzaría a ver la ciudad a otra hora.
-if (hora !== undefined && !mide) escena.fijarHora(hora);
-portada.remove();
-ayuda.hidden = mide;
-if (mide) medir(escena, popayan, lienzo, evaluado);
+if (hora !== undefined && !mide) {
+  escena.fijarHora(hora);
+  mostrar();
+}
+if (mide) medir(escena, popayan, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);
+
+function mostrar(): void {
+  portada.remove();
+  ayuda.hidden = mide;
+}
 
 function dibujarPalanca(donde: Palanca | undefined): void {
   palanca.hidden = !donde;
