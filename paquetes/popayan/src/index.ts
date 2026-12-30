@@ -4,7 +4,9 @@ import { alumbrado, conFocos } from './alumbrado.ts';
 import { animales } from './animales.ts';
 import { aplicarRecetas } from './aplicar-recetas.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
+import { biblioteca } from './fachadas/biblioteca.ts';
 import { calle3 } from './fachadas/calle-3.ts';
+import { calle3Carrera6 } from './fachadas/calle-3-carrera-6.ts';
 import { calle4Carrera1 } from './fachadas/calle-4-carrera-1.ts';
 import { calle4Carrera2 } from './fachadas/calle-4-carrera-2.ts';
 import { calle4Carrera3 } from './fachadas/calle-4-carrera-3.ts';
@@ -19,9 +21,11 @@ import { calle5Carrera6 } from './fachadas/calle-5-carrera-6.ts';
 import { calle5Carrera7 } from './fachadas/calle-5-carrera-7.ts';
 import { carrera3 } from './fachadas/carrera-3.ts';
 import { carrera4 } from './fachadas/carrera-4.ts';
+import { carrera6, conCarrera6 } from './fachadas/carrera-6.ts';
 import { carrera7 } from './fachadas/carrera-7.ts';
 import { carrera8 } from './fachadas/carrera-8.ts';
 import { conDesgaste } from './fachadas/desgaste.ts';
+import { museoValencia } from './fachadas/museo-valencia.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { teatro } from './fachadas/teatro.ts';
 import { gente } from './gente.ts';
@@ -35,10 +39,12 @@ import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
 import { humo, negocios, objetosDePuestos } from './puestos.ts';
+import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
 import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
+import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
 import { terreno } from './terreno.ts';
 import { trafico, vehiculos } from './vehiculos.ts';
 import { viento } from './viento.ts';
@@ -86,7 +92,7 @@ export const popayan: Ciudad = {
   // Los faroles nuevos de las calles 4 y 5 van apagados: parte de ellas queda fuera del mapa de luz.
   edificios: abrirCalles(
     aplicarRecetas([...edificios, ...oriente.edificios], {
-      ...conCalle4Carrera6(conFocos(conDesgaste(parqueCaldas))),
+      ...conCarrera6(conCalle4Carrera6(conFocos(conDesgaste(parqueCaldas)))),
       ...calle4Carrera5,
       ...calle4Carrera4,
       ...calle4Carrera3,
@@ -104,6 +110,10 @@ export const popayan: Ciudad = {
       'edificio-558017228': teatro,
       ...carrera7,
       ...calle3,
+      ...carrera6,
+      ...calle3Carrera6,
+      ...biblioteca,
+      'conjunto-9900463': museoValencia,
     }),
     franjasDe(viasDeCarros),
     ORIGEN,
@@ -117,6 +127,8 @@ export const popayan: Ciudad = {
     ...suelos,
     ...oriente.suelos,
     ...subidaDeLaErmita(contornoDeLaErmita),
+    ...franjasDeLaPlazoleta,
+    ...plataformaDeLaBiblioteca,
     ...trazado,
   ],
   vehiculos,

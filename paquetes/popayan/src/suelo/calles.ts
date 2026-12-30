@@ -27,6 +27,25 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
       [-76.6074631, 2.4427619],
     ],
   },
+  // Calle 3, de la carrera 6 a la 5. En los datos una acera entra y sale: el eje va recto entre las dos.
+  'via-36979218-mosquera': {
+    entreMuros: 8.4,
+    anden: 1.4,
+    trazado: [
+      [-76.6053956, 2.4430681],
+      [-76.6045191, 2.4427655],
+    ],
+  },
+  // La plazoleta de la biblioteca y el museo. Empieza en el andén de la calle 3 para no cortarlo.
+  'via-32405492-plazoleta': {
+    entreMuros: 13.1,
+    anden: 2,
+    peatonal: true,
+    trazado: [
+      [-76.6053786, 2.4430906],
+      [-76.6052308, 2.443529],
+    ],
+  },
   // Calle 4, de la carrera 3 a la 1. Supone que sigue igual de ancha.
   'via-350309002': { entreMuros: 9.8, anden: 1.3 },
   // Calle 4, de la carrera 6 a la 5
@@ -284,11 +303,14 @@ const CORTES: Readonly<Record<string, readonly Corte[]>> = {
   'via-673991134': [{ en: [-76.6039544, 2.4416353], tras: 6, antes: 'via-673991134-norte' }],
   // La que sigue al sur de la calle 5, a 12 m de la esquina.
   'via-939618107': [{ en: [-76.6042919, 2.4406662], tras: 1, antes: 'via-939618107-esquina' }],
-  // La calle 3, en las carreras 7 y 6: solo la cuadra del teatro está medida.
+  // La calle 3, en las carreras 7, 6 y 5: solo esas dos cuadras están medidas.
   'via-36979218': [
     { en: [-76.6062681, 2.4433094], tras: 5, antes: 'via-36979218-occidente' },
     { en: [-76.6053993, 2.4430563], tras: 7, antes: 'via-36979218-teatro' },
+    { en: [-76.6045148, 2.442778], tras: 8, antes: 'via-36979218-mosquera' },
   ],
+  // El camino que sube entre la biblioteca y el museo, hasta donde terminan los dos.
+  'via-32405492': [{ en: [-76.6052308, 2.443529], tras: 1, antes: 'via-32405492-plazoleta' }],
 };
 
 /** Hay que cortarlas antes de ponerles su ancho. */

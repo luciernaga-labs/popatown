@@ -38,7 +38,7 @@ const EJES_CARRERA_7 = parejos(38.5, 8);
 const [PUERTA_CARRERA_7 = 0, ...VENTANAS_CARRERA_7] = EJES_CARRERA_7;
 
 /** Zócalo alto con remate, que se corta en las portadas. Apenas más oscuro, o a la sombra no se leería. */
-const ZOCALO: readonly Detalle[] = [
+export const ZOCALO: readonly Detalle[] = [
   { tipo: 'relieve', base: 0, alto: 1.25, vuelo: 0.1, color: 0xe7e4db },
   { tipo: 'relieve', base: 1.25, alto: 0.12, vuelo: 0.17, color: 0xdcd8cd },
 ];
