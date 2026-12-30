@@ -200,6 +200,9 @@ export function crearGente(
   if (!ciudad.gente) return vacio;
   const { semilla } = ciudad.gente;
   const { partes: suelo, terrenoEn } = relieve;
+  /** De dónde se cuenta el nivel de alguien. */
+  const pisoDe = ({ recorrido }: Caminante | Ocupante, punto: Punto) =>
+    'enPuente' in recorrido ? relieve.alturaEn(punto, true) : terrenoEn(punto);
   const caminantes = poblar(ciudad, trazarRutas(ciudad, suelo, proyeccion), semilla);
   const fijos = [
     ...(tactil ? limitar(caminantes, CAMINANTES_EN_CELULAR, semilla) : caminantes),
@@ -322,7 +325,7 @@ export function crearGente(
     if (!jugador) alguien.apartado = 0;
     alguien.seDibuja = apartado !== undefined;
     if (!apartado) return;
-    const piso = terrenoEn({ x: x + apartado.x, z: z + apartado.z });
+    const piso = pisoDe(persona, { x: x + apartado.x, z: z + apartado.z });
     const corrido = { ...apartado, y: piso };
     const tamano = Math.min(Math.max((LEJOS - lejos) / (LEJOS - SE_ENCOGE), 0), 1);
     const alPie = { x: x + corrido.x, y: piso + persona.recorrido.nivel, z: z + corrido.z };
@@ -388,7 +391,7 @@ export function crearGente(
         const { persona, esfera } = alguien;
         const { x, y, z } =
           'velocidad' in persona ? dondeEsta(persona, segundos) : enSitio(persona);
-        esfera.center.set(x, terrenoEn({ x, z }) + y + ALTO_DE_LA_CADERA, z);
+        esfera.center.set(x, pisoDe(persona, { x, z }) + y + ALTO_DE_LA_CADERA, z);
         if (camara && !estaEnVista(alguien, camara)) {
           alguien.puesto = undefined;
           return false;

@@ -665,10 +665,19 @@ export interface Paso {
   readonly segundos: number;
 }
 
+/** Una franja por donde se camina. No dibuja nada: solo dice por dónde va la gente. */
+export interface Sendero {
+  readonly trazado: readonly Coordenada[];
+  /** Metros. */
+  readonly ancho: number;
+}
+
 /** Van solos o en pareja, sin cruzar la calzada, y cada vez hay menos a medida que uno se aleja. */
 export interface Andenes {
   /** Ids en `Ciudad.vias`. La gente va por los dos lados y, si no hay calzada, también por el centro. */
   readonly vias: readonly string[];
+  /** Por dónde más se pasea sin ser una vía, como una plaza. Por los `Ciudad.puentes` la gente cruza sin nombrarlos. */
+  readonly senderos?: readonly Sendero[];
   /** Personas solas o parejas por cada 100 m de cada lado, donde termina `Gente.alcance`. Con más de 9 ya no sube casi: no caben más en fila. */
   readonly densidad: number;
   /** Metros en línea recta desde el origen de la ciudad: hasta ahí la gente va bajando parejo a cero. */

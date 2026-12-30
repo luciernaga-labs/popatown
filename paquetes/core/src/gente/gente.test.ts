@@ -381,6 +381,74 @@ describe('andenes', () => {
     expect(cercanos.buscar({ x: 900, z: 0 })).toEqual([]);
   });
 
+  describe('un puente', () => {
+    /** Pasa a 5 m por encima de la calle. Dobla de altura, pero no de rumbo. */
+    const conPuente: Ciudad = {
+      ...conCalle,
+      puentes: [
+        {
+          id: 'puente',
+          eje: [
+            { en: en(30, -40), altura: 5 },
+            { en: en(30, 0), altura: 5.5 },
+            { en: en(30, 40), altura: 5 },
+          ],
+          ancho: 4,
+          color: 1,
+        },
+      ],
+    };
+    const trazarTodo = (otra: Ciudad) =>
+      partirAndenes(otra, repartirSuelo(otra, proyeccion), proyeccion).flatMap((tramo) =>
+        tramo.trazar(),
+      );
+
+    test('se cruza por encima, lejos de las barandas y de las puntas', () => {
+      const porEncima = trazarTodo(conPuente).filter(({ enPuente }) => enPuente);
+      expect(porEncima.length).toBeGreaterThan(3);
+      for (const { desde, hasta, largo, nivel, margen } of porEncima) {
+        // Si se cortara en el quiebre de altura, nadie pasaría de una mitad a la otra.
+        expect(largo).toBeGreaterThan(35);
+        expect(nivel).toBe(0);
+        for (const { x, z } of [desde, hasta]) {
+          expect(Math.abs(x - 30)).toBeLessThanOrEqual(1.6 + 1e-6);
+          expect(Math.abs(z)).toBeLessThan(39);
+        }
+        expect(margen?.derecha).toBeLessThan(4);
+      }
+    });
+
+    test('no le quita gente a la calle que pasa por debajo', () => {
+      const lleno = (otra: Ciudad) => {
+        const suya = otra.gente;
+        if (!suya?.andenes) throw new Error('Faltan los andenes');
+        const andenes = { ...suya.andenes, densidad: 9 };
+        return poblarAndenes({ ...otra, gente: { ...suya, andenes } }, trazarTodo(otra), 3, []);
+      };
+      const abajo = lleno(conPuente).filter(({ recorrido }) => !recorrido.enPuente);
+      expect(abajo.map(({ id }) => id).sort()).toEqual(
+        lleno(conCalle)
+          .map(({ id }) => id)
+          .sort(),
+      );
+      expect(lleno(conPuente).length).toBeGreaterThan(abajo.length);
+    });
+  });
+
+  test('por un sendero se pasea aunque no sea una vía', () => {
+    const suya = conCalle.gente;
+    if (!suya?.andenes) throw new Error('Faltan los andenes');
+    const senderos = [{ trazado: [en(60, 40), en(100, 40)], ancho: 3 }];
+    const otra = { ...conCalle, gente: { ...suya, andenes: { ...suya.andenes, senderos } } };
+    const rutas = partirAndenes(otra, repartirSuelo(otra, proyeccion), proyeccion)
+      .flatMap((tramo) => tramo.trazar())
+      .filter(({ desde }) => desde.z > 30);
+    expect(rutas).toHaveLength(3);
+    for (const { desde, hasta } of rutas) {
+      for (const { z } of [desde, hasta]) expect(Math.abs(z - 40)).toBeLessThanOrEqual(1.1 + 1e-6);
+    }
+  });
+
   test('los andenes se llenan antes de llegar, y nadie cambia después', () => {
     const suelo = repartirSuelo(conCalle, proyeccion);
     const crear = () =>
@@ -440,6 +508,11 @@ describe('andenes', () => {
     if (!andenes) throw new Error('Faltan los andenes');
     const revisar = (cambios: Partial<typeof andenes>) =>
       revisarCiudad({ ...ciudad, gente: { ...gente, andenes: { ...andenes, ...cambios } } });
+    expect(revisar({ alcance: 201, senderos: [{ trazado: [en(0, 0)], ancho: 0 }] })).toEqual([
+      'gente: ancho de un sendero debe ser mayor que cero.',
+      'gente: un sendero necesita al menos dos puntos.',
+      'gente: la calle calle no existe.',
+    ]);
     expect(revisar({ alcance: 100, densidad: 0, vias: ['otra', 'otra'] })).toEqual([
       'gente: densidad de los andenes debe ser mayor que cero.',
       'gente: los andenes deben llegar más lejos que el alcance.',

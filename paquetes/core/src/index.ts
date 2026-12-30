@@ -55,6 +55,7 @@ export type {
   Ritmo,
   Rumbo,
   Semaforo,
+  Sendero,
   Suelo,
   Superficie,
   Terreno,

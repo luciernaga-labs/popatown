@@ -229,3 +229,35 @@ test('caminando por una calle larga siempre hay gente cerca, y nadie aparece ni 
     antes = ahora;
   }
 });
+
+test('quien cruza un puente va por su piso, y no por el terreno de abajo', () => {
+  if (!ciudad.gente) throw new Error('Falta la gente');
+  const gente = crear({
+    ...ciudad,
+    vias: [],
+    gente: { ...ciudad.gente, alcance: 10, andenes: { vias: [], densidad: 9, alcance: 5000 } },
+    puentes: [
+      {
+        id: 'puente',
+        eje: [
+          { en: en(20, 0), altura: 4 },
+          { en: en(70, 0), altura: 9 },
+        ],
+        ancho: 4,
+        color: 1,
+      },
+    ],
+  });
+  gente.mover(7, false);
+  const [tronco] = gente.grupo.children;
+  if (!(tronco instanceof InstancedMesh)) throw new Error('Falta la malla del tronco');
+  expect(tronco.count).toBeGreaterThan(0);
+  const matriz = new Matrix4();
+  for (let i = 0; i < tronco.count; i++) {
+    tronco.getMatrixAt(i, matriz);
+    const { x, y } = new Vector3().setFromMatrixPosition(matriz);
+    const cadera = y - (4 + (x - 20) / 10);
+    expect(cadera).toBeGreaterThan(0.6);
+    expect(cadera).toBeLessThan(1.2);
+  }
+});
