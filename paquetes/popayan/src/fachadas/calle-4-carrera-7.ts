@@ -1,7 +1,6 @@
 import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles, matas } from './adornos.ts';
 import { balconDeChaflan } from './balcon-de-chaflan.ts';
-import { canal, conMarco, HIERRO, MADERA, relieve, sobreLaCalle } from './calle-4.ts';
 import {
   alNorte,
   alSur,
@@ -15,7 +14,9 @@ import {
   rejas,
   ventanas,
 } from './casona.ts';
+import { FLORES, HIERRO, TEJA } from './colores.ts';
 import { camaraDeComercio, dhl, dulceFragancia, laCosechaParrillada } from './letreros.ts';
+import { canal, conMarco, MADERA, relieve, sobreLaCalle } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 4, de la carrera 7 a la 8. Lo de hoy sale de dos fotos propias del 29-12-2026: una de la calle y
@@ -34,8 +35,6 @@ const enElSur = alNorte;
 const enElNorte = alSur;
 
 const BLANCO = 0xf6f5f1;
-const TEJA = 0x7a5545;
-const FLORES = 0xc23a34;
 
 // --- Acera sur ---
 

@@ -1,7 +1,8 @@
 import type { Coordenada, Cuerpo, Detalle, Pieza } from '@popatown/core';
 import { bajantes, faroles } from './adornos.ts';
-import { asomar, pinaculos, relieve, sobreLaCalle } from './calle-4.ts';
 import { balcones, casona, franja, rejas, ventanas } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
+import { asomar, pinaculos, relieve, sobreLaCalle } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Carrera 7, de la calle 4 a la 3. La acera occidental se miró en fotos de alejo1595 (8-08-2016); el Panteón, en
@@ -11,7 +12,6 @@ import type { Receta } from './receta.ts';
 const PIEDRA = 0xb79f7c;
 const OCRE = 0xcdb796;
 const HUECO = 0x3a3733;
-const HIERRO = 0x1e1c1c;
 
 // --- Acera occidental: metros desde la casa de la calle 4 hacia el norte, y metros desde el muro hacia la calle ---
 
@@ -219,7 +219,6 @@ const pinon: readonly Detalle[] = [
 ];
 
 const BLANCO = 0xf6f4ee;
-const TEJA = 0x7a5545;
 /** Son tres piezas largas: con los 6 mm de siempre la casa crecería más de medio metro cuadrado. */
 const ASOMO = 0.003;
 /** `sesgo`: lo que se corre la esquina de atrás donde el lindero no es perpendicular a la calle. */

@@ -3,16 +3,6 @@ import { bajantes, faroles, matas, materas } from './adornos.ts';
 import { LARGO_NORTE } from './alcaldia.ts';
 import { balconEsquinero } from './balcon-esquinero.ts';
 import {
-  canal,
-  HIERRO,
-  MADERA,
-  PIEDRA_CAFE,
-  pinaculos,
-  portadaDeArco,
-  relieve,
-  sobreLaCalle,
-} from './calle-4.ts';
-import {
   balcones,
   barandas,
   casona,
@@ -25,6 +15,16 @@ import {
   rejas,
   ventanas,
 } from './casona.ts';
+import { FLORES, HIERRO, TEJA } from './colores.ts';
+import {
+  canal,
+  MADERA,
+  PIEDRA_CAFE,
+  pinaculos,
+  portadaDeArco,
+  relieve,
+  sobreLaCalle,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 4, de la carrera 6 a la 5, costado norte. Son cuatro casas. Los puestos salen de una serie de fotos
@@ -34,7 +34,6 @@ import type { Receta } from './receta.ts';
 // Los contornos no se corrigen aquí: `abrirCalles` los recorta al ancho de la calle.
 
 const MURO = 0xf5f3ee;
-const FLORES = 0xc23a34;
 const LADRILLO = 0x9a7a5c;
 const CANAL_ROJO = 0x5a2522;
 
@@ -46,7 +45,7 @@ const ALTO_DEL_VIRREY = 8.5;
 
 const hotelDelVirrey: Receta = casona(
   ALTO_DEL_VIRREY,
-  { muro: MURO, techo: 0x7a5545, hierro: HIERRO },
+  { muro: MURO, techo: TEJA, hierro: HIERRO },
   {
     sur: [
       canal(26.1, ALTO_DEL_VIRREY),
@@ -116,7 +115,7 @@ const VANO_ANCHO = { ancho: 4.2, alto: 2.75 } as const;
 const casaDeLaPortada: Receta = casona(
   ALTO_DE_LA_BARROCA,
   // Las losas de sus balcones son de madera oscura.
-  { muro: MURO, techo: 0x7a5545, hierro: HIERRO, piedra: 0x3a2f2a },
+  { muro: MURO, techo: TEJA, hierro: HIERRO, piedra: 0x3a2f2a },
   {
     sur: [
       canal(18.5, ALTO_DE_LA_BARROCA),
@@ -217,7 +216,7 @@ const [PORTADA_DE_ESQUINA = 0] = enLaEsquina([17.2]);
 
 const casaDeLadrillo: Receta = casona(
   ALTO_DE_LA_ESQUINA,
-  { muro: MURO, techo: 0x7a5545, hierro: HIERRO },
+  { muro: MURO, techo: TEJA, hierro: HIERRO },
   {
     sur: [
       canal(LARGO_DE_LA_ESQUINA + 1.8, ALTO_DE_LA_ESQUINA, CANAL_ROJO),
@@ -288,9 +287,9 @@ const casaDeLaCarrera5: Acabado = {
   colores: {
     muro: 0xf6f5f1,
     piedra: MURO,
-    techo: 0x7a5545,
+    techo: TEJA,
     carpinteria: 0x2b211c,
-    hierro: 0x1e1c1c,
+    hierro: HIERRO,
   },
   frentes: [
     {
@@ -308,7 +307,7 @@ const casaDeLaCarrera5: Acabado = {
         canal(LARGO_DE_LA_CASA, ALTO_DE_LA_CASA),
         ventanas(ALTAS, 4.5, 2.5, 1.05),
         barandas(ALTAS, 1.05, 4.5, 0.9, 0),
-        materas(ALTAS, 4.65, 0xc23a34),
+        materas(ALTAS, 4.65, FLORES),
         ventanas(ALTAS_DEL_FONDO, 4.3, 2.5, 1.05),
         { ...barandas(ALTAS_DEL_FONDO, 1.3, 4.3, 0.9, 0.3), cantidad: 6 },
         ...deReja(ALTAS.slice(0, 6)),

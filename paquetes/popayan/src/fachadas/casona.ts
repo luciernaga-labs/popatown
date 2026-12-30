@@ -1,5 +1,6 @@
 import type { Detalle, Fachada } from '@popatown/core';
 import { tableros } from './adornos.ts';
+import { HIERRO } from './colores.ts';
 import type { Receta } from './receta.ts';
 
 // Piezas de una casona de dos pisos. Las medidas que traen salen del costado occidental del parque, tomadas
@@ -251,7 +252,7 @@ export function casona(
     altura,
     fachada: {
       techo: 'teja',
-      colores: { carpinteria: 0x2a211d, piedra: MOLDURA, hierro: 0x1e1c1c, ...colores },
+      colores: { carpinteria: 0x2a211d, piedra: MOLDURA, hierro: HIERRO, ...colores },
       frentes: miras.flatMap((mira) => {
         const detalles = frentes[mira];
         return detalles ? [{ mira, pisos: [], detalles }] : [];

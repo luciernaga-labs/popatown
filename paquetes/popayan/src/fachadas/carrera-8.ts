@@ -1,6 +1,5 @@
 import type { Coordenada, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles, matas } from './adornos.ts';
-import { canal, conMarco, HIERRO, relieve, sobreLaCalle } from './calle-4.ts';
 import {
   alNorte,
   alSur,
@@ -13,7 +12,9 @@ import {
   rejas,
   ventanas,
 } from './casona.ts';
+import { FLORES, HIERRO, TEJA } from './colores.ts';
 import { cosechas } from './letreros.ts';
+import { canal, conMarco, relieve, sobreLaCalle } from './piezas.ts';
 import type { Receta } from './receta.ts';
 import { sanJose } from './san-jose.ts';
 
@@ -32,7 +33,6 @@ const enElOriente = alSur;
 const enElOccidente = alNorte;
 
 const BLANCO = 0xf4f2ec;
-const TEJA = 0x7a5545;
 const ALERO = 7.8;
 
 // --- Acera oriental ---
@@ -262,7 +262,7 @@ const casaLarga: Receta = {
         { tipo: 'relieve', base: 0, alto: 0.8, vuelo: 0.04, color: 0x6c6b69 },
         franja(),
         ...balconesRojos(EN_LA_CALLE_4),
-        matas(EN_LA_CALLE_4, 5.3, { ancho: 1.1, caida: 0.35, flores: 0xc23a34 }),
+        matas(EN_LA_CALLE_4, 5.3, { ancho: 1.1, caida: 0.35, flores: FLORES }),
         puertas(desdeLaIzquierda(60.3, [3, 11]), 1.2, ROJO),
         faroles(desdeLaIzquierda(60.3, [7]), 2.6, 0.7),
       ],

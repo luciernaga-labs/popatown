@@ -1,11 +1,11 @@
 import { type Coordenada, crearProyeccion, type Detalle } from '@popatown/core';
 import { ORIGEN } from '../origen.ts';
 import { barandas, rejas, ventanas } from './casona.ts';
+import { HIERRO } from './colores.ts';
 
-// Lo que comparten las cuadras de la calle 4, del Parque Caldas hacia el oriente.
+// Piezas y medidas que comparten cuadras de varias calles. Las de una casona del parque están en `casona.ts`.
 
 export const PIEDRA_CAFE = 0x8a7864;
-export const HIERRO = 0x1e1c1c;
 /** Hojas de madera oscura. */
 export const MADERA = 0x46291d;
 
@@ -70,7 +70,16 @@ export const relieve = (
   ...(color !== undefined && { color }),
 });
 
-/** El canal que bordea el alero. En esta calle es oscuro y corre por casi todas las casas. */
+/** La franja pintada o de piedra al pie del muro. */
+export const zocalo = (color: number, alto = 0.9): Detalle => ({
+  tipo: 'relieve',
+  base: 0,
+  alto,
+  vuelo: 0.05,
+  color,
+});
+
+/** El canal que bordea el alero. Casi siempre es oscuro. */
 export const canal = (largo: number, altura: number, color = HIERRO): Detalle => ({
   tipo: 'adorno',
   en: [0],

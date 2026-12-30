@@ -1,8 +1,8 @@
 import type { Detalle } from '@popatown/core';
 import { bajantes, faroles, materas } from './adornos.ts';
-import { asomar, canal, HIERRO, MADERA, PIEDRA_CAFE, portadaDeArco, relieve } from './calle-4.ts';
-import { zocalo } from './calle-4-oriente.ts';
 import {
+  alNorte,
+  alSur,
   balcones,
   barandas,
   casona,
@@ -12,7 +12,9 @@ import {
   ventanas,
   ventanasDeReja,
 } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
 import { ZOCALO } from './norte.ts';
+import { asomar, canal, MADERA, PIEDRA_CAFE, portadaDeArco, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Carrera 6, de la calle 4 a la 3. Los puestos se calcularon por perspectiva sobre una serie de fotos de
@@ -20,7 +22,6 @@ import type { Receta } from './receta.ts';
 // en las de uno. Las alturas tienen ±10 %; los vuelos y los fondos son estimados.
 
 const BLANCO = 0xf5f4f0;
-const TEJA = 0x7a5545;
 const VERDE_NEGRO = 0x1f2b27;
 const LADRILLO = 0x9a6b54;
 const FLORES = 0xb8383a;
@@ -29,10 +30,8 @@ const REJA_NEGRA = 0x2a2624;
 const colores = { muro: BLANCO, techo: TEJA, carpinteria: 0x33261f, hierro: HIERRO };
 
 /** De metros desde la calle 3 a metros desde el centro del muro. En la acera oriental el sur queda a la derecha. */
-const alOriente = (desde: number, hasta: number) => (puestos: readonly number[]) =>
-  puestos.map((puesto) => puesto - (desde + hasta) / 2);
-const alOccidente = (desde: number, hasta: number) => (puestos: readonly number[]) =>
-  puestos.map((puesto) => (desde + hasta) / 2 - puesto);
+const alOriente = alNorte;
+const alOccidente = alSur;
 
 // --- Acera oriental ---
 

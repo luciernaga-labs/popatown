@@ -1,6 +1,7 @@
 import type { Detalle } from '@popatown/core';
 import { banderas, CAUCA, COLOMBIA, faroles, materas } from './adornos.ts';
 import { parejos } from './casona.ts';
+import { FLORES } from './colores.ts';
 import type { Receta } from './receta.ts';
 
 // Medidas de la ficha 06: foto de Herazzini (01-02-2013), escalada con el largo de OpenStreetMap.
@@ -81,7 +82,7 @@ const alNorte: readonly Detalle[] = [
   ...ventanasDeLaAlcaldia(VENTANAS_NORTE),
   balaustrada(VENTANAS_NORTE, 1.45, 0.59),
   balaustrada(VENTANAS_NORTE, 5.32, 0.66),
-  materas(VENTANAS_NORTE, 5.75, 0xc23a34),
+  materas(VENTANAS_NORTE, 5.75, FLORES),
   ...molduras(),
   // El antepecho también es calado aquí. Va con menos balaustres: son muchos y se ven de lado.
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) =>

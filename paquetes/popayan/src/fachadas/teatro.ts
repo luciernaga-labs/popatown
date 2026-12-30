@@ -1,5 +1,5 @@
 import type { Coordenada, Cuerpo, Detalle, Pieza } from '@popatown/core';
-import { asomar, sobreLaCalle } from './calle-4.ts';
+import { asomar, sobreLaCalle } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Teatro Municipal Guillermo León Valencia, en la calle 3 con carrera 7. Se miró en siete fotos de Bernard Gagnon

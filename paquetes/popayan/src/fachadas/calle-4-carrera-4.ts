@@ -1,16 +1,6 @@
 import type { Coordenada, Cuerpo, Detalle } from '@popatown/core';
 import { bajantes, faroles, materas } from './adornos.ts';
 import {
-  asomar,
-  balconesConMarco,
-  canal,
-  conMarco,
-  HIERRO,
-  portadaDeArco,
-  relieve,
-  sobreLaCalle,
-} from './calle-4.ts';
-import {
   barandas,
   casona,
   desdeLaIzquierda,
@@ -20,6 +10,16 @@ import {
   rejas,
   ventanas,
 } from './casona.ts';
+import { HIERRO } from './colores.ts';
+import {
+  asomar,
+  balconesConMarco,
+  canal,
+  conMarco,
+  portadaDeArco,
+  relieve,
+  sobreLaCalle,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 4, de la carrera 4 a la 3. Los puestos se calcularon por perspectiva sobre fotos de Wikimedia Commons

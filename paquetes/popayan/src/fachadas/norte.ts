@@ -14,6 +14,7 @@ import {
   puertas,
   ventanas,
 } from './casona.ts';
+import { TEJA } from './colores.ts';
 import { letreroDelBancoDeBogota } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
@@ -90,7 +91,7 @@ const pedestales = (en: number, piso: number): readonly Detalle[] => [
 export const gobernacion: Receta = {
   ...casona(
     9.2,
-    { muro: 0xedebe4, techo: 0x7a5545 },
+    { muro: 0xedebe4, techo: TEJA },
     {
       sur: [
         ...ZOCALO,

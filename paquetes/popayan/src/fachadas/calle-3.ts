@@ -1,16 +1,5 @@
 import type { Coordenada, Cuerpo, Detalle, Pieza } from '@popatown/core';
 import { desagues, faroles, matas } from './adornos.ts';
-import {
-  asomar,
-  canal,
-  conMarco,
-  deRejaSalida,
-  HIERRO,
-  MADERA,
-  portadaDeArco,
-  relieve,
-  sobreLaCalle,
-} from './calle-4.ts';
 import { ALTO_DE_ARTES, artesEnLaCarrera6 } from './carrera-6.ts';
 import {
   alNorte,
@@ -23,13 +12,23 @@ import {
   rejas,
   ventanas,
 } from './casona.ts';
+import { HIERRO, TEJA } from './colores.ts';
+import {
+  asomar,
+  canal,
+  conMarco,
+  deRejaSalida,
+  MADERA,
+  portadaDeArco,
+  relieve,
+  sobreLaCalle,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 3, de la carrera 7 a la 6, sin la biblioteca. Se miró en fotos de kaxtillo (23-09-2016). Los puestos van en
 // metros desde la punta occidental de cada frente y son estimados: las fotos se tomaron en marcha y de lado.
 
 const BLANCO = 0xf6f4ee;
-const TEJA = 0x7a5545;
 const ALTO = 7.7;
 const BAJO = 4.5;
 /** Lo que entran en la manzana las casas de un piso, hasta el patio. Estimado. */

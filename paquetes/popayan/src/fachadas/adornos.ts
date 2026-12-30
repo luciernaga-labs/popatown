@@ -1,4 +1,5 @@
 import type { Detalle, Medida, Pieza } from '@popatown/core';
+import { HIERRO } from './colores.ts';
 
 const NEGRO = 0x1d1d1f;
 /** De día el vidrio se ve casi tan oscuro como el marco. */
@@ -313,7 +314,7 @@ export function desagues(en: readonly number[], alero: number): Detalle {
           [[0, 0.35, 0.8], 0.06],
         ],
         lados: 3,
-        color: 0x1e1c1c,
+        color: HIERRO,
       },
     ],
   };
@@ -324,7 +325,7 @@ export function bajantes(
   en: readonly number[],
   alero: number,
   hasta = 4.3,
-  color = 0x1e1c1c,
+  color = HIERRO,
 ): Detalle {
   const alto = alero - hasta;
   const radio = 0.05;

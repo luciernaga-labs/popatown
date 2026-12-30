@@ -1,7 +1,8 @@
 import { faroles } from './adornos.ts';
-import { conMarco, deRejaSalida, HIERRO, MADERA, portadaDeArco, relieve } from './calle-4.ts';
-import { PIEDRA_GRIS, vecina, zocalo } from './calle-4-oriente.ts';
+import { PIEDRA_GRIS, vecina } from './calle-4-oriente.ts';
 import { peldanos, puertas, rejas, ventanas } from './casona.ts';
+import { HIERRO } from './colores.ts';
+import { conMarco, deRejaSalida, MADERA, portadaDeArco, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 4, de la carrera 2 a la 1: todas de un piso. Los puestos salen de una serie de fotos de Mapillary de

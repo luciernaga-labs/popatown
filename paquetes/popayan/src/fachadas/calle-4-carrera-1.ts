@@ -1,7 +1,8 @@
 import { faroles, materas } from './adornos.ts';
-import { conMarco, deRejaSalida, HIERRO, MADERA, relieve } from './calle-4.ts';
-import { DOS_PISOS, PIEDRA_GRIS, vecina, zocalo } from './calle-4-oriente.ts';
+import { DOS_PISOS, PIEDRA_GRIS, vecina } from './calle-4-oriente.ts';
 import { balcones, puertas, rejas, ventanas } from './casona.ts';
+import { FLORES, HIERRO } from './colores.ts';
+import { conMarco, deRejaSalida, MADERA, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 4, de la carrera 1 a la 1 Este. Los puestos salen de fotos de Mapillary de augusto_ibarra (07-10-2016) y
@@ -12,7 +13,6 @@ const CAFE = 0x5b2f22;
 const CANAL_ROJO = 0x6e3a30;
 const LADRILLO = 0x9a705c;
 const GRIS = 0x77767a;
-const FLORES = 0xc23a34;
 
 const norte = 'calle-4-norte-k1';
 const sur = 'calle-4-sur-k1';
