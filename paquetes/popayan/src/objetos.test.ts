@@ -14,7 +14,9 @@ import {
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { arboles } from './arboles/parque-caldas.ts';
+import { objetosDeBailes } from './bailes.ts';
 import { popayan } from './index.ts';
+import { modelosDeBailes } from './objetos/bailes.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { ambulantes, objetosDePuestos } from './puestos.ts';
@@ -220,7 +222,7 @@ test('cada carrito que se empuja tiene por dónde ir, cabe en su giro y tiene la
 
 test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
   const solidos = solidosDe(popayan, proyeccion);
-  const conCuerpo = [...objetos, ...objetosDePuestos].filter(
+  const conCuerpo = [...objetos, ...objetosDePuestos, ...objetosDeBailes].filter(
     // La brasa va dentro del asador, que ya ocupa su sitio.
     ({ modelo }) => modelo !== 'luces-de-piso' && modelo !== 'brasa-chuzos',
   );
@@ -240,10 +242,9 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
 
 describe('triángulos', () => {
   const porModelo = new Map(
-    Object.entries({ ...modelos, ...modelosDePuestos }).map(([clave, modelo]) => [
-      clave,
-      triangulosPorNivel(modelo),
-    ]),
+    Object.entries({ ...modelos, ...modelosDePuestos, ...modelosDeBailes }).map(
+      ([clave, modelo]) => [clave, triangulosPorNivel(modelo)],
+    ),
   );
 
   test('el monumento cumple los topes de su ficha', () => {

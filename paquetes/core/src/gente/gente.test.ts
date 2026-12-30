@@ -4,9 +4,10 @@ import { revisarCiudad } from '../ciudad/revisar.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
 import { GIRO_DE_CARRITO, sacarAmbulantes } from './ambulantes.ts';
+import { crearAndenes } from './andenes.ts';
 import { crearCercanos } from './cercanos.ts';
 import { type Caminante, dondeEsta, poblar, poblarAndenes } from './persona.ts';
-import { type Ruta, trazarAndenes, trazarRutas } from './rutas.ts';
+import { partirAndenes, type Ruta, trazarRutas } from './rutas.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
 const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
@@ -260,23 +261,25 @@ describe('andenes', () => {
   };
   const trazarCalle = (cambios: Partial<Ciudad> = {}) => {
     const otra = { ...conCalle, ...cambios };
-    return trazarAndenes(otra, repartirSuelo(otra, proyeccion), proyeccion);
+    return partirAndenes(otra, repartirSuelo(otra, proyeccion), proyeccion).flatMap((tramo) =>
+      tramo.trazar(),
+    );
   };
 
   test('van por los dos lados, entre el bordillo y el muro', () => {
     const rutas = trazarCalle();
-    expect(rutas.filter(({ desde }) => desde.z > 0)).toHaveLength(10);
-    expect(rutas.filter(({ desde }) => desde.z < 0)).toHaveLength(10);
+    expect(rutas.filter(({ desde }) => desde.z > 0)).toHaveLength(8);
+    expect(rutas.filter(({ desde }) => desde.z < 0)).toHaveLength(8);
     for (const { desde, hasta, margen } of rutas) {
       expect(desde.z).toBeCloseTo(hasta.z);
       const lado = Math.abs(desde.z);
       expect(lado).toBeGreaterThan(3.5 + 0.39);
       expect(lado).toBeLessThan(5 - 0.39);
       // Al esquivar tampoco pisa la calzada ni se mete al muro.
-      for (const metros of [margen?.izquierda ?? 9, margen?.derecha ?? 9]) {
-        expect(lado - metros).toBeGreaterThan(3.5 + 0.2);
-        expect(lado + metros).toBeLessThan(5 - 0.2);
-      }
+      const { izquierda = 9, derecha = 9 } = margen ?? {};
+      const [aLaCalzada, alMuro] = desde.z > 0 ? [izquierda, derecha] : [derecha, izquierda];
+      expect(lado - aLaCalzada).toBeGreaterThan(3.5 + 0.2);
+      expect(lado + alMuro).toBeLessThan(5 - 0.2);
     }
   });
 
@@ -329,7 +332,8 @@ describe('andenes', () => {
     const [pocos, muchos] = [con(1), con(4)];
     expect(pocos.length).toBeGreaterThan(0);
     expect(pocos.length).toBeLessThan(muchos.length);
-    for (const quien of pocos) expect(muchos).toContainEqual(quien);
+    const quienes = muchos.map(({ id, personaje }) => `${id} ${personaje}`);
+    for (const { id, personaje } of pocos) expect(quienes).toContain(`${id} ${personaje}`);
   });
 
   test('van solos o en pareja, y cada vez son menos', () => {
@@ -350,8 +354,13 @@ describe('andenes', () => {
 
   test('de los cercanos salen los más próximos, sin pasar del cupo', () => {
     const personas = poblarAndenes(conCalle, trazarCalle(), 3, []);
-    const cercanos = crearCercanos(personas, 60, 6);
-    const elegidos = cercanos({ x: 60, z: 0 });
+    const crear = (radio: number, cupo: number) => {
+      const cercanos = crearCercanos(radio, cupo);
+      cercanos.agregar(personas);
+      return cercanos;
+    };
+    const cercanos = crear(60, 6);
+    const elegidos = cercanos.buscar({ x: 60, z: 0 });
     expect(elegidos.length).toBeGreaterThan(0);
     expect(elegidos.length).toBeLessThanOrEqual(6);
     for (const { recorrido } of elegidos) {
@@ -360,7 +369,7 @@ describe('andenes', () => {
     // Con cualquier cupo, una pareja sale completa o no sale.
     expect(personas.some(({ grupo }) => grupo)).toBe(true);
     for (let cupo = 1; cupo <= personas.length; cupo++) {
-      const salen = crearCercanos(personas, 900, cupo)({ x: 60, z: 0 });
+      const salen = crear(900, cupo).buscar({ x: 60, z: 0 });
       expect(salen.length).toBeLessThanOrEqual(cupo);
       for (const { grupo } of salen.filter(({ grupo }) => grupo)) {
         const contar = (unos: readonly Caminante[]) => unos.filter((u) => u.grupo === grupo).length;
@@ -368,8 +377,62 @@ describe('andenes', () => {
       }
     }
     // La misma lista mientras no se mueva mucho.
-    expect(cercanos({ x: 64, z: 0 })).toBe(elegidos);
-    expect(cercanos({ x: 900, z: 0 })).toEqual([]);
+    expect(cercanos.buscar({ x: 64, z: 0 })).toBe(elegidos);
+    expect(cercanos.buscar({ x: 900, z: 0 })).toEqual([]);
+  });
+
+  test('los andenes se llenan antes de llegar, y nadie cambia después', () => {
+    const suelo = repartirSuelo(conCalle, proyeccion);
+    const crear = () =>
+      crearAndenes(conCalle, suelo, proyeccion, 3, { lista: 100, alistar: 180 }, []);
+    const caminando = crear();
+    const llegaron = new Map<Caminante, number>();
+    for (const quien of caminando({ x: 0, z: 0 })) llegaron.set(quien, 0);
+    expect(llegaron.size).toBeGreaterThan(0);
+    for (let x = 0.1; x <= 400; x += 0.1) {
+      for (const quien of caminando({ x, z: 0 })) {
+        expect(llegaron.has(quien)).toBe(false);
+        // A quien camina, la gente nueva siempre le queda más allá de lo que alcanza a ver.
+        const { desde, hasta } = quien.recorrido;
+        expect(Math.min(desde.x, hasta.x) - x).toBeGreaterThan(100);
+        llegaron.set(quien, x);
+      }
+    }
+    const deUna = crearAndenes(
+      conCalle,
+      suelo,
+      proyeccion,
+      3,
+      { lista: 900, alistar: 900 },
+      [],
+    )({ x: 0, z: 0 });
+    const ordenar = (unos: Iterable<Caminante>) =>
+      [...unos].sort((a, b) => a.id.localeCompare(b.id));
+    expect(ordenar(llegaron.keys())).toEqual(ordenar(deUna));
+    expect(caminando({ x: 200, z: 0 })).toEqual([]);
+  });
+
+  test('por un andén van varios grupos en fila, y ninguno alcanza a otro ni al devolverse', () => {
+    const { gente: suya } = conCalle;
+    if (!suya?.andenes) throw new Error('Faltan los andenes');
+    const llena = { ...conCalle, gente: { ...suya, andenes: { ...suya.andenes, densidad: 12 } } };
+    const rutas = trazarCalle();
+    for (const semilla of [1, 2, 3]) {
+      const personas = poblarAndenes(llena, rutas, semilla, []);
+      expect(personas.length).toBeGreaterThan(rutas.length * 1.5);
+      let cerca = Number.POSITIVE_INFINITY;
+      for (let t = 0; t < 300; t += 0.5) {
+        const lugares = personas.map((quien) => dondeEsta(quien, t));
+        for (const [i, a] of lugares.entries()) {
+          for (const b of lugares.slice(i + 1)) {
+            cerca = Math.min(cerca, Math.hypot(a.x - b.x, a.z - b.z));
+          }
+        }
+      }
+      expect(cerca).toBeGreaterThan(0.8);
+      // Cada quien camina un buen rato antes de devolverse.
+      for (const { recorrido } of personas) expect(recorrido.largo).toBeGreaterThan(20);
+    }
   });
 
   test('la revisión avisa si una calle no existe o el alcance no sirve', () => {
@@ -519,6 +582,24 @@ test('la revisión avisa si la gente trae datos malos', () => {
     'ana: altura debe ser mayor que cero.',
     'ana: el peso no puede ser negativo.',
     'ana: no tiene colores de piel.',
+  ]);
+  const baile = { id: 'baile', en: en(0, 0), giro: 0, pulso: 0, figuras: [], bailarines: [] };
+  expect(revisarCiudad({ ...ciudad, gente: { ...gente, bailes: [baile] } })).toEqual([
+    'baile: pulso debe ser mayor que cero.',
+    'baile: el baile no tiene figuras.',
+    'baile: no hay quien baile.',
+  ]);
+  const quien = { personaje: 'nadie', lugar: [0, 0] } as const;
+  const otro = {
+    ...baile,
+    pulso: 90,
+    figuras: ['ola'],
+    bailarines: [quien],
+    negocio: 'x',
+  } as const;
+  expect(revisarCiudad({ ...ciudad, gente: { ...gente, bailes: [otro] } })).toEqual([
+    'baile: el personaje nadie no existe.',
+    'baile: el negocio x no existe.',
   ]);
   expect(revisarCiudad({ ...ciudad, gente: { ...gente, personajes: {} } })).toEqual([
     'gente: no hay personajes.',

@@ -161,13 +161,24 @@ export type Bracear = (
   ejes: { readonly cadera: Vector; readonly frente: Vector; readonly derecha: Vector },
 ) => { readonly brazo: Vector; readonly antebrazo: Vector };
 
+/** Hacia dónde sale el codo. */
+export interface Codo {
+  readonly abajo: number;
+  readonly atras: number;
+  readonly afuera: number;
+}
+const CODO: Codo = { abajo: 0.6, atras: 0.8, afuera: 0.35 };
+
 /** Brazos que se doblan para que cada mano llegue a su punto. */
 export const alcanzar =
-  (altura: number, manoEn: (lado: number, ejes: Parameters<Bracear>[2]) => Vector): Bracear =>
+  (
+    altura: number,
+    manoEn: (lado: number, ejes: Parameters<Bracear>[2]) => Vector,
+    { abajo, atras, afuera }: Codo = CODO,
+  ): Bracear =>
   (lado, hombro, ejes) => {
     const { frente, derecha } = ejes;
-    // El codo sale hacia atrás, abajo y un poco afuera.
-    const hacia = sumar(sumar([0, -0.6, 0], frente, -0.8), derecha, lado * 0.35);
+    const hacia = sumar(sumar([0, -abajo, 0], frente, -atras), derecha, lado * afuera);
     const { medio, fin } = doblar(
       hombro,
       manoEn(lado, ejes),

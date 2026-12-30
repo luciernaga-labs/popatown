@@ -10,12 +10,13 @@ import {
   type PathsD,
   type PolyPathD,
   PolyTreeD,
+  rectClipD,
   simplifyPathD,
   unionD,
 } from 'clipper2-ts';
 import earcut from 'earcut';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { cajaDe, seTocan } from './cajas.ts';
+import { type Caja, cajaDe, seTocan } from './cajas.ts';
 
 export type Anillo = readonly Punto[];
 
@@ -171,6 +172,13 @@ export function recortar(zona: readonly Anillo[], contorno: Anillo): Anillo[] {
 /** Lo que las dos zonas tienen en común. */
 export function cruzar(una: readonly Anillo[], otra: readonly Anillo[]): Anillo[] {
   return aAnillos(intersectD(aRutas(una), aRutas(otra), FillRule.NonZero, DECIMALES));
+}
+
+/** La parte de cada anillo que cae en la caja. Es mucho más rápido que `recortar`. */
+export function recortarACaja(anillos: readonly Anillo[], { x0, x1, z0, z1 }: Caja): Anillo[] {
+  return aAnillos(
+    rectClipD({ left: x0, right: x1, top: z0, bottom: z1 }, aRutas(anillos), DECIMALES),
+  );
 }
 
 /** Triángulos que cubren la zona de `mayor` que no está en `menor`. */

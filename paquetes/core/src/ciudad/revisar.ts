@@ -223,6 +223,11 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       revisarSuNegocio(id, negocio);
       revisarPuntos(id, [en], 1);
     }
+    for (const { id, en, negocio } of ciudad.gente.bailes ?? []) {
+      revisarId(id);
+      revisarSuNegocio(id, negocio);
+      revisarPuntos(id, [en], 1);
+    }
     for (const { id, modelo, desde, hasta } of ciudad.gente.ambulantes ?? []) {
       revisarId(id);
       revisarPuntos(id, [desde, hasta], 2);
@@ -503,6 +508,7 @@ function vanosEncimados(detalles: readonly Detalle[]): (readonly [number, number
 
 function revisarGente(gente: Gente, problemas: string[]): void {
   const { personajes, densidad, alcance, puestos = [], ambulantes = [], ocupacion = 0 } = gente;
+  const { bailes = [] } = gente;
   const { andenes } = gente;
   const revisarMedida = crearRevisor(problemas);
   revisarMedida('gente', 'densidad', densidad);
@@ -559,7 +565,16 @@ function revisarGente(gente: Gente, problemas: string[]): void {
       revisarMedida(id, `el tiempo de ${movimiento}`, segundos);
     }
   }
-  for (const { id, personaje } of ambulantes) {
+  for (const { id, giro, pulso, figuras, bailarines } of bailes) {
+    if (!Number.isFinite(giro)) problemas.push(`${id}: el giro debe ser un número.`);
+    revisarMedida(id, 'pulso', pulso);
+    if (figuras.length === 0) problemas.push(`${id}: el baile no tiene figuras.`);
+    if (bailarines.length === 0) problemas.push(`${id}: no hay quien baile.`);
+  }
+  const queBailan = bailes.flatMap(({ id, bailarines }) =>
+    bailarines.map(({ personaje }) => ({ id, personaje })),
+  );
+  for (const { id, personaje } of [...ambulantes, ...queBailan]) {
     if (!Object.hasOwn(personajes, personaje)) {
       problemas.push(`${id}: el personaje ${personaje} no existe.`);
     }

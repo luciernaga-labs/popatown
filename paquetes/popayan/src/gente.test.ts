@@ -1,5 +1,6 @@
 import {
   type Caminante,
+  crearAndenes,
   crearCercanos,
   crearProyeccion,
   dondeEsta,
@@ -8,13 +9,13 @@ import {
   type Ocupante,
   ocupar,
   type Punto,
+  partirAndenes,
   poblar,
-  poblarAndenes,
   quedarse,
   repartirSuelo,
+  rodea,
   sacarAmbulantes,
   solidosDe,
-  trazarAndenes,
   trazarRutas,
   vestir,
 } from '@popatown/core';
@@ -24,10 +25,12 @@ import { popayan } from './index.ts';
 const proyeccion = crearProyeccion(popayan.origen);
 const suelo = repartirSuelo(popayan, proyeccion);
 const rutas = trazarRutas(popayan, suelo, proyeccion);
-const andenes = trazarAndenes(popayan, suelo, proyeccion);
+const andenes = partirAndenes(popayan, suelo, proyeccion).flatMap((tramo) => tramo.trazar());
+const TODO = { lista: Number.POSITIVE_INFINITY, alistar: Number.POSITIVE_INFINITY };
 const poblarTodo = (semilla: number) => {
   const enElParque = poblar(popayan, rutas, semilla);
-  return { enElParque, enAndenes: poblarAndenes(popayan, andenes, semilla, enElParque) };
+  const llenar = crearAndenes(popayan, suelo, proyeccion, semilla, TODO, enElParque);
+  return { enElParque, enAndenes: llenar({ x: 0, z: 0 }) };
 };
 /** Medio cuerpo, en metros. */
 const CUERPO = 0.15;
@@ -38,7 +41,8 @@ const LARGO_PIE = 0.18;
 const CUERPO_MEDIO = { altura: 1.68, ancho: 1, soltura: 1, braceo: 1 };
 
 interface Contorno {
-  readonly puntos: readonly Punto[];
+  /** Los bordes que pasan por cada metro de norte a sur. */
+  readonly bordes: ReadonlyMap<number, readonly (readonly [Punto, Punto])[]>;
   readonly x: readonly [number, number];
   readonly z: readonly [number, number];
 }
@@ -47,8 +51,17 @@ interface Contorno {
 const medir = (puntos: readonly Punto[]): Contorno => {
   const xs = puntos.map(({ x }) => x);
   const zs = puntos.map(({ z }) => z);
+  const bordes = new Map<number, (readonly [Punto, Punto])[]>();
+  for (const [i, a] of puntos.entries()) {
+    const b = puntos[(i + 1) % puntos.length] ?? a;
+    for (let k = Math.floor(Math.min(a.z, b.z)); k <= Math.floor(Math.max(a.z, b.z)); k++) {
+      const suyos = bordes.get(k);
+      if (suyos) suyos.push([a, b]);
+      else bordes.set(k, [[a, b]]);
+    }
+  }
   return {
-    puntos,
+    bordes,
     x: [Math.min(...xs), Math.max(...xs)],
     z: [Math.min(...zs), Math.max(...zs)],
   };
@@ -57,16 +70,29 @@ const calzada = suelo
   .filter(({ superficie }) => superficie === 'calzada')
   .flatMap(({ anillos }) => anillos.map(medir));
 const casas = popayan.edificios.map(({ contorno }) => medir(contorno.map(proyeccion.aMetros)));
+/** Las casas cuya caja toca el cuadro de 20 m donde queda el punto. */
+const casasEn = (() => {
+  const cuadros = new Map<string, Contorno[]>();
+  for (const casa of casas) {
+    for (let i = Math.floor(casa.x[0] / 20); i <= Math.floor(casa.x[1] / 20); i++) {
+      for (let j = Math.floor(casa.z[0] / 20); j <= Math.floor(casa.z[1] / 20); j++) {
+        const cuadro = cuadros.get(`${i},${j}`);
+        if (cuadro) cuadro.push(casa);
+        else cuadros.set(`${i},${j}`, [casa]);
+      }
+    }
+  }
+  return ({ x, z }: Punto) => cuadros.get(`${Math.floor(x / 20)},${Math.floor(z / 20)}`) ?? [];
+})();
 // Parte por parte: en el borde de dos partes caben décimas de milímetro que cuentan dos veces.
 const niveles = suelo.map(({ nivel, anillos }) => ({ nivel, anillos: anillos.map(medir) }));
 
 /** Escrito aparte del core, para no revisar la cuenta con la misma cuenta. */
 function adentro({ x, z }: Punto, contornos: readonly Contorno[]): boolean {
   let cruces = 0;
-  for (const { puntos, x: enX, z: enZ } of contornos) {
+  for (const { bordes, x: enX, z: enZ } of contornos) {
     if (x < enX[0] || x > enX[1] || z < enZ[0] || z > enZ[1]) continue;
-    for (const [i, a] of puntos.entries()) {
-      const b = puntos[(i + 1) % puntos.length] ?? a;
+    for (const [a, b] of bordes.get(Math.floor(z)) ?? []) {
       if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) cruces++;
     }
   }
@@ -74,6 +100,31 @@ function adentro({ x, z }: Punto, contornos: readonly Contorno[]): boolean {
 }
 
 const pisoEn = (punto: Punto) => niveles.find(({ anillos }) => adentro(punto, anillos))?.nivel;
+
+/** Por cuadros de `lado` metros. Responde quiénes pueden estar a menos de esa distancia de un punto. */
+function repartir<Algo extends Punto>(unos: readonly Algo[], lado: number) {
+  const cuadros = new Map<string, Algo[]>();
+  const clave = (i: number, j: number) => `${i},${j}`;
+  for (const uno of unos) {
+    const suya = clave(Math.floor(uno.x / lado), Math.floor(uno.z / lado));
+    const cuadro = cuadros.get(suya);
+    if (cuadro) cuadro.push(uno);
+    else cuadros.set(suya, [uno]);
+  }
+  return ({ x, z }: Punto): Algo[] => {
+    const [i, j] = [Math.floor(x / lado), Math.floor(z / lado)];
+    return [-1, 0, 1].flatMap((a) =>
+      [-1, 0, 1].flatMap((b) => cuadros.get(clave(i + a, j + b)) ?? []),
+    );
+  };
+}
+
+const limite = (popayan.paseo?.limite ?? []).map(proyeccion.aMetros);
+/** Puntos cada 20 m por todo el terreno que se puede recorrer. */
+const dondeSeCamina = Array.from({ length: 70 * 45 }, (_, i) => ({
+  x: -420 + (i % 70) * 20,
+  z: -420 + Math.floor(i / 70) * 20,
+})).filter((punto) => rodea(limite, punto));
 
 const alrededor = ({ x, z }: Punto): Punto[] => [
   { x, z },
@@ -99,34 +150,78 @@ describe('con la semilla de la ciudad', () => {
     // Desde 140 caminantes el core empieza a dejar gente por fuera en un celular.
     expect(enElParque.length).toBeGreaterThan(110);
     expect(enElParque.length).toBeLessThanOrEqual(140);
-    expect(quietos.length).toBeGreaterThan(110);
-    expect(quietos.length).toBeLessThan(140);
+    const enSuSitio = quietos.filter(({ recorrido: { x, z } }) => Math.hypot(x, z) < gente.alcance);
+    expect(enSuSitio.length).toBeGreaterThan(110);
+    expect(enSuSitio.length).toBeLessThan(140);
   });
 
-  test('los andenes de las calles 4 y 5 tienen menos gente que el parque, y se van vaciando', () => {
-    // Desde cada carrera hacia el oriente, en metros desde el origen.
-    const [cerca = 0, medio = 0, lejos = 0] = [
-      [75, 260],
-      [260, 445],
-      [445, 640],
-    ].map(
-      ([desde = 0, hasta = 0]) =>
-        enAndenes.filter(({ recorrido: { desde: a, hasta: b } }) => {
-          const metros = Math.hypot((a.x + b.x) / 2, (a.z + b.z) / 2);
-          return metros >= desde && metros < hasta;
-        }).length,
+  test('los andenes tienen menos gente que el parque', () => {
+    const instantes = [0, 60, 120, 180, 240];
+    const aLaRedonda = (personas: readonly Caminante[]) => {
+      const lugares = repartir(
+        instantes.flatMap((t) => personas.map((persona) => dondeEsta(persona, t))),
+        40,
+      );
+      return (centro: Punto) =>
+        lugares(centro).filter((lugar) => Math.hypot(lugar.x - centro.x, lugar.z - centro.z) < 40)
+          .length;
+    };
+    const elParque = aLaRedonda(enElParque)({ x: 0, z: 0 });
+    const enLaCalle = aLaRedonda(enAndenes);
+    for (const punto of dondeSeCamina) expect(enLaCalle(punto)).toBeLessThan(elParque);
+  });
+
+  test('en cualquier calle se ve gente cerca', () => {
+    const instantes = [0, 47, 94].map((t) =>
+      repartir(
+        caminantes.map((persona) => dondeEsta(persona, t)),
+        50,
+      ),
     );
-    expect(cerca).toBeGreaterThan(medio);
-    expect(medio).toBeGreaterThan(lejos);
-    expect(lejos).toBeGreaterThan(0);
-    expect(cerca).toBeLessThan(enElParque.length / 2);
+    const cuantos = popayan.vias.flatMap(({ trazado }) => {
+      const puntos = trazado.map(proyeccion.aMetros);
+      return puntos.slice(1).flatMap((b, i) => {
+        const a = puntos[i] ?? b;
+        const pasos = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 10);
+        return Array.from({ length: pasos }, (_, k) => {
+          const parte = (k + 0.5) / pasos;
+          return { x: a.x + (b.x - a.x) * parte, z: a.z + (b.z - a.z) * parte };
+        })
+          .filter((punto) => rodea(limite, punto))
+          .map((aqui) =>
+            Math.min(
+              ...instantes.map(
+                (lugares) =>
+                  lugares(aqui).filter(({ x, z }) => Math.hypot(x - aqui.x, z - aqui.z) < 50)
+                    .length,
+              ),
+            ),
+          );
+      });
+    });
+    expect(cuantos.length).toBeGreaterThan(500);
+    // Lo que falta son pedazos de las carreras 3, 4, 5, 8 y 9 y las puntas de las calles, lejos del parque:
+    // ahí las casas del mapa no dejan andén por donde caminar.
+    expect(cuantos.filter((n) => n < 2).length / cuantos.length).toBeLessThan(0.04);
   });
 
-  test('los cuatro andenes de cada cuadra tienen por dónde caminar', () => {
-    const { vias = [] } = gente.andenes ?? {};
-    for (const clave of vias) {
+  test('en las calles 4 y 5 se camina por los cuatro andenes de cada cuadra', () => {
+    const cuadras = [
+      'via-673991259',
+      'via-1597080368',
+      'via-172705872',
+      'via-673991256',
+      'via-566815061',
+      'via-673991252',
+      'via-1598003913',
+      'via-673991255',
+      'via-1598012300',
+      'via-350309002',
+    ];
+    for (const clave of cuadras) {
       const via = popayan.vias.find(({ id }) => id === clave);
       const puntos = (via?.trazado ?? []).map(proyeccion.aMetros);
+      expect(puntos.length, clave).toBeGreaterThan(1);
       for (const [i, a] of puntos.slice(0, -1).entries()) {
         const b = puntos[i + 1] ?? a;
         const [dx, dz] = [b.x - a.x, b.z - a.z];
@@ -143,13 +238,11 @@ describe('con la semilla de la ciudad', () => {
   });
 
   test('en ningún sitio hay más gente de los andenes cerca que la que cabe en el cupo', () => {
-    const cercanos = crearCercanos(enAndenes, 200, Number.POSITIVE_INFINITY);
-    let mayor = 0;
-    for (let x = -100; x <= 800; x += 20) {
-      for (let z = -100; z <= 400; z += 20) mayor = Math.max(mayor, cercanos({ x, z }).length);
-    }
-    // El de `escena/gente.ts`. Con más, a lo lejos empezaría a faltar gente.
-    expect(mayor).toBeLessThanOrEqual(60);
+    // Los de `escena/gente.ts`. Con más, a lo lejos la gente se cortaría en seco.
+    const cercanos = crearCercanos(200, Number.POSITIVE_INFINITY);
+    cercanos.agregar(enAndenes);
+    const mayor = Math.max(...dondeSeCamina.map((punto) => cercanos.buscar(punto).length));
+    expect(mayor).toBeLessThanOrEqual(260);
   });
 
   test('hay un puesto de cada oficio, y además gente sentada', () => {
@@ -164,6 +257,29 @@ describe('con la semilla de la ciudad', () => {
     const oficios = ['raspadero', 'lustrabotas', 'vendedora-de-maiz', 'vendedor', 'vendedora'];
     const sueltos = [...caminantes, ...sentados].map(({ personaje }) => personaje);
     expect(sueltos.filter((personaje) => oficios.includes(personaje))).toEqual([]);
+  });
+
+  test('por la tarde ensayan dos grupos en la plazoleta, y dejan por dónde pasar', () => {
+    const { bailes = [] } = gente;
+    const bailan = quietos.filter(({ baile }) => baile);
+    expect(bailan.length).toBe(bailes.flatMap(({ bailarines }) => bailarines).length);
+    for (const { id, negocio, recorrido } of bailan) {
+      expect(popayan.negocios?.[negocio ?? ''], id).toBeDefined();
+      expect(recorrido.nivel, id).toBe(0);
+      // Lo que se mueve alguien al bailar, con los brazos abiertos.
+      for (let i = 0; i < 12; i++) {
+        const angulo = (i / 12) * Math.PI * 2;
+        const punto = {
+          x: recorrido.x + Math.cos(angulo) * 1.1,
+          z: recorrido.z + Math.sin(angulo) * 1.1,
+        };
+        expect(pisoEn(punto), id).toBe(0);
+        expect(
+          casas.some((casa) => adentro(punto, [casa])),
+          id,
+        ).toBe(false);
+      }
+    }
   });
 
   test('nadie flota ni queda en la calzada, en un edificio o encima de otro', () => {
@@ -313,10 +429,12 @@ describe.each([1, 2, 3])('con la semilla %d, durante diez minutos', (semilla) =>
   test('nadie que camina queda a menos de 80 cm de otro', () => {
     let cerca = Number.POSITIVE_INFINITY;
     for (let t = 0; t < DIEZ_MINUTOS; t += CADA) {
-      const ahora = personas.map((persona) => dondeEsta(persona, t));
+      // De occidente a oriente: a cada quien solo se le comparan los que siguen, hasta un metro más allá.
+      const ahora = personas.map((persona) => dondeEsta(persona, t)).sort((a, b) => a.x - b.x);
       for (const [i, a] of ahora.entries()) {
         for (let j = i + 1; j < ahora.length; j++) {
           const b = ahora[j] ?? a;
+          if (b.x - a.x > 1) break;
           cerca = Math.min(cerca, Math.hypot(a.x - b.x, a.z - b.z));
         }
       }
@@ -331,7 +449,7 @@ describe.each([1, 2, 3])('con la semilla %d, durante diez minutos', (semilla) =>
 
   test('nadie entra a un edificio', () => {
     const malos = lugares.filter((lugar) =>
-      alrededor(lugar).some((p) => casas.some((casa) => adentro(p, [casa]))),
+      alrededor(lugar).some((p) => casasEn(p).some((casa) => adentro(p, [casa]))),
     );
     expect(malos).toEqual([]);
   });

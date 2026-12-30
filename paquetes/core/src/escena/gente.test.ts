@@ -186,3 +186,46 @@ test('en una calle larga solo se tiene en cuenta a quienes están cerca, y las m
   expect(tronco.count).toBeGreaterThan(0);
   expect(suya.seVe(lejos)).toBe(true);
 });
+
+test('caminando por una calle larga siempre hay gente cerca, y nadie aparece ni se va a la vista', () => {
+  if (!ciudad.gente) throw new Error('Falta la gente');
+  const larga: Ciudad = {
+    ...ciudad,
+    vias: [{ id: 'calle', trazado: [en(-300, 0), en(900, 0)], ancho: 7 }],
+    gente: {
+      ...ciudad.gente,
+      alcance: 10,
+      andenes: { vias: ['calle'], densidad: 8, alcance: 5000 },
+    },
+  };
+  const gente = crear(larga);
+  const [tronco] = gente.grupo.children;
+  if (!(tronco instanceof InstancedMesh)) throw new Error('Falta la malla del tronco');
+  const matriz = new Matrix4();
+  /** Dónde va cada quien que se ve, y de qué tamaño. */
+  const leer = () =>
+    Array.from({ length: tronco.count }, (_, i) => {
+      tronco.getMatrixAt(i, matriz);
+      const { x, z } = new Vector3().setFromMatrixPosition(matriz);
+      return { x, z, tamano: new Vector3().setFromMatrixColumn(matriz, 1).length() };
+    });
+  const CUADRO = 1 / 30;
+  const VELOCIDAD = 5;
+  let antes: ReturnType<typeof leer> | undefined;
+  for (let x = 0; x < 300; x += VELOCIDAD * CUADRO) {
+    const camara = mirar(new Vector3(x, 1.65, 0), new Vector3(x + 50, 1.65, 0));
+    gente.acercar(camara);
+    gente.mover(x / VELOCIDAD, false, { camara });
+    const ahora = leer();
+    expect(ahora.filter((quien) => quien.x - x < 60).length, `a los ${x} m`).toBeGreaterThan(2);
+    const sinPareja = (unos: typeof ahora, otros: typeof ahora) =>
+      unos.filter(({ x: a, z: b }) => !otros.some((o) => Math.hypot(o.x - a, o.z - b) < 0.6));
+    if (antes) {
+      // De cerca se entra y se sale por los lados de la pantalla: aquí importa lo que está al frente.
+      const cambios = [...sinPareja(ahora, antes), ...sinPareja(antes, ahora)];
+      const alFrente = cambios.filter((quien) => quien.x - x > 30);
+      for (const { tamano } of alFrente) expect(tamano).toBeLessThan(0.15);
+    }
+    antes = ahora;
+  }
+});

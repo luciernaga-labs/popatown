@@ -214,7 +214,7 @@ describe('caminar por el parque', () => {
   test('los chuzos llegan a las 5, se van a las 9 y no encierran a nadie', () => {
     const quieto = { adelante: 0, lado: 0, rumbo: 0, correr: false };
     const alas = (hora: number, jugador = inicio.jugador) =>
-      ponerHora({ ...inicio, jugador }, hora, negocios).abiertos;
+      ponerHora({ ...inicio, jugador }, hora, negocios).abiertos.filter((una) => una === 'chuzos');
     expect([9, 16.5, 17, 20.9, 21].map((hora) => alas(hora))).toEqual([
       [],
       [],
@@ -222,7 +222,7 @@ describe('caminar por el parque', () => {
       ['chuzos'],
       [],
     ]);
-    const [chuzos] = negocios;
+    const chuzos = negocios.find(({ clave }) => clave === 'chuzos');
     if (!chuzos) throw new Error('Faltan los chuzos');
     // Asador, mesa, quien vende y dos clientes.
     expect(chuzos.postes).toHaveLength(6);
@@ -231,7 +231,7 @@ describe('caminar por el parque', () => {
       expect(alas(17, encima)).toEqual([]);
       const espera = avanzar({ ...inicio, jugador: encima, hora: 17 }, quieto, {
         choques: cerrados,
-        negocios,
+        negocios: [chuzos],
       });
       expect(espera).toMatchObject({ jugador: encima, abiertos: [] });
     }

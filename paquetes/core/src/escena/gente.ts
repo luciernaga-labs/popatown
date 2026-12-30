@@ -12,17 +12,20 @@ import {
   type PerspectiveCamera,
   Sphere,
   Vector3,
+  type Vector3Like,
 } from 'three';
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { GIRO_DE_CARRITO, sacarAmbulantes } from '../gente/ambulantes.ts';
 import { caminar, type Hueso, type Postura, pararse } from '../gente/andar.ts';
+import { crearAndenes } from '../gente/andenes.ts';
 import { type Aspecto, type Carga, vestir } from '../gente/aspecto.ts';
+import { bailar } from '../gente/bailar.ts';
 import { crearCercanos } from '../gente/cercanos.ts';
 import { esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
-import { type Caminante, dondeEsta, limitar, poblar, poblarAndenes } from '../gente/persona.ts';
+import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
 import { quedarse } from '../gente/quedarse.ts';
-import { trazarAndenes, trazarRutas } from '../gente/rutas.ts';
+import { trazarRutas } from '../gente/rutas.ts';
 import { A_LOS_PIES, type Ocupante, ocupar } from '../gente/sitio.ts';
 import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
@@ -34,8 +37,12 @@ import { ALTO_MANCHA, crearManchas } from './manchas.ts';
 
 /** Metros. Más lejos alguien mide unos seis puntos en pantalla: no vale la pena moverlo. */
 const LEJOS = 200;
-/** Cuántos de los andenes se tienen en cuenta a la vez. Las mallas no crecen con cada calle nueva. */
-const CUPO_EN_ANDENES = 60;
+/** Metros. Desde aquí alguien se ve cada vez más chico, hasta nada en `LEJOS`: así nunca aparece de golpe. */
+const SE_ENCOGE = 160;
+/** Metros. Los andenes tienen su gente desde antes de que se alcancen a ver. */
+const VECINDAD = { lista: LEJOS + 15, alistar: LEJOS + 80 };
+/** De los andenes, a la vez. Las mallas se reservan con esto y no crecen con cada calle. */
+const CUPO_EN_ANDENES = 260;
 /** Caminantes en un aparato táctil. Quienes están en un sitio salen todos. */
 const CAMINANTES_EN_CELULAR = 140;
 const ZAPATO = 0x2a2725;
@@ -199,27 +206,17 @@ export function crearGente(
     ...sacarAmbulantes(ciudad, suelo, proyeccion),
     ...ocupar(ciudad, suelo, proyeccion, semilla),
   ];
-  // Van de últimos: así la ropa del parque no depende de ellos.
-  const enAndenes = poblarAndenes(
-    ciudad,
-    trazarAndenes(ciudad, suelo, proyeccion),
-    semilla,
-    caminantes,
-  );
-  const personas = [...fijos, ...enAndenes];
-  if (personas.length === 0) return vacio;
-  const aspectos = vestir(ciudad.gente, personas);
+  const cupo = ciudad.gente.andenes ? CUPO_EN_ANDENES : 0;
+  if (fijos.length + cupo === 0) return vacio;
+  const { gente: datos } = ciudad;
+  const aspectos = vestir(datos, fijos);
 
   const partes = crearPartes();
   const liso = new MeshLambertMaterial({ side: DoubleSide });
   // Compartir el material con las que cambian de forma obligaría a escoger programa en cada cuadro.
   const conFormas = new MeshLambertMaterial({ side: DoubleSide });
   const piezas = PIEZAS.flatMap((pieza) => {
-    const contar = (unos: readonly Aspecto[]) =>
-      unos.filter((aspecto) => pieza.lleva?.(aspecto) ?? true).length;
-    const cuantas =
-      contar(aspectos.slice(0, fijos.length)) +
-      Math.min(contar(aspectos.slice(fijos.length)), CUPO_EN_ANDENES);
+    const cuantas = aspectos.filter((aspecto) => pieza.lleva?.(aspecto) ?? true).length + cupo;
     if (cuantas === 0) return [];
     const { parte, formas } = pieza;
     const copias = crearCopias(partes[parte], formas ? conFormas : liso, {
@@ -228,16 +225,12 @@ export function crearGente(
     });
     return [{ ...pieza, copias }];
   });
-  const carritos = crearCarritos(ciudad, personas);
-  const manchas = crearManchas(
-    fijos.length + Math.min(enAndenes.length, CUPO_EN_ANDENES) + fijos.filter(llevaCarrito).length,
-  );
+  const carritos = crearCarritos(ciudad, fijos);
+  const manchas = crearManchas(fijos.length + cupo + fijos.filter(llevaCarrito).length);
   const mallas = [...piezas.map(({ copias }) => copias), ...carritos.values()];
   grupo.add(...mallas.map(({ malla }) => malla), manchas);
 
-  const todos = personas.map((persona, i) => {
-    const aspecto = aspectos[i];
-    if (!aspecto) throw new Error(`${persona.id} no tiene aspecto`);
+  const crearAlguien = (persona: Caminante | Ocupante, aspecto: Aspecto) => {
     return {
       persona,
       aspecto,
@@ -263,24 +256,42 @@ export function crearGente(
       seDibuja: true,
       manchas: llevaCarrito(persona) ? [new Matrix4(), new Matrix4()] : [new Matrix4()],
     };
+  };
+  type Alguien = ReturnType<typeof crearAlguien>;
+  const siempre = aspectos.flatMap((aspecto, i) => {
+    const persona = fijos[i];
+    return persona ? [crearAlguien(persona, aspecto)] : [];
   });
-  type Alguien = (typeof todos)[number];
-  const siempre = todos.slice(0, fijos.length);
-  const deAndenes = new Map(todos.slice(fijos.length).map((uno) => [uno.persona.id, uno]));
-  const buscarCercanos = crearCercanos(enAndenes, LEJOS, CUPO_EN_ANDENES);
+  const deAndenes = new Map<Caminante, Alguien>();
+  const llenarAndenes = crearAndenes(ciudad, suelo, proyeccion, semilla, VECINDAD, caminantes);
+  const enAndenes = crearCercanos(LEJOS, cupo);
   let cercanos: readonly Caminante[] = [];
   let gente: readonly Alguien[] = siempre;
   /** Cambia de lista solo si cambió alguien. */
   const acercarA = (punto: Punto): boolean => {
-    const nuevos = buscarCercanos(punto);
+    const llegan = llenarAndenes(punto);
+    if (llegan.length > 0) {
+      const ropa = vestir(datos, llegan, [...siempre, ...deAndenes.values()]);
+      for (const [i, aspecto] of ropa.entries()) {
+        const persona = llegan[i];
+        if (persona) deAndenes.set(persona, crearAlguien(persona, aspecto));
+      }
+      enAndenes.agregar(llegan);
+    }
+    const nuevos = enAndenes.buscar(punto);
     if (nuevos === cercanos) return false;
-    cercanos = nuevos;
     // Quien vuelva a entrar se calcula de una, aunque ese cuadro no sea su turno.
-    for (const alguien of deAndenes.values()) alguien.puesto = undefined;
-    gente = [...siempre, ...nuevos.flatMap(({ id }) => deAndenes.get(id) ?? [])];
+    const siguen = new Set(cercanos);
+    const suyos = nuevos.flatMap((persona) => {
+      const alguien = deAndenes.get(persona);
+      if (alguien && !siguen.has(persona)) alguien.puesto = undefined;
+      return alguien ?? [];
+    });
+    cercanos = nuevos;
+    gente = [...siempre, ...suyos];
     return true;
   };
-  acercarA({ x: 0, z: 0 });
+  acercarA(ciudad.paseo ? proyeccion.aMetros(ciudad.paseo.desde) : { x: 0, z: 0 });
 
   const cono = new Frustum();
   const vista = new Matrix4();
@@ -294,7 +305,13 @@ export function crearGente(
   const estaEnVista = ({ esfera }: Alguien, camara: PerspectiveCamera) =>
     esfera.center.distanceTo(camara.position) < LEJOS && cono.intersectsSphere(esfera);
 
-  const poner = (alguien: Alguien, segundos: number, quietos: boolean, jugador?: Punto) => {
+  const poner = (
+    alguien: Alguien,
+    segundos: number,
+    quietos: boolean,
+    lejos: number,
+    jugador?: Punto,
+  ) => {
     const { persona, aspecto, esfera } = alguien;
     const postura = posar(persona, aspecto, segundos, quietos);
     const pasaron = Math.max(segundos - (alguien.puesto ?? segundos), 0);
@@ -307,11 +324,14 @@ export function crearGente(
     if (!apartado) return;
     const piso = terrenoEn({ x: x + apartado.x, z: z + apartado.z });
     const corrido = { ...apartado, y: piso };
+    const tamano = Math.min(Math.max((LEJOS - lejos) / (LEJOS - SE_ENCOGE), 0), 1);
+    const alPie = { x: x + corrido.x, y: piso + persona.recorrido.nivel, z: z + corrido.z };
     esfera.center.set(x + corrido.x, y + piso, z + corrido.z);
     for (const { huesos, escala, copia } of alguien.piezas) {
       const estirada = escala(aspecto, postura);
       for (const [j, hueso] of huesos(postura).entries()) {
-        acomodar(matriz, hueso, aspecto.altura, estirada, corrido).toArray(copia.matrices, j * 16);
+        acomodar(matriz, hueso, aspecto.altura, estirada, corrido);
+        encoger(matriz, tamano, alPie).toArray(copia.matrices, j * 16);
       }
     }
     // Sentado en un bordillo, bajo la cadera no se vería.
@@ -319,21 +339,24 @@ export function crearGente(
     const { nivel } = persona.recorrido;
     const [fx, , fz] = frente;
     const [suya, delCarrito] = alguien.manchas;
-    suya?.makeTranslation(
-      x + corrido.x + fx * adelante,
-      piso + nivel + ALTO_MANCHA,
-      z + corrido.z + fz * adelante,
-    );
+    suya
+      ?.makeScale(tamano, 1, tamano)
+      .setPosition(
+        x + corrido.x + fx * adelante,
+        piso + nivel + ALTO_MANCHA,
+        z + corrido.z + fz * adelante,
+      );
     if (!delCarrito) return;
     const pie: Hueso = { origen: [x, nivel, z], arriba: [0, 1, 0], frente };
-    acomodar(matriz, pie, 1, igual(), corrido).toArray(alguien.carritoPuesto.matrices);
-    const { adelante: lejos, veces } = SOMBRA_DE_CARRITO;
+    acomodar(matriz, pie, 1, igual(), corrido);
+    encoger(matriz, tamano, alPie).toArray(alguien.carritoPuesto.matrices);
+    const { adelante: alCarrito, veces } = SOMBRA_DE_CARRITO;
     delCarrito
-      .makeScale(veces, 1, veces)
+      .makeScale(veces * tamano, 1, veces * tamano)
       .setPosition(
-        x + corrido.x + fx * lejos,
+        x + corrido.x + fx * alCarrito,
         piso + nivel + ALTO_MANCHA,
-        z + corrido.z + fz * lejos,
+        z + corrido.z + fz * alCarrito,
       );
   };
 
@@ -373,7 +396,7 @@ export function crearGente(
         const lejos = camara ? esfera.center.distanceTo(camara.position) : 0;
         const cada = TURNOS.find(({ desde }) => lejos > desde)?.cada ?? 1;
         const leToca = alguien.puesto === undefined || cambio || (cuadro + i) % cada === 0;
-        if (leToca) poner(alguien, segundos, quietos, jugador);
+        if (leToca) poner(alguien, segundos, quietos, lejos, jugador);
         return alguien.seDibuja;
       });
       const mismos =
@@ -536,9 +559,21 @@ function posar(
   quietos: boolean,
 ): Postura {
   if (!('velocidad' in persona)) {
+    if (persona.baile && !quietos)
+      return bailar(persona.recorrido, persona.baile, aspecto, segundos);
     return quedarse(persona, aspecto, quietos ? EN_REPOSO : gestoDe(persona, segundos));
   }
   return quietos ? pararse(persona, aspecto, segundos) : caminar(persona, aspecto, segundos);
+}
+
+/** Encoge hacia los pies algo ya puesto. */
+function encoger(matriz: Matrix4, tamano: number, { x, y, z }: Vector3Like): Matrix4 {
+  if (tamano === 1) return matriz;
+  const [px = 0, py = 0, pz = 0] = matriz.elements.slice(12, 15);
+  const hacia = (pie: number, valor: number) => pie + (valor - pie) * tamano;
+  return matriz
+    .scale(estirar.setScalar(tamano))
+    .setPosition(hacia(x, px), hacia(y, py), hacia(z, pz));
 }
 
 const estirar = new Vector3();

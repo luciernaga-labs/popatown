@@ -583,6 +583,32 @@ export interface Ambulante {
   readonly hasta: Coordenada;
 }
 
+/**
+ * Un grupo que ensaya una coreografía: todos dan los mismos pasos al tiempo, en formación. Cada uno se
+ * aleja de su lugar hasta 36 cm. El parlante es un `Objeto`, y quienes miran son un `Puesto`.
+ */
+export interface Baile {
+  readonly id: string;
+  /** El centro de la formación. */
+  readonly en: Coordenada;
+  /** Hacia dónde miran, en grados: 0 es el norte y 90 el oriente. */
+  readonly giro: number;
+  /** Golpes por minuto de la música. */
+  readonly pulso: number;
+  /** En orden y sin parar. Cada una dura ocho golpes. */
+  readonly figuras: readonly Figura[];
+  readonly bailarines: readonly {
+    /** Clave en `Gente.personajes`. */
+    readonly personaje: string;
+    /** Metros desde el centro, a la derecha de quien baila y hacia adelante. */
+    readonly lugar: readonly [lado: number, adelante: number];
+  }[];
+  /** Clave en `Ciudad.negocios`: solo ensayan mientras abre. Si falta, no paran. */
+  readonly negocio?: string;
+}
+
+export type Figura = 'descanso' | 'lados' | 'brazos' | 'ola' | 'adelante' | 'vuelta' | 'salto';
+
 export interface Paso {
   readonly movimiento:
     | 'esperar'
@@ -599,7 +625,7 @@ export interface Paso {
 export interface Andenes {
   /** Ids en `Ciudad.vias`. La gente va por los dos lados y, si no hay calzada, también por el centro. */
   readonly vias: readonly string[];
-  /** Personas solas o parejas por cada 100 m de cada lado, donde termina `Gente.alcance`. Con más de 3 ya no sube casi: hay un grupo por tramo. */
+  /** Personas solas o parejas por cada 100 m de cada lado, donde termina `Gente.alcance`. Con más de 9 ya no sube casi: no caben más en fila. */
   readonly densidad: number;
   /** Metros en línea recta desde el origen de la ciudad: hasta ahí la gente va bajando parejo a cero. */
   readonly alcance: number;
@@ -617,6 +643,7 @@ export interface Gente {
   readonly semilla: number;
   readonly puestos?: readonly Puesto[];
   readonly ambulantes?: readonly Ambulante[];
+  readonly bailes?: readonly Baile[];
   /** Parte de los asientos de los objetos que tienen a alguien, de 0 a 1. Si falta, es 0. */
   readonly ocupacion?: number;
 }
