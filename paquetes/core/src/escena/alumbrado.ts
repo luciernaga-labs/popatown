@@ -23,6 +23,7 @@ import type { Alumbrado, Ciudad } from '../ciudad/contrato.ts';
 import { MAXIMO_DE_GRUPOS as CANALES } from '../ciudad/limites.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import { crearEstreno } from './estreno.ts';
 import { aGeometria } from './geometria.ts';
 import { agregar } from './programa.ts';
 
@@ -66,7 +67,7 @@ export function crearLucesDeNoche(
   const ventanas = crearVidrios(ciudad, proyeccion);
   const grupo = new Group();
   grupo.add(halos.malla, ventanas.malla);
-  const materiales = [halos.malla.material, ventanas.malla.material];
+  const estrenar = crearEstreno([halos.malla.material, ventanas.malla.material]);
 
   let vez: number | undefined;
   let lista = false;
@@ -85,11 +86,8 @@ export function crearLucesDeNoche(
     },
     poner(hora) {
       if (!lista) {
-        // Todo se dibuja una vez sin que se vea: así su programa se arma al cargar y no al anochecer.
-        const primera = vez === undefined;
-        for (const material of materiales) material.colorWrite = !primera;
-        lista = !primera;
-        if (!primera) vez = undefined;
+        lista = estrenar();
+        if (lista) vez = undefined;
       }
       const ahora = Math.floor(hora * VECES_POR_HORA);
       if (ahora === vez) return;

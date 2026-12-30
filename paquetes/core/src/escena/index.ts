@@ -15,6 +15,7 @@ import { crearDensidad, elegirCalidad } from './calidad.ts';
 import { crearEdificios } from './edificios.ts';
 import { crearEntrada } from './entrada.ts';
 import { crearGente } from './gente.ts';
+import { crearHumo } from './humo.ts';
 import { crearLetreros } from './letreros.ts';
 import { iluminar } from './luz.ts';
 import { crearObjetos } from './objetos.ts';
@@ -93,6 +94,7 @@ export function crearEscena(
   const letreros = crearLetreros(ciudad, proyeccion);
   const arboles = crearArboles(ciudad, proyeccion, tactil, brisa);
   const telas = crearTelas(ciudad, proyeccion, brisa);
+  const humo = crearHumo(ciudad, partes, proyeccion, brisa);
   const objetos = crearObjetos(ciudad, partes, proyeccion, tactil);
   const gente = crearGente(ciudad, partes, proyeccion, tactil);
   const fauna = reunirAnimales(ciudad, partes, proyeccion, tactil);
@@ -102,6 +104,7 @@ export function crearEscena(
     const alumbrados = [suelo, edificios, arboles, gente.grupo, animales.grupo];
     if (objetos) alumbrados.push(objetos.malla);
     if (telas) alumbrados.push(telas.malla);
+    if (humo) alumbrados.push(humo.malla);
     for (const material of materialesConLuz(alumbrados)) {
       lucesDeNoche.alumbrar(material);
     }
@@ -112,6 +115,7 @@ export function crearEscena(
   if (letreros) mundo.add(letreros);
   if (objetos) mundo.add(objetos.malla);
   if (telas) mundo.add(telas.malla);
+  if (humo) mundo.add(humo.malla);
   const { ladoSombra, paradasDelSol } = calidad;
   const ponerLuz = iluminar(ciudad, {
     mundo,
@@ -163,6 +167,7 @@ export function crearEscena(
     const vistos = animales.seVe(camara);
     lucesDeNoche?.poner(paseo.hora);
     const sopla = brisa.soplar(avance, paseo.hora, quietos);
+    const hayHumo = humo?.poner(paseo.abiertos, avance, quietos) ?? false;
     const hayGente = gente.seVe(camara);
     if (!quietos && hayGente) segundos += avance;
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
@@ -173,7 +178,9 @@ export function crearEscena(
     pintor.render(mundo, camara);
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
     if ((hayGente || vistos.alguno) && !quietos) return calidad.cuadros;
-    if (sopla && alVientoCerca(camara)) return calidad.cuadrosAlViento;
+    if ((sopla && alVientoCerca(camara)) || (hayHumo && humo?.seVe(camara))) {
+      return calidad.cuadrosAlViento;
+    }
     return ritmo ? calidad.cuadrosDelCielo : 0;
   };
 

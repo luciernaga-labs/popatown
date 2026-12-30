@@ -3,12 +3,14 @@ import {
   type Ciudad,
   type Coordenada,
   crearProyeccion,
+  type FuenteDeHumo,
   type Objeto,
   type Paso,
   type Puesto,
   ponerEn,
 } from '@popatown/core';
 import { ALTO_BUTACO } from './objetos/carros.ts';
+import { ALTO_BRASA } from './objetos/chuzos.ts';
 import { ALTOS } from './objetos/puestos.ts';
 import { ORIGEN } from './origen.ts';
 
@@ -335,6 +337,15 @@ const asador: Objeto = {
   giro: 199,
   negocio: 'chuzos',
 };
+export const humo: readonly FuenteDeHumo[] = [
+  {
+    id: 'chuzos-humo',
+    en: asador.en,
+    altura: ALTO_BRASA + 0.1,
+    radio: 0.3,
+    negocio: 'chuzos',
+  },
+];
 const chuzos = {
   objetos: [
     asador,

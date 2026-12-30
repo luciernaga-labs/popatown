@@ -38,6 +38,7 @@ export type {
   FocoDeModelo,
   FocoSuelto,
   Frente,
+  FuenteDeHumo,
   Gente,
   GrupoDeAnimales,
   Luz,

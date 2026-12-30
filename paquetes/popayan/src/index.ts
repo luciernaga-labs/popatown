@@ -16,7 +16,7 @@ import { modelosDePuestos } from './objetos/puestos.ts';
 import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
-import { negocios, objetosDePuestos } from './puestos.ts';
+import { humo, negocios, objetosDePuestos } from './puestos.ts';
 import { andenesDe, calles, franjasDe } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
@@ -56,6 +56,7 @@ export const popayan: Ciudad = {
   },
   luz: { ...luz, alumbrado },
   viento,
+  humo,
   // Los faroles de la calle 5 van apagados: parte de ella queda fuera del mapa de luz.
   edificios: abrirCalles(
     aplicarRecetas([...edificios, ...oriente.edificios], {
