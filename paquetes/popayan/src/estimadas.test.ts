@@ -35,7 +35,7 @@ test('la ciudad con fachadas estimadas cumple el contrato del core', () => {
 
 test('casi todas las casas que dan a la calle quedan con puerta', () => {
   const nuevas = parejas.filter(({ antes }) => !antes.fachada);
-  expect(nuevas.length).toBeGreaterThan(300);
+  expect(nuevas.length).toBeGreaterThan(250);
   const conPuerta = nuevas.filter(({ despues }) =>
     despues.fachada?.frentes.some(({ detalles = [] }) =>
       detalles.some((detalle) => detalle.tipo === 'vano' && detalle.base === 0),

@@ -35,6 +35,8 @@ import { carrera8 } from './carrera-8.ts';
 import { carrera8Calle2 } from './carrera-8-calle-2.ts';
 import { carrera8Calle3 } from './carrera-8-calle-3.ts';
 import { carrera8Calle4 } from './carrera-8-calle-4.ts';
+import { carrera9Calle3 } from './carrera-9-calle-3.ts';
+import { carrera9Calle4 } from './carrera-9-calle-4.ts';
 import { conventoDeSanFrancisco } from './convento-san-francisco.ts';
 import { escuelaTaller } from './escuela-taller.ts';
 import { museoValencia } from './museo-valencia.ts';
@@ -88,6 +90,8 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera8Calle4,
   carrera8Calle3,
   carrera8Calle2,
+  carrera9Calle3,
+  carrera9Calle4,
   biblioteca,
   { 'edificio-556832992': escuelaTaller },
   { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },
@@ -114,7 +118,7 @@ export const topes: Readonly<Record<string, number>> = {
   // Tres casas en un contorno, con 52 m de frente y once rejas de hierro. Propuesto, falta acordarlo.
   'conjunto-9900481': 3200,
   // Dos casas: una de cinco balcones y otra de doce rejas, con dos frentes. Propuesto, falta acordarlo.
-  'conjunto-9900482': 3200,
+  'conjunto-9900482': 3250,
 
   // --- parqueCaldas ---
   // La Catedral: es lo primero que se ve al entrar. Propuesto, falta acordarlo.
@@ -175,8 +179,8 @@ export const topes: Readonly<Record<string, number>> = {
   // --- calle4Carrera8 ---
   // Diez balcones y siete puertas o ventanas en 42 m.
   'conjunto-9900483': 2150,
-  // La portada de piedra de la Registraduría, con su balcón redondo.
-  'edificio-712154964': 1800,
+  // La portada de piedra de la Registraduría, con su balcón redondo, y 29 m sobre la carrera 9. Propuesto.
+  'edificio-712154964': 3000,
 
   // --- calle5Carrera3 ---
   'edificio-94796859': 3000,
@@ -201,8 +205,9 @@ export const topes: Readonly<Record<string, number>> = {
   'conjunto-9900486': 2000,
 
   // --- calle5Carrera8 ---
-  // El claustro: 72 m de frente con diecisiete vanos de marco de ladrillo y nueve balcones.
-  'conjunto-9900485': 2000,
+  // El claustro: 72 m de frente con diecisiete vanos de marco de ladrillo y nueve balcones, y 82 m sobre la carrera 9
+  // con otros seis. Propuesto.
+  'conjunto-9900485': 2950,
   // Dos casas gemelas en un solo contorno: ocho balcones y dos portadas en 47 m.
   'conjunto-9900495': 1700,
 

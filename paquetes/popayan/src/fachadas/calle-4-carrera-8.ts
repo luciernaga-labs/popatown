@@ -1,5 +1,7 @@
 import type { Detalle, Medida, Pieza } from '@popatown/core';
 import { bajantes, desagues, faroles, materas } from './adornos.ts';
+import { costadoDeLaRegistraduria } from './carrera-9-calle-3.ts';
+import { costadoDeLaCasaBaja } from './carrera-9-calle-4.ts';
 import { alSur, balcones, barandas, casona, portada, puertas, rejas, ventanas } from './casona.ts';
 import { FLORES, HIERRO, TEJA } from './colores.ts';
 import { enElMapa } from './lotes-del-molino.ts';
@@ -205,8 +207,10 @@ const registraduria: Receta = {
   altura: DOS_PISOS,
   fachada: {
     techo: 'teja',
+    // Por la carrera 9 el muro tapa el techo.
+    antepecho: 0.45,
     colores: COLORES,
-    frentes: [],
+    frentes: [{ mira: 'occidente', pisos: [], detalles: costadoDeLaRegistraduria }],
     cuerpos: [
       {
         contorno: FACHADA_DE_PIEDRA,
@@ -372,6 +376,7 @@ const casaBaja: Receta = casona(
       canal(LARGO_DE_LA_BAJA, UN_PISO),
       desagues(enLaBaja([4.4, 14.2, 24.2]), UN_PISO),
     ],
+    occidente: costadoDeLaCasaBaja,
   },
 );
 
