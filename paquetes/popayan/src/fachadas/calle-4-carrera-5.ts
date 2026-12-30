@@ -562,8 +562,8 @@ const santoDomingo: Receta = {
 // --- La casa de un piso, en la esquina de la carrera 4 con el claustro detrás ---
 
 /** Las dos puntas del frente, a ras de Santo Domingo, como en las fotos. El mapa lo adelantaba 2,7 m. */
-const JUNTO_A_LA_IGLESIA: Coordenada = [-76.6042621, 2.4416684];
-const EN_LA_CARRERA_4: Coordenada = [-76.6039976, 2.4415804];
+export const JUNTO_A_LA_IGLESIA: Coordenada = [-76.6042621, 2.4416684];
+export const EN_LA_CARRERA_4: Coordenada = [-76.6039976, 2.4415804];
 const enElClaustro = sobreLaCalle(JUNTO_A_LA_IGLESIA, EN_LA_CARRERA_4);
 const LARGO_DE_LA_BAJA = 31;
 const ALTO_DE_LA_BAJA = 4.5;
@@ -578,7 +578,8 @@ const deRejaSalida = (en: readonly number[]): readonly Detalle[] => [
   relieve(en, 1.55, 3.12, 0.12, 0.24, 0x2e2621),
 ];
 
-const casaDeUnPiso: Cuerpo = {
+/** Va en la receta de `conjunto-7969080`, que está en `calle-5-carrera-5.ts`: la manzana da a las dos calles. */
+export const casaDeUnPiso: Cuerpo = {
   ...casona(
     ALTO_DE_LA_BAJA,
     { muro: 0xf5f3ee, techo: 0x8f7156, carpinteria: 0x2b211c, hierro: 0x2b211c },
@@ -613,30 +614,8 @@ const casaDeUnPiso: Cuerpo = {
   ]),
 };
 
-/** El claustro queda como estaba, sin detalles: aquí solo se pidió su frente de la calle 4. */
-const claustro: Receta = {
-  contorno: [
-    [-76.6048803, 2.441692],
-    [-76.6050929, 2.4410667],
-    [-76.6042925, 2.4407952],
-    [-76.6041096, 2.441333],
-    [-76.6040846, 2.4413245],
-    EN_LA_CARRERA_4,
-    JUNTO_A_LA_IGLESIA,
-    [-76.6042731, 2.4416123],
-    [-76.6042382, 2.4416005],
-    [-76.6042628, 2.4415282],
-    [-76.6046829, 2.4416708],
-    [-76.6046969, 2.4416298],
-    [-76.6047601, 2.4416512],
-  ],
-  altura: 7.2,
-  fachada: { techo: 'teja', frentes: [], cuerpos: [casaDeUnPiso] },
-};
-
 export const calle4Carrera5: Readonly<Record<string, Receta>> = {
   'conjunto-10302745': museo,
   'conjunto-10302744': esquinaCarrera4,
   'edificio-558019035': santoDomingo,
-  'conjunto-7969080': claustro,
 };

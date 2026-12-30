@@ -11,7 +11,7 @@ interface Cuadra {
 }
 
 /**
- * Las cuadras que llegan al Parque Caldas y las de la calle 4 hacia el oriente. Los ejes van centrados entre los contornos de
+ * Las cuadras que llegan al Parque Caldas y las de las calles 4 y 5 hacia el oriente. Los ejes van centrados entre los contornos de
  * OpenStreetMap, que dejan las calles más angostas de lo que son. Solo la calle 4 occidental tiene
  * medida de foto; las demás son supuestos.
  */
@@ -72,6 +72,24 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
       [-76.6051429, 2.4410379],
     ],
   },
+  // Calle 5, de la carrera 5 a la 4 y de la 4 a la 3. En las fotos hay unos 10 u 11 m entre muros, con ±15 %.
+  // Los contornos del mapa bailan hasta 3,6 m; este eje sigue derecho, como el de OpenStreetMap.
+  'via-172705872': {
+    entreMuros: 10,
+    anden: 1.5,
+    trazado: [
+      [-76.6051429, 2.4410379],
+      [-76.6042589, 2.4407603],
+    ],
+  },
+  'via-673991256': {
+    entreMuros: 10,
+    anden: 1.5,
+    trazado: [
+      [-76.6042589, 2.4407603],
+      [-76.6033706, 2.4404895],
+    ],
+  },
   // Carrera 7, de la calle 3 a la 4. En obra desde febrero de 2026; antes era de asfalto.
   'via-1473865885': { entreMuros: 10.8, anden: 2 },
   // Carrera 7, de la calle 5 a la 7
@@ -115,6 +133,19 @@ export const calles: Readonly<Record<string, Partial<Via>>> = {
   // Calle 6, de la carrera 6 a la 7 y de la 7 a la 8
   'via-1598010024': { ancho: 6.3 },
   'via-1598015814': { ancho: 7 },
+  // Entrada de carros a un lote de la calle 5 que hoy tapa el edificio de la esquina: sin su primer tramo,
+  // que partía el andén.
+  'via-746033720': {
+    trazado: [
+      [-76.6040866, 2.4408186],
+      [-76.6040759, 2.4408374],
+      [-76.6040584, 2.4408427],
+      [-76.6039351, 2.4408039],
+      [-76.6039096, 2.4408065],
+      [-76.6038962, 2.4408199],
+      [-76.603801, 2.4410357],
+    ],
+  },
 };
 
 /** Las cuadras de muro a muro. */
