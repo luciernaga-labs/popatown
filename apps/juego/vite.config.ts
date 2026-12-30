@@ -14,4 +14,14 @@ const sitio: Plugin = {
   },
 };
 
-export default defineConfig({ plugins: [sitio] });
+export default defineConfig({
+  plugins: [sitio],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Three.js es un tercio de la descarga y casi nunca cambia: aparte, no se vuelve a bajar en cada versión.
+        codeSplitting: { groups: [{ name: 'three', test: /node_modules\/three\// }] },
+      },
+    },
+  },
+});
