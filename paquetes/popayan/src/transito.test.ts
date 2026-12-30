@@ -17,7 +17,6 @@ const red = crearRed(popayan, crearProyeccion(popayan.origen));
 
 /** Dejan entrar carros, pero no llevan a ninguna parte o nadie puede llegar a ellas. */
 const SIN_CARROS = {
-  'via-673991252': 'Calle 4, de la carrera 7 a la 8: solo se llega por la zona peatonal.',
   'via-713170435': 'Calle 2, desde la carrera 5: es ciega.',
   'via-51366232': 'Calle 4, junto a la Licorera: es ciega en este mapa.',
   'via-673991253': 'Calle 3, su última punta: sigue por vías sin sentido anotado.',
@@ -42,6 +41,16 @@ test('por las calles del centro pasan carros, y ninguna quedó suelta', () => {
     });
   const sueltas = popayan.vias.filter(({ transito, trazado }) => transito && !pasan(trazado));
   expect(sueltas.map(({ id }) => id).sort()).toEqual(Object.keys(SIN_CARROS).sort());
+});
+
+test('los carros bajan por la carrera 7 hasta el parque y salen por la calle 4', () => {
+  const esquina = aMetros([-76.6065815, 2.4424616]);
+  const llegan = red.tramos.filter(({ nombre, hasta }) => {
+    const { x, z } = red.nodos[hasta] ?? { x: 0, z: 0 };
+    return nombre === 'Carrera 7' && Math.hypot(x - esquina.x, z - esquina.z) < 4;
+  });
+  expect(llegan).toHaveLength(1);
+  expect(llegan[0]?.siguientes.map((i) => red.tramos[i]?.nombre)).toEqual(['Calle 4']);
 });
 
 test('la subida de la Ermita es solo para caminar: la calle 5 sale por la carrera 3', () => {
