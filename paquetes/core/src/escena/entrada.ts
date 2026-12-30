@@ -9,6 +9,8 @@ const SENSIBILIDAD_DEDO = 0.006;
 /** Radianes. Un poco antes de la vertical, para que la vista no se voltee. */
 const MIRAR_ARRIBA = 1.45;
 const MIRAR_ABAJO = -1.28;
+/** Por el sitio en el teclado, como las demás: sube y baja del monopatín. */
+const MONTAR = 'KeyE';
 
 type Tecla =
   | 'adelante'
@@ -43,18 +45,26 @@ export interface Entrada {
   orden(): Orden;
   /** Radianes hacia arriba. */
   inclinacion(): number;
+  /** Se sube al monopatín, o se baja. */
+  montar(): void;
+}
+
+interface AvisosDeEntrada {
+  readonly alCambiar: () => void;
+  readonly alMoverPalanca?: ((palanca: Palanca | undefined) => void) | undefined;
+  readonly alMontar?: ((montado: boolean) => void) | undefined;
 }
 
 /** Vuelve teclas, ratón y dedos una `Orden`. Avisa cuando algo cambia. */
 export function crearEntrada(
   lienzo: HTMLCanvasElement,
   rumboInicial: number,
-  alCambiar: () => void,
-  alMoverPalanca?: (palanca: Palanca | undefined) => void,
+  { alCambiar, alMoverPalanca, alMontar }: AvisosDeEntrada,
 ): Entrada {
   let rumbo = rumboInicial;
   let inclinacion = 0;
   let arrastra = false;
+  let montado = false;
   const abajo = new Set<string>();
   const { ownerDocument: pagina } = lienzo;
 
@@ -68,6 +78,11 @@ export function crearEntrada(
   };
   const avisarDedos = () => {
     alMoverPalanca?.(dedos.palanca());
+    alCambiar();
+  };
+  const montar = () => {
+    montado = !montado;
+    alMontar?.(montado);
     alCambiar();
   };
   const soltarTodo = () => {
@@ -86,8 +101,10 @@ export function crearEntrada(
 
   const escuchar = () => {
     addEventListener('keydown', (evento) => {
-      const { code, metaKey, ctrlKey, altKey } = evento;
-      if (!(code in TECLAS) || metaKey || ctrlKey || altKey) return;
+      const { code, metaKey, ctrlKey, altKey, repeat } = evento;
+      if (metaKey || ctrlKey || altKey) return;
+      if (code === MONTAR && !repeat) montar();
+      if (!(code in TECLAS)) return;
       evento.preventDefault();
       if (abajo.has(code)) return;
       abajo.add(code);
@@ -148,8 +165,10 @@ export function crearEntrada(
   return {
     escuchar,
     girar(segundos) {
+      // En monopatín, ir de lado es doblar: la mirada gira y él la sigue.
+      const dobla = montado ? eje('derecha', 'izquierda') + suavizar(dedos.empuje().lado) : 0;
       const pide = {
-        x: eje('mirarDerecha', 'mirarIzquierda'),
+        x: Math.min(Math.max(eje('mirarDerecha', 'mirarIzquierda') + dobla, -1), 1),
         y: eje('mirarArriba', 'mirarAbajo'),
       };
       const { x, y } = girador.avanzar(pide, segundos);
@@ -160,11 +179,16 @@ export function crearEntrada(
       const empuje = dedos.empuje();
       return {
         adelante: eje('adelante', 'atras') + empuje.adelante,
-        lado: eje('derecha', 'izquierda') + empuje.lado,
+        lado: montado ? 0 : eje('derecha', 'izquierda') + empuje.lado,
         rumbo,
         correr: oprimida('correr') || empuje.correr,
+        monopatin: montado,
       };
     },
     inclinacion: () => inclinacion,
+    montar,
   };
 }
+
+/** Un pulgar nunca empuja derecho del todo: cerca del centro casi no dobla. */
+const suavizar = (lado: number) => lado * Math.abs(lado);

@@ -185,6 +185,11 @@ kbd {
   background: rgb(255 255 255 / 85%);
 }
 
+/* Solo con dedos: en un teclado es la E. */
+#monopatin {
+  display: none;
+}
+
 #palanca[hidden],
 #ayuda[hidden] {
   display: none;
@@ -202,7 +207,39 @@ kbd {
   /* Arriba la tapan los créditos, que en vertical ocupan tres renglones. */
   #ayuda {
     top: auto;
-    bottom: calc(env(safe-area-inset-bottom) + 24px);
+    bottom: calc(env(safe-area-inset-bottom) + 104px);
+  }
+
+  /* En el medio alcanzan los dos pulgares, y ninguno descansa ahí. */
+  #monopatin:not([hidden]) {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom) + 16px);
+    left: 50%;
+    display: block;
+    box-sizing: border-box;
+    width: 72px;
+    height: 72px;
+    padding: 14px;
+    translate: -50% 0;
+    border: 2px solid rgb(255 255 255 / 85%);
+    border-radius: 50%;
+    background: rgb(0 0 0 / 35%);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
+    color: #fff;
+    touch-action: manipulation;
+  }
+
+  #monopatin[aria-pressed="true"] {
+    background: #8c3f26;
+  }
+
+  #monopatin svg {
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   /* Abajo quedaría justo debajo del pulgar que mira. */

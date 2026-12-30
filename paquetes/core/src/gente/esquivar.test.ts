@@ -10,14 +10,14 @@ const ruta: Ruta = {
 };
 
 /** Alguien recorre la ruta hacia el oriente, que tiene la derecha en +z. */
-const pasar = (jugadorEn: (t: number) => { x: number; z: number }) => {
+const pasar = (jugadorEn: (t: number) => { x: number; z: number }, rapidez = 0) => {
   let apartado = 0;
   let minima = Number.POSITIVE_INFINITY;
   let salto = 0;
   for (let t = 0; t < 25; t += 1 / 60) {
     const persona = { x: t * 1.3, z: 0 };
     const jugador = jugadorEn(t);
-    const nuevo = esquivar(ruta, persona, jugador, apartado, 1 / 60);
+    const nuevo = esquivar(ruta, persona, jugador, apartado, 1 / 60, rapidez);
     salto = Math.max(salto, Math.abs(nuevo - apartado));
     apartado = nuevo;
     minima = Math.min(minima, Math.hypot(persona.x - jugador.x, apartado - jugador.z));
@@ -35,6 +35,12 @@ describe('esquivar', () => {
 
   test('también si caminan de frente', () => {
     expect(pasar((t) => ({ x: 30 - t * 1.7, z: 0 })).minima).toBeGreaterThan(0.7);
+  });
+
+  test('a un monopatín lo ve venir y se quita a tiempo', () => {
+    const deFrente = (t: number) => ({ x: 39 - t * 9, z: 0 });
+    expect(pasar(deFrente, 9).minima).toBeGreaterThan(0.7);
+    expect(pasar(deFrente).minima).toBeLessThan(0.7);
   });
 
   test('no se aparta si hay espacio de sobra', () => {

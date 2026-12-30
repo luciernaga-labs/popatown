@@ -16,6 +16,7 @@ const creditos = buscar('#creditos');
 const palanca = buscar('#palanca');
 const pomo = buscar('#palanca span');
 const ayuda = buscar('#ayuda');
+const monopatin = buscar<HTMLButtonElement>('#monopatin');
 const portada = buscar('#portada');
 const barra = buscar<HTMLProgressElement>('#portada progress');
 
@@ -50,10 +51,15 @@ const escena = await crearEscena(lienzo, ciudad, {
     ayuda.hidden = true;
   },
   alMoverPalanca: dibujarPalanca,
+  alMontar: (montado) => {
+    monopatin.ariaPressed = String(montado);
+  },
 }).catch((error: unknown) => {
   barra.replaceWith('No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.');
   throw error;
 });
+monopatin.addEventListener('click', escena.montar);
+monopatin.hidden = mide;
 if (hora !== undefined && !mide) {
   escena.fijarHora(hora);
   mostrar();

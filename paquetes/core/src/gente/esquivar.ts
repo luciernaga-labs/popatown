@@ -8,6 +8,9 @@ const EMPIEZA = 4;
 const CORRIDO = 1;
 /** Metros por segundo hacia el lado. */
 const RAPIDEZ = 1.3;
+/** Ante un monopatín: segundos de ventaja con que lo ve venir, y metros por segundo del salto. */
+const LO_VE_VENIR = 1;
+const DE_UN_SALTO = 2.2;
 
 /**
  * Cuántos metros se aparta de su ruta quien camina para no pasar por encima del jugador. Positivo es
@@ -20,12 +23,15 @@ export function esquivar(
   jugador: Punto,
   apartado: number,
   segundos: number,
+  /** Metros por segundo del jugador, si va en monopatín. */
+  rapidez = 0,
 ): number {
   const [ux, uz] = [(hasta.x - desde.x) / largo, (hasta.z - desde.z) / largo];
   const [dx, dz] = [jugador.x - persona.x, jugador.z - persona.z];
   const lejos = Math.abs(dx * ux + dz * uz);
   const lado = dz * ux - dx * uz;
-  const ganas = Math.min(Math.max((EMPIEZA - lejos) / (EMPIEZA - CORRIDO), 0), 1);
+  const empieza = Math.max(EMPIEZA, CORRIDO + rapidez * LO_VE_VENIR);
+  const ganas = Math.min(Math.max((empieza - lejos) / (empieza - CORRIDO), 0), 1);
   const estorba = ganas > 0 && Math.abs(lado) < ESPACIO;
   // Sigue por el lado que ya escogió, salvo que el jugador se lo cierre.
   const [izquierda, derecha] = [lado - ESPACIO, lado + ESPACIO];
@@ -36,7 +42,7 @@ export function esquivar(
       ? izquierda
       : derecha;
   const falta = (estorba ? cerca * ganas : 0) - apartado;
-  const tope = RAPIDEZ * segundos;
+  const tope = (empieza > EMPIEZA ? DE_UN_SALTO : RAPIDEZ) * segundos;
   return apartado + Math.min(Math.max(falta, -tope), tope);
 }
 

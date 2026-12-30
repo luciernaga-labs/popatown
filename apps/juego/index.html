@@ -99,14 +99,24 @@
   <body>
     <canvas id="mundo" aria-label="Vista 3D del centro de Popayán"></canvas>
     <div id="palanca" hidden><span></span></div>
+    <button id="monopatin" type="button" aria-label="Monopatín" aria-pressed="false" hidden>
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M13 9h10M19 9l6 25M35 35H12" />
+        <circle cx="10" cy="38" r="4.5" />
+        <circle cx="38" cy="38" r="4.5" />
+        <path d="M25 34h9" />
+      </svg>
+    </button>
     <div id="ayuda" hidden>
       <p class="con-teclas">
         <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para caminar, <kbd>Shift</kbd> para correr</span>
+        <span><kbd>E</kbd> para ir en monopatín</span>
         <span>Flechas o ratón para mirar: clic lo toma y <kbd>Esc</kbd> lo suelta</span>
       </p>
       <p class="con-dedos">
         <span>Pulgar izquierdo: caminar. Hasta el borde: correr</span>
         <span>Pulgar derecho: mirar</span>
+        <span>Botón de abajo: monopatín</span>
       </p>
     </div>
     <div id="portada">
@@ -134,7 +144,8 @@
       <p>
         En computador: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para caminar, flechas o
         ratón para mirar y <kbd>Shift</kbd> para correr. En celular: el pulgar izquierdo camina y el
-        derecho mira.
+        derecho mira. Para ir más rápido hay un monopatín: con <kbd>E</kbd> o con el botón de abajo
+        se sube y se baja.
       </p>
       <h2>Quién lo hace</h2>
       <p>

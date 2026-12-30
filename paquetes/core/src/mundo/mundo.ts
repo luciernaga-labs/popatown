@@ -15,6 +15,7 @@ import { avanzarTrafico, type Circulacion, crearCirculacion } from '../transito/
 import type { Calles } from '../transito/calles.ts';
 import { type Bulto, bultosCerca, rodear } from '../transito/esquivar.ts';
 import type { Foco } from '../transito/reparto.ts';
+import { girarHacia, rodar, trasElGolpe } from './monopatin.ts';
 
 /** Lo que se le pide al jugador en un paso, venga de teclas, de dedos o de una prueba. */
 export interface Orden {
@@ -25,6 +26,8 @@ export interface Orden {
   /** Hacia dónde mira, en radianes: 0 es el norte y crece hacia el oriente. */
   readonly rumbo: number;
   readonly correr: boolean;
+  /** Si va en monopatín. Ahí va hacia donde mira y `lado` no cuenta. */
+  readonly monopatin?: boolean;
 }
 
 export interface Jugador extends Punto {
@@ -32,6 +35,8 @@ export interface Jugador extends Punto {
   readonly rumbo: number;
   /** Si va por encima de un puente. Falta si va por el suelo. */
   readonly arriba?: true;
+  /** Falta si va a pie. La velocidad es en metros por segundo, negativa si va para atrás. */
+  readonly monopatin?: { readonly velocidad: number };
 }
 
 /** Todo lo que cambia mientras se juega. Son solo datos: se puede guardar y seguir después. */
@@ -117,7 +122,7 @@ export function ponerHora(
   return { ...mundo, hora, abiertos: abrirNegocios(negocios, mundo.abiertos, hora, jugador) };
 }
 
-/** Un paso. Arranca y frena de una, sin resbalar: así se siente suelto. */
+/** Un paso. A pie arranca y frena de una, sin resbalar: así se siente suelto. */
 export function avanzar(
   mundo: Mundo,
   orden: Orden,
@@ -132,7 +137,7 @@ export function avanzar(
   const { circulacion } = mundo;
   const tocaMoverlos = paso % PASOS_POR_CARRO === 0;
   const enLaCalle =
-    calles && circulacion && !mundo.jugador.arriba && (orden.adelante !== 0 || orden.lado !== 0)
+    calles && circulacion && !mundo.jugador.arriba && seMueve(mundo.jugador, orden)
       ? bultosCerca(circulacion, calles, mundo.jugador, CARROS_CERCA)
       : [];
   const movido =
@@ -174,13 +179,29 @@ function ubicar({ arriba: iba, ...jugador }: Jugador, arriba: Arriba): Jugador {
   return arriba.quedaArriba(jugador, iba === true) ? { ...jugador, arriba: true } : jugador;
 }
 
-function moverJugador(
-  jugador: Jugador,
-  orden: Orden,
+/** Si en este paso puede cambiar de sitio o de rumbo. */
+export function seMueve({ rumbo, monopatin }: Jugador, orden: Orden): boolean {
+  // Bajarse también cuenta, aunque no se mueva de ahí.
+  if (!orden.monopatin) return orden.adelante !== 0 || orden.lado !== 0 || monopatin !== undefined;
+  const quieto = monopatin?.velocidad === 0 && girarHacia(rumbo, orden.rumbo) === 0;
+  return orden.adelante !== 0 || !quieto;
+}
+
+/** Detiene el monopatín en seco, como al salir de la página. */
+export const frenar = (mundo: Mundo): Mundo =>
+  mundo.jugador.monopatin
+    ? { ...mundo, jugador: { ...mundo.jugador, monopatin: { velocidad: 0 } } }
+    : mundo;
+
+type Obstaculos = readonly [
   choques: Choques,
   estorbos: Parameters<Choques['mover']>[3],
   carros: readonly Bulto[],
-): Jugador {
+];
+
+function moverJugador(jugador: Jugador, orden: Orden, ...obstaculos: Obstaculos): Jugador {
+  if (orden.monopatin) return moverEnMonopatin(jugador, orden, obstaculos);
+  const { monopatin: _seBajo, ...aPie } = jugador;
   const { adelante, lado, rumbo, correr } = orden;
   // En diagonal no se va más rápido.
   const fuerza = Math.max(1, Math.hypot(adelante, lado));
@@ -188,14 +209,39 @@ function moverJugador(
   const [sen, cos] = [Math.sin(rumbo), Math.cos(rumbo)];
   const dx = (adelante * sen + lado * cos) * metros;
   const dz = (lado * sen - adelante * cos) * metros;
-  if (dx === 0 && dz === 0) return jugador;
-  const { x, z } = jugador;
+  if (dx === 0 && dz === 0) return jugador.monopatin ? aPie : jugador;
+  return { ...aPie, ...desplazar(jugador, dx, dz, obstaculos), rumbo: Math.atan2(dx, -dz) };
+}
+
+function moverEnMonopatin(jugador: Jugador, orden: Orden, obstaculos: Obstaculos): Jugador {
+  // Al subirse apunta a donde se mira.
+  const { velocidad: iba } = jugador.monopatin ?? { velocidad: 0 };
+  const apunta = jugador.monopatin ? jugador.rumbo : orden.rumbo;
+  const { velocidad, rumbo } = rodar({ velocidad: iba, rumbo: apunta }, orden, PASO);
+  if (velocidad === 0) return { ...jugador, rumbo, monopatin: { velocidad } };
+  const metros = velocidad * PASO;
+  const llega = desplazar(jugador, Math.sin(rumbo) * metros, -Math.cos(rumbo) * metros, obstaculos);
+  const andado = Math.hypot(llega.x - jugador.x, llega.z - jugador.z);
+  return {
+    ...jugador,
+    ...llega,
+    rumbo,
+    monopatin: { velocidad: trasElGolpe(velocidad, andado, PASO) },
+  };
+}
+
+/** Hasta dónde alcanza a correrse, con muros, estorbos y carros de por medio. */
+function desplazar(
+  { x, z }: Punto,
+  dx: number,
+  dz: number,
+  [choques, estorbos, carros]: Obstaculos,
+): Punto {
   const rodeando = rodear({ x, z }, { x: x + dx, z: z + dz }, RADIO_JUGADOR, carros);
   const llega = choques.mover({ x, z }, rodeando, RADIO_JUGADOR, estorbos);
   // Un muro puede desviarlo hacia el carro que rodea. Entre los dos no cabe: se queda.
   const cabe = llega === rodear({ x, z }, llega, RADIO_JUGADOR, carros);
-  const { x: enX, z: enZ } = cabe ? llega : jugador;
-  return { ...jugador, x: enX, z: enZ, rumbo: Math.atan2(dx, -dz) };
+  return cabe ? { x: llega.x, z: llega.z } : { x, z };
 }
 
 /** Cuántos pasos caben en el tiempo que pasó y cuánto sobra para el próximo cuadro. */
