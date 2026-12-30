@@ -6,6 +6,7 @@ import { HIERRO } from './colores.ts';
 // Piezas y medidas que comparten cuadras de varias calles. Las de una casona del parque están en `casona.ts`.
 
 export const PIEDRA_CAFE = 0x8a7864;
+export const LADRILLO = 0x7a4f40;
 /** Hojas de madera oscura. */
 export const MADERA = 0x46291d;
 
@@ -260,12 +261,13 @@ interface VanoConMarco {
   readonly marco: number;
   readonly piedra: number;
   readonly hoja?: number;
+  readonly forma?: 'arco' | 'rebajado';
 }
 
 /** Puerta o ventana con marco de color. */
 export const conMarco = (
   en: readonly number[],
-  { ancho, base, alto, marco, piedra, hoja }: VanoConMarco,
+  { ancho, base, alto, marco, piedra, hoja, forma }: VanoConMarco,
 ): Detalle => ({
   tipo: 'vano',
   en,
@@ -275,6 +277,7 @@ export const conMarco = (
   fondo: 0.3,
   marco: { ancho: marco, color: piedra },
   ...(hoja !== undefined && { color: hoja }),
+  ...(forma !== undefined && { forma }),
 });
 
 /** Balcón de hierro con marco de piedra liso, sin las orejas blancas de los del parque. */
@@ -297,6 +300,12 @@ export const balconesConMarco = (
 ): readonly Detalle[] => [
   conMarco(en, { ancho: 1.05, base: piso, alto: 2.4, marco, piedra }),
   { ...barandas(en, ancho, piso, 1, 0.5), cantidad: barrotes },
+];
+
+/** Puerta-balcón con las jambas de ladrillo dejado a la vista, como en la esquina de la calle 4 con la carrera 8. */
+export const balconesDeLadrillo = (en: readonly number[]): readonly Detalle[] => [
+  conMarco(en, { ancho: 1.05, base: 4.4, alto: 2.4, marco: 0.32, piedra: LADRILLO }),
+  { ...barandas(en, 1.9, 4.4, 1, 0.5), mensula: true, cantidad: 8 },
 ];
 
 interface PortadaDeArco {
@@ -377,11 +386,16 @@ export function portadaDeArco(
 }
 
 /** Pináculos de piedra sobre la cornisa de una portada. */
-export const pinaculos = (en: readonly number[], base: number, piedra = PIEDRA_CAFE): Detalle => ({
+export const pinaculos = (
+  en: readonly number[],
+  base: number,
+  piedra = PIEDRA_CAFE,
+  separacion = 0.16,
+): Detalle => ({
   tipo: 'adorno',
   en,
   base,
-  separacion: 0.16,
+  separacion,
   piezas: [
     {
       forma: 'torno',

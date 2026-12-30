@@ -1,20 +1,20 @@
 import type { Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles } from './adornos.ts';
 import { casaBajaDeRejas, frenteDeLasAltas } from './calle-3-carrera-8.ts';
-import {
-  alNorte,
-  alSur,
-  balcones,
-  barandas,
-  casona,
-  franja,
-  puertas,
-  rejas,
-  ventanas,
-} from './casona.ts';
+import { costadoSurDeLaDeLadrillo } from './calle-4-carrera-8.ts';
+import { alNorte, alSur, balcones, casona, franja, puertas, rejas, ventanas } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
 import { ESQUINA_DE_LA_CALLE_4 } from './lotes-del-molino.ts';
-import { canal, conMarco, deBarriga, deRejaSalida, MADERA, relieve, zocalo } from './piezas.ts';
+import {
+  balconesDeLadrillo,
+  canal,
+  conMarco,
+  deBarriga,
+  deRejaSalida,
+  MADERA,
+  relieve,
+  zocalo,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Carrera 8, de la calle 4 a la 3. Se miró en una serie de kaxtillo en Mapillary (05-08-2016), tomada en marcha y de
@@ -22,7 +22,6 @@ import type { Receta } from './receta.ts';
 // carros son estimados. Cada frente se mide en metros desde su punta sur.
 
 const BLANCO = 0xf4f2ec;
-const LADRILLO = 0x7a4f40;
 const DOS_PISOS = 7.6;
 const UN_PISO = 4.5;
 const COLORES = { muro: BLANCO, techo: TEJA, hierro: HIERRO } as const;
@@ -83,12 +82,6 @@ const casaLarga: Receta = casona(UN_PISO, COLORES, {
 
 // --- Acera occidental. Quien la mira tiene el norte a la derecha ---
 
-/** Las jambas de ladrillo dejado a la vista a los lados de cada puerta. */
-const balconesDeLadrillo = (en: readonly number[]): readonly Detalle[] => [
-  conMarco(en, { ancho: 1.05, base: 4.4, alto: 2.4, marco: 0.32, piedra: LADRILLO }),
-  { ...barandas(en, 1.9, 4.4, 1, 0.5), mensula: true, cantidad: 8 },
-];
-
 const enLaDeLadrillo = alNorte(0, 25.4);
 const casaDeLadrillo: Receta = {
   ...casona(DOS_PISOS, COLORES, {
@@ -111,6 +104,7 @@ const casaDeLadrillo: Receta = {
       canal(25.4, DOS_PISOS),
       bajantes(enLaDeLadrillo([13.6]), DOS_PISOS),
     ],
+    sur: costadoSurDeLaDeLadrillo,
   }),
   contorno: ESQUINA_DE_LA_CALLE_4,
 };

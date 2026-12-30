@@ -230,7 +230,8 @@ const INICIO = 51.45;
 const FIN = 97.3;
 const enLaLarga = enElOccidente(INICIO, FIN);
 const DE_LA_LARGA = enLaLarga([66.4, 70, 73.6, 77.2, 80.8, 84.4, 88, 91.6, 95.2]);
-const EN_LA_CALLE_4 = desdeLaIzquierda(60.3, [3, 7, 11, 15]);
+const enLaCalle4 = (puestos: readonly number[]) => desdeLaIzquierda(60.3, puestos);
+const EN_LA_CALLE_4 = enLaCalle4([5.5, 11.6, 17.7, 23.7, 29.7, 35.6, 41.6]);
 /** Puerta de madera roja con una baranda corta, casi a ras. */
 const balconesRojos = (en: readonly number[]): readonly Detalle[] => [
   { tipo: 'vano', en, ancho: 1.05, base: 4.35, alto: 2.35, fondo: 0.3, color: ROJO },
@@ -259,12 +260,28 @@ const casaLarga: Receta = {
         bajantes(enLaLarga([68.4, 79, 90]), ALERO),
       ],
       norte: [
-        { tipo: 'relieve', base: 0, alto: 0.8, vuelo: 0.04, color: 0x6c6b69 },
+        // Desde la carrera 8, con ±2 m: series de kaxtillo (24-06-2016) y alejo1595 (12-08-2016) en Mapillary.
+        { tipo: 'relieve', base: 0, alto: 1.1, vuelo: 0.04, color: 0x6c6b69 },
         franja(),
         ...balconesRojos(EN_LA_CALLE_4),
         matas(EN_LA_CALLE_4, 5.3, { ancho: 1.1, caida: 0.35, flores: FLORES }),
-        puertas(desdeLaIzquierda(60.3, [3, 11]), 1.2, ROJO),
-        faroles(desdeLaIzquierda(60.3, [7]), 2.6, 0.7),
+        ventanas(enLaCalle4([47, 52, 57.2]), 4.6, 2, 1, ROJO),
+        puertas(enLaCalle4([4.6, 45.4, 49.4, 57.6]), 1.2, ROJO),
+        {
+          tipo: 'vano',
+          en: enLaCalle4([22, 42.3]),
+          ancho: 1.5,
+          base: 0,
+          alto: 2.7,
+          forma: 'arco',
+          fondo: 0.3,
+          color: ROJO,
+        },
+        ventanas(enLaCalle4([9.8, 16.2, 28.6, 34, 53.4]), 1.1, 2.1, 1.15, ROJO),
+        rejas(enLaCalle4([9.8, 16.2, 28.6, 34, 53.4]), 1.1, 2.1, 1.15),
+        faroles(enLaCalle4([19, 32.2, 56]), 2.6, 0.7),
+        canal(60.3, ALERO),
+        bajantes(enLaCalle4([14.6, 26.6, 38.6, 50]), ALERO),
       ],
     },
   ),
