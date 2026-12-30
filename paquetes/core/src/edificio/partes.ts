@@ -1,5 +1,5 @@
 import { alturaDe } from '../ciudad/altura.ts';
-import type { Acabado, Detalle, Edificio, Estilo, Rumbo } from '../ciudad/contrato.ts';
+import type { Acabado, Detalle, Edificio, Estilo, Frente, Rumbo } from '../ciudad/contrato.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
 import { type Anillo, giro, orientar, restar } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
@@ -61,13 +61,19 @@ export function frentesDe(parte: Parte, mira: Rumbo): Tramo[] {
   });
 }
 
+/** El muro donde van los detalles de un frente. */
+export function tramoDe(parte: Parte, { mira, muro }: Frente): Tramo | undefined {
+  const tramos = frentesDe(parte, mira);
+  return muro === undefined ? elMasLargo(tramos) : tramos[muro];
+}
+
 /** Cada frente con receta: sus detalles y el tramo donde se miden. */
 export const conDetalles = (
   parte: Parte,
 ): { readonly tramo: Tramo; readonly detalles: readonly Detalle[] }[] =>
-  (parte.acabado?.frentes ?? []).flatMap(({ mira, detalles = [] }) => {
-    const tramo = elMasLargo(frentesDe(parte, mira));
-    return tramo ? [{ tramo, detalles }] : [];
+  (parte.acabado?.frentes ?? []).flatMap((frente) => {
+    const tramo = tramoDe(parte, frente);
+    return tramo ? [{ tramo, detalles: frente.detalles ?? [] }] : [];
   });
 
 /** La franja de ese ancho que pasa por la calle, por delante de unos cuerpos que le quitaron sitio a la parte. */

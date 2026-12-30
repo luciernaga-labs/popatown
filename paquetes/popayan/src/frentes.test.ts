@@ -1,4 +1,4 @@
-import { crearProyeccion, elMasLargo, frentesDe, partir, type Rumbo } from '@popatown/core';
+import { crearProyeccion, type Frente, partir, type Rumbo, tramoDe } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from './index.ts';
 import { norte } from './norte.ts';
@@ -6,7 +6,13 @@ import { norte } from './norte.ts';
 /** Metros. Más que eso ya se nota en los detalles, que se miden desde el centro del frente. */
 const HOLGURA = 0.02;
 
-type Medida = readonly [edificio: string, parte: number, mira: Rumbo, ...extremos: number[]];
+/** El rumbo y, si la receta lo dice, en cuál de sus muros va. */
+type Puesto = Rumbo | `${Rumbo} ${number}`;
+
+type Medida = readonly [edificio: string, parte: number, puesto: Puesto, ...extremos: number[]];
+
+const puestoDe = ({ mira, muro }: Frente): Puesto =>
+  muro === undefined ? mira : `${mira} ${muro}`;
 
 /**
  * Los dos extremos de cada frente con receta, en metros al oriente y al sur del origen. Si un cambio
@@ -230,6 +236,11 @@ const FRENTES: readonly Medida[] = [
   ['conjunto-9900468', 0, 'occidente', 82.44, -59.3, 90.05, -81.89],
   ['conjunto-9900463', 0, 'sur', 153.77, -120, 110.43, -135.46],
   ['conjunto-9900463', 0, 'occidente', 110.43, -135.46, 124.44, -174.83],
+  ['conjunto-9900463', 0, 'norte', 124.44, -174.83, 148.53, -166.3],
+  ['conjunto-9900463', 0, 'occidente 1', 148.53, -166.3, 154.78, -183.98],
+  ['conjunto-9900463', 0, 'norte 2', 154.78, -183.98, 163.39, -180.93],
+  ['conjunto-9900463', 0, 'occidente 2', 163.39, -180.93, 166.17, -188.78],
+  ['conjunto-9900463', 0, 'norte 4', 166.17, -188.78, 176.46, -185.14],
   ['estimada-calle-4-sur-k3-1', 0, 'occidente', 354.99, 84.58, 362.14, 62.81],
   ['estimada-calle-5-norte-k3-1', 0, 'occidente', 333.1, 150.2, 346.92, 108.77],
   ['estimada-carrera-3-oriente-1', 0, 'occidente', 347, 108.69, 354.94, 84.57],
@@ -333,10 +344,10 @@ const { edificios, estilo } = popayan;
 const proyeccion = crearProyeccion(popayan.origen);
 
 test('cada frente medido sigue teniendo receta', () => {
-  const sobran = FRENTES.filter(([id, numero, mira]) => {
+  const sobran = FRENTES.filter(([id, numero, puesto]) => {
     const edificio = edificios.find((uno) => uno.id === id);
     const parte = edificio && partir(edificio, estilo, proyeccion)[numero];
-    return !parte?.acabado?.frentes.some((frente) => frente.mira === mira);
+    return !parte?.acabado?.frentes.some((frente) => puestoDe(frente) === puesto);
   });
   expect(sobran).toEqual([]);
 });
@@ -347,13 +358,14 @@ test('ningún frente con receta se mueve', () => {
   const medidos = edificios.filter(({ id }) => !repartidos.has(id));
   const corridos = medidos.flatMap((edificio) =>
     partir(edificio, estilo, proyeccion).flatMap((parte, numero) =>
-      (parte.acabado?.frentes ?? []).flatMap(({ mira }) => {
-        const nombre = `${edificio.id}, parte ${numero}, al ${mira}`;
+      (parte.acabado?.frentes ?? []).flatMap((frente) => {
+        const puesto = puestoDe(frente);
+        const nombre = `${edificio.id}, parte ${numero}, al ${puesto}`;
         const antes = FRENTES.find(
-          ([id, otra, rumbo]) => id === edificio.id && otra === numero && rumbo === mira,
+          ([id, otra, medido]) => id === edificio.id && otra === numero && medido === puesto,
         );
         if (!antes) return [`${nombre}: falta medirlo`];
-        const tramo = elMasLargo(frentesDe(parte, mira));
+        const tramo = tramoDe(parte, frente);
         if (!tramo) return [`${nombre}: ya no existe`];
         const { origen, u, largo } = tramo;
         const [, , , x0 = 0, z0 = 0, x1 = 0, z1 = 0] = antes;

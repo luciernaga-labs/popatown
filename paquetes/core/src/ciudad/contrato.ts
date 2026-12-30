@@ -28,8 +28,13 @@ export interface Frente {
   readonly mira: Rumbo;
   /** De abajo hacia arriba. Puede ir vacío si hay detalles. */
   readonly pisos: readonly Piso[];
-  /** Lo que va en un sitio exacto del muro. Se mide en el tramo más largo que mira a ese rumbo. */
+  /** Lo que va en un sitio exacto del muro. */
   readonly detalles?: readonly Detalle[];
+  /**
+   * En cuál de los muros que miran a ese rumbo van los detalles, contando desde 0 de derecha a izquierda de quien
+   * los mira, como los lista `pnpm fachadas medir`. Si falta, en el más largo. Sirve para un edificio con alas.
+   */
+  readonly muro?: number;
 }
 
 /** Metros desde el centro del frente, positivos a la derecha de quien lo mira. Uno por copia. */

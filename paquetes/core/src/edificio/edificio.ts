@@ -7,9 +7,16 @@ import { ponerCupula } from './cupula.ts';
 import { ponerDetalles } from './detalle.ts';
 import { ponerPisos } from './fachada.ts';
 import { GROSOR_MURO, muradasDe, ponerCuarto, ponerMurosDeCalle } from './pared.ts';
-import { contornosDe, delanteDe, frentesDe, type Parte, partir, topeDelMuro } from './partes.ts';
+import {
+  contornosDe,
+  delanteDe,
+  frentesDe,
+  type Parte,
+  partir,
+  topeDelMuro,
+  tramoDe,
+} from './partes.ts';
 import { ALERO, BAJO_LA_TEJA, CAIDA_ALERO, ponerTeja, SUBIDA_TEJA } from './techo.ts';
-import { elMasLargo } from './tramo.ts';
 
 /** Metros de ancho del muro que tapa el techo. */
 const GROSOR_ANTEPECHO = 0.3;
@@ -143,7 +150,7 @@ function ponerFrentes(malla: Malla, parte: Parte, estilo: Estilo): void {
   for (const frente of acabado.frentes) {
     const tramos = frentesDe(parte, frente.mira);
     if (frente.pisos.length > 0) ponerPisos(malla, tramos, frente, { altura, libre }, estilo);
-    const tramo = elMasLargo(tramos);
+    const tramo = tramoDe(parte, frente);
     if (tramo) ponerDetalles(malla, tramo, frente.detalles ?? [], miras, estilo);
   }
 }

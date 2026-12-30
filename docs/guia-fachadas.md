@@ -26,6 +26,8 @@ Da la altura, los triángulos y el largo de cada frente, con sus puntas de izqui
 
 Solo llevan receta los frentes que dan a la calle. Si el contorno no coincide con las fotos, se corrige con `contorno` en la receta y un comentario que diga por qué. Pasa cuando el mapa mete dos casas en una o dibuja mal una esquina.
 
+Cada frente va en el muro más largo de su rumbo. Si la casa tiene otro muro que mira igual, por ejemplo el de un ala, `muro` dice en cuál va: se cuentan desde 0, de derecha a izquierda, como los lista `medir`.
+
 ## 2. Buscar fotos
 
 | Fuente | Para qué sirve |

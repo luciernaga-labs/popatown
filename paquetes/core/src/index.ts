@@ -72,7 +72,7 @@ export { apoyarCasas, vanosDe } from './edificio/apoyo.ts';
 export { ponerEdificio } from './edificio/edificio.ts';
 export { type Estorbos, estorbosDe } from './edificio/estorbos.ts';
 export { acomodar, letrerosDe, MAYUSCULA, RENGLON } from './edificio/letreros.ts';
-export { frentesDe, partir } from './edificio/partes.ts';
+export { frentesDe, partir, tramoDe } from './edificio/partes.ts';
 export { ponerTelas } from './edificio/telas.ts';
 export { elMasLargo, type Tramo } from './edificio/tramo.ts';
 export { ANCHO_DE_CARRITO, GIRO_DE_CARRITO, sacarAmbulantes } from './gente/ambulantes.ts';

@@ -13,6 +13,7 @@ import {
   ponerEdificio,
   ponerTelas,
   RENGLON,
+  tramoDe,
 } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { cuadras, TOPE, topes } from './fachadas/cuadras.ts';
@@ -85,9 +86,10 @@ test('las partes de un edificio suman su contorno', () => {
 test('ningún detalle se sale de su muro', () => {
   const salidos = edificios.flatMap((edificio) =>
     partir(edificio, estilo, proyeccion).flatMap((parte) =>
-      (parte.acabado?.frentes ?? []).flatMap(({ mira, detalles = [] }) => {
+      (parte.acabado?.frentes ?? []).flatMap((frente) => {
+        const { mira, detalles = [] } = frente;
         if (detalles.length === 0) return [];
-        const mitad = (elMasLargo(frentesDe(parte, mira))?.largo ?? 0) / 2;
+        const mitad = (tramoDe(parte, frente)?.largo ?? 0) / 2;
         return detalles
           .filter((detalle) => alcance(detalle) > mitad + 0.01)
           .map(({ tipo, base }) => `${edificio.id}, ${mira}: ${tipo} a ${base} m`);
