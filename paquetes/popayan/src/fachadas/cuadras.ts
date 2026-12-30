@@ -22,6 +22,9 @@ import { calle5Carrera8 } from './calle-5-carrera-8.ts';
 import { calle6Carrera3 } from './calle-6-carrera-3.ts';
 import { calle6Carrera4 } from './calle-6-carrera-4.ts';
 import { calle6Carrera5 } from './calle-6-carrera-5.ts';
+import { calle6Carrera6 } from './calle-6-carrera-6.ts';
+import { calle6Carrera7 } from './calle-6-carrera-7.ts';
+import { calle6Carrera8 } from './calle-6-carrera-8.ts';
 import { carrera3 } from './carrera-3.ts';
 import { carrera4 } from './carrera-4.ts';
 import { carrera5 } from './carrera-5.ts';
@@ -72,6 +75,9 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle6Carrera4,
   calle6Carrera5,
   colegioUlloa,
+  calle6Carrera6,
+  calle6Carrera7,
+  calle6Carrera8,
   carrera3,
   carrera4,
   carrera5,
