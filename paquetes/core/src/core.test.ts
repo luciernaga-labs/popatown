@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
+import { INVENTADA } from './animales/inventada.ts';
 import {
+  type Ave,
   alturaDe,
   type Ciudad,
   crearProyeccion,
@@ -86,6 +88,36 @@ describe('revisión de la ciudad', () => {
       'estilo: alturaPiso debe ser mayor que cero.',
       'La ciudad no tiene edificios.',
     ]);
+  });
+
+  test('avisa si las aves están mal armadas', () => {
+    const con = (cambio: object, rutina: object = {}) =>
+      revisarCiudad({
+        ...ciudad,
+        aves: [{ ...INVENTADA, ...cambio, rutina: { ...INVENTADA.rutina, ...rutina } } as Ave],
+      });
+    expect(con({})).toEqual([]);
+    expect(con({ aumento: 0 })).toHaveLength(1);
+    expect(con({ horario: { desde: 6, hasta: 30 } })).toHaveLength(1);
+    expect(con({ cuerpo: { ...INVENTADA.cuerpo, largo: 0.12 } })).toHaveLength(1);
+    expect(con({}, { cada: [9, 5] })).toHaveLength(1);
+    const [arbol, poste] = INVENTADA.rutina.paradas;
+    expect(con({}, { paradas: [arbol] })).toHaveLength(1);
+    expect(con({}, { paradas: [poste, arbol] })).toHaveLength(1);
+    expect(con({}, { paradas: [arbol, { puestos: [] }] })).toHaveLength(1);
+    const cruza = {
+      clase: 'cruza',
+      cantidad: [3, 6],
+      altura: [40, 50],
+      vueltas: [1, 2],
+      radio: [9, 12],
+      rumbo: 0,
+      desvio: 10,
+      sitios: [[0, 0]],
+    };
+    expect(con({}, cruza)).toEqual([]);
+    expect(con({}, { ...cruza, cantidad: [6, 3] })).toHaveLength(1);
+    expect(con({}, { ...cruza, sitios: [] })).toHaveLength(1);
   });
 
   test('avisa si el terreno está mal armado', () => {

@@ -708,6 +708,152 @@ export interface Gente {
   readonly ocupacion?: number;
 }
 
+export type Rango = readonly [desde: number, hasta: number];
+
+/** Horas del día, de 0 a 24. */
+export interface HorasDeAves {
+  readonly desde: number;
+  readonly hasta: number;
+}
+
+/** Las medidas de un ave de verdad, en metros, y sus colores sRGB. Con esto el core la arma. */
+export interface CuerpoDeAve {
+  /** De la punta del pico a la de la cola, sin las patas. */
+  readonly largo: number;
+  /** De una punta a la otra con las alas abiertas. */
+  readonly envergadura: number;
+  /** Radio del pecho, en lo más ancho. */
+  readonly grueso: number;
+  /** Radio de la cabeza. */
+  readonly cabeza: number;
+  readonly pico: { readonly largo: number; readonly grueso: number };
+  readonly cola: {
+    readonly largo: number;
+    readonly ancho: number;
+    /** `raquetas` son dos plumas largas y peladas que terminan en una paleta. */
+    readonly forma: 'recta' | 'horqueta' | 'raquetas';
+  };
+  readonly ala: {
+    /** De adelante a atrás, junto al cuerpo. */
+    readonly ancho: number;
+    /** De 0, redonda, a 1, en punta y hacia atrás. */
+    readonly afilada: number;
+  };
+  /** Metros de las patas. */
+  readonly patas: number;
+  readonly colores: {
+    readonly lomo: number;
+    readonly pecho: number;
+    /** Si falta, como el pecho. */
+    readonly vientre?: number;
+    readonly alas: number;
+    /** De la mitad del ala hacia afuera. Si falta, igual a lo demás. */
+    readonly puntaDeAlas?: number;
+    readonly cola: number;
+    /** Solo con raquetas: el de las paletas. */
+    readonly raquetas?: number;
+    readonly pico: number;
+    readonly patas: number;
+    /** La cabeza por franjas, de abajo hacia arriba. La que falta va como el lomo. */
+    readonly garganta?: number;
+    readonly antifaz?: number;
+    readonly ceja?: number;
+    readonly gorro?: number;
+  };
+}
+
+/** Cómo mueve las alas. */
+export interface Aleteo {
+  /** Golpes de ala por segundo. */
+  readonly ritmo: number;
+  /** En radianes, lo que suben y bajan. */
+  readonly fuerza: number;
+  /** Cada cuántos segundos empieza una tanda de golpes. */
+  readonly tanda: number;
+  /** Qué parte de la tanda aletea, de 0 a 1. El resto planea. */
+  readonly parte: number;
+  /** En radianes: cómo lleva las alas al planear. */
+  readonly planeo: number;
+}
+
+/** Una bandada que pasa por el cielo, da unas vueltas y se va. */
+export interface CruzaElCielo {
+  readonly clase: 'cruza';
+  /** Cuántas van en cada pasada, contando las dos puntas. */
+  readonly cantidad: Rango;
+  /** Metros sobre el andén del centro del mapa. Debe pasar por encima de techos y árboles. */
+  readonly altura: Rango;
+  /** Segundos sin ninguna entre una pasada y otra. */
+  readonly cada: Rango;
+  /** Hacia dónde van, en grados: 0 es el norte y 90 el oriente. */
+  readonly rumbo: number;
+  /** Grados que se pueden desviar a cada lado. */
+  readonly desvio: number;
+  /** Sobre dónde pasan: cada vez, sobre el más cercano a quien juega. */
+  readonly sitios: readonly Coordenada[];
+  /** Metros en línea recta antes y después de las vueltas. */
+  readonly llegada: number;
+  /** Vueltas enteras que dan, y los metros de su radio. */
+  readonly vueltas: Rango;
+  readonly radio: Rango;
+  /** Metros en que se riegan: a lo largo, a lo ancho y a lo alto. */
+  readonly separacion: readonly [largo: number, ancho: number, alto: number];
+  /** Metros que se salen de su camino, como quien caza insectos. */
+  readonly quiebro: number;
+}
+
+/** Donde se para un ave. */
+export interface Posadero {
+  readonly en: Coordenada;
+  /** Metros desde el piso, sin contar los puentes. */
+  readonly altura: number;
+  /** Hacia dónde mira y por dónde sale, en grados: 0 es el norte y 90 el oriente. */
+  readonly giro: number;
+}
+
+export interface Parada {
+  /** Un puesto por ave. */
+  readonly puestos: readonly Posadero[];
+  /** Entre las hojas o detrás de un techo: ahí no se ve, y ahí duerme. */
+  readonly escondida?: boolean;
+}
+
+/** Va de una parada a la otra, en orden, y vuelve a empezar. */
+export interface SePosa {
+  readonly clase: 'posa';
+  /** La primera debe ser escondida. */
+  readonly paradas: readonly Parada[];
+  /** Segundos que se queda en cada parada, si nadie se acerca. */
+  readonly cada: Rango;
+  /** Segundos que pasa escondida antes de volver a salir. */
+  readonly escondida: Rango;
+  /** Metros a los que se va cuando alguien se acerca, medidos en el piso. */
+  readonly susto: number;
+  /** Grados que levanta el cuerpo al posarse. */
+  readonly erguida: number;
+  /** Cómo mueve la cola cuando está posada: de lado a lado, como un péndulo, o de arriba abajo. */
+  readonly colea?: {
+    readonly hacia: 'lados' | 'arriba';
+    readonly grados: number;
+    /** Lo que tarda en ir y volver. */
+    readonly segundos: number;
+  };
+}
+
+/** La receta de un ave: cómo es, cómo vuela, a qué horas sale y qué hace. */
+export interface Ave {
+  readonly id: string;
+  readonly cuerpo: CuerpoDeAve;
+  /** Cuántas veces su tamaño real. De lejos, de su tamaño algunas serían dos puntos en la pantalla. */
+  readonly aumento: number;
+  /** Metros por segundo. */
+  readonly velocidad: number;
+  readonly aleteo: Aleteo;
+  /** Fuera de estas horas no salen. */
+  readonly horario: HorasDeAves;
+  readonly rutina: CruzaElCielo | SePosa;
+}
+
 /** Animales que viven en la ciudad. Nadie los puede tocar: las palomas vuelan y el perro espera. */
 export type GrupoDeAnimales =
   | {
@@ -728,6 +874,8 @@ export type GrupoDeAnimales =
         /** Hacia dónde queda la calle, en grados: 0 es el norte y 90 el oriente. */
         readonly giro: number;
       };
+      /** Fuera de estas horas duermen en la cornisa. Si falta, comen a toda hora. */
+      readonly horario?: HorasDeAves;
     }
   | {
       readonly especie: 'perro';
@@ -975,6 +1123,7 @@ export interface Ciudad {
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
   readonly animales?: readonly GrupoDeAnimales[];
+  readonly aves?: readonly Ave[];
   /** Si falta, se empieza a caminar en el origen, mirando al norte. */
   readonly paseo?: Paseo;
   readonly creditos: readonly Credito[];

@@ -1,6 +1,6 @@
 import type { Ciudad, Negocio } from '../ciudad/contrato.ts';
+import { enHoras } from '../ciudad/horario.ts';
 import type { Poste } from '../edificio/estorbos.ts';
-import { entreHoras } from '../luz/horas.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 
 /** Un negocio de la ciudad con lo que estorba mientras está abierto. */
@@ -31,11 +31,8 @@ export function repartirPostes(
 }
 
 /** Abre en punto y cierra en punto. La noche puede cruzar las 24. */
-export function enHorario({ abre, cierra }: Negocio, hora: number): boolean {
-  const abrir = { hora: abre, abierto: true };
-  const cerrar = { hora: cierra, abierto: false };
-  return entreHoras(abre < cierra ? [abrir, cerrar] : [cerrar, abrir], hora).antes.abierto;
-}
+export const enHorario = ({ abre, cierra }: Negocio, hora: number): boolean =>
+  enHoras({ desde: abre, hasta: cierra }, hora);
 
 /**
  * Las claves de los que quedan abiertos. El que va a abrir espera a que no haya nadie en su sitio:

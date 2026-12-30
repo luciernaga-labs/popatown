@@ -1,8 +1,10 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { BatchedMesh, PerspectiveCamera, Vector3 } from 'three';
 import { expect, test } from 'vitest';
+import { reunirAves } from '../animales/aves.ts';
+import { INVENTADA } from '../animales/inventada.ts';
 import { reunirAnimales } from '../animales/manada.ts';
 import { crearChoques } from '../choques/choques.ts';
-import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
+import type { Ave, Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearAnimales } from './animales.ts';
 import type { Entrada } from './entrada.ts';
@@ -37,9 +39,55 @@ test('gasta dos llamadas y no da sombra al sol', () => {
   ).toHaveLength(0);
 });
 
+test('las aves no gastan más llamadas, y sin ninguna en el aire no se dibujan', () => {
+  const bandada: Ave = {
+    ...INVENTADA,
+    id: 'bandada',
+    rutina: {
+      clase: 'cruza',
+      cantidad: [4, 4],
+      altura: [40, 40],
+      cada: [20, 30],
+      rumbo: 90,
+      desvio: 0,
+      sitios: [en(0, 0)],
+      llegada: 170,
+      vueltas: [0, 0],
+      radio: [1, 1],
+      separacion: [2, 2, 1],
+      quiebro: 0,
+    },
+  };
+  const aves = reunirAves({ aves: [bandada] }, proyeccion, { alturaEn: () => 0 });
+  const escena = crearAnimales({ ...animales, aves }, enPlano);
+  expect(escena.grupo.children).toHaveLength(2);
+  const camara = new PerspectiveCamera(50, 1.5, 0.1, 4000);
+  camara.position.set(0, 2, 80);
+  camara.lookAt(new Vector3(0, 40, 0));
+  const ve = (reloj: number) => {
+    const estados = {
+      animales: animales.inicio,
+      aves: { bandada: { numero: 0, reloj, sitio: 0 } },
+    };
+    escena.mover(estados, 0);
+    return escena.seVe(camara);
+  };
+  const [malla] = escena.grupo.children;
+  if (!(malla instanceof BatchedMesh)) throw new Error('Falta la malla');
+  const dibujadas = () =>
+    Array.from({ length: malla.instanceCount }, (_, i) => malla.getVisibleAt(i)).filter(Boolean)
+      .length;
+  expect(ve(-5).alguno).toBe(false);
+  const antes = dibujadas();
+  expect(ve(16)).toEqual({ alguno: true, volando: false });
+  expect(dibujadas()).toBe(antes + 24);
+  expect(ve(-5).alguno).toBe(false);
+  expect(dibujadas()).toBe(antes);
+});
+
 test('sabe si la cámara ve alguno', () => {
   const escena = crearAnimales(animales, enPlano);
-  escena.mover(animales.inicio, 0);
+  escena.mover({ animales: animales.inicio, aves: {} }, 0);
   const camara = new PerspectiveCamera(50, 1.5, 0.1, 4000);
   camara.position.set(0, 2, 12);
   camara.lookAt(new Vector3(0, 0, 0));

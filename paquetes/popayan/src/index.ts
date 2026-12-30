@@ -5,6 +5,7 @@ import { animales } from './animales.ts';
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
+import { aves } from './aves.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
 import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
 import { cuadras } from './fachadas/cuadras.ts';
@@ -140,6 +141,7 @@ export const popayan: Ciudad = {
   negocios: { ...negocios, ...horariosDeBaile },
   gente: poblarCalles(viasRectas),
   animales,
+  aves,
   paseo,
   creditos: [
     {

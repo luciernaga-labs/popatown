@@ -158,7 +158,7 @@ function picotear(andanza: Andanza, nivel: number, reloj: number): PosturaDePalo
 }
 
 /** Quieta en la cornisa: cada tanto mira a otro lado. */
-function posada(id: string, { x, y, z, rumbo }: Percha, reloj: number): PosturaDePaloma {
+export function posada(id: string, { x, y, z, rumbo }: Percha, reloj: number): PosturaDePaloma {
   const [propio, cada] = [crearAzar(0, 'percha', id), 4];
   const momento = reloj / cada + propio();
   const turno = Math.floor(momento);
@@ -178,7 +178,7 @@ function posada(id: string, { x, y, z, rumbo }: Percha, reloj: number): PosturaD
 }
 
 /** Cuánto ha avanzado del viaje, de 0 a 1: arranca y frena suave y en el medio va parejo. */
-function viajar(tiempo: number): number {
+export function viajar(tiempo: number): number {
   const t = Math.min(Math.max(tiempo, 0), 1);
   const maxima = 1 / (1 - ARRANQUE);
   const tomando = (x: number) => maxima * ARRANQUE * (x ** 3 - x ** 4 / 2);

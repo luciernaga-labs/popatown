@@ -1,5 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
-import type { Ciudad, GrupoDeAnimales } from '../ciudad/contrato.ts';
+import type { Ciudad, GrupoDeAnimales, HorasDeAves } from '../ciudad/contrato.ts';
+import { enHoras } from '../ciudad/horario.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
@@ -30,6 +31,8 @@ export interface Visita {
   readonly segundos: number;
   /** El equipo pide menos movimiento: pasan de un sitio a otro sin volar ni caminar. */
   readonly quietos: boolean;
+  /** De 0 a 24. */
+  readonly hora: number;
 }
 
 export interface Perro {
@@ -45,6 +48,8 @@ export interface Bandada {
   /** Dónde comen. Si falta, no bajan de la cornisa. */
   readonly sitio?: { readonly centro: Punto; readonly radio: number };
   readonly seEspanta: boolean;
+  /** Fuera de estas horas duermen en la cornisa. */
+  readonly horario?: HorasDeAves;
 }
 
 export interface Animales {
@@ -92,7 +97,7 @@ export function reunirAnimales(
     }),
     bandadas: bandadas.map((grupo) => reunirBandada(grupo, suelo, proyeccion, tactil)),
     inicio: Object.fromEntries(
-      animales.map(({ id }) => [id, { reloj: 0, marcha: 0, vuelo: 0, espera: 0 }]),
+      [...perros, ...bandadas].map(({ id }) => [id, { reloj: 0, marcha: 0, vuelo: 0, espera: 0 }]),
     ),
   };
 }
@@ -103,7 +108,7 @@ function reunirBandada(
   proyeccion: Proyeccion,
   tactil: boolean,
 ): Bandada {
-  const { id, colores, sitio, cornisa } = grupo;
+  const { id, colores, sitio, cornisa, horario } = grupo;
   const cantidad = tactil ? grupo.enCelular : grupo.cantidad;
   const centro = sitio && proyeccion.aMetros(sitio.en);
   const nivel = centro ? nivelEn(suelo, centro) : 0;
@@ -133,6 +138,7 @@ function reunirBandada(
     palomas,
     ...(centro && sitio ? { sitio: { centro, radio: sitio.radio } } : {}),
     seEspanta: Boolean(sitio && cornisa),
+    ...(horario ? { horario } : {}),
   };
 }
 
@@ -194,15 +200,20 @@ export function moverAnimales(
   return nuevos;
 }
 
-function moverBandada({ id, sitio, seEspanta }: Bandada, estado: EstadoAnimal, visita: Visita) {
-  const { ahora, segundos, quietos } = visita;
+function moverBandada(
+  { id, sitio, seEspanta, horario }: Bandada,
+  estado: EstadoAnimal,
+  visita: Visita,
+) {
+  const { ahora, segundos, quietos, hora } = visita;
   const reloj = estado.reloj + (quietos ? 0 : segundos);
   if (!sitio || !seEspanta) return { ...estado, reloj };
   const { centro, radio } = sitio;
   const lejos = Math.hypot(ahora.x - centro.x, ahora.z - centro.z) - radio;
   const { vuelo, marcha, espera } = estado;
   const susto = SUSTO + (vuelo > 0 ? RECELO : 0);
-  const asusta = lejos < susto;
+  // Al anochecer se van a la cornisa como si alguien las espantara, y no bajan hasta que amanece.
+  const asusta = lejos < susto || (horario !== undefined && !enHoras(horario, hora));
   if (quietos) return { ...estado, vuelo: asusta ? ARRIBA : 0, marcha: 0, espera: 0 };
 
   if (vuelo === 0 && marcha === 0) {
