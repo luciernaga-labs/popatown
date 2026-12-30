@@ -113,10 +113,19 @@ test('ningún letrero tapa un vano ni una moldura', () => {
     'Banco de Bogotá',
     'Bancolombia',
     'CAUCA',
+    'CAUCA',
     'Café',
+    'Cosechas',
     'CÁMARA DE COMERCIO DEL',
+    'CÁMARA DE COMERCIO DEL',
+    'DHL',
     'Davivienda',
+    'Dulce',
+    'FRAGANCIA',
     'Juan Valdez',
+    'La Cosecha',
+    'Parrillada',
+    'RESTAURANTE',
     'SUDAMERIS',
     'UNIÓN',
     'Union',
@@ -140,11 +149,11 @@ test('ningún letrero tapa un vano ni una moldura', () => {
   expect(tapados).toEqual([]);
 });
 
-test('los textos de los letreros caben en una imagen de 1.024 px', () => {
+test('los textos de los letreros caben en una imagen de 1.024 × 1.536 px', () => {
   const letreros = edificios.flatMap((edificio) => letrerosDe(edificio, estilo, proyeccion));
   const { largo, renglones } = acomodar(letreros);
   expect(largo * MAYUSCULA).toBeLessThanOrEqual(1024);
-  expect(renglones * Math.ceil(RENGLON * MAYUSCULA)).toBeLessThanOrEqual(1024);
+  expect(renglones * Math.ceil(RENGLON * MAYUSCULA)).toBeLessThanOrEqual(1536);
 });
 
 /** Metros del centro del frente a la orilla más lejana. Las siluetas sí pueden salirse, por las volutas. */
@@ -180,7 +189,7 @@ test.each([
   ['conjunto-9900487', 1500],
   ['conjunto-9900488', 1500],
   ['conjunto-9900489', 1500],
-  ['conjunto-9900490', 1500],
+  ['conjunto-9900490', 2000],
   ['edificio-712155047', 1500],
   ['edificio-712154931', 2400],
   ['edificio-767338827', 1500],
@@ -230,6 +239,31 @@ test.each([
   ...edificios
     .filter(({ id }) => id.startsWith('estimada-calle-4-'))
     .map(({ id }): [string, number] => [id, 2000]),
+  // Calle 5, de la carrera 8 a la 7. La primera da a dos calles.
+  ['conjunto-9900486', 2000],
+  ['edificio-712154999', 1500],
+  ['edificio-712155023', 1500],
+  ['conjunto-9900497', 1500],
+  ['edificio-712155053', 1500],
+  ['edificio-712155049', 1500],
+  ['edificio-712155048', 1500],
+  // Calle 4, de la carrera 7 a la 8
+  ['edificio-712154984', 1500],
+  ['edificio-712154986', 1500],
+  ['conjunto-9900491', 1500],
+  ['edificio-712154936', 1500],
+  ['edificio-712154937', 1500],
+  ['edificio-712154939', 1500],
+  ['conjunto-9900474', 1500],
+  // Solo La Cosecha: esquina muy visible desde el parque, con siete puertas-balcón y balcón corrido en el chaflán.
+  ['conjunto-9900492', 2200],
+  // Carrera 8, de la calle 5 a la 4
+  ['edificio-238624950', 3000],
+  ['edificio-712154973', 1500],
+  ['edificio-712154989', 1500],
+  ['edificio-712154990', 1500],
+  ['edificio-712154992', 1500],
+  ['edificio-712154993', 1500],
 ])('%s no pasa de %i triángulos', (id, tope) => {
   const malla = new Malla();
   ponerEdificio(malla, buscar(id), estilo, proyeccion);

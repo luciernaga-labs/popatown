@@ -109,7 +109,7 @@ const portal = (en: number): readonly Detalle[] => {
         color: PIEDRA_CAFE,
       }),
     ),
-    piedra(columnas, 0.55, [0, 0.75], 0.34),
+    piedra(columnas, 0.55, [0, 0.75], 0.3),
     piedra(columnas, 0.4, [0.75, 2.95], 0.24),
     piedra(columnas, 0.58, [2.95, 3.15], 0.36),
     piedra([en], COLUMNA * 2 + 0.45, [3.15, 3.65], 0.27),

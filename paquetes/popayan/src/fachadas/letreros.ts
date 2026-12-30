@@ -77,3 +77,26 @@ export const placaDeSudameris = (en: number): readonly Detalle[] =>
       letrero(texto, CAFE, en, { base: 3.74 + i * 0.25, alto: 0.17, ancho: 1.6 }),
     ),
   );
+
+// Los de la calle 4 se leyeron en dos fotos propias del 29-12-2026: los de La Cosecha y Cosechas en la 03, y
+// Dulce Fragancia, DHL y la Cámara de Comercio en la 19. Puesto y tamaño a ojo, con ±0,4 m.
+
+export const dulceFragancia = (en: number): readonly Detalle[] => [
+  letrero('Dulce', 0x4a4a34, en, { base: 3.02, alto: 0.3, ancho: 0.95 }),
+  letrero('FRAGANCIA', 0x4a4a34, en, { base: 2.8, alto: 0.12, ancho: 0.8 }),
+];
+
+export const dhl = (en: number): Detalle =>
+  letrero('DHL', 0x8d7b55, en, { base: 2.85, alto: 0.34, ancho: 0.95 });
+
+export const laCosechaParrillada = (en: number): readonly Detalle[] => [
+  letrero('La Cosecha', 0x35352f, en, { base: 3.42, alto: 0.24, ancho: 1.3 }),
+  letrero('Parrillada', 0x35352f, en, { base: 3.16, alto: 0.24, ancho: 1.3 }),
+  letrero('RESTAURANTE', 0x35352f, en, { base: 3, alto: 0.1, ancho: 1 }),
+];
+
+/** En la carrera 8, junto a La Cosecha. Se lee en la misma foto; el puesto es estimado. */
+export const cosechas = (en: number): readonly Detalle[] =>
+  placa(en, { base: 2.8, alto: 0.6, ancho: 1.7, color: 0x4a382f }, [
+    letrero('Cosechas', 0x9a8878, en, { base: 2.97, alto: 0.24, ancho: 1.2 }),
+  ]);
