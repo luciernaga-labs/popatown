@@ -13,7 +13,7 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, humo, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, negocios, vehículos y tráfico, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, humo, terreno, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, negocios, vehículos y tráfico, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene dos entradas:
 
@@ -24,20 +24,35 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 
 ## Decisiones
 
+### Datos y fronteras
+
 - **Las fronteras se prueban.** `herramientas/fronteras.test.ts` falla si un paquete importa lo que no debe o si el core menciona a Popayán.
 - **El dato real manda.** La altura de un edificio sale de su `altura`, luego de sus `pisos` y solo al final del estilo de la ciudad.
 - **Una receta por edificio.** Lo que se ve en las fotos va en `paquetes/popayan/src/fachadas/`, aparte de los datos de OpenStreetMap, para poder bajarlos de nuevo sin perder nada. Cómo se hace una está en la [guía de fachadas](guia-fachadas.md).
+- **El origen del mapa es fijo.** No depende de dónde aparece el jugador.
+- **Cada decisión al azar tiene su propia secuencia.** `crearAzar(semilla, uso, id)`: agregar una no cambia las demás.
+
+### Edificios
+
 - **Un edificio puede tener varios cuerpos.** Los que nacen del piso recortan al edificio y los que tienen `desde` van montados encima. Así ninguno se mete dentro de otro.
 - **Los detalles se miden desde el centro del muro.** Positivo es a la derecha de quien mira. `paquetes/popayan/src/fachadas.test.ts` revisa que ninguno se salga, que los edificios con receta no se encimen y que no pasen su tope de triángulos.
 - **Un vano hondo corta el muro.** Con `fondo` se hunde y puede llevar otros detalles `dentro`: así se hace un portal. Con `abierto` se ve el otro lado y se dibuja el cuarto por dentro. Sin ninguno de los dos va a ras, que cuesta menos.
 - **Cada borde del techo levanta un agua.** `core/src/edificio/aguas.ts` sube un plano desde cada borde del alero y en cada punto gana el más bajo. Lo que queda a más de 4,8 m del muro es cima plana. `paquetes/popayan/src/techos.test.ts` revisa pendiente, continuidad, cobertura y muros en todos los edificios reales.
-- **El suelo se reparte, no se apila.** `core/src/suelo` recorta calles, andenes, piedra y pasto para que ninguna parte se monte sobre otra: así no parpadean. El piso queda en 0, la calzada 15 cm más abajo y el bordillo cierra la diferencia. Todo el suelo es una sola malla.
+- **Los edificios van por cuadros de 75 m.** Three.js solo descarta mallas enteras: con una sola, toda la ciudad se dibujaría en cada cuadro y en cada sombra. `core/src/escena/edificios.ts` pone cada edificio entero en el cuadro donde cae su centro, y todos comparten un material.
+- **Los adornos de fachada van en la malla del edificio.** Un farol de pared o una estatua se arma con las mismas piezas de los objetos, pero se copia en el muro y no suma llamadas. Por eso `edificio` puede usar `objetos`, y no al revés.
+
+### Suelo y terreno
+
+- **El suelo se reparte, no se apila.** `core/src/suelo` recorta calles, andenes, piedra y pasto para que ninguna parte se monte sobre otra: así no parpadean. El andén va a ras del terreno, la calzada 15 cm más abajo y el bordillo cierra la diferencia. Todo el suelo es una sola malla.
+- **El terreno es un dato y todo se apoya en él.** `Ciudad.terreno` es una cuadrícula de alturas en metros sobre el origen, y sin ella todo es plano. `core/src/suelo/relieve.ts` responde a qué altura queda cualquier punto y nadie más lo calcula: así nada se hunde ni flota. `core/src/edificio/apoyo.ts` para cada casa en su calle y baja sus muros hasta el piso. En Popayán el parque es plano y las calles suben y bajan hacia el oriente; las alturas están en `paquetes/popayan/src/terreno.ts`.
 - **En el suelo hay un orden.** Primero van las zonas con `nivel` propio y las calles. A ras de piso, un piso duro gana sobre un sendero y un sendero gana sobre el pasto o la tierra. Si dos zonas empatan, se ve la que va después en la lista. Una calle se abre paso por una zona de andén, pero no por las demás.
-- **Las calles se abren recortando las casas.** Los contornos de OpenStreetMap dejan algunas calles muy angostas. `core/src/suelo/abrir-calles.ts` les quita lo que se mete en el ancho de muro a muro, antes de dibujar: así muros, techos, choques y suelo leen lo mismo. Las casas con receta no se tocan, porque sus detalles se miden sobre el muro; `paquetes/popayan/src/frentes.test.ts` revisa que no se muevan.
+- **Las calles se abren recortando las casas.** Los contornos de OpenStreetMap dejan algunas calles muy angostas. `core/src/suelo/abrir-calles.ts` les quita lo que se mete en el ancho de muro a muro, antes de dibujar: así muros, techos, choques y suelo leen lo mismo. Las del parque no se tocan, porque sus detalles se midieron sobre el muro que ya tenían; `paquetes/popayan/src/frentes.test.ts` revisa que ningún frente con receta se mueva.
 - **Lo elevado lleva su color hasta el piso.** Un suelo puede traer su `color`; si está elevado, sus costados usan el mismo. Sin `color` usa el de su superficie, y los costados el del bordillo.
 - **El Parque Caldas sale de un trazado propio.** `paquetes/popayan/datos/parque-caldas.json` tiene las formas y `paquetes/popayan/src/suelo/parque-caldas.ts` les pone altura y color. Las demás zonas y correcciones vistas en fotos van en esa misma carpeta, aparte de los datos descargados.
-- **El origen del mapa es fijo.** No depende de dónde aparece el jugador.
-- **La cámara sube, no choca.** Al acercarse a un edificio pasa por encima. La altura mínima solo depende de dónde está, así que no hay saltos y al salir vuelve a bajar.
+- **El dibujo del piso es un dato y lo pinta el core.** La ciudad dice qué piezas lleva, de qué medida y por dónde corre el camino. El core las pinta al cargar en una sola textura, sin imágenes. Todo el suelo sigue en un material y una llamada.
+
+### Caminar y chocar
+
 - **Se entra caminando.** El primer cuadro ya es en primera persona, donde dice `Ciudad.paseo` y mirando hacia donde dice. `core/src/escena/paseo.ts` junta las teclas, las reglas y los ojos. Es igual en computador y en celular.
 - **Cada dedo conserva su oficio.** `core/src/mandos/dedos.ts` reparte los toques: el que se apoya en la mitad izquierda lleva la palanca y otro mira, aunque crucen la pantalla. No sabe del navegador, así que se prueba en Node. `core/src/escena/entrada.ts` suma dedos, teclas y ratón en una misma `Orden`; la página dibuja la palanca.
 - **Las flechas giran según el tiempo, no según los cuadros.** `core/src/mandos/giro.ts` suma el giro exacto de su arranque y su frenado, así que da lo mismo a 30, 60 o 120. Arranca más despacio de lo que frena, para que un toque corto sirva para corregir.
@@ -45,73 +60,90 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **Se mira hacia un lado y se camina hacia otro.** `Orden.rumbo` es la mirada y `Jugador.rumbo` el cuerpo. En primera persona da igual, pero una cámara por detrás los necesita separados.
 - **Los choques son propios y en planta.** El jugador es un círculo de 35 cm que resbala contra líneas y círculos (`core/src/choques`). Avanza de a 15 cm, así que no atraviesa un muro. Las líneas salen de los edificios, con sus portales abiertos y sus patios; los círculos, de columnas, objetos, troncos y gente quieta. No hace falta un motor de física.
 - **Se sube hasta 40 cm.** El bordillo más alto del parque mide 35. Un piso más alto se vuelve muro. Los choques no miran la altura: los ojos la siguen con suavidad (`core/src/camara/ojos.ts`).
-- **Quien camina esquiva al jugador, y no al revés.** Se aparta de su ruta solo en el dibujo, así que su paseo sigue saliendo del tiempo. Si aun así queda a menos de medio metro de la cámara, no se dibuja. El jugador no puede empujar a nadie.
-- **Los animales guardan un reloj y nada más.** `Mundo.animales` tiene por grupo cuánto llevan volando y a qué ritmo; con eso `core/src/animales` calcula dónde va cada uno. Si alguien vuelve a espantar a las palomas cuando bajan, el reloj se devuelve y no hay salto. Se guarda y se sigue después, como el resto del `Mundo`.
-- **Las palomas se van antes de que uno llegue.** Se espantan a 3 m de su círculo y, si van en el aire, a 7: así tienen tiempo de devolverse. Primero dan un salto corto lejos de la persona y después viajan a la cornisa. Las pruebas corren hacia ellas desde 16 lados, y ninguna pasa a menos de un metro de los ojos. No bajan si hay alguien cerca.
-- **Al perro no se le puede tocar.** Para el jugador es un estorbo más, de tres círculos, que cambia de sitio. El perro mira dónde va a estar en un momento: si ahí hay alguien, se detiene y espera. Nadie empuja a nadie.
-- **Las hojas se encogen cerca de la cara.** Lo hace el sombreador de `core/src/escena/arboles.ts` a menos de un metro. Los árboles bajitos se rodean por fuera de sus ramas gruesas.
-- **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en algunos momentos del día y `core/src/luz/dia.ts` mezcla los dos más cercanos.
-- **El dibujo del piso es un dato y lo pinta el core.** La ciudad dice qué piezas lleva, de qué medida y por dónde corre el camino. El core las pinta al cargar en una sola textura, sin imágenes. Todo el suelo sigue en un material y una llamada.
-- **La hora es un dato de `Mundo`.** Avanza en `avanzar`, al ritmo que diga `Ciudad.luz.ritmo`, y puede ir más rápido en unas horas que en otras. Sol, sombras, cielo y nubes salen solo de ella: con la misma hora se ve siempre lo mismo. En Popayán el día dura 18 minutos.
-- **La hora se puede fijar.** `Escena.fijarHora` la detiene. La página la usa con `?hora=17:30`, y `?medir` se queda en la de entrada para comparar siempre lo mismo. Con «reducir movimiento» el día tampoco avanza.
-- **La sombra va por paradas y nunca salta.** Hay dos soles seguidos que se reparten la luz: mientras uno se apaga, el otro se enciende. Cada mapa se rehace solo cuando su sol no alumbra, cada 1° en celular y cada 0,5° en computador, y de noche ninguno. Mover la cámara no los rehace. La gente recibe la sombra de los edificios, pero la suya es una mancha suave en el piso.
+
+### Árboles, objetos y negocios
+
 - **Cada árbol crece de su `id`.** La ciudad entrega sitio, medidas y especie; `core/src/objetos` levanta la madera y las hojas con cinco formas generales. El mismo `id` da siempre el mismo árbol.
 - **Los árboles se ralean con la distancia.** No hay una versión de cerca y otra de lejos: al alejarse, cada uno muestra menos hojas y más grandes, sin saltos. `core/src/objetos/detalle.ts` reparte un tope de triángulos entre todos. La sombra sale siempre del árbol completo, así que no depende de la cámara.
+- **Las hojas se encogen cerca de la cara.** Lo hace el sombreador de `core/src/escena/arboles.ts` a menos de un metro. Los árboles bajitos se rodean por fuera de sus ramas gruesas.
 - **Un objeto es un modelo puesto en un sitio.** La ciudad arma cada `Modelo` con cajas, tornos, tubos y láminas de color, y lo repite con una lista de `Objeto`. `core/src/objetos/modelo.ts` lo vuelve malla sin saber si es una banca o un monumento. El objeto toma solo la altura del piso que tiene debajo.
 - **Todos los objetos se pintan en una llamada.** `core/src/escena/objetos.ts` los junta en un `BatchedMesh`, con un material y el color en los vértices. Así agregar un tipo de banca no suma llamadas.
 - **Los objetos tienen versiones más simples.** Cada modelo dice desde qué distancia se usa cada una, y en celular empiezan más cerca. La sombra sale siempre de la segunda versión, así que no depende de la cámara. `paquetes/popayan/src/objetos.test.ts` revisa los topes de triángulos.
+- **Un negocio llega y se va completo.** Los puestos y objetos que dicen el mismo `negocio` están solo entre las horas que da `Ciudad.negocios`: si no, no se ven ni estorban. Cuáles están abiertos se guarda en `Mundo.abiertos`, porque el que abre espera a que el jugador salga de su sitio; así nadie queda encerrado. La regla está en `core/src/negocios` y se prueba en Node. Sus choques van con los de los animales, así que nada se rehace al abrir. Quien camina rodea el sitio también cerrado.
+- **La sombra de un negocio entra con el sol.** El mapa se rehace en la siguiente parada, cuando ese sol todavía no alumbra: aparece poco a poco y sin un cálculo de más.
+
+### Gente
+
+- **El lugar de cada persona sale del tiempo.** `core/src/gente` traza carriles por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente.
+- **Por los andenes va un solo carril.** `Gente.andenes` dice por qué calles, con cuánta gente y hasta dónde: baja parejo hasta que no queda nadie. Cada ruta sale de una cuadra y de un lado, así que nadie cruza la calzada, y sabe cuánto campo tiene para esquivar sin meterse al muro. Si la calle es peatonal, también hay carriles por el centro.
+- **Una calle más no cuesta más.** `core/src/gente/cercanos.ts` escoge a quienes están a menos de 200 m de la cámara, con un cupo de 60, y las mallas se reservan por ese cupo. Quien vuelve a entrar va donde le toca, porque su lugar sale del tiempo.
+- **Quien camina esquiva al jugador, y no al revés.** Se aparta de su ruta solo en el dibujo, así que su paseo sigue saliendo del tiempo. Si aun así queda a menos de medio metro de la cámara, no se dibuja. El jugador no puede empujar a nadie.
 - **La gente rodea los objetos.** Cada modelo trae los círculos que ocupa y las rutas los descuentan. Son varios y no uno: un solo círculo para una banca de 5,6 m cerraría media plaza.
-- **Los edificios van por cuadros de 75 m.** Three.js solo descarta mallas enteras: con una sola, toda la ciudad se dibujaría en cada cuadro y en cada sombra. `core/src/escena/edificios.ts` pone cada edificio entero en el cuadro donde cae su centro, y todos comparten un material.
-- **Los adornos de fachada van en la malla del edificio.** Un farol de pared o una estatua se arma con las mismas piezas de los objetos, pero se copia en el muro y no suma llamadas. Por eso `edificio` puede usar `objetos`, y no al revés.
-- **Las banderas van aparte de los muros.** Una lámina con `alViento` sale a una segunda malla (`core/src/edificio/telas.ts`) que se pinta en una sola llamada para toda la ciudad. Cada punto sabe cuánta tela lo separa de la orilla cosida: ahí no se mueve, y en la otra punta es donde más.
-- **El viento sale de la hora y de un reloj propio.** `Ciudad.viento` dice hacia dónde sopla y con qué fuerza a cada hora. La fuerza cambia cuánto se mueven las cosas, nunca qué tan seguido: si no, saltarían. El reloj (`core/src/viento/viento.ts`) da la vuelta cada 64 segundos y todas las ondas caben enteras en ella. Lo demás lo hace la tarjeta gráfica con lo que comparte `core/src/escena/viento.ts`.
-- **El viento no mueve las sombras.** La de un árbol o una bandera es la de su forma quieta, porque moverla pediría rehacer el mapa en cada cuadro.
-- **El humo es un dato de la ciudad.** `Ciudad.humo` es una lista de fuentes con su sitio, altura y radio. Si una dice su `negocio`, solo echa humo mientras esté abierto: crece y se va en unos segundos, aunque el puesto aparezca de una. `core/src/escena/humo.ts` las dibuja todas en una sola llamada, y en ninguna si no hay humo. Son cuadros suaves que miran a la cámara; la tarjeta gráfica los sube, los abre y los corre con el viento. Se deshacen a unos 3 m del piso, y reciben el sol y los faroles como cualquier otro material.
-- **Lo nuevo se dibuja desde el primer cuadro.** Three.js arma el programa de un material la primera vez que lo pinta, y eso se siente como un tirón a mitad del paseo. Por eso la malla de banderas se pinta siempre, aunque no se vea.
+- **Nadie que camina atraviesa a otro.** `poblar` pone a lo sumo una persona por carril y descarta los que cruzan uno ocupado. Quienes van juntos toman carriles vecinos y, si no caben, hacen dos filas; sus caminos miden lo mismo y van al mismo paso.
+- **Los pies no resbalan.** `core/src/gente/andar.ts` fija cada pisada donde el cuerpo pasa por encima de ella y dobla la pierna para alcanzarla, también al devolverse. `core/src/escena/gente.ts` dibuja a todos con una malla por parte del cuerpo.
+- **Los cuerpos cambian de forma y no solo de tamaño.** `core/src/gente/aspecto.ts` sortea la contextura. El tronco se ensancha más que los brazos y las piernas, y la barriga es una forma que la malla toma en parte (`morphTargets`). La gorra y el sombrero comparten malla, y también el morral, el bolso y el delantal: cada quien esconde lo que no lleva.
+- **Los puestos no gastan llamadas; un carrito que se mueve, sí.** Los carros quietos son objetos de la ciudad y se dibujan con los demás. Quien empuja uno (`Gente.ambulantes`) es un caminante más, con las manos en la manija; su carrito va en una malla aparte, una por cada modelo distinto. Las rutas de los demás rodean su camino y el círculo que barre al dar la vuelta.
+- **Quien se queda en un sitio usa un solo mecanismo.** Vender, esperar, descansar o conversar es lo mismo para el core: alguien en un sitio, de pie o sentado. Sale de `Gente.puestos` o de los `asientos` de un modelo, que la semilla llena según `ocupacion`. El carrito o la silla es un objeto común. El oficio lo pone la ciudad con la ropa, el objeto y la `rutina`.
+- **Las manos y los pies van a un punto.** `core/src/gente/quedarse.ts` dobla brazos y piernas para llegar a él. Por eso alguien alto y alguien bajito quedan bien en la misma silla. Si el asiento es alto, los pies van a un apoyo que trae el modelo.
+- **Conversar no necesita que nadie coordine.** El turno sale del segundo y del nombre del grupo (`core/src/gente/gesto.ts`): habla uno a la vez y los demás lo miran. Las manos siguen la rutina y la cabeza, la conversación.
+- **Solo se calcula a la gente que se ve.** `core/src/escena/gente.ts` pone en las mallas a quienes entran en la cámara; a más de 25 m los mueve en uno de cada dos cuadros, y a más de 55 m, en uno de cada tres. Por eso el parque lleno cuesta parecido a uno casi vacío.
+- **En celular salen hasta 140 caminantes.** Popayán tiene menos, así que salen todos. Si algún día no caben, se quedan por fuera grupos completos, siempre los mismos para cada semilla. Quienes están en un puesto o sentados salen todos.
+
+### Animales
+
+- **Los animales guardan un reloj y nada más.** `Mundo.animales` tiene por grupo cuánto llevan volando y a qué ritmo; con eso `core/src/animales` calcula dónde va cada uno. Si alguien vuelve a espantar a las palomas cuando bajan, el reloj se devuelve y no hay salto. Se guarda y se sigue después, como el resto del `Mundo`.
+- **Las palomas se van antes de que uno llegue.** Se espantan a 3 m de su círculo y, si van en el aire, a 7: así tienen tiempo de devolverse. Primero dan un salto corto lejos de la persona y después viajan a la cornisa. Las pruebas corren hacia ellas desde 16 lados, y ninguna pasa a menos de un metro de los ojos. No bajan si hay alguien cerca.
+- **Al perro no se le puede tocar.** Para el jugador es un estorbo más, de tres círculos, que cambia de sitio. El perro mira dónde va a estar en un momento: si ahí hay alguien, se detiene y espera. Nadie empuja a nadie.
+- **Los animales se dibujan en dos llamadas.** Todas sus piezas van en un `BatchedMesh` y sus sombras, en manchas como las de la gente. La forma es del core (`core/src/escena/bichos.ts`); la ciudad pone cuántos, de qué color y dónde.
+
+### Carros
+
+- **Las calles forman una red.** `core/src/transito/red.ts` une las vías con `transito` en las esquinas y quita las que no llevan a ninguna parte. La red cubre todo el mapa y no se mueve con el jugador: los carros solo entran y salen por el borde.
+- **Un cruce es de un carro a la vez.** Pasa primero quien lleva más tiempo esperando, y solo si cabe al otro lado. Lo suelta según lo que recorrió, no según dónde está. `paquetes/popayan/src/transito.test.ts` simula diez minutos con tres semillas y falla si alguien espera más de 30 segundos o si dos carros se tocan.
+- **Solo se dibujan los 20 carros más cercanos.** Todos se simulan, un paso sí y uno no, y al dibujar se interpola. `transito/cercanos.ts` los escoge y los encoge en el borde para que no aparezcan de golpe. Salen en tres llamadas: carros, sombras y la luz de noche sobre el piso.
+- **Los carros frenan, no empujan.** `avanzarTrafico` recibe los puntos ante los que se frena, como el jugador. No sabe de la gente que camina por los andenes.
+- **Un carro nunca empuja al jugador.** `transito/esquivar.ts` solo le quita al paso lo que lo acerca al carro. Si lo empujara, podría meterlo en un muro. El carro frena, y si alguien se le atraviesa de golpe, se clava.
+
+### Hora, luz y sombras
+
+- **La hora es un dato de `Mundo`.** Avanza en `avanzar`, al ritmo que diga `Ciudad.luz.ritmo`, y puede ir más rápido en unas horas que en otras. Sol, sombras, cielo y nubes salen solo de ella: con la misma hora se ve siempre lo mismo. En Popayán el día dura 18 minutos.
+- **La hora se puede fijar.** `Escena.fijarHora` la detiene. La página la usa con `?hora=17:30`, y `?medir` se queda en la de entrada para comparar siempre lo mismo. Con «reducir movimiento» el día tampoco avanza.
+- **El sol se calcula, los colores se escogen.** `core/src/luz/sol.ts` saca la posición del sol del lugar, el día y la hora. La ciudad entrega el color y la fuerza de la luz en algunos momentos del día y `core/src/luz/dia.ts` mezcla los dos más cercanos.
+- **La sombra va por paradas y nunca salta.** Hay dos soles seguidos que se reparten la luz: mientras uno se apaga, el otro se enciende. Cada mapa se rehace solo cuando su sol no alumbra, cada 1° en celular y cada 0,5° en computador, y de noche ninguno. Mover la cámara no los rehace. La gente recibe la sombra de los edificios, pero la suya es una mancha suave en el piso.
 - **El cielo se pinta de último.** `core/src/escena/cielo.ts` mezcla tres colores, el sol y unas nubes que salen de manchas hechas con código (`core/src/luz/nubes.ts`). Como va al fondo, no gasta en lo que tapan los edificios. Las nubes dan vueltas enteras en un día: a medianoche no saltan.
 - **La noche se ve.** Una luz pareja y otra suave y sin sombra, que hace de luna, dejan caminar donde no llega un farol. Sin sol no se leen las sombras, así que la noche cuesta menos que el día.
 - **Los faroles alumbran con un mapa y no con luces reales.** `core/src/alumbrado/mapa.ts` pinta desde arriba el círculo de cada foco, y cada píxel lo lee una sola vez, haya diez focos o cien. El mapa tiene cuatro canales, y con eso queda lleno: uno por grupo de focos, con su color, su horario y las alturas que alumbra. `core/src/escena/alumbrado.ts` lo suma a cualquier material con `alumbrar`: suelo, edificios, objetos, árboles, gente y animales. Va de último, después de cualquier otro cambio al material, para no borrarlo. De día no se lee.
 - **La luz es un dato de quien la lleva.** Un `Modelo` o un adorno de fachada trae su `foco`, y el core calcula dónde queda. Si la lámpara va al final de un brazo, como en las farolas de calle, el `foco` del modelo dice en `en` a cuántos metros del pie. Los reflectores y la luz de los portales van sueltos en `Alumbrado.focos`. Lo que se ve prendido sin alumbrar, como las luces de piso, lleva `brillo` y no `foco`. Horas y colores están en `paquetes/popayan/src/alumbrado.ts`.
 - **No prende todo al tiempo.** Cada foco tiene un turno que sale de su `id`, y cuánto alumbra depende solo de la hora. El mapa se repinta únicamente donde algo cambió, unas ocho veces por segundo mientras dura.
-- **Lo que solo se ve a ciertas horas se dibuja una vez al cargar.** Los halos, las ventanas y el humo pasan por el primer cuadro sin pintar color (`core/src/escena/estreno.ts`): así la tarjeta arma sus programas ahí y no a mitad del paseo.
-- **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
-- **El lugar de cada persona sale del tiempo.** `core/src/gente` traza carriles por las calles peatonales y los senderos, y `dondeEsta` responde por cualquier segundo sin guardar nada. La misma semilla da siempre la misma gente.
-- **Por los andenes va un solo carril.** `Gente.andenes` dice por qué calles, con cuánta gente y hasta dónde: baja parejo hasta que no queda nadie. Cada ruta sale de una cuadra y de un lado, así que nadie cruza la calzada, y sabe cuánto campo tiene para esquivar sin meterse al muro. Si la calle es peatonal, también hay carriles por el centro.
-- **Una calle más no cuesta más.** `core/src/gente/cercanos.ts` escoge a quienes están a menos de 200 m de la cámara, con un cupo de 60, y las mallas se reservan por ese cupo. Quien vuelve a entrar va donde le toca, porque su lugar sale del tiempo.
-- **Las calles forman una red.** `core/src/transito/red.ts` une las vías con `transito` en las esquinas y quita las que no llevan a ninguna parte. La red cubre todo el mapa y no se mueve con el jugador: los carros solo entran y salen por el borde.
-- **Un cruce es de un carro a la vez.** Pasa primero quien lleva más tiempo esperando, y solo si cabe al otro lado. Lo suelta según lo que recorrió, no según dónde está. `paquetes/popayan/src/transito.test.ts` simula diez minutos con tres semillas y falla si alguien espera más de 30 segundos o si dos carros se tocan.
-- **Solo se dibujan los 20 carros más cercanos.** Todos se simulan, un paso sí y uno no, y al dibujar se interpola. `transito/cercanos.ts` los escoge y los encoge en el borde para que no aparezcan de golpe. Salen en tres llamadas: carros, sombras y la luz de noche sobre el piso.
-- **Un carro nunca empuja al jugador.** `transito/esquivar.ts` solo le quita al paso lo que lo acerca al carro. Si lo empujara, podría meterlo en un muro. El carro frena, y si alguien se le atraviesa de golpe, se clava.
-- **Los carros frenan, no empujan.** `avanzarTrafico` recibe los puntos ante los que se frena, como el jugador. No sabe de la gente que camina por los andenes.
-- **Los pies no resbalan.** `core/src/gente/andar.ts` fija cada pisada donde el cuerpo pasa por encima de ella y dobla la pierna para alcanzarla, también al devolverse. `core/src/escena/gente.ts` dibuja a todos con una malla por parte del cuerpo.
-- **Nadie que camina atraviesa a otro.** `poblar` pone a lo sumo una persona por carril y descarta los que cruzan uno ocupado. Quienes van juntos toman carriles vecinos y, si no caben, hacen dos filas; sus caminos miden lo mismo y van al mismo paso.
-- **Los cuerpos cambian de forma y no solo de tamaño.** `core/src/gente/aspecto.ts` sortea la contextura. El tronco se ensancha más que los brazos y las piernas, y la barriga es una forma que la malla toma en parte (`morphTargets`). La gorra y el sombrero comparten malla, y también el morral, el bolso y el delantal: cada quien esconde lo que no lleva.
-- **Los puestos no gastan llamadas; un carrito que se mueve, sí.** Los carros quietos son objetos de la ciudad y se dibujan con los demás. Quien empuja uno (`Gente.ambulantes`) es un caminante más, con las manos en la manija; su carrito va en una malla aparte, una por cada modelo distinto. Las rutas de los demás rodean su camino y el círculo que barre al dar la vuelta.
-- **Solo se calcula a la gente que se ve.** `core/src/escena/gente.ts` pone en las mallas a quienes entran en la cámara; a más de 25 m los mueve en uno de cada dos cuadros, y a más de 55 m, en uno de cada tres. Por eso el parque lleno cuesta parecido a uno casi vacío.
-- **Quien se queda en un sitio usa un solo mecanismo.** Vender, esperar, descansar o conversar es lo mismo para el core: alguien en un sitio, de pie o sentado. Sale de `Gente.puestos` o de los `asientos` de un modelo, que la semilla llena según `ocupacion`. El carrito o la silla es un objeto común. El oficio lo pone la ciudad con la ropa, el objeto y la `rutina`.
-- **Un negocio llega y se va completo.** Los puestos y objetos que dicen el mismo `negocio` están solo entre las horas que da `Ciudad.negocios`: si no, no se ven ni estorban. Cuáles están abiertos se guarda en `Mundo.abiertos`, porque el que abre espera a que el jugador salga de su sitio; así nadie queda encerrado. La regla está en `core/src/negocios` y se prueba en Node. Sus choques van con los de los animales, así que nada se rehace al abrir. Quien camina rodea el sitio también cerrado.
-- **La sombra de un negocio entra con el sol.** El mapa se rehace en la siguiente parada, cuando ese sol todavía no alumbra: aparece poco a poco y sin un cálculo de más.
-- **Conversar no necesita que nadie coordine.** El turno sale del segundo y del nombre del grupo (`core/src/gente/gesto.ts`): habla uno a la vez y los demás lo miran. Las manos siguen la rutina y la cabeza, la conversación.
-- **Las manos y los pies van a un punto.** `core/src/gente/quedarse.ts` dobla brazos y piernas para llegar a él. Por eso alguien alto y alguien bajito quedan bien en la misma silla. Si el asiento es alto, los pies van a un apoyo que trae el modelo.
-- **Los animales se dibujan en dos llamadas.** Todas sus piezas van en un `BatchedMesh` y sus sombras, en manchas como las de la gente. La forma es del core (`core/src/escena/bichos.ts`); la ciudad pone cuántos, de qué color y dónde.
-- **En celular salen hasta 140 caminantes.** Popayán tiene menos, así que salen todos. Si algún día no caben, se quedan por fuera grupos completos, siempre los mismos para cada semilla. Quienes están en un puesto o sentados salen todos.
-- **Cada decisión al azar tiene su propia secuencia.** `crearAzar(semilla, uso, id)`: agregar una no cambia las demás.
+
+### Viento y humo
+
+- **El viento sale de la hora y de un reloj propio.** `Ciudad.viento` dice hacia dónde sopla y con qué fuerza a cada hora. La fuerza cambia cuánto se mueven las cosas, nunca qué tan seguido: si no, saltarían. El reloj (`core/src/viento/viento.ts`) da la vuelta cada 64 segundos y todas las ondas caben enteras en ella. Lo demás lo hace la tarjeta gráfica con lo que comparte `core/src/escena/viento.ts`.
+- **Las banderas van aparte de los muros.** Una lámina con `alViento` sale a una segunda malla (`core/src/edificio/telas.ts`) que se pinta en una sola llamada para toda la ciudad. Cada punto sabe cuánta tela lo separa de la orilla cosida: ahí no se mueve, y en la otra punta es donde más.
+- **El viento no mueve las sombras.** La de un árbol o una bandera es la de su forma quieta, porque moverla pediría rehacer el mapa en cada cuadro.
+- **El humo es un dato de la ciudad.** `Ciudad.humo` es una lista de fuentes con su sitio, altura y radio. Si una dice su `negocio`, solo echa humo mientras esté abierto: crece y se va en unos segundos, aunque el puesto aparezca de una. `core/src/escena/humo.ts` las dibuja todas en una sola llamada, y en ninguna si no hay humo. Son cuadros suaves que miran a la cámara; la tarjeta gráfica los sube, los abre y los corre con el viento. Se deshacen a unos 3 m del piso, y reciben el sol y los faroles como cualquier otro material.
+
+### Pintar y medir
+
 - **Se pinta según lo que se mueve.** `core/src/escena/bucle.ts` va a 60 cuadros por segundo al andar o girar con las flechas. Si solo se mueven la gente o los animales, va a 60 en computador y a 30 en celular, para cuidar la batería; con palomas en el aire sube a 60. Al mover la mirada, un celular va hasta 60 y un computador, hasta lo que dé la pantalla. Sin nadie a la vista, o a más de 200 m (130 para los animales), va cerca de 30 si hay hojas, banderas o humo a menos de 40 m, y si no a 15: basta para las nubes y las sombras. Se detiene con la pestaña oculta. Si el equipo pide menos movimiento, todos, el viento y el día quedan quietos, las palomas pasan a la cornisa sin volar, no hay humo y se pinta solo cuando algo cambia.
+- **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
+- **Lo nuevo se dibuja desde el primer cuadro.** Three.js arma el programa de un material la primera vez que lo pinta, y eso se siente como un tirón a mitad del paseo. Por eso la malla de banderas se pinta siempre, aunque no se vea.
+- **Lo que solo se ve a ciertas horas se dibuja una vez al cargar.** Los halos, las ventanas y el humo pasan por el primer cuadro sin pintar color (`core/src/escena/estreno.ts`): así la tarjeta arma sus programas ahí y no a mitad del paseo.
 - **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `mover`, `soltar`, `contar` y `fijarHora`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` recorre la ciudad desde el aire y desde el arranque, en poco más de dos minutos y con la hora fija, y al final deja correr el día para ver cuánto cuesta rehacer las sombras. Muestra un resumen para copiar. Nada se envía.
 - **La ciudad se arma por partes.** De corrido congelaría la página. `crearEscena` hace pausas (`core/src/escena/pausas.ts`) entre un paso y otro, entre los dibujos del piso y entre los cuadros de edificios, pero solo si ya trabajó 12 ms seguidos. Avisa cuánto lleva y se cumple cuando la ciudad está pintada: antes no oye teclas ni dedos. La portada es de la página. Solo `escena` hace pausas; la lógica pura corre de corrido, y así podría pasar a un hilo aparte.
 
 ## Límites de hoy
 
-- El terreno es plano: las calles no suben ni bajan, solo hay bordillos y gradas.
+- Solo las calles con alturas en `paquetes/popayan/src/terreno.ts` suben y bajan; lo demás es plano. Casi todas esas alturas salen de un modelo con ±2 m de error y se dejaron suaves.
 - En un celular con pantalla de 90 cuadros por segundo se anda a 45: el tope de 60 solo puede saltarse cuadros enteros.
 - No se entra a los edificios, salvo a sus portales, y no hay saltos.
 - Al esquivar al jugador, alguien puede pisar un bordillo o rozar una banca: se aparta sin mirar qué hay al lado.
 - El tamaño del suelo y la distancia hasta la que se dibuja están ajustados a un centro histórico; una ciudad más grande pedirá calcularlos.
 - Solo tienen fachada los edificios con receta; los demás muestran muros lisos. Las puertas y ventanas van a ras del muro, salvo donde la receta les da fondo.
 - No se leen los edificios cuyo borde viene partido en varios pedazos en OpenStreetMap.
-- El ancho de las vías es estimado según su tipo, y todos los andenes miden lo mismo.
+- El ancho de casi todas las calles y andenes es estimado: según su tipo de vía o, en las cuadras de `paquetes/popayan/src/suelo/calles.ts`, uno por uno. Solo la calle 4 occidental tiene medida de foto.
 - Cada casa tiene techo propio: las casas seguidas no comparten uno corrido.
-- El dibujo del piso solo está en el Parque Caldas y las cuatro calles que lo rodean; los andenes de las demás cuadras son lisos. Es plano: ni las juntas ni la moldura del bordillo tienen relieve.
+- El dibujo del piso está en el Parque Caldas, la subida de la Ermita y las cuadras de `paquetes/popayan/src/suelo/calles.ts`; los demás andenes son lisos. Es plano: ni las juntas ni la moldura del bordillo tienen relieve.
 - Hay sombras hasta 95 m del origen del mapa; más allá solo cambia el tono de cada cara.
 - Quien camina va y vuelve por su tramo: no se detiene y solo esquiva al jugador. Quien está en un puesto o sentado no se levanta, y no hay filas ni cosas en las manos. Nadie tiene cara ni manga larga, y los niños solo están sentados o de pie.
 - Las palomas pueden atravesar la copa de un árbol al volar, y solo se espantan del jugador, no de quien camina.
