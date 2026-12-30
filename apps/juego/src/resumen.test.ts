@@ -9,7 +9,14 @@ const contadores = {
   geometrias: 2,
   texturas: 0,
   peso: 41.96,
-  generar: 180,
+  carga: {
+    generar: 180,
+    pasos: { relieve: 120, suelo: 60 },
+    pausas: 20,
+    programas: 300,
+    subir: 200,
+    pintar: 10,
+  },
   ancho: 750,
   alto: 1624,
   densidad: 2,
@@ -19,6 +26,7 @@ const crearMedicion = (intervalos: number[], despues = intervalos): Medicion => 
   vistas: [{ nombre: 'El parque', intervalos, trabajo: [0.2, 0.4], contadores }],
   calor: { antes: intervalos, despues },
   primerDibujo: 1234,
+  llegada: { pagina: 50, bajado: 250, evaluado: 400, kilobytes: 398.6 },
   navegador: 'prueba',
 });
 
@@ -74,6 +82,15 @@ describe('explicar', () => {
     expect(avisa(24)).toBe(false);
     expect(avisa(30)).toBe(true);
   });
+});
+
+test('reparte el primer dibujo en partes que suman el total', () => {
+  const texto = redactar(crearMedicion([16]));
+  expect(texto).toContain('bajar el código (399 KB por la red): 200 ms');
+  expect(texto).toContain('leer y correr el código: 150 ms');
+  expect(texto).toContain('armar los programas de la tarjeta: 300 ms');
+  expect(texto).toContain('sin explicar: 124 ms');
+  expect(texto).toContain('al generar: relieve 120, suelo 60');
 });
 
 test('el texto dice qué datos no entrega el navegador', () => {

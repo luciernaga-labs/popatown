@@ -1,6 +1,6 @@
 import { type Ciudad, crearMundo, crearProyeccion, pasarHora } from '@popatown/core';
 import type { Escena, Toma } from '@popatown/core/escena';
-import { explicar, type Medicion, type Muestra, redactar } from './resumen.ts';
+import { explicar, type Llegada, type Medicion, type Muestra, redactar } from './resumen.ts';
 
 const SEGUNDOS_POR_VISTA = 25;
 /** Al final se repite el comienzo de la primera vista, para comparar lo mismo en frío y en caliente. */
@@ -81,9 +81,18 @@ function crearDia(ciudad: Ciudad): Vista {
   };
 }
 
-/** Modo escondido para medir en un equipo real. Nada sale del navegador. */
-export function medir(escena: Escena, ciudad: Ciudad, lienzo: HTMLCanvasElement): void {
+/**
+ * Modo escondido para medir en un equipo real. Nada sale del navegador. `evaluado` es el momento en que
+ * terminaron de correr los módulos.
+ */
+export function medir(
+  escena: Escena,
+  ciudad: Ciudad,
+  lienzo: HTMLCanvasElement,
+  evaluado: number,
+): void {
   const carga = observarCarga();
+  const llegada = leerLlegada(evaluado);
   escena.fijarHora();
   const panel = document.createElement('section');
   panel.id = 'medidor';
@@ -120,7 +129,7 @@ export function medir(escena: Escena, ciudad: Ciudad, lienzo: HTMLCanvasElement)
       const datos = await recorrer(escena, ciudad, signal, (faltan) => {
         aviso.textContent = `Midiendo, no toques la pantalla. Faltan ${faltan} segundos.`;
       });
-      const medicion: Medicion = { ...datos, ...carga(), navegador: navigator.userAgent };
+      const medicion: Medicion = { ...datos, ...carga(), llegada, navegador: navigator.userAgent };
       ofrecer(...mostrarResultado(medicion), boton('Repetir', empezar));
     } catch (error) {
       if (!(error instanceof Interrupcion)) throw error;
@@ -223,6 +232,22 @@ function primeros(intervalos: readonly number[], ms: number): number[] {
     suma += intervalo;
     return suma <= ms;
   });
+}
+
+/** Lo que pasó antes de empezar a armar la ciudad. */
+function leerLlegada(evaluado: number): Llegada {
+  const [pagina] = performance.getEntriesByType('navigation');
+  const codigo = performance
+    .getEntriesByType('resource')
+    .filter((recurso) => recurso instanceof PerformanceResourceTiming)
+    .filter(({ name }) => name.includes('.js') || name.includes('.ts'));
+  const bajado = Math.max(...codigo.map(({ responseEnd }) => responseEnd), 0);
+  return {
+    pagina: pagina instanceof PerformanceNavigationTiming ? pagina.responseEnd : 0,
+    bajado,
+    evaluado,
+    kilobytes: codigo.reduce((suma, { transferSize }) => suma + transferSize, 0) / 1024,
+  };
 }
 
 /** Mira la carga desde ya y entrega lo que alcanzó a ver. */
