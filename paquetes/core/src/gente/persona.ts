@@ -2,7 +2,7 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad, Gente } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { LARGO_MINIMO, type Ruta } from './rutas.ts';
+import { LARGO_MINIMO, lejosDe, type Ruta } from './rutas.ts';
 import type { Sitio } from './sitio.ts';
 
 export interface Persona {
@@ -53,24 +53,70 @@ const FILA = 1.35;
 const DESFASE = 0.35;
 /** Qué parte sale sola, de a dos, de a tres y así. En las fotos van de uno a nueve; es estimado. */
 const GRUPOS = [0.42, 0.28, 0.12, 0.1, 0.04, 0.04];
+/** En un andén angosto solo caben de a uno o en pareja, uno detrás del otro. */
+const EN_ANDEN = 2;
+/** Andenes de una calle. */
+const LADOS = 2;
 
 /**
  * Reparte gente por las rutas, a lo sumo un grupo en cada una. Quienes van juntos toman las rutas de
  * al lado y hacen dos filas si no caben en una, siempre al mismo paso. La misma semilla da siempre las mismas personas.
  */
 export function poblar({ gente }: Ciudad, rutas: readonly Ruta[], semilla: number): Caminante[] {
-  if (!gente) return [];
+  return gente
+    ? repartir(gente, rutas, semilla, {
+        densidadEn: () => gente.densidad,
+        ocupadas: [],
+        maximo: GRUPOS.length,
+      })
+    : [];
+}
+
+/**
+ * Gente sola o en pareja por los andenes: cada vez menos, hasta que `Gente.andenes` dice que ya no hay.
+ * Se reparte después del parque, para no moverle a nadie.
+ */
+export function poblarAndenes(
+  { gente }: Ciudad,
+  rutas: readonly Ruta[],
+  semilla: number,
+  otros: readonly Caminante[],
+): Caminante[] {
+  if (!gente?.andenes) return [];
+  const { alcance, densidad } = gente.andenes;
+  const densidadEn = ({ desde, hasta, carriles = LADOS }: Ruta) => {
+    const lejos = Math.hypot((desde.x + hasta.x) / 2, (desde.z + hasta.z) / 2);
+    const falta = (alcance - lejos) / (alcance - gente.alcance);
+    // Entre todos los carriles de una calle peatonal va la misma gente que en sus dos andenes.
+    return densidad * Math.min(Math.max(falta, 0), 1) * (LADOS / carriles);
+  };
+  const ocupadas = otros.map(({ recorrido }) => recorrido);
+  return repartir(gente, rutas, semilla, { densidadEn, ocupadas, maximo: EN_ANDEN });
+}
+
+function repartir(
+  gente: Gente,
+  rutas: readonly Ruta[],
+  semilla: number,
+  reparto: {
+    readonly densidadEn: (ruta: Ruta) => number;
+    readonly ocupadas: readonly Ruta[];
+    /** Un grupo más grande sale convertido en una persona sola. */
+    readonly maximo: number;
+  },
+): Caminante[] {
+  const { densidadEn, maximo } = reparto;
   // El id sale del sitio y no del orden: una ruta nueva solo cambia a la gente que tiene cerca.
   const candidatas = rutas
     .map((ruta) => {
       const { desde, hasta, largo } = ruta;
       const puntas = [desde.x, desde.z, hasta.x, hasta.z];
       const id = `persona-${puntas.map((valor) => valor.toFixed(1)).join(',')}`;
-      const sale = crearAzar(semilla, 'cantidad', id)() < (largo * gente.densidad) / 100;
+      const sale = crearAzar(semilla, 'cantidad', id)() < (largo * densidadEn(ruta)) / 100;
       return { id, ruta, sale, turno: crearAzar(semilla, 'orden', id)() };
     })
     .sort((a, b) => a.turno - b.turno);
-  const ocupadas: Ruta[] = [];
+  const ocupadas = [...reparto.ocupadas];
   const libre = (ruta: Ruta) =>
     ocupadas.every((otra) => separacion(ruta, otra) >= SEPARACION - HOLGURA);
 
@@ -81,7 +127,8 @@ export function poblar({ gente }: Ciudad, rutas: readonly Ruta[], semilla: numbe
       VELOCIDAD_MINIMA +
       crearAzar(semilla, 'velocidad', id)() * (VELOCIDAD_MAXIMA - VELOCIDAD_MINIMA);
     const fase = crearAzar(semilla, 'fase', id)() * 2;
-    const cuantos = escogerTamano(crearAzar(semilla, 'compañía', id)());
+    const quieren = escogerTamano(crearAzar(semilla, 'compañía', id)());
+    const cuantos = quieren > maximo ? 1 : quieren;
     const { caminos, ocupa } = acompanar(ruta, rutas.filter(libre), cuantos, (i) =>
       crearAzar(semilla, 'desfase', `${id}-${i}`)(),
     );
@@ -184,11 +231,18 @@ function separacion(a: Ruta, b: Ruta): number {
   );
 }
 
-function lejosDe({ desde, hasta, largo }: Ruta, { x, z }: Punto): number {
-  const [ux, uz] = [(hasta.x - desde.x) / largo, (hasta.z - desde.z) / largo];
-  const avance = (x - desde.x) * ux + (z - desde.z) * uz;
-  const t = Math.min(Math.max(avance, 0), largo);
-  return Math.hypot(desde.x + ux * t - x, desde.z + uz * t - z);
+/** Quien va solo es un grupo de uno. */
+export function agrupar<Alguien extends Persona & { readonly grupo?: string }>(
+  personas: readonly Alguien[],
+): (readonly [Alguien, ...Alguien[]])[] {
+  const grupos = new Map<string, [Alguien, ...Alguien[]]>();
+  for (const persona of personas) {
+    const { id, grupo = id } = persona;
+    const juntos = grupos.get(grupo);
+    if (juntos) juntos.push(persona);
+    else grupos.set(grupo, [persona]);
+  }
+  return [...grupos.values()];
 }
 
 /** Deja a lo sumo `tope` personas, siempre las mismas para cada semilla. Un grupo sale completo o no sale. */
@@ -197,13 +251,11 @@ export function limitar<Alguien extends Persona & { readonly grupo?: string }>(
   tope: number,
   semilla: number,
 ): Alguien[] {
-  const grupos = new Map<string, Alguien[]>();
-  for (const persona of personas) {
-    const { id, grupo = id } = persona;
-    grupos.set(grupo, [...(grupos.get(grupo) ?? []), persona]);
-  }
-  const turnos = [...grupos]
-    .map(([grupo, quienes]) => ({ quienes, turno: crearAzar(semilla, 'turno', grupo)() }))
+  const turnos = agrupar(personas)
+    .map((quienes) => {
+      const [{ id, grupo = id }] = quienes;
+      return { quienes, turno: crearAzar(semilla, 'turno', grupo)() };
+    })
     .sort((a, b) => a.turno - b.turno);
   const elegidas = new Set<Alguien>();
   for (const { quienes } of turnos) {

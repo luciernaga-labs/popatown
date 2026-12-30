@@ -180,6 +180,23 @@ export const gente: Gente = {
   },
   densidad: 3,
   alcance: 75,
+  andenes: {
+    vias: [
+      // Calle 5, de la carrera 6 a la Ermita
+      'via-1597080368',
+      'via-172705872',
+      'via-673991256',
+      'via-566815061',
+      // Calle 4, de la carrera 6 a la 1 Este
+      'via-1598003913',
+      'via-673991255',
+      'via-1598012300',
+      'via-350309002',
+    ],
+    // Estimado: menos que en el parque, y casi nadie llegando a la carrera 1 Este.
+    densidad: 3,
+    alcance: 750,
+  },
   semilla: 14,
   puestos: [...puestos, ...descansan],
   ambulantes,

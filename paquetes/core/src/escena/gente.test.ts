@@ -160,3 +160,29 @@ test('un carrito que alguien empuja cuesta una sola llamada más, aunque haya va
     llamadas(ciudad) + 1,
   );
 });
+
+test('en una calle larga solo se tiene en cuenta a quienes están cerca, y las mallas no crecen', () => {
+  const { gente } = ciudad;
+  if (!gente) throw new Error('Falta la gente');
+  const conCalle = (metros: number): Ciudad => ({
+    ...ciudad,
+    vias: [...ciudad.vias, { id: 'calle', trazado: [en(150, 0), en(150 + metros, 0)], ancho: 7 }],
+    gente: { ...gente, andenes: { vias: ['calle'], densidad: 50, alcance: 90000 } },
+  });
+  const crearCon = (metros: number) => {
+    const suya = crear(conCalle(metros));
+    const [tronco] = suya.grupo.children;
+    if (!(tronco instanceof InstancedMesh)) throw new Error('Falta la malla del tronco');
+    return { suya, tronco };
+  };
+  const { suya, tronco } = crearCon(3000);
+  expect(tronco.instanceMatrix.count).toBe(crearCon(1500).tronco.instanceMatrix.count);
+
+  const lejos = mirar(new Vector3(1600, 2, 0), new Vector3(1700, 1, 0));
+  expect(suya.seVe(lejos)).toBe(false);
+  expect(suya.acercar(lejos)).toBe(true);
+  expect(suya.acercar(lejos)).toBe(false);
+  suya.mover(1, false, { camara: lejos });
+  expect(tronco.count).toBeGreaterThan(0);
+  expect(suya.seVe(lejos)).toBe(true);
+});

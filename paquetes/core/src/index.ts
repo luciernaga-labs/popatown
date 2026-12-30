@@ -76,6 +76,7 @@ export { ponerTelas, type Telas } from './edificio/telas.ts';
 export { elMasLargo, type Tramo } from './edificio/tramo.ts';
 export { ANCHO_DE_CARRITO, GIRO_DE_CARRITO, sacarAmbulantes } from './gente/ambulantes.ts';
 export { type Aspecto, vestir } from './gente/aspecto.ts';
+export { crearCercanos } from './gente/cercanos.ts';
 export { type Gesto, gestoDe } from './gente/gesto.ts';
 export {
   type Caminante,
@@ -84,9 +85,10 @@ export {
   limitar,
   type Persona,
   poblar,
+  poblarAndenes,
 } from './gente/persona.ts';
 export { quedarse } from './gente/quedarse.ts';
-export { type Ruta, trazarRutas } from './gente/rutas.ts';
+export { type Ruta, trazarAndenes, trazarRutas } from './gente/rutas.ts';
 export { type Ocupante, ocupar, type Sitio } from './gente/sitio.ts';
 export { duracionDelDia, fuerzaDelSol, mezclarAmbientes, pasarHora } from './luz/dia.ts';
 export { ubicarSol } from './luz/sol.ts';

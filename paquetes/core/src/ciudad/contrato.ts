@@ -540,12 +540,24 @@ export interface Paso {
   readonly segundos: number;
 }
 
+/** Van solos o en pareja, sin cruzar la calzada, y cada vez hay menos a medida que uno se aleja. */
+export interface Andenes {
+  /** Ids en `Ciudad.vias`. La gente va por los dos lados y, si no hay calzada, también por el centro. */
+  readonly vias: readonly string[];
+  /** Personas solas o parejas por cada 100 m de cada lado, donde termina `Gente.alcance`. Con más de 3 ya no sube casi: hay un grupo por tramo. */
+  readonly densidad: number;
+  /** Metros en línea recta desde el origen de la ciudad: hasta ahí la gente va bajando parejo a cero. */
+  readonly alcance: number;
+}
+
 export interface Gente {
   readonly personajes: Readonly<Record<string, Personaje>>;
   /** Personas por cada 100 m de ruta. Con más de 3 ya no sube casi: hay un grupo por carril y no usan carriles que se crucen. */
   readonly densidad: number;
   /** Metros desde el origen de la ciudad. Más allá no se pone gente. */
   readonly alcance: number;
+  /** Gente por los andenes de las calles que salen de ahí. Si falta, no hay. */
+  readonly andenes?: Andenes;
   /** Decide cuánta gente sale, por dónde va y cómo se viste. */
   readonly semilla: number;
   readonly puestos?: readonly Puesto[];

@@ -11,10 +11,11 @@ const RAPIDEZ = 1.3;
 
 /**
  * Cuántos metros se aparta de su ruta quien camina para no pasar por encima del jugador. Positivo es
- * a la derecha de la ida. Solo cambia dónde se dibuja: su paseo sigue igual.
+ * a la derecha de la ida. Solo cambia dónde se dibuja: su paseo sigue igual. En un andén angosto se
+ * aparta hasta donde puede.
  */
 export function esquivar(
-  { desde, hasta, largo }: Ruta,
+  { desde, hasta, largo, margen }: Ruta,
   persona: Punto,
   jugador: Punto,
   apartado: number,
@@ -28,8 +29,30 @@ export function esquivar(
   const estorba = ganas > 0 && Math.abs(lado) < ESPACIO;
   // Sigue por el lado que ya escogió, salvo que el jugador se lo cierre.
   const [izquierda, derecha] = [lado - ESPACIO, lado + ESPACIO];
-  const cerca = Math.abs(izquierda - apartado) < Math.abs(derecha - apartado) ? izquierda : derecha;
+  const porIzquierda = Math.abs(izquierda - apartado) < Math.abs(derecha - apartado);
+  const cerca = margen
+    ? caber(izquierda, derecha, porIzquierda, lado, margen)
+    : porIzquierda
+      ? izquierda
+      : derecha;
   const falta = (estorba ? cerca * ganas : 0) - apartado;
   const tope = RAPIDEZ * segundos;
   return apartado + Math.min(Math.max(falta, -tope), tope);
+}
+
+/** Si no cabe por el lado que prefiere, prueba el otro; si no cabe por ninguno, va por donde quede más lejos. */
+function caber(
+  izquierda: number,
+  derecha: number,
+  porIzquierda: boolean,
+  lado: number,
+  margen: NonNullable<Ruta['margen']>,
+): number {
+  const [porAca, porAlla] = [
+    Math.max(izquierda, -margen.izquierda),
+    Math.min(derecha, margen.derecha),
+  ];
+  const [aireAca, aireAlla] = [lado - porAca, porAlla - lado];
+  if (Math.abs(aireAca - aireAlla) < 0.01) return porIzquierda ? porAca : porAlla;
+  return aireAca > aireAlla ? porAca : porAlla;
 }

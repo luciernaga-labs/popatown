@@ -164,6 +164,7 @@ export function crearEscena(
       gente.abrir(abiertos);
     }
     ponerCamara();
+    const llegaron = gente.acercar(camara);
     ponerLuz(paseo.hora);
     animales.mover(paseo.animales, quietos ? 0 : paseo.segundos);
     const vistos = animales.seVe(camara);
@@ -174,8 +175,8 @@ export function crearEscena(
     if (!quietos && hayGente) segundos += avance;
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
     // Sin avance también: la cámara pudo girar, y solo está puesta la gente que se veía.
-    // Al cerrar un negocio hay que quitar a los suyos aunque ya no quede nadie más a la vista.
-    if (cambiaron || (hayGente && (anda || !quietos)))
+    // Al cerrar un negocio hay que quitar a los suyos aunque ya no quede nadie más a la vista. Igual con los de los andenes que se alejan.
+    if (cambiaron || llegaron || (hayGente && (anda || !quietos)))
       gente.mover(segundos, quietos, { camara, ...(toma ? {} : { jugador: paseo.en }) });
     pintor.render(mundo, camara);
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;

@@ -1,5 +1,6 @@
 import {
   type Caminante,
+  crearCercanos,
   crearProyeccion,
   dondeEsta,
   gestoDe,
@@ -8,10 +9,12 @@ import {
   ocupar,
   type Punto,
   poblar,
+  poblarAndenes,
   quedarse,
   repartirSuelo,
   sacarAmbulantes,
   solidosDe,
+  trazarAndenes,
   trazarRutas,
   vestir,
 } from '@popatown/core';
@@ -21,6 +24,11 @@ import { popayan } from './index.ts';
 const proyeccion = crearProyeccion(popayan.origen);
 const suelo = repartirSuelo(popayan, proyeccion);
 const rutas = trazarRutas(popayan, suelo, proyeccion);
+const andenes = trazarAndenes(popayan, suelo, proyeccion);
+const poblarTodo = (semilla: number) => {
+  const enElParque = poblar(popayan, rutas, semilla);
+  return { enElParque, enAndenes: poblarAndenes(popayan, andenes, semilla, enElParque) };
+};
 /** Medio cuerpo, en metros. */
 const CUERPO = 0.15;
 const CADA = 0.5;
@@ -83,15 +91,65 @@ test('hay rutas y gente en el parque', () => {
 describe('con la semilla de la ciudad', () => {
   const { gente } = popayan;
   if (!gente) throw new Error('Popayán no tiene gente');
-  const caminantes = poblar(popayan, rutas, gente.semilla);
+  const { enElParque, enAndenes } = poblarTodo(gente.semilla);
+  const caminantes = [...enElParque, ...enAndenes];
   const quietos = ocupar(popayan, suelo, proyeccion, gente.semilla);
 
   test('el parque está lleno, sin pasarse de lo medido en celular', () => {
     // Desde 140 caminantes el core empieza a dejar gente por fuera en un celular.
-    expect(caminantes.length).toBeGreaterThan(110);
-    expect(caminantes.length).toBeLessThanOrEqual(140);
+    expect(enElParque.length).toBeGreaterThan(110);
+    expect(enElParque.length).toBeLessThanOrEqual(140);
     expect(quietos.length).toBeGreaterThan(110);
     expect(quietos.length).toBeLessThan(140);
+  });
+
+  test('los andenes de las calles 4 y 5 tienen menos gente que el parque, y se van vaciando', () => {
+    // Desde cada carrera hacia el oriente, en metros desde el origen.
+    const [cerca = 0, medio = 0, lejos = 0] = [
+      [75, 260],
+      [260, 445],
+      [445, 640],
+    ].map(
+      ([desde = 0, hasta = 0]) =>
+        enAndenes.filter(({ recorrido: { desde: a, hasta: b } }) => {
+          const metros = Math.hypot((a.x + b.x) / 2, (a.z + b.z) / 2);
+          return metros >= desde && metros < hasta;
+        }).length,
+    );
+    expect(cerca).toBeGreaterThan(medio);
+    expect(medio).toBeGreaterThan(lejos);
+    expect(lejos).toBeGreaterThan(0);
+    expect(cerca).toBeLessThan(enElParque.length / 2);
+  });
+
+  test('los cuatro andenes de cada cuadra tienen por dónde caminar', () => {
+    const { vias = [] } = gente.andenes ?? {};
+    for (const clave of vias) {
+      const via = popayan.vias.find(({ id }) => id === clave);
+      const puntos = (via?.trazado ?? []).map(proyeccion.aMetros);
+      for (const [i, a] of puntos.slice(0, -1).entries()) {
+        const b = puntos[i + 1] ?? a;
+        const [dx, dz] = [b.x - a.x, b.z - a.z];
+        const largo = Math.hypot(dx, dz);
+        const lados = andenes.flatMap(({ desde, hasta }) => {
+          const [x, z] = [(desde.x + hasta.x) / 2 - a.x, (desde.z + hasta.z) / 2 - a.z];
+          const avance = (x * dx + z * dz) / largo;
+          const lado = (z * dx - x * dz) / largo;
+          return avance > 0 && avance < largo && Math.abs(lado) < 8 ? [Math.sign(lado)] : [];
+        });
+        expect(new Set(lados), `${clave}, tramo ${i}`).toEqual(new Set([-1, 1]));
+      }
+    }
+  });
+
+  test('en ningún sitio hay más gente de los andenes cerca que la que cabe en el cupo', () => {
+    const cercanos = crearCercanos(enAndenes, 200, Number.POSITIVE_INFINITY);
+    let mayor = 0;
+    for (let x = -100; x <= 800; x += 20) {
+      for (let z = -100; z <= 400; z += 20) mayor = Math.max(mayor, cercanos({ x, z }).length);
+    }
+    // El de `escena/gente.ts`. Con más, a lo lejos empezaría a faltar gente.
+    expect(mayor).toBeLessThanOrEqual(60);
   });
 
   test('hay un puesto de cada oficio, y además gente sentada', () => {
@@ -240,7 +298,8 @@ test('la revisión sí reconoce una calzada y una casa', () => {
 });
 
 describe.each([1, 2, 3])('con la semilla %d, durante diez minutos', (semilla) => {
-  const personas = poblar(popayan, rutas, semilla);
+  const { enElParque, enAndenes } = poblarTodo(semilla);
+  const personas = [...enElParque, ...enAndenes];
   // Cada quien repite su camino muchas veces: basta revisar una vez cada 10 cm.
   const lugares = personas.flatMap((persona) => {
     const vistos = new Map<string, Lugar>();
