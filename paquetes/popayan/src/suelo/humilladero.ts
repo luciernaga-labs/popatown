@@ -282,14 +282,6 @@ export const ESCALERA_ORIENTAL: Escalera = {
   alturas: [0, -5.92],
   gradas: 31,
 };
-export const ESCALERA_OCCIDENTAL: Escalera = {
-  desde: [131.1, -216],
-  hasta: [131.1, -225.6],
-  ancho: 3,
-  alturas: [0, -5.9],
-  gradas: 31,
-};
-
 /** Metros. La rampa ancha que baja al patio y la gradería de pasto que la acompaña. */
 const RAMPA = { sur: -226, norte: -232 };
 const GRADERIA = { x0: 100, x1: 120, norte: -266, terrazas: 7 };
@@ -439,51 +431,50 @@ export const suelosDelHumilladero: readonly Suelo[] = [
     },
   ),
   zona('alto', 'pasto', ALTO, { cota: 0, ...CESPED }),
-  ...bordeDelMuro(),
+  zona(
+    'umbral',
+    'piedra',
+    [
+      [129, -216.2],
+      [143.4, -217],
+      [143.4, -213.9],
+      [142.2, -213.9],
+      [142.2, -215.5],
+      [129, -215.2],
+    ],
+    { cota: 0, color: MURO },
+  ),
   ...caminoAlto(),
-  ...escalera('escalera-occidental', ESCALERA_OCCIDENTAL),
+  // Después del camino: si no, él lo cortaría en la esquina.
+  ...bordeDelMuro(),
   ...escalera('escalera-oriental', ESCALERA_ORIENTAL),
   ...rampa,
   ...graderia,
   zona('rio-molino', 'agua', contornoDelRio(), { cota: NIVEL_DEL_AGUA, color: AGUA }),
 ];
 
-/** El pretil de piedra que cierra lo de arriba. Queda abierto en las dos escaleras y en el puente. */
+/** El pretil de piedra que cierra lo de arriba. Queda abierto en el puente y en la escalera. */
 function bordeDelMuro(): Suelo[] {
   const pretiles: readonly (readonly Metros[])[] = [
     [
       [100, -225.6],
       [127, -219.2],
-      [129.3, -215.6],
+      [129.3, -216],
+      [134.1, -216.1],
     ],
     [...MURO_ORIENTAL, [177.6, -203], [177.6, -190]],
   ];
-  return [
-    zona(
-      'umbral',
-      'piedra',
-      [
-        [129, -216.2],
-        [143.4, -217],
-        [143.4, -213.9],
-        [142.2, -213.9],
-        [142.2, -215.5],
-        [129, -215.2],
-      ],
-      { cota: 0, color: MURO },
+  return pretiles.flatMap((eje, i) =>
+    engrosar([eje.map(punto)], 0.5, 'rectas').map(
+      (anillo): Suelo => ({
+        id: `humilladero-pretil-${i + 1}`,
+        superficie: 'piedra',
+        contorno: anillo.map(proyeccion.aCoordenada),
+        cota: ALTO_DEL_PRETIL,
+        color: MURO,
+      }),
     ),
-    ...pretiles.flatMap((eje, i) =>
-      engrosar([eje.map(punto)], 0.5, 'rectas').map(
-        (anillo): Suelo => ({
-          id: `humilladero-pretil-${i + 1}`,
-          superficie: 'piedra',
-          contorno: anillo.map(proyeccion.aCoordenada),
-          cota: ALTO_DEL_PRETIL,
-          color: MURO,
-        }),
-      ),
-    ),
-  ];
+  );
 }
 
 /** De la plazoleta al puente, y el que sale hacia el occidente. */
