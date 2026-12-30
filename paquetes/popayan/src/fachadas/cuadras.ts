@@ -153,7 +153,8 @@ export const topes: Readonly<Record<string, number>> = {
   'conjunto-9900478': 2200,
 
   // --- carrera8 ---
-  'edificio-238624950': 3000,
+  // San José: dos torres abiertas, con cornisa en ondas, y la portada dentro de un nicho hondo. Propuesto.
+  'edificio-238624950': 6400,
 
   // --- biblioteca ---
   // 28 columnas.
