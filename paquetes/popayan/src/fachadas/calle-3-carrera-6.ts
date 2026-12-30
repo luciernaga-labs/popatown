@@ -1,8 +1,8 @@
 import type { Detalle } from '@popatown/core';
 import { desagues, faroles } from './adornos.ts';
 import { VERDE_DEL_ZOCALO } from './carrera-6.ts';
+import { casaMosquera } from './casa-mosquera.ts';
 import {
-  alNorte,
   alSur,
   barandas,
   casona,
@@ -17,41 +17,13 @@ import { HIERRO, TEJA } from './colores.ts';
 import { canal, MADERA, PIEDRA_CAFE, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
-// Calle 3, de la carrera 6 a la 5. Los puestos se calcularon por perspectiva sobre una serie de fotos seguidas de
-// Mapillary (alejo1595, 12-08-2016), en metros desde la carrera 6. La escala sale de las esquinas del mapa y
-// coincide con las direcciones 5-14 y 5-38: ±1,5 m al norte y ±3 m al sur. Las alturas tienen ±10 %.
+// Calle 3, de la carrera 6 a la 5; la Casa Mosquera va en su archivo. Los puestos se calcularon por perspectiva
+// sobre una serie de fotos seguidas de Mapillary (alejo1595, 12-08-2016), en metros desde la carrera 6. La escala
+// sale de las esquinas del mapa y coincide con las direcciones 5-14 y 5-38: ±1,5 m al norte y ±3 m al sur. Las
+// alturas tienen ±10 %.
 
 const BLANCO = 0xf5f4f0;
 const colores = { muro: BLANCO, techo: TEJA, carpinteria: 0x33261f, hierro: HIERRO };
-
-// --- Acera norte ---
-
-/** Museo Casa Mosquera: un piso, portada de piedra café y rejas de madera oscura. */
-const enMosquera = alNorte(53.7, 99.8);
-const ALTO_DE_MOSQUERA = 4.4;
-const REJA_DE_MADERA = 0x3a2c25;
-const LAPIDA = 0xb9b4a8;
-
-const casaMosquera: Receta = casona(
-  ALTO_DE_MOSQUERA,
-  { ...colores, hierro: REJA_DE_MADERA },
-  {
-    sur: [
-      canal(46.1, ALTO_DE_MOSQUERA),
-      ...portada(enMosquera([86])[0] ?? 0, { alto: 2.65, dintel: 0.35, piedra: PIEDRA_CAFE }),
-      ...ventanasDeReja(enMosquera([58, 67.7, 74.1, 80.8, 90.9, 97.2]), 1.2, undefined, 1.1, 2),
-      puertas(enMosquera([62.4]), 1.2, MADERA),
-      // De verdad el hueco es ovalado; el núcleo no traza óvalos.
-      ...ventanasDeReja(enMosquera([78.2]), 0.8, undefined, 1.9, 1),
-      ventanas(enMosquera([60.7]), 2.4, 0.5, 0.5),
-      // Lápida de piedra y placas.
-      relieve(enMosquera([70.8]), 0.7, 1.7, 1, 0.05, LAPIDA),
-      relieve(enMosquera([82.6, 93.6]), 0.45, 1.9, 0.4, 0.03, LAPIDA),
-      faroles(enMosquera([65.4, 88.6]), 2.4, 0.75),
-      desagues(enMosquera([57, 66.5, 76.5, 84, 92]), ALTO_DE_MOSQUERA),
-    ],
-  },
-);
 
 // --- Acera sur ---
 
