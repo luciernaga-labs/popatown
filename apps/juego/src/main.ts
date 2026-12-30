@@ -1,6 +1,6 @@
 import { crearEscena, type Palanca } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
-import { leerHora } from './hora.ts';
+import { horaLocal, leerHora } from './hora.ts';
 import { medir } from './medir.ts';
 import { llegadaAlPuente } from './puente.ts';
 
@@ -31,8 +31,12 @@ for (const { texto, enlace } of popayan.creditos) {
 const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
+const { luz } = popayan;
+// Se entra a la hora que es allá. Las medidas usan siempre la misma, para poder compararlas.
+const ciudad =
+  luz && !mide ? { ...popayan, luz: { ...luz, entrada: horaLocal(new Date(), luz.utc) } } : popayan;
 let aparecio = 0;
-const escena = await crearEscena(lienzo, popayan, {
+const escena = await crearEscena(lienzo, ciudad, {
   cronometrar: mide,
   alPintar: () => {
     aparecio = performance.now();

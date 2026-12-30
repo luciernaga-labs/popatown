@@ -36,7 +36,7 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 
 ## Ver una hora
 
-El día pasa solo. Para dejarlo quieto en una hora se agrega a la dirección, por ejemplo `?hora=17:30`. El viento sigue la hora: casi calma en la mañana y más fuerte en la tarde. Si el aparato pide menos movimiento, el día se queda a las 9:00 y no hay viento ni humo. De 17:00 a 21:00 sale humo del puesto de chuzos, frente a la Catedral.
+Se entra a la hora que es en Popayán y desde ahí el día pasa solo, más rápido que el de verdad: dura 18 minutos. Para dejarlo quieto en una hora se agrega a la dirección, por ejemplo `?hora=17:30`. El viento sigue la hora: casi calma en la mañana y más fuerte en la tarde. Si el aparato pide menos movimiento, el día se queda a las 9:00 y no hay viento ni humo. De 17:00 a 21:00 sale humo del puesto de chuzos, frente a la Catedral.
 
 ## Comandos
 
