@@ -178,6 +178,57 @@ export const zocalo = (color: number, alto = 0.9): Detalle => ({
   color,
 });
 
+interface Pintada {
+  /** Metros desde el centro del frente. */
+  readonly desde: number;
+  readonly hasta: number;
+  readonly base?: number;
+  /** Hasta dónde sube, contado desde `base`. */
+  readonly alto: number;
+  readonly vuelo?: number;
+  readonly color: number;
+}
+
+/**
+ * Un pedazo de muro de otro color, con sus detalles encima. Un relieve con puestos tapa las puertas y ventanas que
+ * tenga detrás: aquí la pintura va por pedazos alrededor de cada vano.
+ */
+export function pintada(
+  { desde, hasta, base = 0, alto, vuelo = 0.02, color }: Pintada,
+  detalles: readonly Detalle[],
+): readonly Detalle[] {
+  const huecos = detalles.flatMap((detalle) =>
+    detalle.tipo === 'vano'
+      ? detalle.en.map((en) => ({
+          lados: [en - detalle.ancho / 2, en + detalle.ancho / 2] as const,
+          alturas: [detalle.base, detalle.base + detalle.alto] as const,
+        }))
+      : [],
+  );
+  const cortes = [desde, ...huecos.flatMap(({ lados }) => lados), hasta]
+    .filter((x) => x >= desde && x <= hasta)
+    .toSorted((a, b) => a - b);
+  const pedazos = cortes.slice(1).flatMap((x1, i): Detalle[] => {
+    const x0 = cortes[i] ?? x1;
+    if (x1 - x0 < 0.01) return [];
+    const medio = (x0 + x1) / 2;
+    const encima = huecos
+      .filter(({ lados }) => lados[0] < medio && medio < lados[1])
+      .toSorted((a, b) => a.alturas[0] - b.alturas[0]);
+    let y = base;
+    const libres: [number, number][] = [];
+    for (const { alturas } of encima) {
+      libres.push([y, Math.min(alturas[0], base + alto)]);
+      y = Math.max(y, alturas[1]);
+    }
+    libres.push([y, base + alto]);
+    return libres
+      .filter(([y0, y1]) => y1 - y0 > 0.01)
+      .map(([y0, y1]) => relieve([medio], x1 - x0, y0, y1 - y0, vuelo, color));
+  });
+  return [...pedazos, ...detalles];
+}
+
 /** El canal que bordea el alero. Casi siempre es oscuro. */
 export const canal = (largo: number, altura: number, color = HIERRO): Detalle => ({
   tipo: 'adorno',

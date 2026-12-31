@@ -37,6 +37,10 @@ import { carrera8Calle3 } from './carrera-8-calle-3.ts';
 import { carrera8Calle4 } from './carrera-8-calle-4.ts';
 import { carrera9Calle3 } from './carrera-9-calle-3.ts';
 import { carrera9Calle4 } from './carrera-9-calle-4.ts';
+import { carrera11Calle2 } from './carrera-11-calle-2.ts';
+import { carrera11Calle3 } from './carrera-11-calle-3.ts';
+import { carrera11Calle4 } from './carrera-11-calle-4.ts';
+import { carrera11Calle5 } from './carrera-11-calle-5.ts';
 import { conventoDeSanFrancisco } from './convento-san-francisco.ts';
 import { escuelaTaller } from './escuela-taller.ts';
 import { museoValencia } from './museo-valencia.ts';
@@ -92,6 +96,10 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera8Calle2,
   carrera9Calle3,
   carrera9Calle4,
+  carrera11Calle5,
+  carrera11Calle4,
+  carrera11Calle3,
+  carrera11Calle2,
   biblioteca,
   { 'edificio-556832992': escuelaTaller },
   { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },

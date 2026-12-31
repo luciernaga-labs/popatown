@@ -101,11 +101,3 @@ export const occidente = {
     .flatMap(hastaElBorde),
   suelos,
 };
-
-/**
- * La Casa de la Moneda ya no existe: OpenStreetMap conserva su contorno, pero en una foto de 2022 solo se ve un muro
- * blanco alrededor del lote. El muro está en `suelo/occidente.ts`.
- */
-const YA_NO_ESTAN = new Set(['edificio-556809931']);
-export const enPie = (casas: readonly Edificio[]): Edificio[] =>
-  casas.filter(({ id }) => !YA_NO_ESTAN.has(id));

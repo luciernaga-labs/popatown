@@ -10,9 +10,9 @@ import { ORIGEN } from '../origen.ts';
 import { terreno } from '../terreno.ts';
 import { AGUA, type Metros, orillas, prado, zona } from './humilladero.ts';
 
-// El río Molino entre la carrera 9 y la calle 1, y el lote de la Casa de la Moneda. El curso del río y el contorno
-// del lote salen de OpenStreetMap; las alturas y los anchos son estimados. En metros desde el parque: x al oriente,
-// z al sur.
+// El río Molino entre la carrera 9 y la calle 1, y el lote vacío al sur de la Casa de la Moneda. El curso del río y
+// el contorno del lote salen de OpenStreetMap; las alturas y los anchos son estimados. En metros desde el parque: x
+// al oriente, z al sur.
 
 const { terrenoEn } = crearTerreno(terreno, crearProyeccion(ORIGEN));
 
@@ -49,14 +49,22 @@ const ANCHO_DEL_RIO = 5.4;
 /** Metros del prado que baja a las dos orillas. Lo que quede bajo una casa no se ve. */
 const ANCHO_DEL_PRADO = 34;
 
-const CASA_DE_LA_MONEDA: readonly Metros[] = [
-  [-346.8, -219.8],
+/** Lo que da a la calle 4 y a la carrera 11, hasta la esquina de la Casa de la Moneda. Solo esto lleva muro. */
+const FRENTE_DEL_LOTE: readonly Metros[] = [
+  [-360.3, -179.6],
+  [-398.9, -192.2],
+  [-401.2, -193.8],
+  [-402.3, -196.5],
+  [-401.9, -199.2],
+  [-389.1, -234.1],
   [-387, -233.4],
-  [-364.3, -300.6],
-  [-349.1, -295.4],
-  [-345.8, -305.2],
-  [-320.8, -296.8],
-  [-330.6, -267.9],
+];
+/** Por el norte lo cierra la Casa de la Moneda y por el oriente, la casa vecina. */
+const LOTE: readonly Metros[] = [
+  ...FRENTE_DEL_LOTE,
+  [-346.8, -219.8],
+  [-351.3, -206.4],
+  [-355.5, -194.1],
 ];
 
 /** El pasto de las orillas y el de los lotes. Las calles se abren paso. */
@@ -67,17 +75,20 @@ export const pradosDelOccidente = (vias: readonly Via[]): Suelo[] =>
       ANCHO_DEL_PRADO,
       'rectas',
     ),
-    CASA_DE_LA_MONEDA.map(([x, z]): Punto => ({ x, z })),
+    LOTE.map(([x, z]): Punto => ({ x, z })),
   ]);
 
 const ALTO_DEL_MURO = 2.4;
 const GRUESO_DEL_MURO = 0.3;
 const LARGO_DEL_PAÑO = 8;
 
-/** Por paños a nivel, como se hace un muro en una calle que baja. */
+/**
+ * Por paños a nivel, como se hace un muro en una calle que baja. Es de ladrillo pintado de blanco: va liso porque
+ * un dibujo en los costados de un suelo pone los ladrillos parados.
+ */
 function muroDelLote(): Suelo[] {
-  return CASA_DE_LA_MONEDA.flatMap((a, lado) => {
-    const b = CASA_DE_LA_MONEDA[(lado + 1) % CASA_DE_LA_MONEDA.length] ?? a;
+  return FRENTE_DEL_LOTE.slice(1).flatMap((b, lado) => {
+    const a = FRENTE_DEL_LOTE[lado] ?? b;
     const cuantos = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / LARGO_DEL_PAÑO);
     const en = (parte: number): Punto => ({
       x: a[0] + (b[0] - a[0]) * parte,
@@ -88,10 +99,10 @@ function muroDelLote(): Suelo[] {
       const cota = Math.max(...puntas.map(terrenoEn)) + ALTO_DEL_MURO;
       return engrosar([puntas], GRUESO_DEL_MURO, 'rectas').map((anillo) =>
         zona(
-          `muro-de-la-moneda-${lado + 1}-${i + 1}`,
+          `muro-del-lote-${lado + 1}-${i + 1}`,
           'piedra',
           anillo.map(({ x, z }): Metros => [x, z]),
-          { cota: Math.round(cota * 100) / 100, color: 0xf1efe9 },
+          { cota: Math.round(cota * 100) / 100, color: 0xebe6db },
         ),
       );
     }).flat();

@@ -39,7 +39,7 @@ import { modelosDePuestos } from './objetos/puestos.ts';
 import { modelosDeSanFrancisco, objetosDeSanFrancisco } from './objetos/san-francisco.ts';
 import { modelosDeSantoDomingo, objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
 import { modelosDeLaTerraza, objetosDeLaTerraza } from './objetos/terraza-del-colegio.ts';
-import { enPie, occidente } from './occidente.ts';
+import { occidente } from './occidente.ts';
 import { oriente } from './oriente.ts';
 import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
@@ -82,7 +82,7 @@ const casasFijas = new Set(Object.keys(parqueCaldas));
 
 const casas = abrirCalles(
   aplicarRecetas(
-    enPie([
+    [
       ...edificios,
       ...oriente.edificios,
       ...norte.edificios,
@@ -90,7 +90,7 @@ const casas = abrirCalles(
       ...lotesDelMolino,
       ...lotesDeLaCalle6,
       ...lotesDeLaCarrera9,
-    ]),
+    ],
     juntarRecetas(cuadras),
   ),
   franjasDe(viasDeCarros),
