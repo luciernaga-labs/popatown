@@ -448,6 +448,22 @@ export type Dibujo =
       readonly calvas: number;
     }
   | {
+      /** Pintura sobre la calzada: rayas a lo largo, seguidas o a trazos. Ocupa su ancho una sola vez. */
+      readonly tipo: 'rayas';
+      readonly ancho: number;
+      /** Cada cuántos metros se repite. */
+      readonly cada: number;
+      /** Desde y hasta dónde van a lo ancho, y cuántos metros van pintados de cada repetición. */
+      readonly rayas: readonly {
+        readonly entre: Entre;
+        readonly pinta: number;
+      }[];
+      /** sRGB. */
+      readonly pintura: number;
+      /** De 0 a 1. Cuánta se ha borrado. */
+      readonly gasto: number;
+    }
+  | {
       /** Va en el costado de una zona elevada: una tapa que sobresale sobre la base. */
       readonly tipo: 'moldura';
       readonly alto: number;
@@ -473,6 +489,27 @@ export interface Transito {
   readonly sentido: 'ida' | 'vuelta' | 'ambos';
   /** En metros por segundo. */
   readonly velocidad: number;
+  /** Filas de carros a la par en una calle de un solo sentido. Si falta, va una y las motos la adelantan. */
+  readonly filas?: 2;
+  /** En una glorieta sin semáforos: quien ya va por ella pasa primero. Si falta, los cruces van por turnos. */
+  readonly prioridad?: true;
+}
+
+/**
+ * Por donde la gente cruza una calle. Los carros que vienen la dejan pasar y no se quedan parados encima. Aquí no
+ * va la pintura: esa es un suelo con dibujo.
+ */
+export interface Cebra {
+  readonly id: string;
+  /** Donde espera la gente, en un andén y en el otro. */
+  readonly desde: Coordenada;
+  readonly hasta: Coordenada;
+  /** En metros. */
+  readonly ancho: number;
+  /** En segundos: cada cuánto se cruza y cuándo. Si hay semáforo, su mismo ciclo, con la calle en rojo. */
+  readonly turno: { readonly ciclo: number; readonly desde: number };
+  /** Cuántas personas la usan. */
+  readonly gente: number;
 }
 
 /** Un tipo de carro o de moto. */
@@ -1302,6 +1339,7 @@ export interface Ciudad {
   readonly trafico?: Trafico;
   /** Si falta, en todos los cruces se pasa por turnos. */
   readonly semaforos?: readonly Semaforo[];
+  readonly cebras?: readonly Cebra[];
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
   readonly animales?: readonly GrupoDeAnimales[];

@@ -3,9 +3,10 @@ import type { Choques } from '../choques/choques.ts';
 import type { Trafico } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Calles } from './calles.ts';
-import { dondeVa, type Pose, type Vehiculos } from './carro.ts';
+import { dondeVa, enElCarril, type Pose, type Vehiculos } from './carro.ts';
 import { type Bulto, lejosDelBulto } from './esquivar.ts';
-import type { Red } from './red.ts';
+import { tieneDosFilas } from './filas.ts';
+import type { Red, Tramo } from './red.ts';
 
 /** Un carro quieto. Son solo datos: se puede guardar y seguir después. */
 export interface Parqueado extends Pose {
@@ -27,6 +28,8 @@ const AL_CARRIL = 0.25;
 const AL_BORDILLO = 0.05;
 /** Las esquinas quedan libres: ahí doblan los demás. */
 const A_LA_ESQUINA = 14;
+/** De la punta de uno a la cebra: más cerca, taparía a quien va a cruzar. */
+const A_LA_CEBRA = 5;
 /** De un centro al siguiente: con menos no se podría salir. */
 const DE_UNO_A_OTRO = 8;
 /** Dónde se mira por dónde pasan los demás, desde el centro del carro. */
@@ -62,7 +65,9 @@ export function parquear(
   if (!parqueados) return [];
   const { ocupacion, vehiculos: claves } = parqueados;
   const puestos: Parqueado[] = [];
-  for (const [tramo, { desde, hasta, largo: metros }] of red.tramos.entries()) {
+  for (const [tramo, { desde, hasta, largo: metros, prioridad }] of red.tramos.entries()) {
+    // Donde nadie cede el paso, uno quieto los frenaría a todos.
+    if (prioridad) continue;
     const deVuelta = red.tramos.some((otro) => otro.desde === hasta && otro.hasta === desde);
     // En una de dos sentidos, la izquierda es la derecha de los que vienen.
     for (const lado of deVuelta ? [1] : [1, -1]) {
@@ -99,12 +104,12 @@ function orillar(
   medidas: Medidas,
   choques: Choques,
 ): Pose | undefined {
-  const { carril, alAdelantar } = red.tramos[tramo] ?? {};
-  const adelantan = lado < 0 && carril !== alAdelantar;
-  const { x, z, rumbo } = dondeVa(red, [tramo], avance, adelantan);
+  const calle = red.tramos[tramo];
+  const adelantan = lado < 0 && calle?.carril !== calle?.alAdelantar;
+  const { x, z, rumbo } = enElCarril(red, tramo, avance, adelantan);
   const [ex, ez] = [Math.cos(rumbo) * lado, Math.sin(rumbo) * lado];
   const en = (metros: number) => ({ x: x + ex * metros, z: z + ez * metros, rumbo });
-  const minimo = (adelantan ? MEDIA_MOTO : MEDIA_BUSETA) + AL_CARRIL + medidas.ancho / 2;
+  const minimo = (adelantan ? alaIzquierda(calle) : MEDIA_BUSETA) + AL_CARRIL + medidas.ancho / 2;
   // Casi todas las calles son angostas: esto las descarta sin buscar más.
   if (!cabe(en(minimo), medidas, choques)) return undefined;
   // Se busca desde el carril: así no salta el bordillo.
@@ -124,24 +129,43 @@ function orillar(
   const estorba = carrilesCerca(red, pose).some(
     ({ en, medio }) => lejosDelBulto(en, bulto) < medio + AL_CARRIL,
   );
-  return estorba ? undefined : pose;
+  return estorba || tapaUnaCebra(red, pose, medidas.largo) ? undefined : pose;
 }
 
-/** Puntos por donde pasan los demás, con su medio ancho. También los de otra calle que vaya al lado. */
-function carrilesCerca(red: Red, { x, z }: Punto) {
-  return red.tramos.flatMap(({ desde, rumbo, largo, carril, alAdelantar }, tramo) => {
-    const nodo = red.nodos[desde];
+/** El medio ancho de lo que va por la izquierda: motos que adelantan, o la otra fila de carros. */
+const alaIzquierda = (tramo: Tramo | undefined) =>
+  tieneDosFilas(tramo) ? MEDIA_BUSETA : MEDIA_MOTO;
+
+/** Las calles que pasan cerca, y a cuántos metros de su inicio queda el punto. */
+const callesCerca = (red: Red, { x, z }: Punto) =>
+  red.tramos.flatMap((calle, tramo) => {
+    const nodo = red.nodos[calle.desde];
     if (!nodo) return [];
+    const { rumbo, largo } = calle;
     const [dx, dz] = [x - nodo.x, z - nodo.z];
     const avance = Math.min(Math.max(dx * rumbo.x + dz * rumbo.z, 0), largo);
-    if (Math.hypot(dx - rumbo.x * avance, dz - rumbo.z * avance) > OTRA_CALLE) return [];
-    return JUNTO_AL_CARRO.flatMap((metros) => {
-      const enFila = { en: dondeVa(red, [tramo], avance + metros), medio: MEDIA_BUSETA };
-      if (carril === alAdelantar) return [enFila];
-      return [enFila, { en: dondeVa(red, [tramo], avance + metros, true), medio: MEDIA_MOTO }];
-    });
+    const lejos = Math.hypot(dx - rumbo.x * avance, dz - rumbo.z * avance);
+    return lejos > OTRA_CALLE ? [] : [{ calle, tramo, avance }];
   });
-}
+
+const tapaUnaCebra = (red: Red, punto: Punto, largo: number) =>
+  callesCerca(red, punto).some(({ calle, avance }) =>
+    calle.cebras?.some(
+      ({ empieza, termina }) =>
+        avance > empieza - A_LA_CEBRA - largo / 2 && avance < termina + A_LA_CEBRA + largo / 2,
+    ),
+  );
+
+/** Puntos por donde pasan los demás, con su medio ancho. También los de otra calle que vaya al lado. */
+const carrilesCerca = (red: Red, punto: Punto) =>
+  callesCerca(red, punto).flatMap(({ calle, tramo, avance }) =>
+    JUNTO_AL_CARRO.flatMap((metros) => {
+      const enFila = { en: enElCarril(red, tramo, avance + metros, false), medio: MEDIA_BUSETA };
+      if (calle.carril === calle.alAdelantar) return [enFila];
+      const alLado = enElCarril(red, tramo, avance + metros, true);
+      return [enFila, { en: alLado, medio: alaIzquierda(calle) }];
+    }),
+  );
 
 /** Metros de un punto al borde de lo que ocupan los que pasan. Es negativo si está en su camino. */
 export const metrosAlCarril = (red: Red, punto: Punto): number =>

@@ -47,6 +47,7 @@ import { carrera11Calle5 } from './carrera-11-calle-5.ts';
 import { conventoDeSanFrancisco } from './convento-san-francisco.ts';
 import { edificioNegret } from './edificio-negret.ts';
 import { escuelaTaller } from './escuela-taller.ts';
+import { glorieta } from './glorieta.ts';
 import { loteria } from './loteria.ts';
 import { museoValencia } from './museo-valencia.ts';
 import { parqueCaldas } from './parque-caldas.ts';
@@ -110,6 +111,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle1,
   loteria,
   edificioNegret,
+  glorieta,
   biblioteca,
   { 'edificio-556832992': escuelaTaller },
   { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },

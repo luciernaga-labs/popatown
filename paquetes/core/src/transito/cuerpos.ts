@@ -1,4 +1,5 @@
 import { type Carro, pasosEntre, type Vehiculos } from './carro.ts';
+import { vaPorLaIzquierda } from './filas.ts';
 import type { Red } from './red.ts';
 
 /** Un carro sobre un tramo, en metros desde el inicio del tramo. */
@@ -7,6 +8,7 @@ export interface Cuerpo {
   readonly centro: number;
   readonly trasera: number;
   readonly marcha: number;
+  /** Si en ese tramo va por la izquierda. */
   readonly adelanta: boolean;
 }
 
@@ -30,9 +32,15 @@ export function anotar(red: Red, vehiculos: Vehiculos, cuerpos: Cuerpos, carro: 
   const { id, vehiculo, ruta, avance, marcha } = carro;
   const { largo = 0, adelanta = false } = vehiculos[vehiculo] ?? {};
   const medio = largo / 2;
-  for (const { tramo, inicio } of pasosEntre(red, ruta, avance - medio, avance + medio)) {
+  for (const { tramo, indice, inicio } of pasosEntre(red, ruta, avance - medio, avance + medio)) {
     const centro = avance - inicio;
-    const cuerpo = { id, centro, trasera: centro - medio, marcha, adelanta };
+    const cuerpo = {
+      id,
+      centro,
+      trasera: centro - medio,
+      marcha,
+      adelanta: vaPorLaIzquierda(red, ruta, indice, adelanta),
+    };
     const lista = cuerpos.get(tramo);
     if (lista) lista.push(cuerpo);
     else cuerpos.set(tramo, [cuerpo]);
@@ -64,9 +72,15 @@ export function elDeAdelante(
   adelanta: boolean,
   cuerpos: Cuerpos,
 ): DeAdelante | undefined {
-  for (const { tramo, inicio } of pasosEntre(red, ruta, avance, avance + VISTA)) {
+  for (const { tramo, indice, inicio } of pasosEntre(red, ruta, avance, avance + VISTA)) {
     let primero: DeAdelante | undefined;
-    for (const { id: otro, centro, trasera, marcha } of enSuCarril(red, cuerpos, tramo, adelanta)) {
+    const izquierda = vaPorLaIzquierda(red, ruta, indice, adelanta);
+    for (const { id: otro, centro, trasera, marcha } of enSuCarril(
+      red,
+      cuerpos,
+      tramo,
+      izquierda,
+    )) {
       if (otro === id || inicio + centro <= avance) continue;
       if (!primero || inicio + trasera < primero.trasera) {
         primero = { trasera: inicio + trasera, marcha };

@@ -11,6 +11,7 @@ import {
   crearProyeccion,
   crearRelieve,
   dondeVa,
+  enElCarril,
   type Mundo,
   type Parqueado,
   type Pose,
@@ -275,6 +276,166 @@ test('se baja en un sitio libre, el carro queda ahí y se puede volver a subir',
   }
   expect(bajadas).toBe(60);
 }, 60_000);
+
+describe('en la glorieta y la avenida', () => {
+  const anillo = red.tramos.flatMap(({ prioridad }, i) => (prioridad ? [i] : []));
+  const vuelta = [anillo[0] ?? -1];
+  for (;;) {
+    const sigue = red.tramos[vuelta.at(-1) ?? -1]?.siguientes.find((i) => anillo.includes(i));
+    if (sigue === undefined || sigue === vuelta[0]) break;
+    vuelta.push(sigue);
+  }
+  const largo = vuelta.reduce((suma, i) => suma + (red.tramos[i]?.largo ?? 0), 0);
+  const centro = (() => {
+    const nodos = vuelta.flatMap((i) => red.nodos[red.tramos[i]?.desde ?? -1] ?? []);
+    const suma = (cual: 'x' | 'z') => nodos.reduce((van, nodo) => van + nodo[cual], 0);
+    return { x: suma('x') / nodos.length, z: suma('z') / nodos.length };
+  })();
+  /** Sigue el carril como quien maneja: apunta unos metros más adelante. */
+  const darVueltas = (inicio: Mundo, segundos: number, mirar: (mundo: Mundo) => void) => {
+    const puntos = Array.from({ length: Math.ceil(largo) }, (_, i) => dondeVa(red, vuelta, i));
+    let mundo = enCarro(inicio, { ...cercaDelParque, ...dondeVa(red, vuelta, 10) });
+    let [va, metros] = [10, 0];
+    for (let paso = 0; paso < 60 * segundos; paso++) {
+      const { x, z, rumbo } = mundo.jugador;
+      while (true) {
+        const sigue = puntos[(va + 1) % puntos.length];
+        const aqui = puntos[va % puntos.length];
+        if (!sigue || !aqui) break;
+        if (Math.hypot(sigue.x - x, sigue.z - z) > Math.hypot(aqui.x - x, aqui.z - z)) break;
+        va++;
+        metros++;
+      }
+      const meta = puntos[(va + 5) % puntos.length] ?? centro;
+      const falta = Math.sin(Math.atan2(meta.x - x, z - meta.z) - rumbo);
+      mundo = avanzar(mundo, pedir(0.7, falta * 3), solo);
+      mirar(mundo);
+    }
+    return metros / puntos.length;
+  };
+
+  test('no hay parqueados en la glorieta ni pegados a una cebra', () => {
+    expect(anillo.length).toBeGreaterThan(8);
+    const cebras = calles.cebras ?? [];
+    expect(cebras.length).toBeGreaterThan(5);
+    const mal = parqueados.filter((uno) => {
+      const { largo, ancho } = medidasDe(uno.vehiculo);
+      if (Math.hypot(uno.x - centro.x, uno.z - centro.z) < 24) return true;
+      return circulosDe(uno, largo, ancho).some(({ x, z }) =>
+        cebras.some(({ a, b, ancho: franja }) => {
+          const mide = Math.hypot(b.x - a.x, b.z - a.z);
+          const [ux, uz] = [(b.x - a.x) / mide, (b.z - a.z) / mide];
+          const t = Math.min(Math.max((x - a.x) * ux + (z - a.z) * uz, 0), mide);
+          return Math.hypot(x - a.x - ux * t, z - a.z - uz * t) < franja / 2 + ancho / 2 + 3;
+        }),
+      );
+    });
+    expect(mal.map(({ id }) => id)).toEqual([]);
+  });
+
+  test('en cada calle de dos filas caben las dos en la calzada', () => {
+    const dobles = red.tramos.flatMap(({ dosFilas, largo }, i) => (dosFilas ? [{ i, largo }] : []));
+    expect(dobles.length).toBeGreaterThan(8);
+    const afuera = dobles.flatMap(({ i, largo }) =>
+      Array.from({ length: Math.floor(largo) - 8 }, (_, metros) => metros + 4).flatMap((avance) =>
+        [true, false].flatMap((izquierda) => {
+          const { x, z, rumbo } = enElCarril(red, i, avance, izquierda);
+          const cabe = [-1, 1].every((lado) => {
+            const en = { x: x + Math.cos(rumbo) * lado, z: z + Math.sin(rumbo) * lado };
+            return relieve.alturaEn(en) - relieve.terrenoEn(en) < -0.1;
+          });
+          return cabe ? [] : [`${red.tramos[i]?.nombre} en ${x.toFixed(0)}, ${z.toFixed(0)}`];
+        }),
+      ),
+    );
+    expect(afuera).toEqual([]);
+  });
+
+  test('se le puede dar la vuelta sin tocar el bordillo', () => {
+    const vueltas = darVueltas(vacia, 90, (mundo) => expect(estaEnLaCalzada(mundo)).toBe(true));
+    expect(vueltas).toBeGreaterThan(3);
+  });
+
+  test('con tráfico también, y nadie lo toca', () => {
+    let peor = 1;
+    const inicio = crearMundo(popayan, solo);
+    const alli = avanzar({ ...inicio, jugador: { ...centro, rumbo: 0 } }, pedir(0, 0), solo);
+    const vueltas = darVueltas(alli, 180, ({ jugador, circulacion, paso }) => {
+      if (paso % 6 !== 0) return;
+      for (const { vehiculo, ruta, avance, espera } of circulacion?.carros ?? []) {
+        if (espera > 0) continue;
+        const pose = dondeVa(red, ruta, avance, vehiculos[vehiculo]?.adelanta);
+        const hay = separacion(pose, vehiculo, jugador, jugador.carro?.vehiculo ?? '');
+        peor = Math.min(peor, hay);
+      }
+    });
+    expect(peor).toBeGreaterThan(0);
+    expect(vueltas).toBeGreaterThan(2);
+  });
+
+  test('no se sube a la isla ni al separador', () => {
+    const { x, z } = centro;
+    const separador = { x: -40, z: -458.5 };
+    const intentos = [
+      ...[0, 4, 8, 12].map((i) => ({
+        ...dondeVa(red, vuelta, (i / 16) * largo),
+        meta: { x, z },
+      })),
+      ...red.sitios
+        .filter((sitio) => Math.hypot(sitio.x - separador.x, sitio.z - separador.z) < 25)
+        .map((sitio) => ({ ...dondeVa(red, [sitio.tramo], sitio.avance), meta: separador })),
+    ];
+    expect(intentos.length).toBeGreaterThan(6);
+    for (const { meta, ...pose } of intentos) {
+      let mundo = enCarro(vacia, { ...cercaDelParque, ...pose });
+      for (let paso = 0; paso < 60 * 6; paso++) {
+        const { jugador } = mundo;
+        const quiere = Math.atan2(meta.x - jugador.x, jugador.z - meta.z);
+        mundo = avanzar(mundo, pedir(1, Math.sin(quiere - jugador.rumbo) * 3, true), solo);
+        expect(estaEnLaCalzada(mundo)).toBe(true);
+      }
+    }
+  });
+
+  test('ante cada cebra para mientras pasa gente, y después sigue', () => {
+    const vistas = new Set<string>();
+    const { circulacion: conCarros } = crearMundo(popayan, solo);
+    if (!conCarros) throw new Error('Sin tráfico');
+    for (const [i, { largo: mide, cebras = [], rumbo, desde }] of red.tramos.entries()) {
+      const nodo = red.nodos[desde] ?? { x: 0, z: 0 };
+      const avanceDe = ({ jugador: { x, z } }: Mundo) =>
+        (x - nodo.x) * rumbo.x + (z - nodo.z) * rumbo.z;
+      for (const { cual, empieza } of cebras) {
+        const cebra = calles.cebras?.[cual];
+        if (!cebra || empieza < 10 || empieza > mide) continue;
+        // Por cuatro pasa el borde de hasta donde se puede andar.
+        if (![0, 2, 4].every((m) => deCarro.cabe(dondeVa(red, [i], empieza + m), 0.9))) continue;
+        const { ciclo, desde: sale } = cebra.turno;
+        const pose = dondeVa(red, [i], Math.max(2, empieza - 18));
+        // Según el lado del que salgan, a veces alcanza a pasar antes que ellos.
+        const esperas = [0, 5, 10].map((tarde) => {
+          let [quieto, k] = [0, 0];
+          let mundo = enCarro(vacia, { ...cercaDelParque, ...pose });
+          for (; k < 60 * 40 && avanceDe(mundo) < empieza + 5; k++) {
+            // Sin nadie más: solo el reloj con el que cruza la gente.
+            const reloj = sale + ciclo + tarde + k / 60;
+            const circulacion = { ...conCarros, carros: [], reloj };
+            const { x, z, rumbo: mira } = mundo.jugador;
+            const meta = dondeVa(red, [i], avanceDe(mundo) + 6);
+            const falta = Math.sin(Math.atan2(meta.x - x, z - meta.z) - mira);
+            mundo = avanzar({ ...mundo, circulacion }, pedir(1, falta * 3), solo);
+            if (k > 60 && (mundo.jugador.carro?.velocidad ?? 0) < 0.3) quieto++;
+          }
+          expect(avanceDe(mundo), cebra.id).toBeGreaterThan(empieza);
+          return quieto;
+        });
+        expect(Math.max(...esperas), cebra.id).toBeGreaterThan(30);
+        vistas.add(cebra.id);
+      }
+    }
+    expect(vistas.size).toBeGreaterThan(3);
+  });
+});
 
 describe('un carro del tráfico', () => {
   /** Alguien que pasa andando cerca del jugador, y dónde va. */

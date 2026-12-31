@@ -4,13 +4,19 @@ import {
   crearCalles,
   crearCirculacion,
   crearProyeccion,
+  dondeEsta,
   dondeVa,
   type Pose,
   type Punto,
+  sacarPeatones,
+  segundosCaminando,
 } from '@popatown/core';
 import { popayan } from '../index.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
+const peatones = sacarPeatones(popayan, proyeccion);
+/** Metros a cada lado de quien va a pie. */
+const MEDIO_CUERPO = 0.25;
 
 /**
  * Una sola corrida engaña: correr un muro un milímetro mueve el eje de la calle y cambia todo lo que
@@ -40,6 +46,8 @@ function correrCalles(milimetros: number) {
 export function diezMinutosEn(
   { x, z }: Punto,
   { semilla, milimetros }: (typeof CORRIDAS)[number],
+  /** Segundos quieto en que alguien ya está trancado. Donde hay semáforo se espera más. */
+  trancado = 30,
 ): Resultado {
   const calles = crearCalles({ ...popayan, vias: correrCalles(milimetros) }, proyeccion);
   if (!calles || !popayan.trafico) throw new Error('Faltan las calles');
@@ -53,7 +61,8 @@ export function diezMinutosEn(
   if (alEmpezar <= 60) problemas.add(`solo ${alEmpezar} al empezar`);
   for (let paso = 0; paso < 10 * 60 * 30; paso++) {
     actual = avanzarTrafico(actual, calles, { foco }, 1 / 30);
-    for (const { id, quieto } of actual.carros) if (quieto > 30) problemas.add(`${id}: trancado`);
+    for (const { id, quieto } of actual.carros)
+      if (quieto > trancado) problemas.add(`${id}: trancado`);
     if (paso % 10 !== 0) continue;
     const enLaCalle = actual.carros
       .filter(({ espera }) => espera <= 0)
@@ -70,6 +79,12 @@ export function diezMinutosEn(
       (uno) => Math.hypot(uno.x - x, uno.z - z) < 120 && !tapa?.(foco, uno),
     );
     if (!seVe) problemas.add('no se ve ninguno');
+    for (const peaton of peatones) {
+      const pie = dondeEsta(peaton, segundosCaminando(peaton, actual.reloj));
+      const cuerpo = { ...pie, largo: MEDIO_CUERPO * 2, ancho: MEDIO_CUERPO * 2 };
+      const carro = enLaCalle.find((uno) => seTocan(uno, cuerpo));
+      if (carro) problemas.add(`${carro.quien}: encima de ${peaton.id}`);
+    }
     todos += enLaCalle.length;
     motos += enLaCalle.filter(({ ancho }) => ancho < 1).length;
     for (const [i, uno] of enLaCalle.entries()) {

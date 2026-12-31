@@ -7,6 +7,8 @@ export const LARGO_TABLERO = 3.4;
 
 /** El ladrillito que bordea y atraviesa las sendas. */
 const CREMA = 0xc0b5a9;
+/** El blanco de la calle, con el polvo encima. */
+const PINTURA = 0xd6d5cd;
 /** La de las calvas y los pies de los árboles. */
 export const TIERRA = 0x776854;
 /** Lado de una loseta. */
@@ -77,6 +79,23 @@ export const dibujos = {
     partida: true,
   },
   cesped: { tipo: 'cesped', tierra: TIERRA, calvas: 0.12 },
+  /** Pintura blanca gastada, como en las fotos de 2016. Las medidas son estimadas. */
+  'raya-de-carril': {
+    tipo: 'rayas',
+    ancho: 0.5,
+    cada: 7,
+    rayas: [{ entre: [0.19, 0.31], pinta: 3 }],
+    pintura: PINTURA,
+    gasto: 0.35,
+  },
+  cebra: {
+    tipo: 'rayas',
+    ancho: 3,
+    cada: 1,
+    rayas: [{ entre: [0.05, 2.95], pinta: 0.5 }],
+    pintura: PINTURA,
+    gasto: 0.4,
+  },
   moldura: { tipo: 'moldura', alto: 0.35, tapa: 0.09, color: 0x946865 },
 } as const satisfies Record<string, Dibujo>;
 

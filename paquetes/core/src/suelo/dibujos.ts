@@ -73,6 +73,8 @@ function escogerPintor(
       return pintarEmpedrado(dibujo, lado);
     case 'moldura':
       return pintarMoldura(dibujo);
+    case 'rayas':
+      return pintarRayas(dibujo, lado);
   }
 }
 
@@ -228,6 +230,49 @@ function pintarMoldura({ alto, tapa }: Extract<Dibujo, { tipo: 'moldura' }>) {
     tinta.otro = enLaTapa ? Math.min(v / 0.03, 1) : 1;
   };
   return { largo: 1, ancho: alto, eje: 0, pintor };
+}
+
+/** Metros de cada mancha en que se borra la pintura. */
+const PELADA = 0.35;
+
+/** Pintura gastada a parches: donde ya no queda, se ve la calzada. */
+function pintarRayas(
+  { ancho, cada, rayas, gasto }: Extract<Dibujo, { tipo: 'rayas' }>,
+  lado: number,
+) {
+  const [alLargo, alAncho] = [cada, ancho].map((metros) => Math.max(1, Math.ceil(metros / PELADA)));
+  const azar = crearAzar(1, 'rayas', '');
+  const peladas = Array.from({ length: (alLargo ?? 1) * (alAncho ?? 1) }, () => azar());
+  /** Entre cuatro parches, para que el desgaste no se vea en cuadros. */
+  const peladaEn = (u: number, v: number) => {
+    const [i, j] = [(u / cada) * (alLargo ?? 1), (v / ancho) * (alAncho ?? 1)];
+    const [a, b] = [Math.floor(i), Math.floor(j)];
+    const una = (di: number, dj: number) =>
+      peladas[((b + dj) % (alAncho ?? 1)) * (alLargo ?? 1) + ((a + di) % (alLargo ?? 1))] ?? 0;
+    return mezclar(
+      mezclar(una(0, 0), una(1, 0), i - a),
+      mezclar(una(0, 1), una(1, 1), i - a),
+      j - b,
+    );
+  };
+  const [porLargo, porAncho] = [cada / lado, ancho / lado];
+  const pintor: Pintor = (u, v, tinta) => {
+    tinta.claridad = 1;
+    tinta.otro = 0;
+    for (const { entre, pinta } of rayas) {
+      const aLoAncho = cubrir(
+        Math.abs(v - (entre[0] + entre[1]) / 2),
+        entre[1] - entre[0],
+        porAncho,
+      );
+      const aLoLargo = pinta >= cada ? 1 : cubrir(Math.abs(u - pinta / 2), pinta, porLargo);
+      tinta.otro = Math.max(tinta.otro, aLoAncho * aLoLargo);
+    }
+    if (tinta.otro === 0) return;
+    const queda = Math.min(Math.max((peladaEn(u, v) - gasto) * 5 + 0.5, 0), 1);
+    tinta.otro *= 0.25 + 0.65 * queda;
+  };
+  return { largo: cada, ancho, eje: 0.5, pintor };
 }
 
 /** Rayas cortas en todas las direcciones, unas más claras que otras. */

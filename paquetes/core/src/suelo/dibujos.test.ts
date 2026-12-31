@@ -32,6 +32,14 @@ const DIBUJOS: Readonly<Record<Dibujo['tipo'] | 'viejos', Dibujo>> = {
   },
   cesped: { tipo: 'cesped', tierra: 0, calvas: 0.1 },
   moldura: { tipo: 'moldura', alto: 0.4, tapa: 0.1, color: 0 },
+  rayas: {
+    tipo: 'rayas',
+    ancho: 2,
+    cada: 4,
+    rayas: [{ entre: [0.8, 1.2], pinta: 2 }],
+    pintura: 0xffffff,
+    gasto: 0,
+  },
 };
 /** La claridad y el segundo color en un punto, en metros. */
 const leer = (dibujo: Dibujo) => {
@@ -132,4 +140,11 @@ test('la piedra partida se repite exacta y tiene las caras más planas que la ro
     return de.puntos.filter(({ u, v }) => de.claridad(u, v) > mayor * 0.99).length;
   };
   expect(planas(muestraDe(true))).toBeGreaterThan(planas(muestraDe(false)) * 1.5);
+});
+
+test('las rayas van a trazos y solo donde se pintan', () => {
+  const raya = leer(DIBUJOS.rayas);
+  expect(raya(1, 1).otro).toBeGreaterThan(200);
+  expect(raya(3, 1).otro).toBe(0);
+  expect(raya(1, 0.4).otro).toBe(0);
 });

@@ -1,3 +1,4 @@
+import { AVISO, ENTRE_TODOS, PASO_AL_CRUZAR } from './cebras.ts';
 import type {
   Acabado,
   Alumbrado,
@@ -102,6 +103,21 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       problemas.push(`${id}: el verde y el ámbar no caben en el ciclo.`);
     }
   }
+  for (const { id, desde, hasta, ancho, turno, gente } of ciudad.cebras ?? []) {
+    revisarId(id);
+    revisarPuntos(id, [desde, hasta], 2);
+    revisarMedida(id, 'ancho', ancho);
+    revisarMedida(id, 'ciclo', turno.ciclo);
+    if (!(turno.desde >= 0 && turno.desde < turno.ciclo)) {
+      problemas.push(`${id}: el turno empieza por fuera del ciclo.`);
+    }
+    if (metrosEntre(desde, hasta) / PASO_AL_CRUZAR + ENTRE_TODOS + AVISO > turno.ciclo) {
+      problemas.push(`${id}: no alcanzan a cruzar antes del turno que sigue.`);
+    }
+    if (!(Number.isInteger(gente) && gente >= 0)) {
+      problemas.push(`${id}: la gente debe ser un número entero.`);
+    }
+  }
   const revisarDibujo = (id: string, { cual, eje }: DibujoPuesto) => {
     if (!Object.hasOwn(ciudad.dibujos ?? {}, cual)) {
       problemas.push(`${id}: el dibujo ${cual} no existe.`);
@@ -143,6 +159,9 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarPuntos(id, trazado, 2);
     revisarMedida(id, 'ancho', ancho);
     revisarMedida(id, 'velocidad', transito?.velocidad);
+    if (transito?.filas && transito.sentido === 'ambos') {
+      problemas.push(`${id}: las filas son para una calle de un solo sentido.`);
+    }
     if (transito && superficie !== 'calzada') {
       problemas.push(`${id}: solo pasan carros por una calzada.`);
     }
@@ -431,6 +450,25 @@ function revisarMedidasDeDibujo(clave: string, dibujo: Dibujo, problemas: string
       if (colorMalo(cinta)) problemas.push(`${clave}: el color debe estar entre 0 y 0xffffff.`);
       return;
     }
+    case 'rayas':
+      revisarMedida(clave, 'ancho', dibujo.ancho);
+      revisarMedida(clave, 'cada', dibujo.cada);
+      for (const {
+        entre: [desde, hasta],
+        pinta,
+      } of dibujo.rayas) {
+        revisarMedida(clave, 'lo pintado', pinta);
+        if (!(desde >= 0 && desde < hasta && hasta <= dibujo.ancho)) {
+          problemas.push(`${clave}: una raya se sale del ancho.`);
+        }
+      }
+      if (!(dibujo.gasto >= 0 && dibujo.gasto <= 1)) {
+        problemas.push(`${clave}: el gasto va de 0 a 1.`);
+      }
+      if (colorMalo(dibujo.pintura)) {
+        problemas.push(`${clave}: el color debe estar entre 0 y 0xffffff.`);
+      }
+      return;
     case 'ladrillos':
       revisarMedida(clave, 'ancho', dibujo.ancho);
       revisarMedida(clave, 'largo', dibujo.largo);

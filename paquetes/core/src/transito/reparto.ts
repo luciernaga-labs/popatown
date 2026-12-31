@@ -3,6 +3,7 @@ import type { Punto } from '../mapa/proyeccion.ts';
 import type { Calles } from './calles.ts';
 import { type Carro, pasosEntre, trazarViaje, type Vehiculos } from './carro.ts';
 import { anotar, type Cuerpos, enSuCarril, HUECO, ubicarCuerpos } from './cuerpos.ts';
+import { tieneDosFilas, vaPorLaIzquierda } from './filas.ts';
 import { CADA_SITIO, type Red, type Sitio } from './red.ts';
 import { crucesDe } from './turnos.ts';
 
@@ -197,9 +198,12 @@ function poner(
     if (!sitio) return undefined;
     const carro = { ...afuera({ id, viaje }, 0), vehiculo, marcha: AL_APARECER };
     const { tramo, avance } = sitio;
-    if (!cabe(red, vehiculos, cuerpos, { ...carro, ruta: [tramo], avance })) continue;
+    // La fila depende de para dónde va. Donde hay una sola no hace falta trazar el viaje para saber si cabe.
+    const conFila = tieneDosFilas(red.tramos[tramo]);
+    const corta = conFila ? trazarViaje(red, semilla, id, viaje, tramo) : [tramo];
+    if (!cabe(red, vehiculos, cuerpos, { ...carro, ruta: corta, avance })) continue;
     if (!sirve(sitio)) continue;
-    const ruta = trazarViaje(red, semilla, id, viaje, tramo);
+    const ruta = conFila ? corta : trazarViaje(red, semilla, id, viaje, tramo);
     const pasa = () =>
       pasosEntre(red, ruta, avance, PRONTO).some((paso) => alFrente?.has(paso.tramo));
     if (!alFrente || pasa()) return { ...carro, avance, ruta };
@@ -227,7 +231,7 @@ function cabe(red: Red, vehiculos: Vehiculos, cuerpos: Cuerpos, carro: Carro): b
   // Cerca de las puntas del tramo puede haber una curva o un cruce con alguien pasando.
   if ((avance > 0 && avance < largo + HUECO) || avance > deAqui.largo - largo - HUECO) return false;
   if (crucesDe(red, carro, largo, adelanta).some(({ parada }) => parada <= avance)) return false;
-  return enSuCarril(red, cuerpos, tramo, adelanta).every(
+  return enSuCarril(red, cuerpos, tramo, vaPorLaIzquierda(red, ruta, 0, adelanta)).every(
     ({ centro, trasera }) => Math.abs(centro - avance) > centro - trasera + largo / 2 + HUECO * 2,
   );
 }

@@ -80,7 +80,11 @@ const rumboDe = (a: Punto, b: Punto): Punto => {
 /** Recorre todas las calles con nombre, cuadra por cuadra y metro a metro, sobre el piso que se dibuja. */
 export function medirCalles(ciudad: Ciudad) {
   const proyeccion = crearProyeccion(ciudad.origen);
-  const { partes, terrenoEn } = crearRelieve(ciudad, proyeccion);
+  // Las rayas y las cebras son calzada pintada encima de la calzada: su borde no es el bordillo.
+  const suelos = ciudad.suelos?.filter(
+    ({ superficie, dibujo }) => superficie !== 'calzada' || !dibujo,
+  );
+  const { partes, terrenoEn } = crearRelieve({ ...ciudad, ...(suelos && { suelos }) }, proyeccion);
   const anillosDe = (superficies: readonly string[]) =>
     partes.filter(({ superficie }) => superficies.includes(superficie)).flatMap((p) => p.anillos);
   const calzada = crearBordes(anillosDe(['calzada']).map((anillo) => ({ anillo })));
