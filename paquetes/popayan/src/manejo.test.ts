@@ -1,7 +1,7 @@
 import {
+  alAlcance,
   avanzar,
   bajarse,
-  carroAlAlcance,
   circulosDe,
   crearAzar,
   crearCalles,
@@ -16,6 +16,7 @@ import {
   type Parqueado,
   type Pose,
   parquear,
+  ponerALaMano,
   RADIO_JUGADOR,
   reunirEstorbos,
   subirse,
@@ -79,10 +80,11 @@ const puedeSalir = (mundo: Mundo) =>
       return Math.hypot(x - mundo.jugador.x, z - mundo.jugador.z) > 2;
     }),
   );
-const cercaDelParque = parqueados.toSorted(
-  (a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z),
-)[0];
-if (!cercaDelParque) throw new Error('No hay carros parqueados');
+const esMoto = ({ vehiculo }: Parqueado) => vehiculos[vehiculo]?.clase === 'moto';
+const alParque = parqueados.toSorted((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+const cercaDelParque = alParque.find((uno) => !esMoto(uno));
+const moto = alParque.find(esMoto);
+if (!cercaDelParque || !moto) throw new Error('No hay carros o motos parqueados');
 
 describe('los carros parqueados', () => {
   test('hay bastantes, ninguno se toca con otro y todos van sobre la calzada', () => {
@@ -141,24 +143,31 @@ describe('los carros parqueados', () => {
 });
 
 describe('al manejar', () => {
-  test('diez minutos sin rumbo: no se sale de la calzada, no se mete en nada ni queda atrapado', () => {
-    const azar = crearAzar(2, 'paseo', 'en carro');
-    let mundo = enCarro(vacia, cercaDelParque);
-    let [adelante, lado] = [1, 0];
-    let desde: Pose = mundo.jugador;
-    const visitados = new Set<string>();
-    for (let i = 1; i <= 36_000; i++) {
-      if (i % 45 === 0) [adelante, lado] = [azar() < 0.8 ? 1 : -1, azar() * 2 - 1];
-      mundo = avanzar(mundo, pedir(adelante, lado, azar() < 0.5), solo);
-      if (i % 20 === 0) expect(estaEnLaCalzada(mundo)).toBe(true);
-      const { x, z } = mundo.jugador;
-      visitados.add(`${Math.round(x / 10)},${Math.round(z / 10)}`);
-      if (i % 1200 !== 0) continue;
-      if (Math.hypot(x - desde.x, z - desde.z) < 2) expect(puedeSalir(mundo)).toBe(true);
-      desde = mundo.jugador;
-    }
-    expect(visitados.size).toBeGreaterThan(20);
-  }, 60_000);
+  test.each([
+    ['en carro', cercaDelParque],
+    ['en moto', moto],
+  ])(
+    'diez minutos sin rumbo %s: no se sale de la calzada, no se mete en nada ni queda atrapado',
+    (_, suyo) => {
+      const azar = crearAzar(2, 'paseo', 'en carro');
+      let mundo = enCarro(vacia, suyo);
+      let [adelante, lado] = [1, 0];
+      let desde: Pose = mundo.jugador;
+      const visitados = new Set<string>();
+      for (let i = 1; i <= 36_000; i++) {
+        if (i % 45 === 0) [adelante, lado] = [azar() < 0.8 ? 1 : -1, azar() * 2 - 1];
+        mundo = avanzar(mundo, pedir(adelante, lado, azar() < 0.5), solo);
+        if (i % 20 === 0) expect(estaEnLaCalzada(mundo)).toBe(true);
+        const { x, z } = mundo.jugador;
+        visitados.add(`${Math.round(x / 10)},${Math.round(z / 10)}`);
+        if (i % 1200 !== 0) continue;
+        if (Math.hypot(x - desde.x, z - desde.z) < 2) expect(puedeSalir(mundo)).toBe(true);
+        desde = mundo.jugador;
+      }
+      expect(visitados.size).toBeGreaterThan(20);
+    },
+    60_000,
+  );
 
   test.each([
     ['el anillo del parque', { x: 79.3, z: -56 }, { x: 0, z: 0 }],
@@ -247,35 +256,133 @@ describe('al manejar', () => {
   }, 90_000);
 });
 
-test('se baja en un sitio libre, el carro queda ahí y se puede volver a subir', () => {
-  const azar = crearAzar(7, 'paseo', 'bajarse');
-  let mundo = enCarro(vacia, cercaDelParque);
-  let bajadas = 0;
-  for (let i = 1; i <= 60 * 60 * 5; i++) {
-    const lado = Math.sin(i / 90) * azar();
-    mundo = avanzar(mundo, pedir(i % 400 > 300 ? -1 : 1, lado), solo);
-    if (i % 300 !== 0) continue;
-    const antes = mundo.jugador;
-    const abajo = bajarse(mundo, solo);
-    expect(abajo.jugador.carro).toBeUndefined();
-    bajadas++;
-    expect(choques.cabe(abajo.jugador, RADIO_JUGADOR)).toBe(true);
-    const dejado = abajo.parqueados.at(-1);
-    expect(dejado).toMatchObject({ x: antes.x, z: antes.z, rumbo: antes.rumbo, movido: true });
-    // Puede caminar: no quedó encerrado entre el carro y un muro.
-    const sale = [0, 1, 2, 3, 4, 5, 6, 7].some((k) => {
-      const orden = { adelante: 1, lado: 0, correr: false, rumbo: (k * Math.PI) / 4 };
-      const { x, z } = avanzar(abajo, orden, solo).jugador;
-      return Math.hypot(x - abajo.jugador.x, z - abajo.jugador.z) > 0.02;
-    });
-    expect(sale).toBe(true);
-    expect(carroAlAlcance(abajo, solo)).toBeDefined();
-    mundo = subirse(abajo, solo);
-    expect(mundo.jugador.carro).toBeDefined();
-    expect(mundo.parqueados).toHaveLength(parqueados.length - 1);
-  }
-  expect(bajadas).toBe(60);
-}, 60_000);
+test('la moto dobla más cerrado que el carro y arranca antes', () => {
+  const tramo = red.tramos.findIndex(({ nombre, largo }) => nombre === 'Carrera 6' && largo > 90);
+  const metros = [cercaDelParque, moto].map((suyo) => {
+    let mundo = enCarro(vacia, { ...suyo, ...dondeVa(red, [tramo], 15) });
+    const { x, z } = mundo.jugador;
+    for (let i = 0; i < 60 * 2; i++) mundo = avanzar(mundo, pedir(1, 0, true), solo);
+    return Math.hypot(mundo.jugador.x - x, mundo.jugador.z - z);
+  });
+  expect(metros[1]).toBeGreaterThan((metros[0] ?? 0) + 2);
+});
+
+describe('los monopatines', () => {
+  const quietos = ponerALaMano(trafico, proyeccion, parqueados.length);
+  const conellos = { ...solo, manejo: { choques: deCarro, inicio: [...parqueados, ...quietos] } };
+  const inicio = (() => {
+    const { circulacion: _, ...mundo } = crearMundo(popayan, conellos);
+    return mundo;
+  })();
+  const alLado = (uno: Parqueado) =>
+    [0, 1, 2, 3, 4, 5, 6, 7]
+      .map((k) => (k * Math.PI) / 4)
+      .map((giro) => ({ x: uno.x + Math.cos(giro) * 1.2, z: uno.z + Math.sin(giro) * 1.2 }))
+      .find((en) => choques.cabe(en, RADIO_JUGADOR));
+  const montar = (mundo: Mundo, id: number, mira = 0) =>
+    subirse(
+      mundo,
+      conellos,
+      alAlcance(mundo, conellos).find((uno) => uno.id === id),
+      mira,
+    );
+
+  test('hay uno cerca de donde se entra, y todos están en un sitio plano y libre', () => {
+    expect(quietos.length).toBeGreaterThan(3);
+    const { x, z } = inicio.jugador;
+    expect(Math.min(...quietos.map((uno) => Math.hypot(uno.x - x, uno.z - z)))).toBeLessThan(8);
+    for (const uno of quietos) {
+      const sitio = `${uno.x.toFixed(0)}, ${uno.z.toFixed(0)}`;
+      expect(choques.cabe(uno, 0.5), sitio).toBe(true);
+      const alturas = [-0.5, 0.5].flatMap((d) => [
+        relieve.alturaEn({ x: uno.x + d, z: uno.z }),
+        relieve.alturaEn({ x: uno.x, z: uno.z + d }),
+      ]);
+      expect(Math.max(...alturas) - Math.min(...alturas), sitio).toBeLessThan(0.12);
+      const parado = alLado(uno);
+      expect(parado, sitio).toBeDefined();
+      const encima = montar({ ...inicio, jugador: { ...uno, ...parado, rumbo: 0 } }, uno.id);
+      expect(encima.jugador.monopatin?.id, sitio).toBe(uno.id);
+    }
+  });
+
+  test('queda donde uno lo deja, y de ahí se vuelve a tomar', () => {
+    const [uno] = quietos;
+    const parado = uno && alLado(uno);
+    if (!parado) throw new Error('Falta el de la entrada');
+    const azar = crearAzar(5, 'paseo', 'bajarse del monopatín');
+    let mundo = montar({ ...inicio, jugador: { ...parado, rumbo: 0 } }, uno.id);
+    let rumbo = 0;
+    for (let i = 1; i <= 60 * 60 * 5; i++) {
+      if (i % 80 === 0) rumbo = azar() * Math.PI * 2;
+      mundo = avanzar(mundo, { ...pedir(1, 0, true), rumbo }, conellos);
+      if (i % 300 !== 0) continue;
+      const { x, z } = mundo.jugador;
+      const abajo = bajarse(mundo, conellos);
+      expect(abajo.jugador.monopatin).toBeUndefined();
+      expect(choques.cabe(abajo.jugador, RADIO_JUGADOR - 0.01)).toBe(true);
+      expect(abajo.parqueados.at(-1)).toMatchObject({ x, z, id: uno.id, movido: true });
+      expect(abajo.parqueados).toHaveLength(inicio.parqueados.length);
+      const sale = [0, 1, 2, 3, 4, 5, 6, 7].some((k) => {
+        let luego = abajo;
+        const orden = { ...pedir(1, 0), rumbo: (k * Math.PI) / 4 };
+        for (let paso = 0; paso < 60; paso++) luego = avanzar(luego, orden, conellos);
+        return Math.hypot(luego.jugador.x - x, luego.jugador.z - z) > 1;
+      });
+      expect(sale).toBe(true);
+      mundo = montar(abajo, uno.id, rumbo);
+      expect(mundo.jugador.monopatin?.id).toBe(uno.id);
+    }
+  }, 60_000);
+
+  test('de lejos no se alcanza, y yendo en uno no se toma otro', () => {
+    const [uno, otro] = quietos;
+    if (!uno || !otro) throw new Error('Faltan monopatines');
+    expect(
+      alAlcance({ ...inicio, jugador: { x: uno.x + 4, z: uno.z, rumbo: 0 } }, conellos),
+    ).toEqual([]);
+    const parado = { ...alLado(otro), rumbo: 0 };
+    const encima = { ...inicio.jugador, ...parado, monopatin: { ...uno, velocidad: 0 } };
+    expect(alAlcance({ ...inicio, jugador: encima }, conellos)).toEqual([]);
+  });
+});
+
+test.each([
+  ['el carro', cercaDelParque],
+  ['la moto', moto],
+])(
+  'se baja en un sitio libre, %s queda ahí y se puede volver a subir',
+  (_, suyo) => {
+    const azar = crearAzar(7, 'paseo', 'bajarse');
+    let mundo = enCarro(vacia, suyo);
+    let bajadas = 0;
+    for (let i = 1; i <= 60 * 60 * 5; i++) {
+      const lado = Math.sin(i / 90) * azar();
+      mundo = avanzar(mundo, pedir(i % 400 > 300 ? -1 : 1, lado), solo);
+      if (i % 300 !== 0) continue;
+      const antes = mundo.jugador;
+      const abajo = bajarse(mundo, solo);
+      expect(abajo.jugador.carro).toBeUndefined();
+      bajadas++;
+      expect(choques.cabe(abajo.jugador, RADIO_JUGADOR)).toBe(true);
+      const dejado = abajo.parqueados.at(-1);
+      expect(dejado).toMatchObject({ x: antes.x, z: antes.z, rumbo: antes.rumbo, movido: true });
+      // Puede caminar: no quedó encerrado entre el carro y un muro.
+      const sale = [0, 1, 2, 3, 4, 5, 6, 7].some((k) => {
+        const orden = { adelante: 1, lado: 0, correr: false, rumbo: (k * Math.PI) / 4 };
+        const { x, z } = avanzar(abajo, orden, solo).jugador;
+        return Math.hypot(x - abajo.jugador.x, z - abajo.jugador.z) > 0.02;
+      });
+      expect(sale).toBe(true);
+      const otraVez = alAlcance(abajo, solo).find(({ id }) => id === suyo.id);
+      mundo = subirse(abajo, solo, otraVez, 0);
+      expect(mundo.jugador.carro).toBeDefined();
+      expect(mundo.parqueados).toHaveLength(parqueados.length - 1);
+    }
+    expect(bajadas).toBe(60);
+  },
+  60_000,
+);
 
 describe('en la glorieta y la avenida', () => {
   const anillo = red.tramos.flatMap(({ prioridad }, i) => (prioridad ? [i] : []));

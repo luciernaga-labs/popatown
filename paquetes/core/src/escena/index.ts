@@ -7,11 +7,11 @@ import { crearArriba } from '../choques/arriba.ts';
 import { crearChoquesDeCarro } from '../choques/calzada.ts';
 import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
-import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
+import type { Ciudad, Coordenada, Vehiculo } from '../ciudad/contrato.ts';
 import { apoyarCasas } from '../edificio/apoyo.ts';
 import { crearEstimador } from '../estimadas/estimar.ts';
 import { crearALaVista } from '../malla/a-la-vista.ts';
-import type { Palanca } from '../mandos/dedos.ts';
+import type { Palanca, Toque } from '../mandos/dedos.ts';
 import { ALCANCE_DE_LA_VISTA, crearMirada } from '../mapa/mirada.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearMundo, partesDe } from '../mundo/mundo.ts';
@@ -19,7 +19,7 @@ import type { Oido, Tapado } from '../sonido/oido.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { asentar, type EstadoDelTiempo, type Tiempo } from '../tiempo/tiempo.ts';
 import { crearCalles } from '../transito/calles.ts';
-import { parquear } from '../transito/parqueados.ts';
+import { parquear, ponerALaMano } from '../transito/parqueados.ts';
 import { turnarParqueados } from '../transito/presentes.ts';
 import type { Foco } from '../transito/reparto.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
@@ -37,7 +37,7 @@ import { crearHumo } from './humo.ts';
 import { crearLetreros } from './letreros.ts';
 import { crearLivianas, type LivianasEnEscena } from './livianas.ts';
 import { iluminar } from './luz.ts';
-import { crearMonopatin } from './monopatin.ts';
+import { crearMontura } from './montura.ts';
 import { crearObjetos } from './objetos.ts';
 import { crearOido } from './oido.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
@@ -45,6 +45,7 @@ import { crearPausas, SEGUIDO_A_LA_VISTA } from './pausas.ts';
 import { pesarMallas } from './peso.ts';
 import { crearSuelo } from './suelo.ts';
 import { crearTelas } from './telas.ts';
+import { crearToques } from './toques.ts';
 import { crearTransito } from './transito.ts';
 import { crearBrisa, crearCercania, esferasDe } from './viento.ts';
 import { crearVista } from './vista.ts';
@@ -141,14 +142,15 @@ export interface Avisos {
   readonly alArrancar?: () => void;
   /** Cada vez que la palanca de los dedos aparece, se mueve o se va. */
   readonly alMoverPalanca?: (palanca: Palanca | undefined) => void;
-  /** Cada vez que la persona se sube al monopatín o se baja. */
-  readonly alMontar?: (montado: boolean) => void;
-  /** Cada vez que un carro parqueado queda al alcance o deja de estarlo, y al subirse o bajarse. */
-  readonly alCambiarCarro?: (carro: CarroALaMano) => void;
+  /** Cada vez que un vehículo queda a la mano o deja de estarlo, y al subirse o bajarse. Sin nada, falta. */
+  readonly alCambiarVehiculo?: (vehiculo: VehiculoALaMano | undefined) => void;
 }
 
-/** Qué tiene la persona con los carros parqueados. */
-export type CarroALaMano = 'lejos' | 'cerca' | 'manejando';
+export interface VehiculoALaMano {
+  readonly clase: 'carro' | NonNullable<Vehiculo['clase']>;
+  /** Si ya va en él. Si no, está al alcance. */
+  readonly encima: boolean;
+}
 
 export type { Palanca };
 
@@ -157,10 +159,6 @@ export interface Escena {
   mover(toma: Toma): void;
   /** Quita la toma y devuelve la cámara a quien camina. */
   soltar(): void;
-  /** Sube a la persona al monopatín, o la baja. */
-  montar(): void;
-  /** La sube al carro parqueado que tenga al alcance, o la baja. Si no hay, no pasa nada. */
-  usarCarro(): void;
   /** Trae a `Ciudad.companero`, o lo manda a casa. Si la ciudad no tiene, no pasa nada. */
   acompanar(va: boolean): void;
   contar(): Contadores;
@@ -302,17 +300,17 @@ export async function crearEscena(
     paradasDelSol,
   });
 
-  const monopatin = crearMonopatin();
-  for (const material of materialesConLuz([monopatin.grupo])) lucesDeNoche?.alumbrar(material);
+  const montura = crearMontura(ciudad.vehiculos);
+  for (const material of materialesConLuz([montura.grupo])) lucesDeNoche?.alumbrar(material);
   /** Solo está en la escena mientras se usa: a pie no cuesta nada. */
-  const ponerMonopatin = () => {
-    const montura = toma ? undefined : paseo.monopatin;
-    if (!montura) {
-      monopatin.grupo.removeFromParent();
+  const ponerMontura = () => {
+    const suya = toma ? undefined : paseo.montura;
+    if (!suya) {
+      montura.grupo.removeFromParent();
       return;
     }
-    mundo.add(monopatin.grupo);
-    monopatin.poner(paseo.en, montura.ojos, montura.rumbo, montura.dobla);
+    mundo.add(montura.grupo);
+    montura.poner(paseo.en, suya);
   };
 
   const alVientoCerca = crearCercania([...esferasDe(arboles), ...(telas?.esferas ?? [])]);
@@ -351,19 +349,45 @@ export async function crearEscena(
   let tiempoPuesto: EstadoDelTiempo | undefined;
   let livianas: LivianasEnEscena | undefined;
   gente.mover(segundos, menosMovimiento.matches);
-  let carroALaMano: CarroALaMano = 'lejos';
-  const avisarCarro = () => {
-    const ahora = paseo.carro ? 'manejando' : paseo.carroCerca && !toma ? 'cerca' : 'lejos';
-    if (ahora === carroALaMano) return;
-    carroALaMano = ahora;
-    avisos.alCambiarCarro?.(ahora);
+  const toques = crearToques(camara, relieve.alturaEn, ciudad.vehiculos);
+  const verALaMano = (): VehiculoALaMano | undefined => {
+    const { carro, montura: suya } = paseo;
+    if (carro || suya) return { clase: suya?.clase ?? 'carro', encima: true };
+    const cual = toma ? undefined : paseo.elQueMira;
+    // Con dedos hay que tocarlo: si no está en la pantalla, no hay qué avisar.
+    if (!cual || (tactil && !toques.enPantalla(cual))) return undefined;
+    return { clase: ciudad.vehiculos?.[cual.vehiculo]?.clase ?? 'carro', encima: false };
+  };
+  let aLaMano: VehiculoALaMano | undefined;
+  const avisarVehiculo = () => {
+    const ahora = verALaMano();
+    if (ahora?.clase === aLaMano?.clase && ahora?.encima === aLaMano?.encima) return;
+    aLaMano = ahora;
+    avisos.alCambiarVehiculo?.(ahora);
+  };
+  const subirseOBajarse = () => {
+    if (paseo.comoVa !== 'pie') return paseo.bajarse();
+    return !toma && paseo.subirse(paseo.elQueMira);
+  };
+  /** A pie se toca el vehículo; en moto o monopatín, el manubrio; en carro, el carro. */
+  const tocar = (en: Toque, maneja: boolean) => {
+    if (toma) return false;
+    const { carro } = paseo;
+    const parte = { x: en.x / lienzo.clientWidth, y: en.y / lienzo.clientHeight };
+    if (paseo.comoVa === 'pie') return paseo.subirse(toques.cual(parte, paseo.alAlcance));
+    // Mientras un pulgar maneja, el otro puede rozar el manubrio sin querer.
+    if (maneja) return false;
+    const loToca = paseo.montura
+      ? montura.tocan(toques.rayo(parte))
+      : carro && toques.cual(parte, [carro]) !== undefined;
+    return loToca === true && paseo.bajarse();
   };
   /** De quién se aparta la gente: de quien camina, o del carro si maneja. */
   const porDondeVa = () => {
     if (toma) return {};
-    const { carro, en } = paseo;
+    const { carro, en, montura: suya } = paseo;
     const carros = paseo.bultos;
-    if (!carro) return { jugador: en, rapidez: paseo.monopatin?.rapidez, carros };
+    if (!carro || suya) return { jugador: en, rapidez: suya?.rapidez, carros };
     // Los ojos van atrás del carro: que nadie los tape.
     return { jugador: camara.position, rapidez: carro.rapidez, carros };
   };
@@ -389,8 +413,8 @@ export async function crearEscena(
     tiempoPuesto = tiempo;
     const seMojan = gente.mojar(tiempo?.lluvia ?? 0);
     ponerCamara();
-    ponerMonopatin();
-    avisarCarro();
+    ponerMontura();
+    avisarVehiculo();
     const { circulacion } = paseo;
     const reloj = circulacion
       ? circulacion.antes.reloj +
@@ -407,7 +431,10 @@ export async function crearEscena(
       const { antes, ahora, parte } = circulacion;
       transito.alumbrar(lucesDeNoche?.nivel() ?? 0);
       transito.mover(antes, ahora, parte, dondeMirar());
-      transito.parquear(paseo.parqueados, dondeMirar(), paseo.carro, quietos ? 0 : avance);
+      const { carro } = paseo;
+      const soloLuz = !toma && paseo.montura !== undefined;
+      const suyo = carro && { ...carro, soloLuz };
+      transito.parquear(paseo.parqueados, dondeMirar(), suyo, quietos ? 0 : avance);
     }
     const hayCarros = transito?.seVe(camara) ?? false;
     const sopla = brisa.soplar(avance, paseo.hora, quietos, tiempo?.viento);
@@ -453,18 +480,19 @@ export async function crearEscena(
   const deCarro = crearChoquesDeCarro(relieve, choques);
   const { trafico, afluencia } = ciudad;
   const estacionar = () => {
-    if (!trafico?.parqueados || !calles) return undefined;
-    const inicio = parquear(calles, trafico, deCarro);
-    const parqueo = afluencia && turnarParqueados(inicio, trafico.semilla);
+    if (!trafico || !calles) return undefined;
+    const enLaCalle = parquear(calles, trafico, deCarro);
+    const inicio = [...enLaCalle, ...ponerALaMano(trafico, proyeccion, enLaCalle.length)];
+    const parqueo = afluencia && turnarParqueados(enLaCalle, trafico.semilla);
     return { choques: deCarro, inicio, parqueo };
   };
   const manejo = estacionar();
   const entrada = crearEntrada(lienzo, rumbo, {
     alCambiar: bucle.pedir,
     alMoverPalanca: avisos.alMoverPalanca,
-    alMontar: avisos.alMontar,
-    subirse: () => !toma && paseo.subirse(),
-    bajarse: () => paseo.bajarse(),
+    comoVa: () => paseo.comoVa,
+    subirseOBajarse,
+    tocar,
   });
   const conVaiven = !menosMovimiento.matches;
   const paseo = crearPaseo(
@@ -496,7 +524,7 @@ export async function crearEscena(
     camara.fov = toma ? campoDeToma(aspecto) : campoAPie(aspecto);
     camara.near = toma ? CERCA_EN_UNA_TOMA : CERCA_A_PIE;
     camara.aspect = aspecto;
-    monopatin.ajustar(aspecto);
+    montura.ajustar(aspecto);
     camara.updateProjectionMatrix();
   };
   /** Pone el lienzo a su tamaño. Si mide cero, no hay nada que pintar. */
@@ -537,7 +565,7 @@ export async function crearEscena(
     });
     regarLivianas();
     // Su programa se arma desde ya: si esperara al primer uso, ese cuadro se trabaría.
-    pintor.compileAsync(monopatin.grupo, camara, mundo).catch(() => undefined);
+    pintor.compileAsync(montura.grupo, camara, mundo).catch(() => undefined);
     const pintarOtra = await cronometrar(() => mide && pintar());
     return { programas, subir, completar, pintar: pintarOtra };
   }
@@ -596,8 +624,6 @@ export async function crearEscena(
       if (menosMovimiento.matches) paseo.ponerTiempo(asentar(tiempo));
       bucle.pedir();
     },
-    montar: entrada.montar,
-    usarCarro: entrada.usarCarro,
     acompanar(va) {
       paseo.acompanar(va);
       bucle.pedir();

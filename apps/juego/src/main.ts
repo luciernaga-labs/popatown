@@ -1,5 +1,5 @@
 import type { Ciudad } from '@popatown/core';
-import { type CarroALaMano, crearEscena, type Palanca } from '@popatown/core/escena';
+import { crearEscena, type Palanca, type VehiculoALaMano } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
 import { diaLocal, horaLocal, leerDia, leerHora } from './hora.ts';
 import { medir } from './medir.ts';
@@ -23,10 +23,7 @@ const creditos = buscar('#creditos');
 const palanca = buscar('#palanca');
 const pomo = buscar('#palanca span');
 const ayuda = buscar('#ayuda');
-const monopatin = buscar<HTMLButtonElement>('#monopatin');
-const carro = buscar<HTMLButtonElement>('#carro');
-const textoDelCarro = buscar('#carro span');
-const avisoDelCarro = buscar('#aviso-carro');
+const avisoDeVehiculo = buscar('#aviso-vehiculo');
 const companero = buscar<HTMLButtonElement>('#companero');
 const sonido = buscar<HTMLButtonElement>('#sonido');
 const pito = buscar<HTMLButtonElement>('#pito');
@@ -65,17 +62,11 @@ const escena = await crearEscena(lienzo, ciudad, {
     ayuda.hidden = true;
   },
   alMoverPalanca: dibujarPalanca,
-  alMontar: (montado) => {
-    monopatin.ariaPressed = String(montado);
-  },
-  alCambiarCarro: mostrarCarro,
+  alCambiarVehiculo: mostrarVehiculo,
 }).catch((error: unknown) => {
   barra.replaceWith('No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.');
   throw error;
 });
-monopatin.addEventListener('click', escena.montar);
-monopatin.hidden = mide;
-carro.addEventListener('click', escena.usarCarro);
 nombrarCompanero();
 companero.hidden = mide;
 companero.addEventListener('click', () => {
@@ -119,16 +110,19 @@ function mostrar(): void {
   ayuda.hidden = mide;
 }
 
-/** Al manejar, el monopatín va guardado: su botón le deja el sitio al de bajarse. */
-function mostrarCarro(cual: CarroALaMano): void {
+/** Dice cómo subirse a lo que quedó a la mano, y cómo bajarse. Un monopatín no tiene pito. */
+function mostrarVehiculo(cual: VehiculoALaMano | undefined): void {
   if (mide) return;
-  carro.hidden = cual === 'lejos';
-  textoDelCarro.textContent = cual === 'manejando' ? 'Bajarse' : 'Manejar';
-  monopatin.hidden = cual === 'manejando';
-  pito.hidden = cual !== 'manejando';
-  avisoDelCarro.hidden = cual === 'lejos';
-  if (cual === 'manejando') ayuda.hidden = true;
-  avisoDelCarro.dataset['carro'] = cual;
+  avisoDeVehiculo.hidden = !cual;
+  pito.hidden = !cual?.encima || cual.clase === 'monopatin';
+  if (!cual) return;
+  if (cual.encima) ayuda.hidden = true;
+  const estado = `${cual.clase}-${cual.encima ? 'encima' : 'cerca'}`;
+  avisoDeVehiculo.classList.toggle('encima', cual.encima);
+  avisoDeVehiculo.classList.toggle('en-manubrio', cual.encima && cual.clase !== 'carro');
+  for (const texto of avisoDeVehiculo.querySelectorAll<HTMLElement>('[data-para]')) {
+    texto.hidden = !texto.dataset['para']?.split(' ').includes(estado);
+  }
 }
 
 function dibujarPalanca(donde: Palanca | undefined): void {

@@ -1,5 +1,6 @@
 import {
   acompanar,
+  alAlcance,
   avanzar,
   bajarse,
   circulosDe,
@@ -53,13 +54,20 @@ const atraviesa = (perro: ReturnType<typeof sirioDe>) => {
   return estorbos.muros.some((muro) => cruza(punta(-0.35), punta(0.55), muro));
 };
 
+const salir = (monopatin: boolean) => {
+  const mundo = crearMundo(popayan, entorno);
+  if (!monopatin) return mundo;
+  const suyo = { id: -1, vehiculo: 'monopatin', tono: 0, velocidad: 0 };
+  return { ...mundo, jugador: { ...mundo.jugador, monopatin: suyo } };
+};
+
 describe.each([
   ['a pie', false],
   ['en monopatín', true],
 ])('Sirio, %s', (_, monopatin) => {
   test('cinco minutos sin rumbo: no atraviesa muros, no estorba y no se pierde', () => {
     const azar = crearAzar(5, 'paseo', 'con Sirio');
-    let mundo = crearMundo(popayan, entorno);
+    let mundo = salir(monopatin);
     let rumbo = 0;
     let metido = 0;
     let encima = 0;
@@ -70,7 +78,7 @@ describe.each([
       if (i % 90 === 0) rumbo = azar() * Math.PI * 2;
       const antes = sirioDe(mundo);
       const correr = !monopatin && i % 1200 < 600;
-      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr, monopatin }, entorno);
+      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr }, entorno);
       const sirio = sirioDe(mundo);
       if (lejos(antes, sirio) > 0.3) saltos++;
       if (lejos(sirio, mundo.jugador) < 0.6) encima++;
@@ -82,7 +90,7 @@ describe.each([
     expect(perdido / PASOS).toBeLessThan(0.01);
     // Al parar llega y se sienta.
     for (let i = 0; i < 6 / PASO; i++) {
-      mundo = avanzar(mundo, { adelante: 0, lado: 0, rumbo, correr: false, monopatin }, entorno);
+      mundo = avanzar(mundo, { adelante: 0, lado: 0, rumbo, correr: false }, entorno);
     }
     expect(sirioDe(mundo).sentado).toBe(1);
     expect(lejos(sirioDe(mundo), mundo.jugador)).toBeLessThan(4.5);
@@ -92,14 +100,14 @@ describe.each([
     const camino = HUMILLADERO.map(([x, z]) => ({ x, z }));
     const [sale] = camino;
     if (!sale) throw new Error('Falta el puente');
-    let mundo = crearMundo(popayan, entorno);
-    mundo = { ...mundo, jugador: { ...sale, rumbo: 0 } };
+    let mundo = salir(monopatin);
+    mundo = { ...mundo, jugador: { ...mundo.jugador, ...sale, rumbo: 0 } };
     let encima = 0;
     for (const parada of camino.slice(1)) {
       while (lejos(parada, mundo.jugador) > 1.2) {
         const { x, z } = mundo.jugador;
         const rumbo = Math.atan2(parada.x - x, z - parada.z);
-        mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: true, monopatin }, entorno);
+        mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: true }, entorno);
         const sirio = sirioDe(mundo);
         if (sirio.arriba) encima++;
         if (mundo.jugador.arriba && sirio.arriba) {
@@ -110,7 +118,7 @@ describe.each([
     expect(encima).toBeGreaterThan(600);
     // Con toda en monopatín se queda atrás: hay que darle un momento.
     for (let i = 0; i < 6 / PASO; i++) {
-      mundo = avanzar(mundo, { adelante: 0, lado: 0, rumbo: 0, correr: false, monopatin }, entorno);
+      mundo = avanzar(mundo, { adelante: 0, lado: 0, rumbo: 0, correr: false }, entorno);
     }
     expect(lejos(sirioDe(mundo), mundo.jugador)).toBeLessThan(4.5);
   });
@@ -122,15 +130,15 @@ describe.each([
       { x: 111, z: -199 },
       { x: 101, z: -203 },
     ];
-    let mundo = crearMundo(popayan, entorno);
-    mundo = { ...mundo, jugador: { x: 118.5, z: -181, rumbo: Math.PI } };
+    let mundo = salir(monopatin);
+    mundo = { ...mundo, jugador: { ...mundo.jugador, x: 118.5, z: -181, rumbo: Math.PI } };
     const alturas: number[] = [];
     for (const parada of [...bajada, ...bajada.toReversed()]) {
       const tope = mundo.paso + 60 * 30;
       while (lejos(parada, mundo.jugador) > 1.2) {
         const { x, z } = mundo.jugador;
         const rumbo = Math.atan2(parada.x - x, z - parada.z);
-        mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: false, monopatin }, entorno);
+        mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: false }, entorno);
         expect(mundo.paso).toBeLessThan(tope);
         const sirio = sirioDe(mundo);
         // Mientras sube un escalón le falta un pedazo, pero nunca más que el escalón.
@@ -175,6 +183,13 @@ describe('en carro', () => {
   const inicio = parquear(calles, trafico, deCarro);
   const conCarros = { ...entorno, calles, manejo: { choques: deCarro, inicio } };
   const quieto = { adelante: 0, lado: 0, rumbo: 0, correr: false };
+  const montar = (mundo: Mundo, id: number) => {
+    const cual = alAlcance(mundo, conCarros).find((uno) => uno.id === id);
+    const encima = subirse(mundo, conCarros, cual, 0);
+    expect(encima.jugador.carro).toBeDefined();
+    return encima;
+  };
+  const esMoto = ({ vehiculo }: Parqueado) => vehiculos[vehiculo]?.clase === 'moto';
   /** Metros de un punto al borde de un carro. */
   const alCarro = (en: Punto, { vehiculo, ...pose }: Omit<Parqueado, 'id' | 'tono'>) => {
     const { largo = 0, ancho = 0 } = vehiculos[vehiculo] ?? {};
@@ -192,7 +207,7 @@ describe('en carro', () => {
     let bajadas = 0;
     let tarde = 0;
     let lejano = 0;
-    for (const carro of inicio.filter(({ id }) => id % 8 === 0)) {
+    for (const carro of inicio.filter((uno) => uno.id % 8 === 0 && !esMoto(uno))) {
       const desde = [-1, 1].map((lado) => ({
         x: carro.x + Math.cos(carro.rumbo) * 1.7 * lado,
         z: carro.z + Math.sin(carro.rumbo) * 1.7 * lado,
@@ -200,8 +215,7 @@ describe('en carro', () => {
       }));
       const parado = desde.find((en) => choques.cabe(en, 0.35));
       if (!parado) continue;
-      let mundo = subirse({ ...crearMundo(popayan, conCarros), jugador: parado }, conCarros);
-      expect(mundo.jugador.carro).toBeDefined();
+      let mundo = montar({ ...crearMundo(popayan, conCarros), jugador: parado }, carro.id);
       subidas++;
       const maneja = 60 * (2 + Math.floor(azar() * 10));
       for (let i = 0; i < maneja; i++) {
@@ -245,6 +259,39 @@ describe('en carro', () => {
     expect(bajadas).toBeGreaterThan(30);
     expect(tarde).toBeLessThan(bajadas * 0.1);
     expect(lejano).toBeLessThan(5);
+  }, 120_000);
+
+  test('en moto no se sube: corre detrás y al parar vuelve a estar al lado', () => {
+    let paseos = 0;
+    let andado = 0;
+    for (const moto of inicio.filter(esMoto).filter((_, i) => i % 6 === 0)) {
+      const parado = [-1, 1]
+        .map((lado) => ({
+          x: moto.x + Math.cos(moto.rumbo) * 1.1 * lado,
+          z: moto.z + Math.sin(moto.rumbo) * 1.1 * lado,
+          rumbo: moto.rumbo,
+        }))
+        .find((en) => choques.cabe(en, 0.35));
+      if (!parado) continue;
+      let mundo = montar({ ...crearMundo(popayan, conCarros), jugador: parado }, moto.id);
+      paseos++;
+      for (let i = 0; i < 60 * 25; i++) {
+        const antes = mundo.jugador;
+        const lado = Math.sin(i / 50) * 0.5;
+        const { rumbo } = antes;
+        const orden = { adelante: i % 400 > 330 ? -1 : 1, lado, rumbo, correr: i % 800 < 400 };
+        mundo = avanzar(mundo, orden, conCarros);
+        andado += lejos(antes, mundo.jugador);
+        const sirio = sirioDe(mundo);
+        expect(sirio.subido).toBeUndefined();
+        if (i % 10 === 0) expect(choques.cabe(sirio, 0.3)).toBe(true);
+      }
+      const { rumbo } = mundo.jugador;
+      for (let i = 0; i < 60 * 12; i++) mundo = avanzar(mundo, { ...quieto, rumbo }, conCarros);
+      expect(lejos(sirioDe(mundo), mundo.jugador)).toBeLessThan(5);
+    }
+    expect(paseos).toBeGreaterThan(3);
+    expect(andado / paseos).toBeGreaterThan(40);
   }, 120_000);
 
   test('a pie rodea los carros parqueados y no se queda atascado', () => {

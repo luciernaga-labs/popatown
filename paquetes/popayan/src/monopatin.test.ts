@@ -27,9 +27,12 @@ const estorbos: Estorbos = {
   postes: [...postes, ...personas, ...negocios.flatMap((negocio) => negocio.postes)],
 };
 const choques = crearChoques(estorbos);
-const inicio = crearMundo(popayan);
+const aPie = crearMundo(popayan);
 const p = (x: number, z: number): Punto => ({ x, z });
-const conToda = { adelante: 1, lado: 0, correr: true, monopatin: true };
+const conToda = { adelante: 1, lado: 0, correr: true };
+const monopatin = { id: -1, vehiculo: 'monopatin', tono: 0, velocidad: 0 };
+
+const inicio: Mundo = { ...aPie, jugador: { ...aPie.jugador, monopatin } };
 
 const metidoEn = ({ x, z }: Punto, { muros, postes }: Estorbos) =>
   Math.max(
@@ -90,7 +93,7 @@ describe('en monopatín, a toda', () => {
   ])('cruza %s de ida y vuelta sin caerse ni saltar', (_, ida, salto, porEncima) => {
     for (const [sale, ...paradas] of [ida, ida.toReversed()]) {
       if (!sale) throw new Error('Falta de dónde sale');
-      let mundo: Mundo = { ...inicio, jugador: { ...sale, rumbo: 0 } };
+      let mundo: Mundo = { ...inicio, jugador: { ...sale, rumbo: 0, monopatin } };
       let pies = relieve.alturaEn(sale);
       let encima = 0;
       for (const parada of paradas) {
@@ -135,7 +138,7 @@ describe('en monopatín, a toda', () => {
     const azar = crearAzar(3, 'paseo', 'monopatín entre carros');
     const esquina = p(164, -4);
     let mundo = crearMundo(popayan, entorno);
-    mundo = { ...mundo, jugador: { ...esquina, rumbo: 0 } };
+    mundo = { ...mundo, jugador: { ...esquina, rumbo: 0, monopatin } };
     let rumbo = 0;
     let pegado = 0;
     let peor = 0;
@@ -155,7 +158,7 @@ describe('en monopatín, a toda', () => {
     }
     // Cambia de rumbo cada 40 pasos: con unos pocos ya encuentra por dónde salir.
     expect(peor).toBeLessThan(400);
-    mundo = { ...mundo, jugador: { x: 0, z: 0, rumbo: 0 } };
+    mundo = { ...mundo, jugador: { x: 0, z: 0, rumbo: 0, monopatin } };
     const quieto = { ...conToda, adelante: 0, rumbo: 0 };
     for (let paso = 0; paso < 60 * 90; paso++) mundo = avanzar(mundo, quieto, entorno);
     const quietos = mundo.circulacion?.carros.map((carro) => carro.quieto) ?? [];

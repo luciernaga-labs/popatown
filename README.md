@@ -6,7 +6,7 @@ Una representación digital de Popayán, la Ciudad Blanca de Colombia, hecha con
 
 [![Representación digital de la Catedral de Popayán y el Parque Caldas, en Popatown](apps/juego/public/compartir.jpg)](https://popatown.com)
 
-Está en construcción. Hoy lo más detallado es el Parque Caldas, con sus fachadas, árboles, puestos, aves y la gente que lo llena; varias cuadras de las calles 4 y 5 hasta la Ermita, y el teatro, la biblioteca y dos museos. Por las calles pasan carros y motos, y los que están parqueados se pueden manejar. El día pasa: se entra a las 9 de la mañana y en 18 minutos vuelven a ser las 9; de noche alumbran los faroles, la Catedral y algunas ventanas.
+Está en construcción. Hoy lo más detallado es el Parque Caldas, con sus fachadas, árboles, puestos, aves y la gente que lo llena; varias cuadras de las calles 4 y 5 hasta la Ermita, y el teatro, la biblioteca y dos museos. Por las calles pasan carros y motos, y a los que están parqueados se puede subir, igual que a unos monopatines. El día pasa: se entra a las 9 de la mañana y en 18 minutos vuelven a ser las 9; de noche alumbran los faroles, la Catedral y algunas ventanas.
 
 ## Correrlo
 
@@ -25,9 +25,9 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 |---|---|
 | Pulgar en la mitad izquierda | Caminar; empujado hasta el borde, correr |
 | Pulgar en la mitad derecha | Mirar |
-| Botón de abajo | Subirse al monopatín o bajarse; ahí la palanca de lado dobla |
-| Botón con un carro | Aparece junto a un carro parqueado: manejarlo o bajarse. El pulgar izquierdo acelera, frena y dobla |
-| Botón de la corneta | Aparece al manejar: pitar |
+| Tocar un monopatín, una moto o un carro parqueado que esté al lado | Subirse; ahí el pulgar izquierdo acelera, frena y dobla |
+| Soltar la palanca y tocar el manubrio, o el carro | Bajarse |
+| Botón de la corneta | Aparece en carro y en moto: pitar |
 | Botón de arriba a la izquierda | Quitar o poner el sonido |
 
 | Con teclado y ratón | Qué hace |
@@ -36,11 +36,12 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Flechas | Mirar |
 | Clic en la ciudad y mover el ratón | Mirar |
 | `Shift` | Correr |
-| `E` | Subirse al monopatín o bajarse; ahí `A` y `D` doblan, `S` frena y `Shift` acelera más |
-| `E` junto a un carro parqueado | Manejarlo o bajarse, con las mismas teclas. Si hay un carro al alcance, la `E` es para él y no para el monopatín |
-| `H` | Pitar, al manejar |
+| `E` junto a un monopatín, una moto o un carro parqueado | Subirse; ahí `A` y `D` doblan, `S` frena y `Shift` acelera más. Si hay varios, al que se mira. Con la misma tecla se baja |
+| `H` | Pitar, en carro o en moto |
 | `M` | Quitar o poner el sonido |
 | `Esc` | Soltar el ratón |
+
+Hay un monopatín a la vista de donde se entra y otros en el Humilladero, San Francisco, el Museo Negret, la Casa Mosquera y la Ermita. Cada vehículo queda donde uno lo deja, y ahí se puede volver a tomar. Los carros y las motos no salen de la calzada; el monopatín va por donde se camina.
 
 ## Ver una hora
 

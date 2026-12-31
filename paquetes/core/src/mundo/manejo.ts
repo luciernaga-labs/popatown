@@ -38,22 +38,35 @@ export interface Via {
   readonly cebras?: readonly Punto[];
 }
 
-/** Metros por segundo. */
-const NORMAL = 9;
-const CON_TODA = 14;
-const PARA_ATRAS = 3;
-/** Metros por segundo al cuadrado: al arrancar, al soltar y al frenar. */
-const ARRANQUE = 4;
-const AL_SOLTAR = 2.5;
+/** Lo que cambia entre manejar un carro y una moto. */
+export interface Manera {
+  /** Metros por segundo. */
+  readonly normal: number;
+  readonly conToda: number;
+  readonly paraAtras: number;
+  /** Metros por segundo al cuadrado, al arrancar y al soltar. */
+  readonly arranque: number;
+  readonly alSoltar: number;
+  /** Radianes por segundo al torcer las llantas. */
+  readonly torcer: number;
+  /** Metros por segundo al cuadrado hacia el lado: a más velocidad, la curva sale más abierta. */
+  readonly agarre: number;
+}
+
+export const EN_CARRO: Manera = {
+  ...{ normal: 9, conToda: 14, paraAtras: 3, arranque: 4, alSoltar: 2.5, torcer: 2.4, agarre: 7 },
+};
+/** Más ágil: arranca antes y dobla más cerrado. Para atrás se empuja con los pies. */
+export const EN_MOTO: Manera = {
+  ...{ normal: 10, conToda: 15, paraAtras: 1.2, arranque: 6, alSoltar: 3, torcer: 3.4, agarre: 9 },
+};
+/** Metros por segundo al cuadrado. */
 const FRENADO = 9;
 /** Metros por segundo. Más lento, ya paró. */
 const PARADO = 0.02;
-/** Radianes. Lo más que tuercen las llantas, y por segundo al torcer y al soltar. */
+/** Radianes. Lo más que tuercen las llantas, y por segundo al soltar. */
 const TIMON = 0.65;
-const TORCER = 2.4;
 const SOLTAR = 4;
-/** Metros por segundo al cuadrado hacia el lado: a más velocidad, la curva sale más abierta. */
-const AGARRE = 7;
 /** Parte del largo que hay entre las llantas de adelante y las de atrás. */
 export const ENTRE_EJES = 0.6;
 /** Metros que deja entre su costado y otro carro. Es más de lo que respeta el tráfico: así nadie lo atraviesa. */
@@ -77,6 +90,7 @@ export function manejar(
   { largo, ancho }: Pick<Bulto, 'largo' | 'ancho'>,
   alrededor: Via,
   segundos: number,
+  manera = EN_CARRO,
 ): Andando {
   // Un animal o un puesto que ya quedó debajo no lo amarra: puede irse.
   const circulos = circulosDe(pose, largo, ancho);
@@ -86,7 +100,7 @@ export function manejar(
       circulos.every(({ x, z }) => Math.hypot(x - centro.x, z - centro.z) >= radio + ancho / 2),
     ),
   };
-  const { velocidad: pide, timon } = conducir(marcha, pedales, largo, segundos);
+  const { velocidad: pide, timon } = conducir(marcha, pedales, largo, segundos, manera);
   const alcanza = largo / 2 + marcha.velocidad ** 2 / (2 * FRENADO);
   const paradas = (via.cebras ?? []).filter(
     ({ x, z }) => Math.hypot(x - pose.x, z - pose.z) >= alcanza,
@@ -114,18 +128,19 @@ export function conducir(
   { adelante, lado, correr }: Pedales,
   largo: number,
   segundos: number,
+  { normal, conToda, paraAtras, arranque, alSoltar, torcer, agarre } = EN_CARRO,
 ): Marcha {
-  const meta = adelante > 0 ? adelante * (correr ? CON_TODA : NORMAL) : adelante * PARA_ATRAS;
+  const meta = adelante > 0 ? adelante * (correr ? conToda : normal) : adelante * paraAtras;
   const frena = velocidad * adelante < 0;
-  const acelera = Math.abs(meta) > Math.abs(velocidad) ? ARRANQUE : AL_SOLTAR;
+  const acelera = Math.abs(meta) > Math.abs(velocidad) ? arranque : alSoltar;
   const nueva = acercar(velocidad, frena ? 0 : meta, (frena ? FRENADO : acelera) * segundos);
-  const agarra = Math.atan((AGARRE * largo * ENTRE_EJES) / Math.max(nueva ** 2, 0.1));
+  const agarra = Math.atan((agarre * largo * ENTRE_EJES) / Math.max(nueva ** 2, 0.1));
   const tope = Math.min(TIMON, agarra);
   const tuerce = Math.min(Math.max(lado, -1), 1) * tope;
   const suelta = Math.abs(tuerce) < Math.abs(timon) || tuerce * timon < 0;
   return {
     velocidad: adelante === 0 && Math.abs(nueva) < PARADO ? 0 : nueva,
-    timon: acercar(timon, tuerce, (suelta ? SOLTAR : TORCER) * segundos),
+    timon: acercar(timon, tuerce, (suelta ? SOLTAR : torcer) * segundos),
   };
 }
 

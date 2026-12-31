@@ -289,6 +289,37 @@ export const rayasDelCapo = (
   );
 };
 
+/**
+ * La tapa negra entre el capó y el parabrisas. El capó es curvo y corta el vidrio en escalera: ella lo cubre, con el
+ * borde de adelante parejo. `vidrioEn` dice en qué `z` está el vidrio a cada lado y altura.
+ */
+export const tapaDelCapo = (
+  piel: Piel,
+  medio: number,
+  vidrioEn: (x: number, y: number) => number,
+  color: number,
+): Pieza => {
+  // Se parte donde se quiebra el capó, y otra vez para seguir la curva del vidrio.
+  const quiebres = piel.forma.corte.fino
+    .filter(([, alto]) => alto >= 1)
+    .map(([parte]) => parte * piel.forma.medio);
+  const mitad = [...quiebres, medio * 0.25, medio * 0.85, medio]
+    .filter((x) => x > 0.02 && x <= medio)
+    .toSorted((a, b) => a - b);
+  const columnas = [...mitad.map((x) => -x).toReversed(), 0, ...mitad];
+  const enElSitio = (x: number, z: number) => {
+    const [ancho] = enElCapo(piel, 1, z, 0);
+    return enElCapo(piel, x / ancho, z, 1.5);
+  };
+  const [, orilla] = enElSitio(medio, vidrioEn(medio, piel.forma.arriba[0]?.[1] ?? 0));
+  const filas = columnas.map((x): readonly [Medida, Medida] => {
+    const abajo = vidrioEn(x, orilla);
+    const toca = vidrioEn(x, enElSitio(x, abajo)[1]);
+    return [enElSitio(x, toca - 0.03), enElSitio(x, abajo + 0.035)];
+  });
+  return calco([filas.map(([atras]) => atras), filas.map(([, adelante]) => adelante)], color);
+};
+
 /** Un rectángulo tieso, de frente: una placa no se dobla con la lámina. */
 export const tiesa = (
   piel: Piel,

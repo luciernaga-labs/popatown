@@ -95,3 +95,44 @@ describe('dos dedos', () => {
     expect(dedos.empuje().correr).toBe(false);
   });
 });
+
+describe('toque corto', () => {
+  const tocar = (en: { x: number; y: number }, dura: number, corre = 0) => {
+    const dedos = crearDedos();
+    dedos.apoyar(1, en, ANCHO, 1000);
+    dedos.mover(1, { x: en.x + corre, y: en.y });
+    return dedos.soltar(1, 1000 + dura);
+  };
+
+  test('cuenta a los dos lados de la pantalla, aunque el dedo tiemble', () => {
+    expect(tocar(EN, 90)).toEqual(EN);
+    expect(tocar({ x: 300, y: 500 }, 90, 6)).toEqual({ x: 300, y: 500 });
+  });
+
+  test('caminar, mirar o quedarse apoyado no es un toque', () => {
+    expect(tocar(EN, 90, 30)).toBeUndefined();
+    expect(tocar(EN, 600)).toBeUndefined();
+  });
+
+  test('un arrastre que vuelve a donde empezó tampoco', () => {
+    const dedos = crearDedos();
+    dedos.apoyar(1, EN, ANCHO, 0);
+    dedos.mover(1, { x: EN.x + 40, y: EN.y });
+    dedos.mover(1, EN);
+    expect(dedos.soltar(1, 100)).toBeUndefined();
+  });
+
+  test('si el sistema se lleva el dedo, no cuenta', () => {
+    const dedos = crearDedos();
+    dedos.apoyar(1, EN, ANCHO, 0);
+    expect(dedos.soltar(1)).toBeUndefined();
+  });
+
+  test('se puede tocar con otro dedo mientras uno camina y otro mira', () => {
+    const dedos = empujar(0.7);
+    dedos.apoyar(2, { x: 300, y: 500 }, ANCHO, 0);
+    dedos.apoyar(3, { x: 200, y: 400 }, ANCHO, 5000);
+    expect(dedos.soltar(3, 5080)).toEqual({ x: 200, y: 400 });
+    expect(dedos.empuje().adelante).toBe(1);
+  });
+});

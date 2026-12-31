@@ -3,9 +3,9 @@ import type { Partes } from '../afluencia/afluencia.ts';
 import { type EstadoDeAves, entreAves } from '../animales/aves.ts';
 import { type EstadoDeCompanero, entreCompanero } from '../animales/companero.ts';
 import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
-import { crearDetras, type Detras, seguirAlCarro } from '../camara/detras.ts';
+import { crearDetras, DESDE_LA_SILLA, type Detras, seguirAlCarro } from '../camara/detras.ts';
 import { crearOjos } from '../camara/ojos.ts';
-import type { Ciudad } from '../ciudad/contrato.ts';
+import type { Ciudad, Vehiculo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { doblarManubrio, girarHacia } from '../mundo/monopatin.ts';
 import {
@@ -24,7 +24,7 @@ import {
   repartirTiempo,
   seMueve,
 } from '../mundo/mundo.ts';
-import { bajarse, carroAlAlcance, subirse } from '../mundo/subirse.ts';
+import { alAlcance, bajarse, elQueMira, subirse } from '../mundo/subirse.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import type { EstadoDelTiempo } from '../tiempo/tiempo.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
@@ -40,6 +40,8 @@ export const CERCA_A_PIE = 0.1;
 const CARROS_DE_LA_GENTE = 60;
 /** Metros. Lo que levanta la tabla del monopatín. */
 const ALTO_DE_LA_TABLA = 0.15;
+/** Metros. Sentado en una moto se mira desde más abajo que de pie. */
+const EN_LA_SILLA = -0.17;
 
 export interface Paseo {
   /** Dónde se dibuja al jugador en este cuadro. */
@@ -79,18 +81,22 @@ export interface Paseo {
   /** Pasa el tiempo sin que nadie camine ni cambie la hora, como cuando la cámara la lleva una toma. */
   esperar(segundos: number, quietos: boolean, foco: Foco, alrededor?: Alrededor): void;
   ponerCamara(camara: PerspectiveCamera): void;
-  /** Cómo se dibuja el monopatín en este cuadro. Falta si va a pie. */
-  readonly monopatin: Montura | undefined;
-  /** El carro que maneja, como se dibuja en este cuadro. */
+  /** Cómo va ahora. No mira la entrada: ella misma lo pregunta. */
+  readonly comoVa: 'pie' | 'monopatin' | 'volante';
+  /** Cómo se dibuja la moto o el monopatín en este cuadro, para quien va encima. Falta si no va en uno. */
+  readonly montura: Montura | undefined;
+  /** El carro o la moto que maneja, como se dibuja en este cuadro. */
   readonly carro: CarroEnMano | undefined;
   readonly parqueados: readonly Parqueado[];
-  /** Lo que ocupan el carro que maneja y los que ha dejado cerca. */
+  /** Lo que ocupan el que maneja y los que ha dejado cerca. */
   readonly bultos: readonly Bulto[];
-  /** Si hay un carro parqueado al que se pueda subir desde ahí. */
-  readonly carroCerca: boolean;
-  /** Se sube al carro que tenga al alcance. Dice si se subió. */
-  subirse(): boolean;
-  /** Se baja a un lado del carro. Dice si había por dónde. */
+  /** A cuáles se puede subir desde ahí. Mientras no cambie, es la misma lista. */
+  readonly alAlcance: readonly Parqueado[];
+  /** De esos, el que mira. */
+  readonly elQueMira: Parqueado | undefined;
+  /** Se sube a ese. Dice si se subió. */
+  subirse(cual: Parqueado | undefined): boolean;
+  /** Se baja a un lado y lo deja ahí. Dice si había por dónde. */
   bajarse(): boolean;
   /** Trae a quien acompaña, o lo manda a casa. */
   acompanar(va: boolean): void;
@@ -110,7 +116,8 @@ export interface CarroEnMano extends Pose, Pick<Parqueado, 'id' | 'vehiculo' | '
   readonly rapidez: number;
 }
 
-export interface Montura {
+export interface Montura extends Pick<Parqueado, 'vehiculo' | 'tono'> {
+  readonly clase: NonNullable<Vehiculo['clase']>;
   /** Altura de los ojos. Sube y baja con ellos, para que no tiemble al frente. */
   readonly ojos: number;
   readonly rumbo: number;
@@ -129,7 +136,8 @@ interface Ajustes {
   readonly tiempo?: EstadoDelTiempo | undefined;
 }
 
-const QUIETO: Orden = { adelante: 0, lado: 0, rumbo: 0, correr: false };
+const QUIETO = { adelante: 0, lado: 0, correr: false };
+const SIN_NADA: readonly Parqueado[] = [];
 
 /** Un paseo a pie: junta lo que pide la persona, las reglas del mundo y los ojos. */
 export function crearPaseo(
@@ -148,11 +156,22 @@ export function crearPaseo(
   const ojos = crearOjos(alturaEn(en), conVaiven);
   let altura = ojos.mover(alturaEn(en), 0, 0);
 
-  /** Solo al manejar. */
+  /** Solo al manejar un carro. */
   let detras: Detras | undefined;
   let ojo: (Punto & { readonly y: number }) | undefined;
   let rumboDelCarro = 0;
-  let alcanza = { jugador: mundo.jugador, parqueados: mundo.parqueados, hay: false };
+  let alcanza = { jugador: mundo.jugador, parqueados: mundo.parqueados, cuales: SIN_NADA };
+
+  const claseDe = (vehiculo: string) => entorno.calles?.vehiculos[vehiculo]?.clase;
+  const enMoto = () => claseDe(mundo.jugador.carro?.vehiculo ?? '') === 'moto';
+  /** A quiénes tiene a la mano. Solo se vuelve a buscar si algo cambió de sitio. */
+  const buscarAlAlcance = () => {
+    const { jugador, parqueados } = mundo;
+    if (alcanza.jugador !== jugador || alcanza.parqueados !== parqueados) {
+      alcanza = { jugador, parqueados, cuales: alAlcance(mundo, entorno) };
+    }
+    return alcanza.cuales;
+  };
 
   /** Al subirse o bajarse no viaja de un sitio al otro: aparece. */
   const cambiar = (nuevo: typeof mundo): boolean => {
@@ -161,20 +180,21 @@ export function crearPaseo(
     antes = { ...antes, jugador: mundo.jugador, parqueados: mundo.parqueados };
     en = mundo.jugador;
     rumboDelCarro = mundo.jugador.rumbo;
-    detras = mundo.jugador.carro && crearDetras(entorno.choques, alturaEn);
+    detras = mundo.jugador.carro && !enMoto() ? crearDetras(entorno.choques, alturaEn) : undefined;
     ojo = undefined;
     return true;
   };
-  /** La cámara sigue al carro. Dice si todavía se mueve. */
-  const seguirDetras = (rumbo: number, segundos: number): boolean => {
-    if (!detras) return false;
+  /** La mirada sigue al carro o a la moto. Dice si todavía se mueve. */
+  const seguirAlFrente = (rumbo: number, segundos: number): boolean => {
+    if (!mundo.jugador.carro) return false;
     const mirada = { rumbo: entrada.orden().rumbo, inclinacion: entrada.inclinacion() };
     const giro = girarHacia(rumboDelCarro, rumbo);
     rumboDelCarro = rumbo;
-    const nueva = seguirAlCarro(mirada, giro, rumbo, entrada.sinMirar(), segundos);
+    const vuelveA = detras ? undefined : DESDE_LA_SILLA;
+    const nueva = seguirAlCarro(mirada, giro, rumbo, entrada.sinMirar(), segundos, vuelveA);
     entrada.ponerMirada(nueva);
-    ojo = detras.mover(en, nueva, segundos);
-    return !nueva.llego || !detras.quieta();
+    ojo = detras?.mover(en, nueva, segundos);
+    return !nueva.llego || detras?.quieta() === false;
   };
 
   const pasar = (segundos: number, orden: Orden, condiciones: Condiciones) => {
@@ -203,18 +223,25 @@ export function crearPaseo(
     get partes() {
       return partesDe(mundo, entorno.afluencia);
     },
-    get monopatin() {
-      const { rumbo: ahora, monopatin } = mundo.jugador;
-      if (!monopatin) return undefined;
+    get comoVa() {
+      const { carro, monopatin } = mundo.jugador;
+      return carro ? 'volante' : monopatin ? 'monopatin' : 'pie';
+    },
+    get montura() {
+      const { rumbo: ahora, monopatin, carro } = mundo.jugador;
+      const suya = monopatin ?? carro;
+      const clase = claseDe(suya?.vehiculo ?? '');
+      if (!suya || !clase) return undefined;
       const { rumbo } = antes.jugador;
-      const apunta = antes.jugador.monopatin
-        ? rumbo + girarHacia(rumbo, ahora) * (guardado / PASO)
-        : ahora;
+      const apunta = rumbo + girarHacia(rumbo, ahora) * (guardado / PASO);
       return {
+        clase,
+        vehiculo: suya.vehiculo,
+        tono: suya.tono,
         ojos: altura,
         rumbo: apunta,
-        dobla: doblarManubrio(apunta, entrada.orden().rumbo),
-        rapidez: Math.abs(monopatin.velocidad),
+        dobla: carro?.timon ?? doblarManubrio(apunta, entrada.orden().rumbo),
+        rapidez: Math.abs(suya.velocidad),
       };
     },
     get carro() {
@@ -234,14 +261,13 @@ export function crearPaseo(
     get parqueados() {
       return mundo.parqueados;
     },
-    get carroCerca() {
-      const { jugador, parqueados } = mundo;
-      if (alcanza.jugador !== jugador || alcanza.parqueados !== parqueados) {
-        alcanza = { jugador, parqueados, hay: carroAlAlcance(mundo, entorno) !== undefined };
-      }
-      return alcanza.hay;
+    get alAlcance() {
+      return buscarAlAlcance();
     },
-    subirse: () => cambiar(subirse(mundo, entorno)),
+    get elQueMira() {
+      return elQueMira(buscarAlAlcance(), mundo.jugador, entrada.orden().rumbo);
+    },
+    subirse: (cual) => cambiar(subirse(mundo, entorno, cual, entrada.orden().rumbo)),
     bajarse: () => cambiar(bajarse(mundo, entorno)),
     frenar() {
       mundo = frenar(mundo);
@@ -284,7 +310,8 @@ export function crearPaseo(
       return mundo.paso * PASO + guardado;
     },
     esperar(segundos, quietos, foco, alrededor) {
-      pasar(segundos, QUIETO, { ...alrededor, quietos, foco });
+      const { rumbo } = mundo.jugador;
+      pasar(segundos, { ...QUIETO, rumbo }, { ...alrededor, quietos, foco });
     },
     seguir(segundos, quietos, alrededor) {
       const gira = entrada.girar(segundos);
@@ -302,12 +329,13 @@ export function crearPaseo(
         alArrancar?.();
       }
       en = nueva;
-      const rueda = mundo.jugador.monopatin !== undefined || detras !== undefined;
-      const piso =
-        alturaEn(en, mundo.jugador.arriba) + (mundo.jugador.monopatin ? ALTO_DE_LA_TABLA : 0);
+      const { monopatin, carro } = mundo.jugador;
+      const rueda = monopatin !== undefined || carro !== undefined;
+      const sube = monopatin ? ALTO_DE_LA_TABLA : enMoto() ? EN_LA_SILLA : 0;
+      const piso = alturaEn(en, mundo.jugador.arriba) + sube;
       altura = ojos.mover(piso, rueda ? 0 : andado, segundos);
       const rumbo = a.rumbo + girarHacia(a.rumbo, b.rumbo) * parte;
-      const sigue = seguirDetras(rumbo, segundos);
+      const sigue = seguirAlFrente(rumbo, segundos);
       return gira || sigue || !parado || !ojos.quietos();
     },
     ponerCamara(camara) {

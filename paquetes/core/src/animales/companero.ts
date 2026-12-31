@@ -86,7 +86,7 @@ const RADIO = 0.35;
 /** Metros del centro a la cabeza y a la cadera, y lo que ocupan. */
 const PUNTAS = [0.42, -0.3];
 const PUNTA = 0.2;
-/** Metros por segundo. En monopatín a toda se queda atrás y alcanza después. */
+/** Metros por segundo. En moto o en monopatín a toda se queda atrás y alcanza después. */
 const MAXIMA = 7.5;
 /** Metros por segundo al cuadrado. */
 const EMPUJE = 9;
@@ -110,6 +110,8 @@ const ENTRE_HUELLAS = 0.4;
 const ENTRE_MIRADAS = 0.8;
 /** Metros a los que lo da por perdido, y segundos sin avanzar. Lo alcanza por otro lado cuando no lo miran. */
 const PERDIDO = 30;
+/** Metros. Tan lejos ya no se distingue, aunque quede al frente: una moto lo deja atrás en segundos. */
+const NO_SE_VE = 70;
 const ATASCADO = 2.5;
 /** Segundos quieto el dueño antes de sentarse, y lo que tarda. */
 const PACIENCIA = 1.4;
@@ -193,7 +195,7 @@ export function moverCompanero(
   // Sentado guarda dónde quedó el dueño, para no levantarse por cualquier paso.
   if (antes.sentado === 1 && movido < PACIENTE && lejos > ESPACIO) return { ...antes, paso };
 
-  const noLoVen = Math.cos(girar(rumboA(dueno, antes), mira)) < 0.4;
+  const noLoVen = lejos > NO_SE_VE || Math.cos(girar(rumboA(dueno, antes), mira)) < 0.4;
   if (noLoVen && (lejos > PERDIDO || antes.atascado > ATASCADO)) {
     const atras = terreno
       .choquesDe(dueno.arriba === true)

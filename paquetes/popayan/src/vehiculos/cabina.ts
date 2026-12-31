@@ -84,6 +84,17 @@ const filasDe = (cabina: Cabina, [abajo, arriba]: Par, fino: boolean) => {
   return fino && quiebre > abajo && quiebre < arriba ? [abajo, quiebre, arriba] : [abajo, arriba];
 };
 
+/** En qué `z` queda el parabrisas a `x` metros del centro y a esa altura. */
+export function parabrisasEn(cabina: Cabina, x: number, y: number): number {
+  const [base, , techo] = cabina.niveles;
+  const nivel = nivelEn(cabina, true, (y - base.y) / (techo.y - base.y));
+  const orilla = planta(nivel, cabina, true)
+    .filter(([, , z]) => z > (nivel.atras + nivel.adelante) / 2)
+    .map(([lado, , z]): Par => [lado, z])
+    .toSorted((a, b) => a[0] - b[0]);
+  return leer(orilla, Math.abs(x));
+}
+
 /** Un vidrio de adelante (`1`) o de atrás (`-1`). `medio` y `alto` van en partes de la cabina. */
 export const parabrisas = (
   cabina: Cabina,

@@ -5,13 +5,18 @@ import { avanzar, crearMundo, frenar, type Mundo, type Orden, RADIO_JUGADOR } fr
 
 const ciudad = { origen: [10, 45] as const };
 const libres = crearChoques({ muros: [], postes: [] });
-const suelta: Orden = { adelante: 0, lado: 0, rumbo: 0, correr: false, monopatin: true };
+const suelta: Orden = { adelante: 0, lado: 0, rumbo: 0, correr: false };
 const seguir = (mundo: Mundo, orden: Orden, pasos: number, choques = libres) => {
   let actual = mundo;
   for (let i = 0; i < pasos; i++) actual = avanzar(actual, orden, { choques });
   return actual;
 };
-const inicio = crearMundo(ciudad);
+const aPie = crearMundo(ciudad);
+const suyo = { id: 1, vehiculo: 'monopatin', tono: 0 };
+const inicio: Mundo = {
+  ...aPie,
+  jugador: { ...aPie.jugador, monopatin: { ...suyo, velocidad: 0 } },
+};
 const rapidez = (mundo: Mundo) => mundo.jugador.monopatin?.velocidad;
 const conToda = { ...suelta, adelante: 1, correr: true };
 
@@ -87,14 +92,11 @@ describe('monopatín', () => {
     }
   });
 
-  test('al bajarse queda donde estaba, y al salir de la página se detiene en seco', () => {
+  test('al salir de la página se detiene en seco', () => {
     const andando = seguir(inicio, conToda, 100);
-    const { monopatin: _, ...aPie } = andando.jugador;
-    expect(seguir(andando, { ...suelta, monopatin: false }, 30).jugador).toEqual(aPie);
+    const { x, z } = andando.jugador;
     expect(seguir(frenar(andando), suelta, 30).jugador).toMatchObject({
-      x: aPie.x,
-      z: aPie.z,
-      monopatin: { velocidad: 0 },
+      ...{ x, z, monopatin: { ...suyo, velocidad: 0 } },
     });
   });
 });

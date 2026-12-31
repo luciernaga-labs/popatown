@@ -1,5 +1,5 @@
 import type { Mirada } from '../camara/detras.ts';
-import { crearDedos, type Palanca } from '../mandos/dedos.ts';
+import { crearDedos, type Palanca, type Toque } from '../mandos/dedos.ts';
 import { crearGirador } from '../mandos/giro.ts';
 import type { Orden } from '../mundo/mundo.ts';
 
@@ -10,8 +10,8 @@ const SENSIBILIDAD_DEDO = 0.006;
 /** Radianes. Un poco antes de la vertical, para que la vista no se voltee. */
 const MIRAR_ARRIBA = 1.45;
 const MIRAR_ABAJO = -1.28;
-/** Por el sitio en el teclado, como las demás: sube y baja del carro que esté al alcance o, si no hay, del monopatín. */
-const MONTAR = 'KeyE';
+/** Por el sitio en el teclado, como las demás: sube y baja de lo que esté al alcance. */
+const SUBIRSE = 'KeyE';
 
 type Tecla =
   | 'adelante'
@@ -46,10 +46,6 @@ export interface Entrada {
   orden(): Orden;
   /** Radianes hacia arriba. */
   inclinacion(): number;
-  /** Se sube al monopatín, o se baja. En carro no hace nada. */
-  montar(): void;
-  /** Se sube al carro que tenga al alcance, o se baja. Dice si se pudo. */
-  usarCarro(): boolean;
   /** Cambia hacia dónde mira, como cuando la cámara sigue al carro. */
   ponerMirada(mirada: Mirada): void;
   /** Segundos desde que la persona movió la mirada. */
@@ -59,23 +55,23 @@ export interface Entrada {
 interface AvisosDeEntrada {
   readonly alCambiar: () => void;
   readonly alMoverPalanca?: ((palanca: Palanca | undefined) => void) | undefined;
-  readonly alMontar?: ((montado: boolean) => void) | undefined;
-  /** Sube a la persona al carro que tenga al alcance, y dice si se subió. */
-  readonly subirse: () => boolean;
-  /** La baja del carro, y dice si se bajó. */
-  readonly bajarse: () => boolean;
+  /** Cómo va la persona. En monopatín, ir de lado es doblar la mirada; al volante, es el timón. */
+  readonly comoVa: () => 'pie' | 'monopatin' | 'volante';
+  /** La sube a lo que tenga al alcance, o la baja. Dice si se pudo. */
+  readonly subirseOBajarse: () => boolean;
+  /** Lo mismo con un toque corto en ese punto. `maneja` dice si el otro pulgar lleva la palanca. */
+  readonly tocar: (en: Toque, maneja: boolean) => boolean;
 }
 
 /** Vuelve teclas, ratón y dedos una `Orden`. Avisa cuando algo cambia. */
 export function crearEntrada(
   lienzo: HTMLCanvasElement,
   rumboInicial: number,
-  { alCambiar, alMoverPalanca, alMontar, subirse, bajarse }: AvisosDeEntrada,
+  { alCambiar, alMoverPalanca, comoVa, subirseOBajarse, tocar }: AvisosDeEntrada,
 ): Entrada {
   let rumbo = rumboInicial;
   let inclinacion = 0;
   let arrastra = false;
-  let modo: 'pie' | 'monopatin' | 'carro' = 'pie';
   let sinMirar = 0;
   const abajo = new Set<string>();
   const { ownerDocument: pagina } = lienzo;
@@ -93,22 +89,11 @@ export function crearEntrada(
     alMoverPalanca?.(dedos.palanca());
     alCambiar();
   };
-  const montar = () => {
-    if (modo === 'carro') return;
-    modo = modo === 'monopatin' ? 'pie' : 'monopatin';
-    alMontar?.(modo === 'monopatin');
-    alCambiar();
-  };
-  const usarCarro = () => {
-    const enCarro = modo === 'carro';
-    if (!(enCarro ? bajarse() : subirse())) return false;
-    // El monopatín se guarda: al bajarse queda a pie.
-    if (modo === 'monopatin') alMontar?.(false);
-    modo = enCarro ? 'pie' : 'carro';
+  const cambiarSi = (pudo: boolean) => {
+    if (!pudo) return;
     sinMirar = Number.POSITIVE_INFINITY;
     girador.parar();
     alCambiar();
-    return true;
   };
   const soltarTodo = () => {
     abajo.clear();
@@ -128,7 +113,7 @@ export function crearEntrada(
     addEventListener('keydown', (evento) => {
       const { code, metaKey, ctrlKey, altKey, repeat } = evento;
       if (metaKey || ctrlKey || altKey) return;
-      if (code === MONTAR && !repeat && !usarCarro()) montar();
+      if (code === SUBIRSE && !repeat) cambiarSi(subirseOBajarse());
       if (!(code in TECLAS)) return;
       evento.preventDefault();
       if (abajo.has(code)) return;
@@ -146,24 +131,26 @@ export function crearEntrada(
     // Un portátil o un tablet puede tener las dos cosas: manda lo que se use en cada toque.
     lienzo.addEventListener(
       'pointerdown',
-      ({ button, pointerId, pointerType, clientX, clientY }) => {
+      ({ button, pointerId, pointerType, clientX, clientY, timeStamp }) => {
         if (button !== 0) return;
         if (pointerType === 'mouse') {
           arrastra = true;
           tomar();
           return;
         }
-        dedos.apoyar(pointerId, { x: clientX, y: clientY }, lienzo.clientWidth);
+        dedos.apoyar(pointerId, { x: clientX, y: clientY }, lienzo.clientWidth, timeStamp);
         avisarDedos();
       },
     );
     for (const tipo of ['pointerup', 'pointercancel'] as const) {
-      addEventListener(tipo, ({ pointerId, pointerType }) => {
+      addEventListener(tipo, ({ pointerId, pointerType, timeStamp }) => {
         if (pointerType === 'mouse') {
           arrastra = false;
           return;
         }
-        dedos.soltar(pointerId);
+        // Un `pointercancel` es del sistema, no de la persona.
+        const toque = dedos.soltar(pointerId, tipo === 'pointerup' ? timeStamp : undefined);
+        if (toque) cambiarSi(tocar(toque, dedos.palanca() !== undefined));
         avisarDedos();
       });
     }
@@ -188,15 +175,16 @@ export function crearEntrada(
   const oprimida = (cual: Tecla) => [...abajo].some((code) => TECLAS[code] === cual);
   const eje = (mas: Tecla, menos: Tecla) => Number(oprimida(mas)) - Number(oprimida(menos));
   const haciaElLado = (pulgar: number) => {
-    if (modo === 'monopatin') return 0;
-    return eje('derecha', 'izquierda') + pulgar * (modo === 'carro' ? TIMON_DEL_PULGAR : 1);
+    const va = comoVa();
+    if (va === 'monopatin') return 0;
+    return eje('derecha', 'izquierda') + pulgar * (va === 'volante' ? TIMON_DEL_PULGAR : 1);
   };
   return {
     escuchar,
     girar(segundos) {
       // En monopatín, ir de lado es doblar: la mirada gira y él la sigue.
       const dobla =
-        modo === 'monopatin' ? eje('derecha', 'izquierda') + suavizar(dedos.empuje().lado) : 0;
+        comoVa() === 'monopatin' ? eje('derecha', 'izquierda') + suavizar(dedos.empuje().lado) : 0;
       const pide = {
         x: Math.min(Math.max(eje('mirarDerecha', 'mirarIzquierda') + dobla, -1), 1),
         y: eje('mirarArriba', 'mirarAbajo'),
@@ -213,12 +201,9 @@ export function crearEntrada(
         lado: haciaElLado(empuje.lado),
         rumbo,
         correr: oprimida('correr') || empuje.correr,
-        monopatin: modo === 'monopatin',
       };
     },
     inclinacion: () => inclinacion,
-    montar,
-    usarCarro,
     ponerMirada(mirada) {
       ({ rumbo, inclinacion } = mirada);
     },

@@ -4,6 +4,7 @@ import {
   type Cabina,
   casa,
   parabrisas,
+  parabrisasEn,
   quiebreDe,
   siluetasAlFrente,
   siluetasAlLado,
@@ -49,6 +50,7 @@ import {
   parachoquesDe,
   rayasDelCapo,
   redondelesEnLaPunta,
+  tapaDelCapo,
   tiesa,
 } from './piel.ts';
 import { huecos, type Rin, rodajeDe } from './ruedas.ts';
@@ -382,7 +384,8 @@ const asientos = ({ cabina, puertas, parales }: Carro): Pieza[] => {
 };
 
 /** Los marcos negros de los vidrios: el caucho y los parales de la mitad. */
-const marcos = ({ cabina, parales }: Carro): Pieza[] => [
+const marcos = ({ cabina, parales }: Carro, piel: Piel): Pieza[] => [
+  tapaDelCapo(piel, cabina.niveles[0].medio * 0.9, (x, y) => parabrisasEn(cabina, x, y), NEGRO),
   parabrisas(cabina, 1, 0.885, [0.02, 0.99], true, NEGRO),
   parabrisas(cabina, -1, 0.85, [0.1, 0.94], true, NEGRO),
   ...(
@@ -614,7 +617,7 @@ const armarCarro = (propio: Carro): ModeloDeVehiculo => {
         ...(deNegro ? espejo : []),
         ...repuesto(carro, fino),
         ...(carro.redondas ? defensas(PLASTICO) : []),
-        ...(fino ? [...marcos(carro), ...detalles(carro, piel)] : []),
+        ...(fino ? [...marcos(carro, piel), ...detalles(carro, piel)] : []),
       ],
       pintadas: [
         ...cuerpo(piel, PINTADO),

@@ -128,7 +128,7 @@ export {
   ponerHora,
   RADIO_JUGADOR,
 } from './mundo/mundo.ts';
-export { bajarse, carroAlAlcance, subirse } from './mundo/subirse.ts';
+export { alAlcance, bajarse, subirse } from './mundo/subirse.ts';
 export { armar } from './objetos/modelo.ts';
 export { escogerNivel, triangulosPorNivel } from './objetos/niveles.ts';
 export { ponerEn, solidosDe } from './objetos/solidos.ts';
@@ -142,6 +142,6 @@ export type { Tiempo } from './tiempo/tiempo.ts';
 export { avanzarTrafico, crearCirculacion } from './transito/avanzar.ts';
 export { crearCalles } from './transito/calles.ts';
 export { dondeVa, enElCarril, type Pose } from './transito/carro.ts';
-export { circulosDe, type Parqueado, parquear } from './transito/parqueados.ts';
+export { circulosDe, type Parqueado, parquear, ponerALaMano } from './transito/parqueados.ts';
 export { turnarParqueados } from './transito/presentes.ts';
 export { crearRed } from './transito/red.ts';

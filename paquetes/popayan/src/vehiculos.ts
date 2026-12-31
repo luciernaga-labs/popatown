@@ -1,5 +1,6 @@
 import type { Trafico, Vehiculo } from '@popatown/core';
 import { modelosDeCarro } from './vehiculos/carros.ts';
+import { modeloDeMonopatin } from './vehiculos/monopatin.ts';
 import { modelosDeMoto } from './vehiculos/motos.ts';
 import { modelosDeServicio } from './vehiculos/servicio.ts';
 
@@ -10,6 +11,9 @@ const BUSETA = { ...GRANDE, largo: 7, ancho: 2.1 };
 
 /** Las que van de afán: pasan por la izquierda de la fila. */
 const DE_AFAN = { ...MOTO, velocidad: 12.5, aceleracion: 4.5, adelanta: true } as const;
+
+/** Las que están solas en la calle, para subirse. */
+const SOLA = { ...MOTO, peso: 0, clase: 'moto' } as const;
 
 /**
  * Los pesos son un supuesto: motos 70 % y más de la mitad de afán; particulares 17 %, taxis 9 %,
@@ -62,6 +66,14 @@ export const vehiculos: Readonly<Record<string, Vehiculo>> = {
   busetaRoja: { ...BUSETA, peso: 0.5, modelo: modelosDeServicio.busetaRoja },
   busetaVerde: { ...BUSETA, peso: 0.5, modelo: modelosDeServicio.busetaVerde },
   furgon: { ...GRANDE, largo: 5.2, ancho: 2, peso: 2, modelo: modelosDeServicio.furgon },
+  motoSola: { ...SOLA, modelo: modelosDeMoto.motoSola },
+  deportivaSola: { ...SOLA, modelo: modelosDeMoto.deportivaSola },
+  automaticaSola: { ...SOLA, modelo: modelosDeMoto.automaticaSola },
+  monopatin: {
+    ...{ largo: 1.15, ancho: 0.5, velocidad: 6, aceleracion: 4, frenado: 10, peso: 0 },
+    clase: 'monopatin',
+    modelo: modeloDeMonopatin,
+  },
 };
 
 /** Alrededor de quien juega. Cerca del centro da el tope de vehículos. */
@@ -69,5 +81,18 @@ export const trafico: Trafico = {
   densidad: 60,
   semilla: 1,
   // La ocupación es un supuesto. Solo caben donde sobra calzada al lado de los carriles.
-  parqueados: { ocupacion: 0.6, vehiculos: ['compacto', 'sedan', 'camioneta', 'campero'] },
+  parqueados: [
+    { ocupacion: 0.6, vehiculos: ['compacto', 'sedan', 'camioneta', 'campero'] },
+    // Pocas: con más, les quitarían el puesto a carros que se alcanzan a ver.
+    { ocupacion: 0.06, vehiculos: ['motoSola', 'automaticaSola', 'motoSola', 'deportivaSola'] },
+  ],
+  // Uno a la vista de quien entra y otros en sitios de paso: si alguien deja el suyo lejos, hay otro cerca.
+  aLaMano: [
+    { vehiculo: 'monopatin', en: [-76.6063994, 2.4416456], giro: 244 }, // El parque.
+    { vehiculo: 'monopatin', en: [-76.605044, 2.4439631], giro: 20 }, // El Humilladero.
+    { vehiculo: 'monopatin', en: [-76.6085039, 2.4431923], giro: 70 }, // San Francisco.
+    { vehiculo: 'monopatin', en: [-76.6056702, 2.4453257], giro: 110 }, // El Museo Negret.
+    { vehiculo: 'monopatin', en: [-76.604317, 2.4432157], giro: 107 }, // La Casa Mosquera.
+    { vehiculo: 'monopatin', en: [-76.6029678, 2.4403454], giro: 200 }, // La Ermita.
+  ],
 };

@@ -212,8 +212,23 @@ const cola = (y: number, z: number, cuelgaDe: number): Pieza[] => [
   ...aLosLados(0.13, (x) => caja([x, y - 0.03, z + 0.04], [0.07, 0.035, 0.04], DIRECCIONAL)),
 ];
 
+/** La pata de los dos lados, abierta en el piso. */
+const pata = (alto: number): Pieza[] =>
+  aLosLados(1, (lado) =>
+    vara(
+      [
+        [lado * 0.07, alto, -0.24],
+        [lado * 0.15, 0.015, -0.3],
+      ],
+      0.014,
+      NEGRO,
+      3,
+    ),
+  );
+
 interface Moto {
-  readonly ropa: Ropa;
+  /** Si falta, está parqueada: nadie va en ella y se apoya en su pata. */
+  readonly ropa?: Ropa;
   /** La de quien va atrás, si van dos. */
   readonly pareja?: Ropa;
   /** El color del cajón de domicilios. */
@@ -577,7 +592,7 @@ function deCalle(clase: DeCalle, { ropa, pareja, caja: baul, pinturas }: Moto): 
       ...(fino ? [] : EJES.flatMap((eje) => ruedaDeLejos(eje, clase.rueda))),
       ...clase.fijas(fino),
       ...manubrio(y, z, medio, fino),
-      ...sentado(ropa, clase.postura, detalle),
+      ...(ropa ? sentado(ropa, clase.postura, detalle) : pata(clase.rueda.radio)),
       ...(pareja ? sentado(pareja, DE_PARRILLERO, detalle, true) : []),
       ...(baul === undefined ? [] : cajon([0, 0.9, -0.8], baul, fino)),
       ...(fino ? [...espejos(y, z), ...cola(0.76, -1.0, clase.cola)] : []),
@@ -652,7 +667,7 @@ function automatica({ ropa, pinturas }: Moto): ModeloDeVehiculo {
         ]),
         0x39444c,
       ),
-      ...sentado(ropa, EN_SILLA, fino ? 'cerca' : 'lejos'),
+      ...(ropa ? sentado(ropa, EN_SILLA, fino ? 'cerca' : 'lejos') : pata(llanta.radio)),
       ...(fino
         ? [
             ...espejos(1.03, 0.32),
@@ -748,6 +763,8 @@ function automatica({ ropa, pinturas }: Moto): ModeloDeVehiculo {
 const PIEL = 0xa9764f;
 const PIEL_OSCURA = 0x8b5a3a;
 const PINTURAS = [0x1d1f22, 0x1d1f22, 0xb3262b, 0x1f4a8a, 0x6d7276];
+const DE_DEPORTIVA = [0xb3262b, 0x1d1f22, 0x2456a6, 0xd9d8d3];
+const DE_AUTOMATICA = [0x1d1f22, 0xd9d8d3, 0x6d7276, 0xb3262b, 0x2f6f7a];
 
 export const modelosDeMoto = {
   moto: deCalle(deTrabajo, {
@@ -761,7 +778,7 @@ export const modelosDeMoto = {
   }),
   deportiva: deCalle(deportiva, {
     ropa: { arriba: 0x2b2d31, abajo: 0x3b4a61, manos: PIEL, casco: 0x8e2a26 },
-    pinturas: [0xb3262b, 0x1d1f22, 0x2456a6, 0xd9d8d3],
+    pinturas: DE_DEPORTIVA,
   }),
   domicilio: deCalle(deTrabajo, {
     ropa: { arriba: 0x4d5a46, abajo: 0x2b2d31, manos: PIEL_OSCURA },
@@ -770,6 +787,9 @@ export const modelosDeMoto = {
   }),
   automatica: automatica({
     ropa: { arriba: 0xb9b2a4, abajo: 0x3b4a61, manos: PIEL, casco: 0xd9d8d3 },
-    pinturas: [0x1d1f22, 0xd9d8d3, 0x6d7276, 0xb3262b, 0x2f6f7a],
+    pinturas: DE_AUTOMATICA,
   }),
+  motoSola: deCalle(deTrabajo, { pinturas: PINTURAS }),
+  deportivaSola: deCalle(deportiva, { pinturas: DE_DEPORTIVA }),
+  automaticaSola: automatica({ pinturas: DE_AUTOMATICA }),
 };

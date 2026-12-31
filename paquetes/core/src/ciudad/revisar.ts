@@ -81,10 +81,13 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     }
   }
   for (const [clave, vehiculo] of Object.entries(ciudad.vehiculos ?? {})) {
-    const { modelo, adelanta: _, ventana, ...medidas } = vehiculo;
+    const { modelo, adelanta: _, clase: __, ventana, peso, ...medidas } = vehiculo;
     for (const [nombre, medida] of Object.entries(medidas)) revisarMedida(clave, nombre, medida);
     if (ventana && !Object.values(ventana).every(Number.isFinite)) {
       problemas.push(`${clave}: su ventana necesita tres medidas.`);
+    }
+    if (!(Number.isFinite(peso) && peso >= 0)) {
+      problemas.push(`${clave}: el peso no puede ser negativo.`);
     }
     revisarVehiculo(clave, modelo, problemas);
   }
@@ -92,7 +95,22 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarMedida('trafico', 'densidad', ciudad.trafico.densidad);
     if (Object.keys(ciudad.vehiculos ?? {}).length === 0) {
       problemas.push('trafico: no hay vehículos.');
+    } else if (Object.values(ciudad.vehiculos ?? {}).every(({ peso }) => peso === 0)) {
+      problemas.push('trafico: algún vehículo debe tener un peso mayor que cero.');
     }
+    const { parqueados = [], aLaMano = [] } = ciudad.trafico;
+    const quietos = [
+      ...parqueados.flatMap((grupo) => grupo.vehiculos),
+      ...aLaMano.map(({ vehiculo }) => vehiculo),
+    ];
+    for (const clave of new Set(quietos)) {
+      if (!ciudad.vehiculos?.[clave]) problemas.push(`trafico: no existe el vehículo ${clave}.`);
+    }
+    revisarPuntos(
+      'trafico',
+      aLaMano.map(({ en }) => en),
+      0,
+    );
   }
   for (const { id, en, ciclo, verde, ambar, poste } of ciudad.semaforos ?? []) {
     revisarId(id);
