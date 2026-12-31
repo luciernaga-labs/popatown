@@ -1,4 +1,4 @@
-import type { Detalle } from '@popatown/core';
+import type { Cuerpo, Detalle } from '@popatown/core';
 import { desagues, faroles } from './adornos.ts';
 import {
   balcones,
@@ -11,11 +11,11 @@ import {
   ventanas,
 } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
-import { canal, conMarco, LADRILLO, MADERA, pintada, relieve, zocalo } from './piezas.ts';
+import { asomar, canal, conMarco, LADRILLO, MADERA, pintada, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
-// Carrera 11, de la calle 6 a la calle 5. Se miró en una serie de Mapillary de kaxtillo (18-02-2016), en carro hacia
-// el norte. El orden de las casas, los pisos y los colores son vistos; los puestos (±2 m) y las alturas (±0,5 m) son
+// Carrera 11, de la calle 6 a la calle 5. Se miró en dos series de Mapillary de kaxtillo, en carro: hacia el norte
+// (18-02-2016) y de la calle 5A hacia el sur (05-08-2016), que trae de frente la acera oriental de esa esquina. El orden de las casas, los pisos y los colores son vistos; los puestos (±2 m) y las alturas (±0,5 m) son
 // estimados. Los andenes tenían carros y toldos: parte de los primeros pisos no se ve. Los letreros de esas fotos no
 // van: nadie ha confirmado que esos locales sigan. En el occidente el mapa dibuja tres rectángulos iguales: cuál casa
 // es cada uno sale del orden de la foto.
@@ -29,6 +29,7 @@ const OSCURA = 0x2a2320;
 const VIDRIO = 0x3c4850;
 const PERSIANA = 0x8d8b86;
 const UN_PISO = 4.4;
+const MURO_DEL_CAFE = 1;
 const DOS_PISOS = 7;
 
 /** Persiana metálica de local. */
@@ -43,48 +44,144 @@ const deTechoPlano = (receta: Receta): Receta => ({
 
 // --- Acera oriental, de sur a norte ---
 
-/** La puertica de arco amarillo, los locales con tejadillo y el costado que sigue. */
-const localesDelArco: Receta = casona(
-  UN_PISO,
-  { muro: 0xd9d2c2, techo: 0x77706a, hierro: HIERRO },
-  {
-    occidente: [
-      conMarco(desdeLaIzquierda(10, [8]), {
-        ancho: 1.2,
-        base: 0,
-        alto: 2.8,
-        marco: 0.4,
-        piedra: 0xd2ae5c,
-        hoja: 0x55565a,
-        forma: 'arco',
-      }),
-      ventanas(desdeLaIzquierda(10, [4.8, 1.8]), 0, 2.6, 2.3, OSCURA),
-      rejas(desdeLaIzquierda(10, [4.8, 1.8]), 0, 2.6, 2.3),
-      // El tejadillo de zinc.
-      relieve(desdeLaIzquierda(10, [3.4]), 6.4, 2.95, 0.12, 0.9, 0x6d6862),
-      canal(10, UN_PISO),
-    ],
-  },
-);
+const LARGO_DE_LA_DROGUERIA = 4.4;
+const TEJADO = 6.4;
+/** Angosta y alta, de tejado a dos aguas con el piñón a la calle. */
+const casaDelPinon: Cuerpo = {
+  ...casona(
+    TEJADO,
+    { muro: 0xe9deb8, techo: 0x7d5a48, hierro: HIERRO },
+    {
+      occidente: [
+        conMarco(desdeLaIzquierda(LARGO_DE_LA_DROGUERIA, [2.2]), {
+          ancho: 1.6,
+          base: 4,
+          alto: 1.3,
+          marco: 0.1,
+          piedra: 0x5a2c25,
+          hoja: 0xb59a68,
+        }),
+        ventanas(desdeLaIzquierda(LARGO_DE_LA_DROGUERIA, [2.2]), 0, 2.4, 1.7, VIDRIO),
+        relieve(desdeLaIzquierda(LARGO_DE_LA_DROGUERIA, [2.3]), 3.7, 2.65, 0.9, 0.6, 0xe9e5da),
+        {
+          tipo: 'silueta',
+          en: [0],
+          base: TEJADO,
+          puntos: [
+            [-LARGO_DE_LA_DROGUERIA / 2, 0],
+            [0, 1.15],
+            [LARGO_DE_LA_DROGUERIA / 2, 0],
+          ],
+          vuelo: 0,
+          fondo: 7.5,
+        },
+        {
+          tipo: 'silueta',
+          en: [0],
+          base: TEJADO,
+          puntos: [
+            [-2.75, -0.24],
+            [-2.75, -0.08],
+            [0, 1.36],
+            [2.75, -0.08],
+            [2.75, -0.24],
+            [0, 1.18],
+          ],
+          vuelo: 0.6,
+          fondo: 7.6,
+          color: 0x7d5a48,
+        },
+      ],
+    },
+  ).fachada,
+  techo: 'plano',
+  altura: TEJADO,
+  // Medido sobre el frente del mapa: 3 m para el café y 4,4 para esta.
+  contorno: asomar([
+    [-76.6112476, 2.4424151],
+    [-76.611261, 2.4423774],
+    [-76.6111975, 2.4423548],
+    [-76.611184, 2.4423925],
+  ]),
+};
 
-/** Angosta y alta, con marquesina sobre la puerta. */
-const casaDeLaMarquesina: Receta = casona(
+/** El café de techo de zinc, la casa del piñón y, al sur, los locales de reja y la puertica de arco amarillo. */
+const localesDelArco: Receta = (() => {
+  const base = casona(
+    UN_PISO,
+    { muro: 0xd9d2c2, techo: 0x77706a, hierro: HIERRO },
+    {
+      occidente: [
+        conMarco(desdeLaIzquierda(10, [8]), {
+          ancho: 1.2,
+          base: 0,
+          alto: 2.8,
+          marco: 0.4,
+          piedra: 0xd2ae5c,
+          hoja: 0x55565a,
+          forma: 'arco',
+        }),
+        ventanas(desdeLaIzquierda(10, [4.8, 1.8]), 0, 2.6, 2.3, OSCURA),
+        rejas(desdeLaIzquierda(10, [4.8, 1.8]), 0, 2.6, 2.3),
+        // El tejadillo de zinc.
+        relieve(desdeLaIzquierda(10, [3.4]), 6.4, 2.95, 0.12, 0.9, 0x6d6862),
+        canal(10, UN_PISO),
+      ],
+    },
+  );
+  const cafe: readonly Detalle[] = [
+    {
+      tipo: 'vano',
+      en: [0],
+      ancho: 2.3,
+      base: 0,
+      alto: 2.4,
+      fondo: 1.4,
+      color: 0x5f2f28,
+      dentro: [relieve([-0.4], 1.1, 0, 0.95, 0.6, 0x9a6b43)],
+    },
+    relieve([0], 2.7, 2.5, 0.1, 0.55, 0x8a5e55),
+  ];
+  return {
+    ...base,
+    fachada: {
+      ...base.fachada,
+      cuerpos: [casaDelPinon],
+      frentes: [
+        ...base.fachada.frentes,
+        { mira: 'occidente', muro: MURO_DEL_CAFE, pisos: [], detalles: cafe },
+      ],
+    },
+  };
+})();
+
+const LARGO_DE_LA_ESCALONADA = 6.8;
+const enLaEscalonada = (puestos: readonly number[]) =>
+  desdeLaIzquierda(LARGO_DE_LA_ESCALONADA, puestos);
+/** Blanca, con la entrada bajo el balcón y un cuerpo que sale a la derecha. */
+const casaEscalonada: Receta = casona(
   DOS_PISOS,
-  { muro: BEIGE, techo: TEJA, hierro: HIERRO },
+  { muro: 0xf0ebdd, techo: TEJA, hierro: 0xe2ded2 },
   {
     occidente: [
-      puertas(desdeLaIzquierda(6.8, [4.9]), 1.1, OSCURA),
-      persianas(desdeLaIzquierda(6.8, [2.2]), 2.4, 0xd9d6ce),
-      barandas(desdeLaIzquierda(6.8, [2.2]), 2.4, 0, 2.6, 0),
-      relieve(desdeLaIzquierda(6.8, [3.2]), 5.6, 2.95, 0.7, 0.8, BLANCO),
-      conMarco(desdeLaIzquierda(6.8, [3.6]), {
-        ancho: 2.1,
-        base: 4.2,
-        alto: 1.9,
-        marco: 0.12,
-        piedra: MADERA,
-      }),
-      canal(6.8, DOS_PISOS),
+      {
+        tipo: 'vano',
+        en: enLaEscalonada([1.95]),
+        ancho: 2,
+        base: 0,
+        alto: 2.9,
+        fondo: 1.1,
+        color: 0xe4decd,
+        dentro: [ventanas([0.45], 0, 2.3, 0.9, 0x6b6a64)],
+      },
+      ventanas(enLaEscalonada([2.5]), 3.6, 2.1, 0.8, VIDRIO),
+      relieve(enLaEscalonada([1.9]), 2.6, 3.35, 0.2, 0.85, 0xf0ebdd),
+      barandas(enLaEscalonada([1.9]), 2.4, 3.55, 0.9, 0.8),
+      ...pintada({ desde: -0.2, hasta: 3.38, alto: 6.3, vuelo: 0.3, color: 0xf0ebdd }, [
+        ventanas(enLaEscalonada([4.3, 5.85]), 1.4, 1.4, 1, VIDRIO),
+        ventanas(enLaEscalonada([5.1]), 4.4, 1.5, 2.2, VIDRIO),
+      ]),
+      canal(LARGO_DE_LA_ESCALONADA, DOS_PISOS),
     ],
   },
 );
@@ -180,22 +277,42 @@ const esquinaDeLaCalle5: Receta = (() => {
 // --- Acera occidental, de sur a norte ---
 
 const ALTO_DE_TRES = 9.4;
-const enElBlanco = (puestos: readonly number[]) => desdeLaIzquierda(22.8, puestos);
-/** Tres pisos lisos: dos cuerpos con ventanas angostas y uno ciego en el medio. */
-const edificioBlanco: Receta = deTechoPlano(
+const enElDePiedra = (puestos: readonly number[]) => desdeLaIzquierda(22.8, puestos);
+/** Por la calle 5A, del fondo hacia la carrera. */
+const porLaCalle5A = (puestos: readonly number[]) => desdeLaIzquierda(15.9, puestos);
+const PIEDRA_CLARA = 0xd5cfc2;
+/**
+ * Tres pisos de piedra clara: dos cuerpos con ventanas angostas y uno ciego en el medio. Por la calle 5A la piedra
+ * es lisa abajo y rugosa arriba, en dos paños. Es la sede del Banco Mundo Mujer en OpenStreetMap; va sin letrero
+ * porque el de hoy no se ha visto.
+ */
+const edificioDePiedra: Receta = deTechoPlano(
   casona(
     ALTO_DE_TRES,
-    { muro: BLANCO, techo: 0xb9b5ab, hierro: HIERRO },
+    { muro: PIEDRA_CLARA, techo: 0xb9b5ab, hierro: HIERRO },
     {
       oriente: [
         ...[0.8, 3.7, 6.6].map((base) =>
-          ventanas(enElBlanco([2, 5, 16.6, 18.8]), base, 1.9, 0.9, VIDRIO),
+          ventanas(enElDePiedra([2, 5, 16.6, 18.8]), base, 1.9, 0.9, VIDRIO),
         ),
-        ...[3.7, 6.6].map((base) => ventanas(enElBlanco([21.2]), base, 1.7, 1.8, VIDRIO)),
-        ventanas(enElBlanco([10.6]), 0.4, 2.4, 3.2, VIDRIO),
-        puertas(enElBlanco([14.2, 21.2]), 1.3, VIDRIO),
+        ...[3.7, 6.6].map((base) => ventanas(enElDePiedra([21.2]), base, 1.7, 1.8, VIDRIO)),
+        ventanas(enElDePiedra([10.6]), 0.4, 2.4, 3.2, VIDRIO),
+        puertas(enElDePiedra([14.2, 21.2]), 1.3, VIDRIO),
         // Los dos cuerpos salen un poco del del medio.
-        relieve(enElBlanco([7.1, 15.2]), 0.4, 0, ALTO_DE_TRES, 0.35, BLANCO),
+        relieve(enElDePiedra([7.1, 15.2]), 0.4, 0, ALTO_DE_TRES, 0.35, PIEDRA_CLARA),
+      ],
+      sur: [
+        ...[
+          { desde: -7.6, hasta: -2.4, ejes: [1.8, 4] },
+          { desde: -0.6, hasta: 7.2, ejes: [8.3, 9.8, 12.4, 13.9] },
+        ].flatMap(({ desde, hasta, ejes }) =>
+          pintada(
+            { desde, hasta, base: 3.4, alto: 5.8, vuelo: 0.06, color: 0xb9ae9d },
+            [3.7, 6.6].map((base) => ventanas(porLaCalle5A(ejes), base, 1.9, 0.8, VIDRIO)),
+          ),
+        ),
+        puertas(porLaCalle5A([9.2]), 1.2, OSCURA),
+        ventanas(porLaCalle5A([13.4]), 0.3, 2.5, 2.8, VIDRIO),
       ],
     },
   ),
@@ -316,11 +433,11 @@ const esquinaDePilastras: Receta = (() => {
 
 export const carrera11Calle5: Readonly<Record<string, Receta>> = {
   'edificio-754717539': localesDelArco,
-  'edificio-754717538': casaDeLaMarquesina,
+  'edificio-754717538': casaEscalonada,
   'edificio-754717536': casaAmarilla,
   'edificio-754717518': casaDeColumnas,
   'conjunto-10400734': esquinaDeLaCalle5,
-  'edificio-545124355': edificioBlanco,
+  'edificio-545124355': edificioDePiedra,
   'edificio-1001267752': edificioCrema,
   'edificio-1001267753': casaDeLadrillo,
   'edificio-1001267754': localesBajos,

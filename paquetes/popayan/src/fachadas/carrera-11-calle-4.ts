@@ -4,6 +4,7 @@ import {
   alNorte,
   alSur,
   balcones,
+  barandas,
   casona,
   desdeLaIzquierda,
   franja,
@@ -17,7 +18,7 @@ import type { Receta } from './receta.ts';
 
 // Carrera 11, en la diagonal de la calle 5 a la calle 4. Se miró en una serie de Mapillary de kaxtillo (18-02-2016),
 // en carro hacia el nororiente. El orden de casas, balcones y puertas es visto; los puestos (±1,5 m) y las alturas
-// (±0,5 m) salen de la perspectiva. Los letreros de esas fotos no van: nadie ha confirmado que esos locales sigan.
+// (±0,5 m) salen de la perspectiva. El costado de la esquina por la calle 5 es de otra serie suya (29-07-2016). Los letreros de esas fotos no van: nadie ha confirmado que esos locales sigan.
 // Los puestos son metros por la calle, de la calle 5 hacia la 4, desde donde empieza cada casa.
 
 const BLANCO = 0xf2f0ea;
@@ -183,12 +184,14 @@ const casasBajas: Receta = casona(
       desagues(enLasBajas([14, 21.4, 30]), UN_PISO),
     ],
     occidente: [
-      // Los dos últimos vanos se ven de lejos.
-      ventanas(enLaEsquina([5.4]), 1.2, 1.9, 1.9, VIDRIO),
-      rejas(enLaEsquina([5.4]), 1.2, 1.9, 1.9),
-      puertas(enLaEsquina([9, 17.2]), 1.5, OSCURA),
-      ventanas(enLaEsquina([13.4]), 1, 2, 1.3),
-      rejas(enLaEsquina([13.4]), 1, 2, 1.3),
+      // La reja de la esquina sale del muro. Después van una puerta, una ventana angosta y dos puertas.
+      ventanas(enLaEsquina([5.2]), 0.8, 2.3, 1.7, VIDRIO),
+      { ...barandas(enLaEsquina([5.2]), 1.8, 0.7, 2.5, 0.25), cantidad: 5 },
+      puertas(enLaEsquina([8.4]), 1.1, OSCURA),
+      ventanas(enLaEsquina([11.4]), 0.6, 2.1, 0.8, VIDRIO),
+      puertas(enLaEsquina([13.6, 15.6]), 0.95, OSCURA),
+      faroles(enLaEsquina([17.8]), 2.4, 0.7),
+      desagues(enLaEsquina([9.8, 14.6]), UN_PISO),
       canal(19.1, UN_PISO),
     ],
   },

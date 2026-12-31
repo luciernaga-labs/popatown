@@ -131,6 +131,7 @@ test('ningún letrero tapa un vano ni una moldura', () => {
     'Dulce',
     'EDIFICIO',
     'FRAGANCIA',
+    'Heladería',
     'INSTITUCIÓN',
     'Juan Valdez',
     'LOTERÍA',

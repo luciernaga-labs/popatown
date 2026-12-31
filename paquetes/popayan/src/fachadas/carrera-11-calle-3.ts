@@ -1,12 +1,21 @@
 import type { Detalle } from '@popatown/core';
 import { desagues, faroles } from './adornos.ts';
-import { barandas, casona, desdeLaIzquierda, portada, puertas, rejas, ventanas } from './casona.ts';
+import {
+  barandas,
+  casona,
+  desdeLaIzquierda,
+  entre,
+  portada,
+  puertas,
+  rejas,
+  ventanas,
+} from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
 import { canal, deBarriga, MADERA, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Carrera 11, de la calle 4 a la calle 3: las casas del occidente y, al oriente, la Casa de la Moneda. Se miró
-// en una serie de Mapillary de kaxtillo (24-06-2016), en carro hacia el norte. El orden de casas, puertas y ventanas
+// en dos series de Mapillary de kaxtillo (24-06-2016 y 06-02-2017), en carro hacia el norte. El orden de casas, puertas y ventanas
 // es visto; los puestos (±1,5 m) y las alturas (±0,5 m) son estimados.
 // Los puestos son metros desde la izquierda, vistos desde la calle: de la calle 4 hacia la 3 en las casas.
 
@@ -173,6 +182,8 @@ const casaDeLaMoneda: Receta = (() => {
         ventanal(PAREJAS, { base: 0.6, alto: 3.1, hoja: 1.4 }),
         ventanal(PAREJAS, { base: 5, alto: 2.8, hoja: 1.4 }),
         ...deCuatro(enLaMoneda([48.5, 65.6])),
+        // Las luces de pared, entre ventanal y ventanal.
+        relieve(entre(PAREJAS, [0, 1, 2, 3]), 0.22, 2.9, 0.26, 0.2, HIERRO),
         { tipo: 'vano', en: [ENTRADA], ancho: 7, base: 0, alto: 2.9, fondo: 0.8, color: VIDRIO },
         relieve([ENTRADA], 10.4, 3.2, 0.35, 1.5, BLANCO),
         ...(
