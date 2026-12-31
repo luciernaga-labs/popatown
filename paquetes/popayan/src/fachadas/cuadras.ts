@@ -14,6 +14,7 @@ import { calle4Carrera5 } from './calle-4-carrera-5.ts';
 import { calle4Carrera6 } from './calle-4-carrera-6.ts';
 import { calle4Carrera7 } from './calle-4-carrera-7.ts';
 import { calle4Carrera8 } from './calle-4-carrera-8.ts';
+import { calle4Carrera9 } from './calle-4-carrera-9.ts';
 import { calle5Carrera3 } from './calle-5-carrera-3.ts';
 import { calle5Carrera4 } from './calle-5-carrera-4.ts';
 import { calle5Carrera5 } from './calle-5-carrera-5.ts';
@@ -78,6 +79,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle4Carrera6,
   calle4Carrera7,
   calle4Carrera8,
+  calle4Carrera9,
   calle5Carrera3,
   calle5Carrera4,
   calle5Carrera5,
