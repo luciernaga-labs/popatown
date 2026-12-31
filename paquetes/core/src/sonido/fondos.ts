@@ -121,6 +121,27 @@ export function hojas(): Onda {
   );
 }
 
+const LLUVIA = 14.1;
+/** Agua cayendo en techos y calles: un soplo parejo, y encima las gotas que caen cerca. */
+export function lluvia(): Onda {
+  const azar = crearAzar(1, 'lluvia', 'aguacero');
+  const lejos = filtrar(ruido(LLUVIA, azar), { pasa: 'banda', hz: 1100, q: 0.4 }, true);
+  const cerca = filtrar(ruido(LLUVIA, azar), { pasa: 'altos', hz: 3200 }, true);
+  const racha = vaiven(LLUVIA, [2, 3, 7]);
+  moldear(cerca, (t) => 0.34 + 0.1 * racha(t));
+  const onda = sumarEn(lejos, cerca, 0);
+  for (let i = 0; i < LLUVIA * 60; i++) {
+    const [hz, dura] = [900 + azar() ** 2 * 3200, 0.006 + azar() * 0.014];
+    const gota = crearOnda(dura);
+    for (let j = 0; j < gota.length; j++) {
+      const t = j / MUESTRAS;
+      gota[j] = Math.sin(VUELTA * hz * t) * golpe(0.001, dura / 4)(t);
+    }
+    sumarEn(onda, gota, azar() * LLUVIA, 0.05 + azar() ** 4 * 0.55, true);
+  }
+  return nivelar(filtrar(onda, { pasa: 'altos', hz: 180 }, true));
+}
+
 const GRILLOS = 10.9;
 /** Tres grillos cerca y un coro parejo al fondo. */
 export function grillos(): Onda {

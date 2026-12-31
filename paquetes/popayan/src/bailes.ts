@@ -12,8 +12,8 @@ import { desdeElMuro } from './suelo/sitio.ts';
 const { aCoordenada } = crearProyeccion(ORIGEN);
 
 export const horariosDeBaile = {
-  'ensayo-grande': { abre: 15.5, cierra: 20 },
-  'ensayo-pequeno': { abre: 16.5, cierra: 19 },
+  'ensayo-grande': { abre: 15.5, cierra: 20, alDescubierto: true },
+  'ensayo-pequeno': { abre: 16.5, cierra: 19, alDescubierto: true },
 } satisfies Ciudad['negocios'];
 
 const [sur, norte] = cuadras['via-32405492-plazoleta']?.trazado ?? [];

@@ -22,17 +22,20 @@ import { type CuantaGente, crearPresencia } from '../gente/presencia.ts';
 import { quedarse } from '../gente/quedarse.ts';
 import { trazarRutas } from '../gente/rutas.ts';
 import { A_LOS_PIES, type Ocupante, ocupar, pararEnSuPiso } from '../gente/sitio.ts';
+import { cuantoAbre, llevaSombrilla, sostener } from '../gente/sombrilla.ts';
 import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import type { Vista } from '../mapa/vista.ts';
 import { armar } from '../objetos/modelo.ts';
 import type { Relieve } from '../suelo/relieve.ts';
+import { LLUVIA_FUERTE } from '../tiempo/tiempo.ts';
 import { type Bulto, lejosDelBulto } from '../transito/esquivar.ts';
 import { escogerOpciones } from './arcilla.ts';
 import { crearCopia, crearCopias, crearMaterialDeGente } from './copias.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas } from './manchas.ts';
 import { crearModelos, type Escala, type Nivel } from './piezas.ts';
+import { crearSombrillas } from './sombrillas.ts';
 
 /** Metros. Más lejos alguien mide unos seis puntos en pantalla: no vale la pena moverlo. */
 const LEJOS = 200;
@@ -92,6 +95,8 @@ export interface GenteEnEscena {
   readonly grupo: Group;
   /** Desde el próximo `mover`, de quienes son de un negocio solo salen los de estos. */
   abrir(abiertos: readonly string[]): void;
+  /** Desde el próximo `mover`, los que llevan sombrilla la abren según cuánto llueva. Dice si cambió. */
+  mojar(lluvia: number): boolean;
   /** Deja listos a los de los andenes que queden cerca. Dice si son otros. */
   acercar(camara: PerspectiveCamera): boolean;
   /** Acerca la gente que hay a esas partes. Con `ve`, solo llegan y se van donde nadie los ve. Dice si cambió alguien. */
@@ -117,12 +122,15 @@ export function crearGente(
   relieve: Relieve,
   proyeccion: Proyeccion,
   tactil: boolean,
-  cuanta: CuantaGente = { gente: 1, andenes: 1 },
+  cuanta: CuantaGente = { gente: 1, quietos: 1, andenes: 1 },
+  /** Si en la ciudad puede llover. */
+  conClima = false,
 ): GenteEnEscena {
   const grupo = new Group();
   const vacio = {
     grupo,
     abrir() {},
+    mojar: () => false,
     acercar: () => false,
     ajustar: () => false,
     presentes: { quietos: new Set<string>(), cebras: new Set<string>() },
@@ -187,11 +195,20 @@ export function crearGente(
   };
   const niveles = { lejos: crearNivel('lejos'), cerca: crearNivel('cerca') };
   const carritos = crearCarritos(ciudad, fijos);
+  const sombrillaDe = (persona: Caminante | Ocupante) => llevaSombrilla(persona, semilla);
+  const conSombrilla = conClima ? fijos.filter(sombrillaDe).length + cupo : 0;
+  const sombrillas = conSombrilla > 0 ? crearSombrillas(conSombrilla) : undefined;
   const manchas = crearManchas(fijos.length + cupo + fijos.filter(llevaCarrito).length);
-  const mallas = [...niveles.lejos.mallas, ...niveles.cerca.mallas, ...carritos.values()];
+  const mallas = [
+    ...niveles.lejos.mallas,
+    ...niveles.cerca.mallas,
+    ...carritos.values(),
+    ...(sombrillas ? [sombrillas] : []),
+  ];
   grupo.add(...mallas.map(({ malla }) => malla), manchas);
 
   const crearAlguien = (persona: Caminante | Ocupante, aspecto: Aspecto) => {
+    const sombrilla = sombrillas && sombrillaDe(persona);
     return {
       persona,
       aspecto,
@@ -200,6 +217,10 @@ export function crearGente(
       nivel: 'lejos' as Nivel,
       carrito: llevaCarrito(persona) ? carritos.get(persona.empuja) : undefined,
       carritoPuesto: crearCopia(1, [BLANCO, BLANCO, BLANCO]),
+      sombrilla: sombrilla && {
+        ...sombrilla,
+        puesta: crearCopia(1, [sombrilla.color, BLANCO, BLANCO]),
+      },
       /** Metros que va apartado de su ruta. */
       apartado: 0,
       /** Lo mismo, en el mapa. */
@@ -224,11 +245,16 @@ export function crearGente(
   let cercanos: readonly Caminante[] = [];
   const presencia = crearPresencia(semilla, cuanta);
   presencia.agregar(
-    fijos.filter((persona) => !esPeaton(persona)),
+    fijos.filter((persona) => 'velocidad' in persona && !esPeaton(persona)),
     'gente',
+  );
+  presencia.agregar(
+    fijos.filter((persona) => !('velocidad' in persona)),
+    'quietos',
   );
   presencia.agregar(peatones, 'andenes');
   let gente: readonly Alguien[] = [];
+  let lluvia = 0;
   /** Deja en la lista solo a los que están: los demás no cuestan nada. */
   const contar = () => {
     const suyos = cercanos.flatMap((persona) => deAndenes.get(persona) ?? []);
@@ -294,8 +320,11 @@ export function crearGente(
     lejos: number,
     { jugador, rapidez, carros }: Mirada,
   ) => {
-    const { persona, aspecto, esfera } = alguien;
-    const postura = posar(persona, aspecto, suyos, quietos);
+    const { persona, aspecto, esfera, sombrilla } = alguien;
+    const suelta = posar(persona, aspecto, suyos, quietos, lluvia < LLUVIA_FUERTE);
+    const abre = sombrilla ? cuantoAbre(sombrilla, lluvia) : 0;
+    const sostiene = abre > 0 ? sostener(suelta, aspecto.altura, abre) : undefined;
+    const postura = sostiene?.postura ?? suelta;
     const pasaron = Math.max(segundos - (alguien.puesto ?? segundos), 0);
     alguien.puesto = segundos;
     const [x, y, z] = postura.tronco.origen;
@@ -318,6 +347,10 @@ export function crearGente(
         acomodar(matriz, hueso, aspecto.altura, estirada, corrido);
         encoger(matriz, tamano, alPie).toArray(copia.matrices, j * 16);
       }
+    }
+    if (sombrilla && sostiene) {
+      acomodar(matriz, sostiene.mano, 1, [abre, 1, abre], corrido);
+      encoger(matriz, tamano, alPie).toArray(sombrilla.puesta.matrices);
     }
     // Sentado en un bordillo, bajo la cadera no se vería.
     const adelante = 'asiento' in persona.recorrido ? A_LOS_PIES : 0;
@@ -385,10 +418,16 @@ export function crearGente(
   let cuadro = 0;
   let quietosAntes: boolean | undefined;
   let dibujados: readonly Alguien[] = [];
+  let abiertasAntes = 0;
   return {
     grupo,
     abrir(cuales) {
       abiertos = cuales;
+    },
+    mojar(cuanta) {
+      if (!sombrillas || cuanta === lluvia) return false;
+      lluvia = cuanta;
+      return true;
     },
     acercar({ position }) {
       const { x, z } = position;
@@ -446,15 +485,23 @@ export function crearGente(
         if (leToca) poner(alguien, segundos, suyos, quietos, lejos, mirada);
         return alguien.seDibuja ? [alguien] : [];
       });
+      const abiertas = vistos.filter(
+        ({ sombrilla }) => sombrilla && cuantoAbre(sombrilla, lluvia) > 0,
+      );
       const mismos =
         otroNivel.size === 0 &&
+        abiertas.length === abiertasAntes &&
         vistos.length === dibujados.length &&
         vistos.every((uno, i) => uno === dibujados[i]);
       dibujados = vistos;
+      abiertasAntes = abiertas.length;
       for (const malla of mallas) malla.empezar();
       for (const { piezas, nivel, carrito, carritoPuesto } of vistos) {
         for (const { copias, copia } of piezas[nivel]) copias.agregar(copia, !mismos);
         carrito?.agregar(carritoPuesto, !mismos);
+      }
+      for (const { sombrilla } of abiertas) {
+        if (sombrilla) sombrillas?.agregar(sombrilla.puesta, !mismos);
       }
       for (const malla of mallas) malla.terminar(!mismos);
       manchas.count = 0;
@@ -568,9 +615,10 @@ function posar(
   aspecto: Aspecto,
   segundos: number,
   quietos: boolean,
+  bailan: boolean,
 ): Postura {
   if (!('velocidad' in persona)) {
-    if (persona.baile && !quietos)
+    if (persona.baile && bailan && !quietos)
       return bailar(persona.recorrido, persona.baile, aspecto, segundos);
     return quedarse(persona, aspecto, quietos ? EN_REPOSO : gestoDe(persona, segundos));
   }

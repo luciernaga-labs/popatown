@@ -73,7 +73,7 @@ function mezclarRebote(
   };
 }
 
-function mezclarColor(uno: number, otro: number, parte: number): number {
+export function mezclarColor(uno: number, otro: number, parte: number): number {
   const canal = (corrido: number) => {
     const [a, b] = [(uno >> corrido) & 255, (otro >> corrido) & 255];
     return Math.round(a + (b - a) * parte) << corrido;

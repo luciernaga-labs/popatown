@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Afluencia, Franja } from '../ciudad/contrato.ts';
-import { afluenciaEn, correrDia, DIAS } from './afluencia.ts';
+import { afluenciaEn, conLluvia, correrDia, DIAS } from './afluencia.ts';
 
 const franja = (desde: number, parte: number): Franja => ({
   desde,
@@ -28,6 +28,7 @@ const gente = (dia: (typeof DIAS)[number], hora: number) => afluenciaEn(afluenci
 test('en medio de una franja hay lo que ella dice, en cada cosa', () => {
   expect(afluenciaEn(afluencia, 'lunes', 12)).toEqual({
     gente: 1,
+    quietos: 1,
     andenes: 0.5,
     vehiculos: 1,
     parqueados: 1,
@@ -56,4 +57,15 @@ test('los días dan la vuelta', () => {
   expect(correrDia('lunes', 1)).toBe('martes');
   expect(correrDia('domingo', 1)).toBe('lunes');
   expect(correrDia('lunes', -1)).toBe('domingo');
+});
+
+test('si llueve queda menos gente, y primero se van los que estaban quietos', () => {
+  const lleno = afluenciaEn(afluencia, 'lunes', 12);
+  expect(conLluvia(lleno, 0)).toBe(lleno);
+  const [llovizna, aguacero] = [conLluvia(lleno, 0.3), conLluvia(lleno, 1)];
+  expect(llovizna.quietos).toBeLessThan(llovizna.gente);
+  expect(aguacero.quietos).toBeLessThan(0.1);
+  expect(aguacero.andenes).toBeGreaterThan(0.1);
+  expect(aguacero.andenes).toBeLessThan(llovizna.andenes);
+  expect(aguacero.vehiculos).toBe(lleno.vehiculos);
 });

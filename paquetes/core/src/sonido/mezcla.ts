@@ -1,6 +1,7 @@
 import { type Azar, crearAzar } from '../azar/azar.ts';
 import type { Campana, Ciudad, Motor, Superficie } from '../ciudad/contrato.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
+import { LLUVIA_FUERTE } from '../tiempo/tiempo.ts';
 import { fuerzaDelViento } from '../viento/viento.ts';
 import { distancia, fuerzaA, type Llega, llegar, masCercano, repartirVoces } from './espacio.ts';
 import { largoDelRitmo, PISADAS, type PisoSonoro } from './golpes.ts';
@@ -36,6 +37,7 @@ const VOLUMEN = {
   murmullo: 0.3,
   agua: 0.42,
   hojas: 0.3,
+  lluvia: 0.34,
   grillos: 0.18,
   calle: 0.34,
   moto: 0.36,
@@ -80,6 +82,9 @@ const CAMPANA_CERCA = 45;
 const ARBOL = 30;
 /** Cuánto aire se oye donde no hay árboles, y cuántos grillos. */
 const SIN_ARBOLES = { hojas: 0.12, grillos: 0.35 } as const;
+
+/** Qué parte de los grillos se calla con un aguacero, y qué parte de los cantos. */
+const CALLA_LA_LLUVIA = 0.9;
 
 /** Con esta parte de la gente ya no se oye un murmullo: los pocos que quedan van solos. */
 const POCOS = 0.1;
@@ -130,9 +135,10 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
   let volaban = new Set<string>();
 
   const ambientar = (oido: Oido): Voz[] => {
-    const { en, hora, carros } = oido;
+    const { en, hora, carros, tiempo } = oido;
+    const lluvia = tiempo?.lluvia ?? 0;
     const verde = 1 - Math.exp(-copas.reduce((s, copa) => s + sobra(distancia(copa, en)), 0) / 1.6);
-    const sopla = viento ? fuerzaDelViento(viento, hora) : 0;
+    const sopla = viento ? fuerzaDelViento(viento, hora, tiempo?.viento) : 0;
     const parejo = (fuerza: number): Llega => ({ fuerza, lado: 0, brillo: 11_000 });
     const pasan = carros.reduce(
       (suma, { rapidez, ...carro }) =>
@@ -160,10 +166,18 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
         'grillos',
         parejo(
           sonidos.grillos
-            ? fuerzaA(sonidos.grillos, hora) * mezclarA(SIN_ARBOLES.grillos, verde)
+            ? fuerzaA(sonidos.grillos, hora) *
+                mezclarA(SIN_ARBOLES.grillos, verde) *
+                (1 - CALLA_LA_LLUVIA * lluvia)
             : 0,
         ),
         VOLUMEN.grillos,
+      ),
+      // Una llovizna casi no suena, y un aguacero suena más agudo.
+      ...aLosLados(
+        'lluvia',
+        { fuerza: lluvia ** 0.7, lado: 0, brillo: 3500 + 7500 * lluvia },
+        VOLUMEN.lluvia,
       ),
       ...aLosLados('calle', parejo(1 - Math.exp(-pasan / 4)), VOLUMEN.calle),
     ];
@@ -233,7 +247,8 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
 
   const oirBailes = (oido: Oido, tapado: Tapado, segundos: number): Voz[] =>
     bailes.flatMap(({ id, negocio, punto, largo }) => {
-      const suena = negocio === undefined || oido.abiertos.includes(negocio);
+      const abierto = negocio === undefined || oido.abiertos.includes(negocio);
+      const suena = abierto && (oido.tiempo?.lluvia ?? 0) < LLUVIA_FUERTE;
       const llega = llegar(punto, oido, ...ALCANCES.ritmo);
       if (!suena || llega.fuerza * VOLUMEN.ritmo < CALLADO) return musica.callar(id);
       const conMuros = llegar(punto, oido, ...ALCANCES.ritmo, tapado(punto));
@@ -258,6 +273,7 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
       const canto = cantan.get(id);
       const sitio = sitios[Math.floor(azar() * sitios.length)];
       if (!canto || !sitio || !cadaTanto(id, canto.cada, segundos)) continue;
+      if (azar() < CALLA_LA_LLUVIA * (oido.tiempo?.lluvia ?? 0)) continue;
       const llega = escalar(llegar(sitio, oido, ...ALCANCES.ave), VOLUMEN.canto);
       golpes.push({ ...llega, onda: `canto-${id}`, tono: 0.97 + azar() * 0.06, en: 0 });
     }

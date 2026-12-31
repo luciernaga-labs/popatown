@@ -1,7 +1,10 @@
 import type { Afluencia, Dia, Franja } from '../ciudad/contrato.ts';
 
 /** Qué parte de lo lleno hay en un momento, de 0 a 1. */
-export type Partes = Omit<Franja, 'desde'>;
+export interface Partes extends Omit<Franja, 'desde'> {
+  /** De la gente de `gente`, la que está sentada o de pie en un sitio. Si llueve, es la primera que se va. */
+  readonly quietos: number;
+}
 
 export const DIAS = [
   'lunes',
@@ -17,7 +20,7 @@ export const DIAS = [
 export const correrDia = (dia: Dia, dias: number): Dia =>
   DIAS[(((DIAS.indexOf(dia) + dias) % 7) + 7) % 7] ?? dia;
 
-export const LLENO: Partes = { gente: 1, andenes: 1, vehiculos: 1, parqueados: 1 };
+export const LLENO: Partes = { gente: 1, quietos: 1, andenes: 1, vehiculos: 1, parqueados: 1 };
 
 /** Cuánto hay ese día a esa hora. A medianoche pasa poco a poco del último rato de un día al primero del otro. */
 export function afluenciaEn({ dias, cambio }: Afluencia, dia: Dia, hora: number): Partes {
@@ -42,11 +45,27 @@ export function afluenciaEn({ dias, cambio }: Afluencia, dia: Dia, hora: number)
 }
 
 function mezclar(a: Franja, b: Franja, parte: number): Partes {
-  const entre = (cual: keyof Partes) => a[cual] + (b[cual] - a[cual]) * parte;
+  const entre = (cual: keyof Omit<Franja, 'desde'>) => a[cual] + (b[cual] - a[cual]) * parte;
   return {
     gente: entre('gente'),
+    quietos: entre('gente'),
     andenes: entre('andenes'),
     vehiculos: entre('vehiculos'),
     parqueados: entre('parqueados'),
   };
 }
+
+/** Qué parte se va con un aguacero. Quien está sentado, conversando o bailando no se queda bajo el agua. */
+const SE_VA = { gente: 0.6, andenes: 0.55, quietos: 1 } as const;
+
+/** Cuánta gente queda si llueve. Los carros siguen igual. */
+export const conLluvia = (partes: Partes, lluvia: number): Partes =>
+  lluvia > 0
+    ? {
+        ...partes,
+        gente: partes.gente * (1 - SE_VA.gente * lluvia),
+        andenes: partes.andenes * (1 - SE_VA.andenes * lluvia),
+        // Desde una llovizna.
+        quietos: partes.gente * (1 - SE_VA.quietos * Math.min(lluvia * 1.6, 1)),
+      }
+    : partes;

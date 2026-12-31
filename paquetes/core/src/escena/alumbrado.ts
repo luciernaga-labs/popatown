@@ -178,7 +178,9 @@ const VERTICES = {
 };
 
 const PIXELES = {
+  // El piso mojado pregunta por `CON_ALUMBRADO` antes de reflejar los faroles.
   common: `
+    #define CON_ALUMBRADO
     varying vec4 vLuz;
     uniform sampler2D mapaDeLuz;
     uniform float nivelDeLuz;

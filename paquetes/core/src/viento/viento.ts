@@ -4,10 +4,14 @@ import { entreHoras } from '../luz/horas.ts';
 /** Segundos que tarda el viento en repetirse. */
 export const VUELTA = 64;
 
-/** Cuánto sopla a esa hora, de 0 a 1. */
-export function fuerzaDelViento({ fuerzas }: Pick<Viento, 'fuerzas'>, hora: number): number {
+/** Cuánto sopla a esa hora, de 0 a 1. Con mal tiempo sopla al menos `minimo`. */
+export function fuerzaDelViento(
+  { fuerzas }: Pick<Viento, 'fuerzas'>,
+  hora: number,
+  minimo = 0,
+): number {
   const { antes, despues, parte } = entreHoras(fuerzas, hora);
-  return antes.fuerza + (despues.fuerza - antes.fuerza) * parte;
+  return Math.max(antes.fuerza + (despues.fuerza - antes.fuerza) * parte, minimo);
 }
 
 /**

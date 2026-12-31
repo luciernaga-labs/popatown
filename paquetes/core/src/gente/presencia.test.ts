@@ -12,7 +12,7 @@ const sueltos = Array.from({ length: 200 }, (_, i) => camina(`suelto-${i}`));
 const parejas = Array.from({ length: 60 }, (_, i) => camina(`pareja-${i}`, `van-${i >> 1}`));
 const vendedor = sentado('vende', true);
 const todos = [...sueltos, ...parejas, vendedor];
-const partes = (parte: number) => ({ gente: parte, andenes: parte });
+const partes = (parte: number) => ({ gente: parte, quietos: parte, andenes: parte });
 const con = (parte: number, semilla = 1) => {
   const presencia = crearPresencia(semilla, partes(parte));
   presencia.agregar(todos, 'gente');

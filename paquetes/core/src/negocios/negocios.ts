@@ -2,6 +2,7 @@ import type { Ciudad, Negocio } from '../ciudad/contrato.ts';
 import { enHoras } from '../ciudad/horario.ts';
 import type { Poste } from '../edificio/estorbos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
+import { LLUVIA_FUERTE } from '../tiempo/tiempo.ts';
 
 /** Un negocio de la ciudad con lo que estorba mientras está abierto. */
 export interface NegocioPuesto extends Negocio {
@@ -49,6 +50,7 @@ export function abrirNegocios(
   hora: number,
   jugador: Punto & { readonly radio: number },
   seVe: (centro: Punto, radio: number) => boolean = () => false,
+  lluvia = 0,
 ): readonly string[] {
   const loVen = ({ postes, recorridos = [] }: NegocioPuesto) => {
     const sitio = encerrar([...postes, ...recorridos]);
@@ -57,7 +59,8 @@ export function abrirNegocios(
   const nuevos = negocios
     .filter((negocio) => {
       const abierto = abiertos.includes(negocio.clave);
-      const toca = enHorario(negocio, hora);
+      const seMoja = negocio.alDescubierto === true && lluvia >= LLUVIA_FUERTE;
+      const toca = enHorario(negocio, hora) && !seMoja;
       if (toca === abierto) return abierto;
       if (toca && ocupaElSitio(negocio.postes, jugador)) return false;
       return loVen(negocio) ? abierto : toca;

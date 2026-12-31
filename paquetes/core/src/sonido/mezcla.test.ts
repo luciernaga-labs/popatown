@@ -54,7 +54,7 @@ const ciudad: Ciudad = {
 };
 const quieto: Oido = {
   ...{ en: { x: 0, z: 0 }, mira: 0, hora: 10, piso: 'piedra', va: 'pie', rapidez: 0 },
-  partes: { gente: 1, andenes: 1, vehiculos: 1, parqueados: 1 },
+  partes: { gente: 1, quietos: 1, andenes: 1, vehiculos: 1, parqueados: 1 },
   ...{ abiertos: [], carros: [], aves: [], palomas: [], bailando: 0 },
 };
 const LATIDO = 0.1;
@@ -106,6 +106,20 @@ describe('Los pasos', () => {
     expect(golpesDe(va('pasto', 'pie'), 'paso-duro')).toEqual([]);
     expect(golpesDe(va('calzada', 'carro'), 'paso')).toEqual([]);
   });
+});
+
+test('La lluvia suena según cuánta caiga, calla a los grillos y en seco no se oye', () => {
+  const con = (lluvia: number) => {
+    const tiempo = { nublado: 1, lluvia, viento: 0 };
+    const [mezcla] = oir(() => ({ hora: 21, tiempo }), LATIDO);
+    const fuerza = (onda: string) =>
+      (mezcla?.voces ?? []).filter((voz) => voz.onda === onda).reduce((s, v) => s + v.fuerza, 0);
+    return { lluvia: fuerza('lluvia'), grillos: fuerza('grillos') };
+  };
+  expect(con(0).lluvia).toBe(0);
+  expect(con(0.3).lluvia).toBeGreaterThan(0);
+  expect(con(1).lluvia).toBeGreaterThan(con(0.3).lluvia);
+  expect(con(1).grillos).toBeLessThan(con(0).grillos * 0.3);
 });
 
 describe('Las campanas', () => {
@@ -182,6 +196,8 @@ describe('Lo demás', () => {
     expect(ritmos(oir((t) => ({ bailando: t }), 5)).size).toBe(0);
     const abiertos = ['ensayo'];
     expect(ritmos(oir((t) => ({ bailando: t, abiertos }), 30)).size).toBe(1);
+    const tiempo = { nublado: 1, lluvia: 1, viento: 0 };
+    expect(ritmos(oir((t) => ({ bailando: t, abiertos, tiempo }), 5)).size).toBe(0);
     // De los 3 a los 4,3 segundos nadie los ve, y se quedan quietos.
     const seDetienen = (t: number) => (t < 3 ? t : Math.max(3, t - 1.3));
     expect(ritmos(oir((t) => ({ bailando: seDetienen(t), abiertos }), 10)).size).toBe(2);

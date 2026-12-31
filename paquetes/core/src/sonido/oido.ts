@@ -1,6 +1,7 @@
 import type { Partes } from '../afluencia/afluencia.ts';
 import type { Superficie } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
+import type { Tiempo } from '../tiempo/tiempo.ts';
 
 /** Lo que se necesita saber de la ciudad en un instante para decidir qué se oye. Son solo datos. */
 export interface Oido {
@@ -17,6 +18,8 @@ export interface Oido {
   readonly vehiculo?: string;
   /** Qué parte de la gente y de los vehículos hay a esta hora. */
   readonly partes: Partes;
+  /** Falta si la ciudad no tiene clima. */
+  readonly tiempo?: Tiempo;
   /** Claves de los negocios abiertos. */
   readonly abiertos: readonly string[];
   /** Los que andan por la calle. */

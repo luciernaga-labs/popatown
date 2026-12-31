@@ -170,6 +170,15 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **El viento no mueve las sombras.** La de un árbol o una bandera es la de su forma quieta, porque moverla pediría rehacer el mapa en cada cuadro.
 - **El humo es un dato de la ciudad.** `Ciudad.humo` es una lista de fuentes con su sitio, altura y radio. Si una dice su `negocio`, solo echa humo mientras esté abierto: crece y se va en unos segundos, aunque el puesto aparezca de una. `core/src/escena/humo.ts` las dibuja todas en una sola llamada, y en ninguna si no hay humo. Son cuadros suaves que miran a la cámara; la tarjeta gráfica los sube, los abre y los corre con el viento. Se deshacen a unos 3 m del piso, y reciben el sol y los faroles como cualquier otro material.
 
+### Lluvia
+
+- **El tiempo es un dato que llega de afuera.** `Tiempo` dice qué tan nublado está, cuánto llueve y cuánto viento hay, de 0 a 1. `core` no sabe de dónde sale: la página lo pasa en `Avisos.tiempo` y lo cambia con `Escena.ponerTiempo`. Si no lo pasa no se prepara nada de la lluvia, y así mide `?medir`.
+- **Nada cambia de golpe.** `core/src/tiempo/tiempo.ts` lleva el cielo, la lluvia y el agua del piso hasta el tiempo nuevo, cada uno a su paso: primero se nubla, después llueve, y el piso se seca de último.
+- **Las gotas son una sola llamada.** `core/src/escena/lluvia.ts` tiene una caja de gotas delante de la cámara y la tarjeta gráfica las hace caer. La caja se mueve con la cámara, pero cada gota no: al andar se pasa entre ellas.
+- **Bajo techo no llueve.** `core/src/escena/techos.ts` guarda en un mapa la altura de los edificios vista desde arriba. Lo leen las gotas y el piso, que queda seco en los portales. La orilla de lo seco sale borrosa y torcida con las manchas de los charcos: leída punto por punto quedaba en dientes de sierra.
+- **El piso mojado no refleja la escena.** `core/src/escena/mojado.ts` lo oscurece y le suma el color del cielo y la luz de los faroles. Un reflejo de verdad pediría pintar la ciudad dos veces.
+- **Con lluvia hay menos gente.** `conLluvia` baja las partes de `afluencia`. Se van más los que están quietos; quien atiende un puesto se queda. Un negocio con `alDescubierto`, como los ensayos de baile, cierra con lluvia fuerte. De los que caminan, a unos les toca sombrilla (`core/src/gente/sombrilla.ts`), siempre a los mismos, y todas van en una sola malla.
+
 ### Sonido
 
 - **Todo suena con código.** No hay grabaciones: `core/src/sonido` fabrica cada onda (motores, agua, pasos, campanas, cantos) con ruido, filtros y senos, y siempre sale igual. Se hacen a 22.050 muestras por segundo, que alcanzan para una calle, en un hilo aparte (`core/src/audio/taller.ts`) que se cierra al terminar: fabricar no le quita cuadros al juego. Los bucles se filtran en redondo, así que no tienen costura.
@@ -206,7 +215,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Cada casa tiene techo propio: las casas seguidas no comparten uno corrido.
 - El dibujo del piso está en el Parque Caldas, la subida de la Ermita y las cuadras de `paquetes/popayan/src/suelo/calles.ts`; los demás andenes son lisos. Es plano: ni las juntas ni la moldura del bordillo tienen relieve. Con `costados`, el mismo dibujo sigue por los lados de una zona con `cota`: así se ven de piedra los muros del atrio de la Ermita sin sumar triángulos.
 - Hay sombras hasta 95 m del origen del mapa; más allá solo cambia el tono de cada cara.
-- Quien camina va y vuelve por su tramo: no se detiene y solo esquiva al jugador. Quien está en un puesto o sentado no se levanta, y no hay filas ni cosas en las manos. Nadie tiene cara ni manga larga, y los niños solo están sentados o de pie.
+- Quien camina va y vuelve por su tramo: no se detiene y solo esquiva al jugador. Quien está en un puesto o sentado no se levanta, y no hay filas ni más cosas en las manos que las sombrillas. Nadie tiene cara ni manga larga, y los niños solo están sentados o de pie.
 - Las palomas pueden atravesar la copa de un árbol al volar, y solo se espantan del jugador, no de quien camina. Las demás aves tampoco se espantan de la gente.
 - El perro que da vueltas no sale de su círculo: si alguien se le para enfrente, espera ahí hasta que se quite.
 - El perro que acompaña rodea lo que estorba y los carros, pero no a la gente que camina, y ella tampoco lo rodea: a veces se cruzan.
@@ -215,6 +224,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - El monumento no tiene letras, fechas ni firma, y sus relieves están simplificados.
 - La luz de los faroles atraviesa los muros, no da sombra y llega hasta 110 m del origen del mapa.
 - No hay luna ni estrellas.
+- Los árboles, puentes y toldos no tapan la lluvia: solo los edificios. El pasto mojado se reconoce por su color verde. Los carros no se mojan ni prenden limpiabrisas.
 - Los sonidos están hechos sin grabaciones del centro: el tono de cada motor y de la campana y los cantos son estimados. Que la Catedral toque, y a las 6, 12 y 18, está sin confirmar. La Torre del Reloj no suena, porque lo único que se encontró decía que su reloj no funcionaba.
 - Nadie habla ni pregona. El murmullo son sílabas al azar, sin palabras.
 - Los sonidos no rebotan: no hay eco bajo los puentes ni en los portales.
