@@ -27,7 +27,7 @@ const PLACA_OSCURA = 0x55504b;
 
 const calle = sobreLaCalle([-76.6049274, 2.442948], [-76.6045359, 2.4428118]);
 const LARGO = 46.1;
-const POR_LA_CARRERA = 58.37;
+export const POR_LA_CARRERA = 58.37;
 /** Donde se parten archivo y museo: el alero da un escalón junto a la ventana ovalada. */
 const LINDERO = 25.8;
 /** Hasta el patio. */
@@ -243,13 +243,15 @@ const museo: readonly Detalle[] = [
   ...esquinaDePiedra((LARGO - LINDERO) / 2, 1),
 ];
 
-// De verdad la carrera 5 baja y los tres balcones quedan sobre un sótano con ventanitas. Aquí la calle es plana:
-// los balcones van a su altura y el sótano no se ve. Salen menos de 30 cm para no estorbar en el andén.
-const BALCONES = enLaCarrera([41, 50, 54.5]);
+// La carrera 5 baja y los tres balcones quedan sobre un sótano. Sus ventanitas y su moldura van por debajo del piso de la
+// casa, donde una fachada no puede tener detalles: están en `objetos/casa-mosquera.ts`.
+export const PUESTOS_DE_BALCON = [41, 50, 54.5] as const;
+const BALCONES = enLaCarrera(PUESTOS_DE_BALCON);
 const carrera5: readonly Detalle[] = [
   canalHastaLaEsquina(POR_LA_CARRERA, -1),
   ...ventanasDeCaja(enLaCarrera([9, 21, 30.5])),
-  faroles(enLaCarrera([25.5]), 2.4, 0.75),
+  // Baja con la calle, para que alumbre el andén.
+  faroles(enLaCarrera([25.5]), 1.3, 0.75),
   ventanas(BALCONES, 1.25, 2.25, 1, POSTIGO),
   { ...barandas(BALCONES, 1.3, 1.25, 0.95, 0.28), cantidad: 7 },
   desagues(enLaCarrera([12, 19, 28, 37, 46, 55]), ALTO_DEL_MUSEO),
