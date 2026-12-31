@@ -5,9 +5,13 @@ import type { Ocupante } from './sitio.ts';
 
 type Alguien = Caminante | Ocupante;
 
-/** Qué parte de la gente debe estar, de 0 a 1: en parques y puestos, y en andenes y cebras. */
+/** Qué parte de la gente debe estar, de 0 a 1. */
 export interface CuantaGente {
+  /** Quienes caminan por parques y plazas. */
   readonly gente: number;
+  /** Quienes están en un sitio. */
+  readonly quietos: number;
+  /** Quienes van por andenes y cebras. */
   readonly andenes: number;
 }
 
@@ -57,7 +61,10 @@ export function crearPresencia(semilla: number, inicial: CuantaGente): Presencia
       }
     },
     ajustar(nueva, seVe) {
-      const iguales = nueva.gente === cuanta.gente && nueva.andenes === cuanta.andenes;
+      const iguales =
+        nueva.gente === cuanta.gente &&
+        nueva.quietos === cuanta.quietos &&
+        nueva.andenes === cuanta.andenes;
       if (iguales && !pendientes) return false;
       cuanta = nueva;
       pendientes = false;

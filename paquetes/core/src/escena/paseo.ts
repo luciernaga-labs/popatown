@@ -26,6 +26,7 @@ import {
 } from '../mundo/mundo.ts';
 import { bajarse, carroAlAlcance, subirse } from '../mundo/subirse.ts';
 import type { Relieve } from '../suelo/relieve.ts';
+import type { EstadoDelTiempo } from '../tiempo/tiempo.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
 import type { Pose } from '../transito/carro.ts';
 import type { Bulto } from '../transito/esquivar.ts';
@@ -52,6 +53,10 @@ export interface Paseo {
   /** Qué parte de la gente y de los vehículos debe haber ahora. */
   readonly partes: Partes;
   ponerHora(hora: number): void;
+  /** Falta si la ciudad no tiene clima. Mientras no cambie, es el mismo. */
+  readonly tiempo: EstadoDelTiempo | undefined;
+  /** Lo cambia de una, sin pasar por lo que hay en medio. */
+  ponerTiempo(tiempo: EstadoDelTiempo): void;
   /** Cómo se dibujan los animales en este cuadro. */
   readonly animales: EstadoDeAnimales;
   readonly aves: EstadoDeAves;
@@ -93,8 +98,8 @@ export interface Paseo {
   frenar(): void;
 }
 
-/** Lo que se ve y quiénes están. */
-type Alrededor = Pick<Condiciones, 'vista' | 'presentes'>;
+/** Lo que se ve, quiénes están y qué tiempo viene. */
+type Alrededor = Pick<Condiciones, 'vista' | 'presentes' | 'tiempo'>;
 
 export interface CarroEnMano extends Pose, Pick<Parqueado, 'id' | 'vehiculo' | 'tono'> {
   /** Metros por segundo: negativa si va para atrás. */
@@ -120,6 +125,8 @@ interface Ajustes {
   readonly conVaiven: boolean;
   /** Una sola vez, cuando la persona empieza a caminar. */
   readonly alArrancar?: (() => void) | undefined;
+  /** El tiempo que hace al entrar. Si falta, la ciudad no tiene clima. */
+  readonly tiempo?: EstadoDelTiempo | undefined;
 }
 
 const QUIETO: Orden = { adelante: 0, lado: 0, rumbo: 0, correr: false };
@@ -130,9 +137,9 @@ export function crearPaseo(
   { alturaEn }: Pick<Relieve, 'alturaEn'>,
   entorno: Entorno,
   entrada: Entrada,
-  { conVaiven, alArrancar }: Ajustes,
+  { conVaiven, alArrancar, tiempo }: Ajustes,
 ): Paseo {
-  let mundo = crearMundo(ciudad, entorno);
+  let mundo = crearMundo(ciudad, entorno, tiempo);
   let antes = mundo;
   let carrosAntes = mundo.circulacion;
   let guardado = 0;
@@ -247,6 +254,12 @@ export function crearPaseo(
     },
     ponerHora(hora) {
       mundo = ponerHora(mundo, hora, entorno.negocios);
+    },
+    get tiempo() {
+      return mundo.tiempo;
+    },
+    ponerTiempo(nuevo) {
+      if (mundo.tiempo) mundo = { ...mundo, tiempo: nuevo };
     },
     get animales() {
       return entreAnimales(antes.animales, mundo.animales, guardado / PASO);

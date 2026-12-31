@@ -46,6 +46,10 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 
 Se entra a la hora que es en Popayán y desde ahí el día pasa solo, más rápido que el de verdad: dura 18 minutos. Para dejarlo quieto en una hora se agrega a la dirección, por ejemplo `?hora=17:30`. La gente y los carros cambian con la hora y con el día: con `?dia=domingo` se entra otro día, y se puede juntar así: `?dia=domingo&hora=10`. El viento sigue la hora: casi calma en la mañana y más fuerte en la tarde. Si el aparato pide menos movimiento, el día se queda a las 9:00 y no hay viento ni humo. De 17:00 a 21:00 sale humo del puesto de chuzos, frente a la Catedral.
 
+## Ver la lluvia
+
+Por ahora la ciudad siempre está seca. Para ver otro tiempo se agrega a la dirección: `?tiempo=nublado`, `llovizna`, `lluvia` o `aguacero`. Con varios, como `?tiempo=seco,aguacero`, se pasa de uno a otro poco a poco. También se puede juntar: `?tiempo=lluvia&hora=20`. Si el aparato pide menos movimiento, el piso se moja pero no se ven caer las gotas.
+
 ## Comandos
 
 | Comando | Qué hace |

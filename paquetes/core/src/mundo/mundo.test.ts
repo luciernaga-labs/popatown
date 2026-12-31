@@ -1,7 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import { crearOjos } from '../camara/ojos.ts';
 import { crearChoques } from '../choques/choques.ts';
-import { avanzar, crearMundo, type Mundo, type Orden, PASO, repartirTiempo } from './mundo.ts';
+import { asentar } from '../tiempo/tiempo.ts';
+import {
+  avanzar,
+  crearMundo,
+  type Mundo,
+  type Orden,
+  PASO,
+  partesDe,
+  repartirTiempo,
+} from './mundo.ts';
 
 const ciudad = { origen: [10, 45] as const };
 const libres = crearChoques({ muros: [], postes: [] });
@@ -117,5 +126,29 @@ describe('ojos', () => {
       mundo = avanzar(mundo, quieto, { choques: libres }, { ritmo });
     expect(mundo.hora).toBeCloseTo(13, 6);
     expect(seguir(mundo, { ...quieto, adelante: 1 }, 600).hora).toBe(mundo.hora);
+  });
+});
+
+describe('el tiempo', () => {
+  const lluvia = { nublado: 1, lluvia: 1, viento: 0.5 };
+  const llover = (mundo: Mundo, segundos: number) => {
+    let actual = mundo;
+    for (let i = 0; i < segundos / PASO; i++) {
+      actual = avanzar(actual, quieto, { choques: libres }, { tiempo: lluvia });
+    }
+    return actual;
+  };
+
+  test('llega poco a poco al que viene, y con la lluvia hay menos gente', () => {
+    const inicio = crearMundo(ciudad, {}, asentar({ nublado: 0, lluvia: 0, viento: 0 }));
+    expect(partesDe(inicio).gente).toBe(1);
+    expect(llover(inicio, 5).tiempo?.lluvia).toBe(0);
+    const mojada = llover(inicio, 120);
+    expect(mojada.tiempo).toEqual(asentar(lluvia));
+    expect(partesDe(mojada).gente).toBeLessThan(0.6);
+  });
+
+  test('una ciudad sin clima sigue seca aunque se le pida', () => {
+    expect(llover(crearMundo(ciudad), 1).tiempo).toBeUndefined();
   });
 });

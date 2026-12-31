@@ -1,4 +1,4 @@
-import { afluenciaEn, correrDia, LLENO, type Partes } from '../afluencia/afluencia.ts';
+import { afluenciaEn, conLluvia, correrDia, LLENO, type Partes } from '../afluencia/afluencia.ts';
 import { type Aves, type EstadoDeAves, moverAves, SIN_AVES } from '../animales/aves.ts';
 import {
   type Acompanante,
@@ -20,6 +20,7 @@ import { pasarHora } from '../luz/dia.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import type { Vista } from '../mapa/vista.ts';
 import { abrirNegocios, type NegocioPuesto, postesAbiertos } from '../negocios/negocios.ts';
+import { type EstadoDelTiempo, pasarTiempo, type Tiempo } from '../tiempo/tiempo.ts';
 import {
   avanzarTrafico,
   type Circulacion,
@@ -69,6 +70,8 @@ export interface Mundo {
   readonly hora: number;
   /** Falta si la ciudad es igual todos los días. A medianoche sigue el otro. */
   readonly dia?: Dia;
+  /** Falta si la ciudad no tiene clima: siempre está seca. */
+  readonly tiempo?: EstadoDelTiempo;
   readonly jugador: Jugador;
   readonly animales: EstadoDeAnimales;
   readonly aves: EstadoDeAves;
@@ -113,6 +116,8 @@ export interface Manejo {
 export interface Condiciones {
   /** Sin él, la hora se queda donde está. */
   readonly ritmo?: readonly Ritmo[] | undefined;
+  /** El que viene. Se llega a él poco a poco. */
+  readonly tiempo?: Tiempo | undefined;
   /** El equipo pide menos movimiento. */
   readonly quietos?: boolean;
   /** Alrededor de dónde andan los carros. Si falta, alrededor del jugador. */
@@ -169,22 +174,31 @@ export function crearMundo(
     calles,
     manejo,
   }: Omit<Entorno, 'choques'> = {},
+  tiempo?: EstadoDelTiempo,
 ): Mundo {
   const punto = crearProyeccion(origen).aMetros(paseo?.desde ?? origen);
   const hora = luz?.entrada ?? MEDIODIA;
   const jugador = { ...punto, rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180 };
   const dia = afluencia?.entrada;
-  const partes = partesDe({ hora, ...(dia && { dia }) }, afluencia);
+  const partes = partesDe({ hora, ...(dia && { dia }), ...(tiempo && { tiempo }) }, afluencia);
   const { inicio = [], parqueo } = manejo ?? {};
   return {
     paso: 0,
     hora,
     ...(dia && { dia }),
+    ...(tiempo && { tiempo }),
     jugador,
     animales: animales.inicio,
     aves: aves.inicio,
     ...(companero && { companero: traerCompanero(jugador, companero) }),
-    abiertos: abrirNegocios(negocios, [], hora, { ...punto, radio: RADIO_JUGADOR }),
+    abiertos: abrirNegocios(
+      negocios,
+      [],
+      hora,
+      { ...punto, radio: RADIO_JUGADOR },
+      undefined,
+      tiempo?.lluvia,
+    ),
     parqueados: parqueo ? ajustarParqueados(parqueo, inicio, partes.parqueados) : inicio,
     ...(calles && trafico
       ? { circulacion: crearCirculacion(calles, trafico, punto, partes.vehiculos) }
@@ -194,9 +208,10 @@ export function crearMundo(
 
 /** Qué parte de la gente y de los vehículos debe haber en ese momento. */
 export const partesDe = (
-  { dia, hora }: Pick<Mundo, 'dia' | 'hora'>,
+  { dia, hora, tiempo }: Pick<Mundo, 'dia' | 'hora' | 'tiempo'>,
   afluencia?: Afluencia,
-): Partes => (afluencia && dia ? afluenciaEn(afluencia, dia, hora) : LLENO);
+): Partes =>
+  conLluvia(afluencia && dia ? afluenciaEn(afluencia, dia, hora) : LLENO, tiempo?.lluvia ?? 0);
 
 /**
  * Lleva el mundo a una hora del mismo día, con los negocios que abren a esa hora. Con `seVe`, los que están a la
@@ -209,7 +224,9 @@ export function ponerHora(
   seVe?: (centro: Punto, radio: number) => boolean,
 ): Mundo {
   const jugador = { ...mundo.jugador, radio: RADIO_JUGADOR };
-  return { ...mundo, hora, abiertos: abrirNegocios(negocios, mundo.abiertos, hora, jugador, seVe) };
+  const lluvia = mundo.tiempo?.lluvia;
+  const abiertos = abrirNegocios(negocios, mundo.abiertos, hora, jugador, seVe, lluvia);
+  return { ...mundo, hora, abiertos };
 }
 
 /** Trae a quien acompaña al jugador, a su lado, o lo manda a casa. */
@@ -224,7 +241,7 @@ export function avanzar(
   mundo: Mundo,
   orden: Orden,
   entorno: Entorno,
-  { ritmo, quietos = false, foco, gente = [], vista, presentes }: Condiciones = {},
+  { ritmo, tiempo: viene, quietos = false, foco, gente = [], vista, presentes }: Condiciones = {},
 ): Mundo {
   const { choques, arriba, animales = SIN_ANIMALES, aves = SIN_AVES } = entorno;
   const { negocios = [], personas = [], calles, manejo, afluencia } = entorno;
@@ -243,7 +260,8 @@ export function avanzar(
   );
   // Un día dura minutos: a medianoche empieza el siguiente.
   const dia = mundo.dia && hora < mundo.hora ? correrDia(mundo.dia, 1) : mundo.dia;
-  const partes = partesDe({ hora, ...(dia && { dia }) }, afluencia);
+  const tiempo = viene && mundo.tiempo ? pasarTiempo(mundo.tiempo, viene, PASO) : mundo.tiempo;
+  const partes = partesDe({ hora, ...(dia && { dia }), ...(tiempo && { tiempo }) }, afluencia);
   const { circulacion } = mundo;
   const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos, ...quietosCerca];
   const tocaMoverlos = paso % PASOS_POR_CARRO === 0;
@@ -316,6 +334,7 @@ export function avanzar(
     paso,
     hora,
     ...(dia && { dia }),
+    ...(tiempo && { tiempo }),
     jugador,
     parqueados,
     animales: moverAnimales(animales, mundo.animales, visita),

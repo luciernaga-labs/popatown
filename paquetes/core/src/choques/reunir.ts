@@ -26,7 +26,7 @@ const RODILLAS = 0.25;
 /** Los estorbos que nunca cambian y, aparte, los de cada negocio. */
 export interface EstorbosDeCiudad extends Estorbos {
   readonly negocios: readonly NegocioPuesto[];
-  /** Los de la gente quieta que llega y se va. Sin `Ciudad.afluencia` no hay: van con los que nunca cambian. */
+  /** Los de la gente quieta que llega y se va, por la hora o por la lluvia. Si nada la mueve, va con los que nunca cambian. */
   readonly personas: readonly PersonaQuieta[];
 }
 
@@ -40,6 +40,8 @@ export function reunirEstorbos(
   ciudad: Ciudad,
   relieve: Pick<Relieve, 'partes' | 'puentes' | 'alturaEn'>,
   proyeccion: Proyeccion,
+  /** Si puede llover: entonces la gente quieta también se va. */
+  conClima = false,
 ): EstorbosDeCiudad {
   const { edificios, estilo, arboles = [], gente, paseo } = ciudad;
   const { partes: suelo, puentes } = relieve;
@@ -54,7 +56,7 @@ export function reunirEstorbos(
     return { id, centro, radio: CUERPO + (baile ? AL_BAILAR : 0), negocio, atiende };
   });
   const varia = ({ atiende }: (typeof deGente)[number]) =>
-    ciudad.afluencia !== undefined && !atiende;
+    (conClima || ciudad.afluencia !== undefined) && !atiende;
   const paseos = (gente?.ambulantes ?? []).flatMap(({ desde, hasta, negocio }) =>
     [desde, hasta].map((punta) => ({
       centro: proyeccion.aMetros(punta),

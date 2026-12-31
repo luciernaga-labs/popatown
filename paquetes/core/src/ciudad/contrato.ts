@@ -750,6 +750,8 @@ export interface Objeto {
 export interface Negocio {
   readonly abre: number;
   readonly cierra: number;
+  /** No hay mientras llueva fuerte. */
+  readonly alDescubierto?: true;
 }
 
 /** Un tipo de persona. La semilla escoge entre sus colores. */

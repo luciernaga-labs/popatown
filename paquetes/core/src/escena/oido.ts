@@ -41,7 +41,7 @@ export function crearOido(
     });
   };
   return () => {
-    const { carro, monopatin, companero } = paseo;
+    const { carro, monopatin, companero, tiempo } = paseo;
     const { x, z } = paseo.en;
     return {
       en: { x, z },
@@ -52,6 +52,7 @@ export function crearOido(
       rapidez: carro?.rapidez ?? monopatin?.rapidez ?? 0,
       ...(carro && { vehiculo: carro.vehiculo }),
       partes: paseo.partes,
+      ...(tiempo && { tiempo }),
       abiertos: paseo.abiertos,
       carros: carros(),
       aves: ubicarAves(aves, paseo.aves),

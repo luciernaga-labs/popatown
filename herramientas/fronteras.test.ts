@@ -22,10 +22,11 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   luz: ['ciudad', 'azar'],
   afluencia: ['ciudad'],
   alumbrado: ['ciudad', 'mapa', 'malla', 'azar', 'edificio', 'objetos', 'suelo'],
+  tiempo: [],
   viento: ['ciudad', 'luz'],
   humo: ['ciudad', 'mapa', 'azar', 'suelo'],
   livianas: ['ciudad', 'mapa', 'azar', 'suelo', 'choques'],
-  sonido: ['ciudad', 'afluencia', 'mapa', 'azar', 'luz', 'viento'],
+  sonido: ['ciudad', 'afluencia', 'mapa', 'azar', 'luz', 'tiempo', 'viento'],
   audio: ['ciudad', 'sonido'],
   camara: ['mapa', 'choques', 'mundo'],
   mandos: [],
@@ -33,10 +34,13 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   objetos: ['ciudad', 'mapa', 'malla', 'azar'],
   gente: ['ciudad', 'mapa', 'malla', 'azar', 'suelo', 'objetos'],
   animales: ['ciudad', 'mapa', 'malla', 'azar', 'suelo', 'gente', 'choques'],
-  negocios: ['ciudad', 'mapa', 'edificio'],
+  negocios: ['ciudad', 'mapa', 'edificio', 'tiempo'],
   choques: ['ciudad', 'mapa', 'malla', 'edificio', 'objetos', 'suelo', 'gente', 'negocios'],
   transito: ['ciudad', 'mapa', 'azar', 'choques'],
-  mundo: ['ciudad', 'mapa', 'choques', 'luz', 'afluencia', 'animales', 'negocios', 'transito'],
+  mundo: [
+    ...['ciudad', 'mapa', 'choques', 'luz', 'afluencia'],
+    ...['animales', 'negocios', 'tiempo', 'transito'],
+  ],
 };
 
 const leerCodigo = (carpeta: string) =>

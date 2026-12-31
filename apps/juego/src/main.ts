@@ -6,6 +6,10 @@ import { medir } from './medir.ts';
 import { llegadaAlPuente } from './puente.ts';
 import { eligio, recordar } from './recuerdo.ts';
 import { ponerSonido } from './sonido.ts';
+import { leerTiempos } from './tiempo.ts';
+
+/** Segundos entre un tiempo y otro, si la dirección pide varios. */
+const ENTRE_TIEMPOS = 90;
 
 /** Antes de esta línea ya se leyeron y corrieron todos los módulos, y con ellos los datos de la ciudad. */
 const evaluado = performance.now();
@@ -41,12 +45,15 @@ for (const { texto, enlace } of popayan.creditos) {
 const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
+/** Al medir siempre está seco, para que las medidas se puedan comparar. */
+const [tiempo, ...siguen] = mide ? [] : leerTiempos(pedido.get('tiempo'));
 const ciudad = mide ? paraMedir() : deHoy(new Date());
 let conSirio = mide || !eligio('sin-sirio');
 let aparecio = 0;
 const escena = await crearEscena(lienzo, ciudad, {
   cronometrar: mide,
   sinCompanero: !conSirio,
+  tiempo,
   alPintar: () => {
     aparecio = performance.now();
     mostrar();
@@ -78,6 +85,9 @@ companero.addEventListener('click', () => {
   recordar('sin-sirio', !conSirio);
 });
 if (hora !== undefined && !mide) escena.fijarHora();
+for (const [i, sigue] of siguen.entries()) {
+  setTimeout(() => escena.ponerTiempo(sigue), i * ENTRE_TIEMPOS * 1000);
+}
 // Al medir no suena nada, para que las medidas se puedan comparar con las de antes.
 if (!mide) ponerSonido(escena, ciudad, { sonido, pito });
 if (mide) medir(escena, ciudad, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);

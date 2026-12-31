@@ -237,3 +237,19 @@ describe('con más o menos gente', () => {
     expect(ponerHora(mundo, 0.1, []).dia).toBe('lunes');
   });
 });
+
+test('lo que está al descubierto no abre con lluvia fuerte, y cierra si nadie lo mira', () => {
+  const ensayo = {
+    clave: 'ensayo',
+    abre: 17,
+    cierra: 21,
+    alDescubierto: true,
+    postes: [],
+  } as const;
+  const tienda = { clave: 'tienda', abre: 17, cierra: 21, postes: [] };
+  const jugador = { x: 0, z: 0, radio: 0.3 };
+  const abiertos = (lluvia: number) =>
+    abrirNegocios([ensayo, tienda], ['ensayo', 'tienda'], 18, jugador, undefined, lluvia);
+  expect(abiertos(0.3)).toEqual(['ensayo', 'tienda']);
+  expect(abiertos(1)).toEqual(['tienda']);
+});

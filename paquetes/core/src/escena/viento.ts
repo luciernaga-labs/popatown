@@ -12,8 +12,8 @@ export interface Brisa {
     /** Hacia dónde empuja, x al oriente y z al sur. Su largo es la fuerza, de 0 a 1. */
     readonly empuje: { readonly value: Vector2 };
   };
-  /** Pasa el tiempo y dice si sopla. Quieto, todo vuelve a la forma en que se modeló. */
-  soplar(segundos: number, hora: number, quieto: boolean): boolean;
+  /** Pasa el tiempo y dice si sopla, con esa fuerza como mínimo. Quieto, todo vuelve a la forma en que se modeló. */
+  soplar(segundos: number, hora: number, quieto: boolean, minimo?: number): boolean;
 }
 
 export function crearBrisa(viento: Viento | undefined): Brisa {
@@ -22,8 +22,8 @@ export function crearBrisa(viento: Viento | undefined): Brisa {
   const rumbo = ((viento?.hacia ?? 0) * Math.PI) / 180;
   return {
     uniformes: { vuelta, empuje },
-    soplar(segundos, hora, quieto) {
-      const fuerza = viento && !quieto ? fuerzaDelViento(viento, hora) : 0;
+    soplar(segundos, hora, quieto, minimo) {
+      const fuerza = viento && !quieto ? fuerzaDelViento(viento, hora, minimo) : 0;
       vuelta.value = pasarVuelta(vuelta.value, segundos);
       empuje.value.set(Math.sin(rumbo), -Math.cos(rumbo)).multiplyScalar(fuerza);
       return fuerza > 0;

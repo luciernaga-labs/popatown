@@ -12,7 +12,9 @@ import {
 } from 'three';
 import type { Ciudad, Coordenada, Luz } from '../ciudad/contrato.ts';
 import { fuerzaDelSol, mezclarAmbientes, repartirSol } from '../luz/dia.ts';
+import { nublar } from '../luz/nublar.ts';
 import { ubicarSol } from '../luz/sol.ts';
+import type { Tiempo } from '../tiempo/tiempo.ts';
 import { crearCielo } from './cielo.ts';
 
 /** Metros desde el origen de la ciudad hasta donde hay sombras. */
@@ -33,8 +35,11 @@ interface Piezas {
   readonly paradasDelSol: number;
 }
 
-/** Pone el cielo, el sol y las sombras. Lo que devuelve los lleva a una hora. */
-export function iluminar(ciudad: Ciudad, piezas: Piezas): (hora: number) => void {
+/** Lleva el cielo, el sol y las sombras a una hora. Sin tiempo, está despejado. */
+type PonerLuz = (hora: number, tiempo?: Tiempo) => void;
+
+/** Pone el cielo, el sol y las sombras. */
+export function iluminar(ciudad: Ciudad, piezas: Piezas): PonerLuz {
   if (ciudad.luz) return iluminarPorHoras(ciudad.origen, ciudad.luz, piezas);
   const { mundo } = piezas;
   const { cielo, suelo } = ciudad.estilo.colores;
@@ -49,7 +54,7 @@ function iluminarPorHoras(
   origen: Coordenada,
   luz: Luz,
   { mundo, pintor, suelo, edificios, ladoSombra, paradasDelSol }: Piezas,
-): (hora: number) => void {
+): PonerLuz {
   // Una ciudad blanca al sol pasa del blanco de la pantalla; este ajuste la comprime sin quemarla.
   pintor.toneMapping = NeutralToneMapping;
   const relleno = new HemisphereLight();
@@ -79,18 +84,21 @@ function iluminarPorHoras(
   });
 
   let puesta: number | undefined;
+  let tiempoPuesto: Tiempo | undefined;
   let lista = false;
   const haciaElSol = new Vector3();
-  return (hora) => {
+  return (hora, tiempo) => {
     if (!lista && puesta !== undefined) {
       // Three.js arma otros programas al rehacer la sombra por primera vez: que sea al cargar y no a mitad del paseo.
       lista = true;
       for (const { directa } of soles) directa.shadow.needsUpdate = true;
       pintor.shadowMap.needsUpdate = true;
     }
-    if (hora === puesta) return;
+    if (hora === puesta && tiempo === tiempoPuesto) return;
     puesta = hora;
-    const ambiente = mezclarAmbientes(luz, hora);
+    tiempoPuesto = tiempo;
+    const { nublado = 0, lluvia = 0 } = tiempo ?? {};
+    const ambiente = nublar(mezclarAmbientes(luz, hora), nublado, lluvia);
     pintor.toneMappingExposure = ambiente.exposicion;
     relleno.color.setHex(ambiente.relleno.cielo);
     relleno.groundColor.setHex(ambiente.relleno.piso);
@@ -103,7 +111,7 @@ function iluminarPorHoras(
     niebla.color.setHex(ambiente.niebla.color);
     niebla.density = ambiente.niebla.densidad;
     const sol = ubicarSol(origen, luz, hora);
-    cielo.poner(ambiente, haciaElSol.set(...sol.hacia), fuerzaDelSol(sol.altura));
+    cielo.poner(ambiente, haciaElSol.set(...sol.hacia), fuerzaDelSol(sol.altura) * (1 - nublado));
 
     for (const [i, parada] of repartirSol(hora, paradasDelSol).entries()) {
       const uno = soles[i];
@@ -112,14 +120,14 @@ function iluminarPorHoras(
       const { altura, hacia } = ubicarSol(origen, luz, parada.hora);
       directa.color.setHex(ambiente.sol.color);
       directa.intensity = ambiente.sol.intensidad * fuerzaDelSol(altura) * parada.parte;
-      // De noche no hay sombra que preparar.
-      if (altura <= 0 || uno.parada === parada.hora) continue;
+      // De noche no hay sombra que preparar, ni con el cielo cubierto: al despejar se rehace antes de que salga el sol.
+      if (altura <= 0 || nublado >= 1 || uno.parada === parada.hora) continue;
       uno.parada = parada.hora;
       directa.position.set(...hacia).multiplyScalar(DISTANCIA_SOL);
       directa.shadow.needsUpdate = true;
       pintor.shadowMap.needsUpdate = true;
     }
-    // De noche no hay sol: leer sus sombras sería un gasto en cada píxel.
+    // De noche o nublado no hay sol: leer sus sombras sería un gasto en cada píxel.
     const haySol = soles.some(({ directa }) => directa.intensity > 0);
     for (const cosa of conSombra) cosa.receiveShadow = haySol;
   };

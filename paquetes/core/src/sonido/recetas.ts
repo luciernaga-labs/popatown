@@ -1,5 +1,5 @@
 import type { Ciudad } from '../ciudad/contrato.ts';
-import { agua, calle, grillos, hojas, murmullo } from './fondos.ts';
+import { agua, calle, grillos, hojas, lluvia, murmullo } from './fondos.ts';
 import {
   aleteo,
   arrullo,
@@ -25,7 +25,7 @@ const PISOS: readonly PisoSonoro[] = ['duro', 'pasto', 'tierra'];
 export function crearRecetas({ sonidos = {}, gente }: Pick<Ciudad, 'sonidos' | 'gente'>): Recetas {
   const { campanas = [], cantos = {}, ritmos = {} } = sonidos;
   return new Map<string, () => Onda>([
-    ...Object.entries({ murmullo, agua, hojas, grillos, calle, rodadura, monopatin, pito }),
+    ...Object.entries({ murmullo, agua, hojas, lluvia, grillos, calle, rodadura, monopatin, pito }),
     ...Object.entries({ unas, jadeo, ladrido, arrullo, aleteo }),
     ...(['moto', 'automatica'] as const).flatMap((cual) =>
       (['ralenti', 'gas', 'suelta'] as const).map(

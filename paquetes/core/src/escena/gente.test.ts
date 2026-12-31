@@ -317,7 +317,7 @@ test('de noche queda menos gente y cuesta menos, pero nadie se va mientras lo mi
   };
   const todos = cuantos();
   expect(todos).toBeGreaterThan(10);
-  const noche = { gente: 0.1, andenes: 0.1 };
+  const noche = { gente: 0.1, quietos: 0.1, andenes: 0.1 };
   gente.ajustar(noche, 5, 0, vista.ve);
   // La cámara ve el sendero completo.
   expect(cuantos()).toBe(todos);
@@ -328,6 +328,6 @@ test('de noche queda menos gente y cuesta menos, pero nadie se va mientras lo mi
   expect(pocos).toBeLessThan(todos * 0.4);
   camara.lookAt(0, 1, 0);
   vista.enfocar();
-  expect(gente.ajustar({ gente: 1, andenes: 1 }, 5, 0, vista.ve)).toBe(false);
+  expect(gente.ajustar({ gente: 1, quietos: 1, andenes: 1 }, 5, 0, vista.ve)).toBe(false);
   expect(cuantos()).toBe(pocos);
 });

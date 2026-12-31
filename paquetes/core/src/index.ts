@@ -138,6 +138,7 @@ export { nivelEn } from './suelo/nivel.ts';
 export { crearRelieve, pieDeArbol } from './suelo/relieve.ts';
 export { repartirSuelo } from './suelo/repartir.ts';
 export { crearTerreno } from './suelo/terreno.ts';
+export type { Tiempo } from './tiempo/tiempo.ts';
 export { avanzarTrafico, crearCirculacion } from './transito/avanzar.ts';
 export { crearCalles } from './transito/calles.ts';
 export { dondeVa, enElCarril, type Pose } from './transito/carro.ts';

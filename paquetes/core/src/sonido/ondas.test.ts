@@ -17,7 +17,7 @@ const ondas = [...crearRecetas(ciudad)].map(([nombre, fabricar]) => ({
   onda: fabricar(),
 }));
 const BUCLES =
-  /^(murmullo|agua|hojas|grillos|calle|rodadura|monopatin|pito)$|-(ralenti|marcha|gas|suelta)$/;
+  /^(murmullo|agua|hojas|lluvia|grillos|calle|rodadura|monopatin|pito)$|-(ralenti|marcha|gas|suelta)$/;
 
 /** El cambio más grande entre dos muestras seguidas. */
 const mayorSalto = (onda: Onda) =>
