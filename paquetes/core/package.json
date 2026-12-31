@@ -6,10 +6,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./escena": "./src/escena/index.ts"
+    "./escena": "./src/escena/index.ts",
+    "./audio": "./src/audio/index.ts"
   },
   "scripts": {
-    "tipos": "tsc -p . && tsc -p src/escena"
+    "tipos": "tsc -p . && tsc -p src/escena && tsc -p src/audio"
   },
   "dependencies": {
     "clipper2-ts": "^3.0.1",

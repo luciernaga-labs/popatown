@@ -27,6 +27,8 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Pulgar en la mitad derecha | Mirar |
 | Botón de abajo | Subirse al monopatín o bajarse; ahí la palanca de lado dobla |
 | Botón con un carro | Aparece junto a un carro parqueado: manejarlo o bajarse. El pulgar izquierdo acelera, frena y dobla |
+| Botón de la corneta | Aparece al manejar: pitar |
+| Botón de arriba a la izquierda | Quitar o poner el sonido |
 
 | Con teclado y ratón | Qué hace |
 |---|---|
@@ -36,6 +38,8 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | `Shift` | Correr |
 | `E` | Subirse al monopatín o bajarse; ahí `A` y `D` doblan, `S` frena y `Shift` acelera más |
 | `E` junto a un carro parqueado | Manejarlo o bajarse, con las mismas teclas. Si hay un carro al alcance, la `E` es para él y no para el monopatín |
+| `H` | Pitar, al manejar |
+| `M` | Quitar o poner el sonido |
 | `Esc` | Soltar el ratón |
 
 ## Ver una hora

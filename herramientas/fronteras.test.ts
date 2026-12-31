@@ -11,7 +11,7 @@ const PERMITIDOS: Readonly<Record<string, readonly string[]>> = {
   'apps/juego': ['@popatown/core', '@popatown/popayan'],
 };
 
-/** Qué carpetas del core puede importar cada una. `escena` puede importarlas todas. */
+/** Qué carpetas del core puede importar cada una. `escena` puede importarlas todas, menos `audio`. */
 const CAPAS: Readonly<Record<string, readonly string[]>> = {
   ciudad: [],
   mapa: ['ciudad'],
@@ -25,6 +25,8 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   viento: ['ciudad', 'luz'],
   humo: ['ciudad', 'mapa', 'azar', 'suelo'],
   livianas: ['ciudad', 'mapa', 'azar', 'suelo', 'choques'],
+  sonido: ['ciudad', 'afluencia', 'mapa', 'azar', 'luz', 'viento'],
+  audio: ['ciudad', 'sonido'],
   camara: ['mapa', 'choques', 'mundo'],
   mandos: [],
   azar: [],
@@ -120,6 +122,15 @@ describe('core', () => {
           .map((de) => `${ruta} importa ${de}`);
       });
     expect(cruces).toEqual([]);
+  });
+
+  test('la escena no carga el audio, que llega después', () => {
+    const cargan = archivos.filter(
+      ({ ruta, codigo }) =>
+        ruta.includes(`${sep}escena${sep}`) &&
+        leerImportaciones(codigo).some((de) => de.startsWith('../audio/')),
+    );
+    expect(cargan.map(({ ruta }) => ruta)).toEqual([]);
   });
 
   test('solo la escena hace pausas', () => {

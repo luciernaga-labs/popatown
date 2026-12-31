@@ -17,7 +17,7 @@ import { AGUA, coordenada, type Metros, orillas, prado, zona } from './humillade
 const { terrenoEn } = crearTerreno(terreno, crearProyeccion(ORIGEN));
 
 /** El agua se corta en cada puente: por encima pasa la calle. */
-const RIO: readonly { readonly eje: readonly Metros[]; readonly cota: number }[] = [
+export const RIO: readonly { readonly eje: readonly Metros[]; readonly cota: number }[] = [
   {
     eje: [
       [-149.5, -354.9],

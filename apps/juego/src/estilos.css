@@ -122,7 +122,8 @@ body {
   left: 50%;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(640px, calc(100vw - 16px));
+  /* A cada lado queda libre el sitio del botón del sonido. */
+  max-width: min(640px, calc(100vw - 136px));
   padding: 8px 16px;
   translate: -50% 0;
   border-radius: 18px;
@@ -185,8 +186,42 @@ kbd {
   background: rgb(255 255 255 / 85%);
 }
 
-/* Solo con dedos: en un teclado es la E. */
+#sonido:not([hidden]) {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: calc(env(safe-area-inset-left) + 8px);
+  display: block;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  border: 2px solid rgb(255 255 255 / 85%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 35%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#sonido svg,
+#pito svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#sonido[aria-pressed="true"] .calla,
+#sonido[aria-pressed="false"] .suena {
+  display: none;
+}
+
+/* Solo con dedos: en un teclado son la E y la H. */
 #monopatin,
+#pito,
 #carro {
   display: none;
 }
@@ -245,12 +280,14 @@ kbd {
 
   /* Arriba la tapan los créditos, que en vertical ocupan tres renglones. */
   #ayuda {
+    max-width: min(640px, calc(100vw - 16px));
     top: auto;
     bottom: calc(env(safe-area-inset-bottom) + 104px);
   }
 
   /* En el medio alcanzan los dos pulgares, y ninguno descansa ahí. */
   #monopatin:not([hidden]),
+  #pito:not([hidden]),
   #carro:not([hidden]) {
     position: fixed;
     bottom: calc(env(safe-area-inset-bottom) + 16px);
@@ -282,6 +319,11 @@ kbd {
     font-weight: 600;
   }
 
+  /* Al manejar, encima del botón de bajarse. */
+  #pito:not([hidden]) {
+    bottom: calc(env(safe-area-inset-bottom) + 100px);
+  }
+
   #monopatin[hidden] ~ #carro:not([hidden]) {
     bottom: calc(env(safe-area-inset-bottom) + 16px);
   }
@@ -305,6 +347,8 @@ kbd {
   #creditos {
     top: env(safe-area-inset-top);
     bottom: auto;
+    /* La esquina de la izquierda es del botón del sonido. */
+    left: calc(env(safe-area-inset-left) + 60px);
     flex-wrap: wrap;
     justify-content: flex-end;
     background: none;

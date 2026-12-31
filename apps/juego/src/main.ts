@@ -4,7 +4,8 @@ import { popayan } from '@popatown/popayan';
 import { diaLocal, horaLocal, leerDia, leerHora } from './hora.ts';
 import { medir } from './medir.ts';
 import { llegadaAlPuente } from './puente.ts';
-import { recordarSinSirio, vaSinSirio } from './sirio.ts';
+import { eligio, recordar } from './recuerdo.ts';
+import { ponerSonido } from './sonido.ts';
 
 /** Antes de esta línea ya se leyeron y corrieron todos los módulos, y con ellos los datos de la ciudad. */
 const evaluado = performance.now();
@@ -23,6 +24,8 @@ const carro = buscar<HTMLButtonElement>('#carro');
 const textoDelCarro = buscar('#carro span');
 const avisoDelCarro = buscar('#aviso-carro');
 const companero = buscar<HTMLButtonElement>('#companero');
+const sonido = buscar<HTMLButtonElement>('#sonido');
+const pito = buscar<HTMLButtonElement>('#pito');
 const portada = buscar('#portada');
 const barra = buscar<HTMLProgressElement>('#portada progress');
 
@@ -39,7 +42,7 @@ const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
 const ciudad = mide ? paraMedir() : deHoy(new Date());
-let conSirio = mide || !vaSinSirio();
+let conSirio = mide || !eligio('sin-sirio');
 let aparecio = 0;
 const escena = await crearEscena(lienzo, ciudad, {
   cronometrar: mide,
@@ -72,9 +75,11 @@ companero.addEventListener('click', () => {
   conSirio = !conSirio;
   escena.acompanar(conSirio);
   nombrarCompanero();
-  recordarSinSirio(!conSirio);
+  recordar('sin-sirio', !conSirio);
 });
 if (hora !== undefined && !mide) escena.fijarHora();
+// Al medir no suena nada, para que las medidas se puedan comparar con las de antes.
+if (!mide) ponerSonido(escena, ciudad, { sonido, pito });
 if (mide) medir(escena, ciudad, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);
 
 /** Siempre la misma hora y toda la gente y los carros: así se compara con medidas viejas. */
@@ -110,6 +115,7 @@ function mostrarCarro(cual: CarroALaMano): void {
   carro.hidden = cual === 'lejos';
   textoDelCarro.textContent = cual === 'manejando' ? 'Bajarse' : 'Manejar';
   monopatin.hidden = cual === 'manejando';
+  pito.hidden = cual !== 'manejando';
   avisoDelCarro.hidden = cual === 'lejos';
   if (cual === 'manejando') ayuda.hidden = true;
   avisoDelCarro.dataset['carro'] = cual;
