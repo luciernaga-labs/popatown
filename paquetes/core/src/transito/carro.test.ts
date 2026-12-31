@@ -65,7 +65,7 @@ test.each([1, 2, 3])(
       expect(bultosCerca(actual, { red, vehiculos }, jugador, METROS)).toEqual(deVerdad);
       cerca += deVerdad.length;
     }
-    expect(red.carrilMayor).toBe(3.5);
+    expect(red.carrilMayor).toBe(1.5);
     expect(cerca).toBeGreaterThan(100);
     expect(descartados).toBeGreaterThan(actual.carros.length * 360 * 0.35);
   },

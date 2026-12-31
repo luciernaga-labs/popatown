@@ -12,10 +12,15 @@ import centro from '../../datos/centro.json' with { type: 'json' };
 import oriente from '../../datos/oriente.json' with { type: 'json' };
 import { aplicarRecetas } from '../aplicar-recetas.ts';
 import { popayan } from '../index.ts';
+import { occidente } from '../occidente.ts';
 import { calles, cuadras, franjasDe, porCuadras } from './calles.ts';
 
 const { aMetros } = crearProyeccion(popayan.origen);
-const delMapa = [...centro.edificios, ...oriente.edificios] as unknown as readonly Edificio[];
+const delMapa = [
+  ...centro.edificios,
+  ...oriente.edificios,
+  ...occidente.edificios,
+] as unknown as readonly Edificio[];
 const originales = new Map(delMapa.map((edificio) => [edificio.id, edificio]));
 const enMetros = (puntos: readonly Coordenada[]) => puntos.map(aMetros);
 const conEje = (vias: readonly Via[]) =>
@@ -23,7 +28,7 @@ const conEje = (vias: readonly Via[]) =>
 /** Con las que se recortan las casas: van por el eje medido, antes de enderezar las calles. */
 const franjas = conEje(
   aplicarRecetas(
-    porCuadras([...centro.vias, ...oriente.vias] as unknown as readonly Via[]),
+    porCuadras([...centro.vias, ...oriente.vias, ...occidente.vias] as unknown as readonly Via[]),
     calles,
   ),
 );

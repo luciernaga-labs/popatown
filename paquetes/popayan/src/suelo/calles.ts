@@ -192,6 +192,16 @@ export const cuadras: Readonly<Record<string, Cuadra>> = {
       [-76.6027819, 2.4422287],
     ],
   },
+  // Carrera 11, la diagonal de la calle 5 a la 4. En fotos de kaxtillo (2016) pasa un carro junto a una fila de
+  // parqueados: unos 6,9 m de calzada, con ±10 %. En el mapa quedan de 5 a 6,7 m entre casas: se corren las dos aceras.
+  'via-713160687': {
+    entreMuros: 9.2,
+    anden: 1.2,
+    trazado: [
+      [-76.6109536, 2.443208],
+      [-76.6100432, 2.4436228],
+    ],
+  },
   // Carrera 7, de la calle 5 a la 7
   'via-673991258': {
     entreMuros: 12.4,

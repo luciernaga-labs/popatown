@@ -99,6 +99,11 @@ const CASI_RECTO = 0.95;
 /** Metros a la derecha del eje: quien va en fila, y quien adelanta por la izquierda. */
 const EN_FILA = 0.8;
 const ADELANTANDO = -1.65;
+/**
+ * Metros a la derecha del eje, a lo sumo, donde hay un carril por sentido. Lo que sobra es para parquear. Más hacia el
+ * andén, quien dobla a la derecha se cierra y roza a quien viene detrás.
+ */
+const JUNTO_AL_EJE = 1.5;
 /** Metros del centro de un cruce a la trompa de quien espera, si no hay una cebra antes. */
 export const ANTES_DEL_CRUCE = 6;
 /** Metros. Entre dos cruces más pegados no cabe un carro parado sin estorbar en alguno. */
@@ -482,9 +487,10 @@ function enSuSentido(
     if (!de || !a) return [];
     const largo = distancia(de, a);
     const rumbo = { x: (a.x - de.x) / largo, z: (a.z - de.z) / largo };
+    const porSuLado = Math.min(ancho / 4, JUNTO_AL_EJE);
     const carriles =
       sentido === 'ambos'
-        ? { carril: ancho / 4, alAdelantar: ancho / 4 }
+        ? { carril: porSuLado, alAdelantar: porSuLado }
         : ancho < ANCHO_PARA_ADELANTAR || esGlorieta(via)
           ? { carril: 0, alAdelantar: 0 }
           : filas === 2

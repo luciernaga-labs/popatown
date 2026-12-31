@@ -1,4 +1,4 @@
-import type { Detalle, Pieza } from '@popatown/core';
+import type { Detalle } from '@popatown/core';
 import { desagues, faroles } from './adornos.ts';
 import {
   balcones,
@@ -115,63 +115,24 @@ const tramo = (desde: number, hasta: number) => ({
   hasta: hasta - LARGO_DE_LAS_TRES / 2,
 });
 
-const ROSADO = 0xd98a95;
-const HELADOS = [0xf3d9a4, 0xd98a95, 0x7b4a35, 0xa9cf9b, 0xf4f0e2, 0xc65a5f] as const;
-const LOCAL = { ancho: 4.4, alto: 2.6, fondo: 2.4 } as const;
-/** Se inclina hacia la calle en franjas blancas y rosadas. */
-const toldo = (en: readonly number[]): Detalle => ({
-  tipo: 'adorno',
-  en,
-  base: LOCAL.alto,
-  piezas: Array.from({ length: 10 }, (_, i): Pieza => {
-    const ancho = (LOCAL.ancho + 0.4) / 10;
-    const x = (i - 5) * ancho;
-    const fila = (y: number, z: number) =>
-      [
-        [x, y, z],
-        [x + ancho, y, z],
-      ] as const;
-    return {
-      forma: 'lamina',
-      filas: [fila(-0.2, 1), fila(0, 0.98), fila(0.42, 0.02)],
-      color: i % 2 === 0 ? ROSADO : 0xf7f4ec,
-    };
-  }),
-});
 /**
- * La heladería que recuerda Alejandro, al frente del parqueadero de la Casa de la Moneda. El local de boca ancha y
- * el muro amarillo son vistos en 2017, cuando era un taller; que la heladería sea justo este, el toldo y lo de
- * adentro son estimados. Sin nombre comercial: nadie lo ha dicho.
+ * La heladería que recuerda Alejandro, al frente del parqueadero de la Casa de la Moneda. El sitio lo confirmó; el
+ * local de boca ancha y el muro amarillo son vistos en 2017, cuando era un taller. No hay fotos de después: el color de
+ * hoy, el toldo, las mesas y el nombre faltan, y por eso va sobria.
  */
 const heladeria = (en: readonly number[]): readonly Detalle[] => [
   {
     tipo: 'vano',
     en,
-    ancho: LOCAL.ancho,
+    ancho: 4.4,
     base: 0,
-    alto: LOCAL.alto,
-    fondo: LOCAL.fondo,
-    color: 0xf6e7d6,
+    alto: 2.6,
+    fondo: 2.4,
+    color: 0xe6dcc6,
     dentro: [
-      // El mostrador, la vitrina con los sabores y una repisa.
-      relieve([0.5], 3, 0, 0.8, 1, 0xf4f1ea),
-      relieve([0.5], 3, 0.8, 0.06, 1.06, ROSADO),
-      {
-        tipo: 'adorno',
-        en: [0.5],
-        base: 0.86,
-        separacion: 0.7,
-        piezas: HELADOS.map(
-          (color, i): Pieza => ({
-            forma: 'caja',
-            centro: [(i - 2.5) * 0.46, 0.08, 0],
-            medidas: [0.4, 0.16, 0.45],
-            color,
-          }),
-        ),
-      },
-      relieve([0.5], 2.6, 1.7, 0.6, 0.04, 0x8fc4c0),
-      ventanas([-1.65], 0, 2.1, 0.7, 0x8a5a3c),
+      // Un mostrador liso y la puerta del fondo.
+      relieve([0.5], 3, 0, 1, 1, 0xd8cfbc),
+      ventanas([-1.65], 0, 2.1, 0.7, MADERA),
     ],
   },
 ];
@@ -205,17 +166,15 @@ const tresCasas: Receta = casona(
         ...heladeria(EN_LA_HELADERIA),
         ventanas(enLasTres([16.6, 19.8]), 4.3, 1.4, 1.5, OSCURA),
       ]),
-      toldo(EN_LA_HELADERIA),
-      relieve(EN_LA_HELADERIA, 3.4, 3.3, 0.7, 0.06, 0xf7f4ec),
       {
         tipo: 'letrero',
         texto: 'Heladería',
         en: EN_LA_HELADERIA,
-        base: 3.46,
-        alto: 0.38,
-        ancho: 2.9,
-        color: 0xb0485a,
-        separacion: 0.06,
+        base: 2.85,
+        alto: 0.34,
+        ancho: 2.6,
+        color: 0x5a4034,
+        separacion: 0.04,
       },
 
       canal(LARGO_DE_LAS_TRES, DOS_PISOS),
