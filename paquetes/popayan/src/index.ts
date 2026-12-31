@@ -49,7 +49,7 @@ import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
 import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
-import { laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
+import { CESPED, laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
 import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { revestimientosDelHumilladero } from './suelo/ladrillo.ts';
 import { pradosDelOccidente, suelosDelOccidente } from './suelo/occidente.ts';
@@ -154,6 +154,7 @@ export const popayan: Ciudad = {
     ...plazoletaDeSanFrancisco,
     ...trazado,
   ],
+  baldios: { superficie: 'pasto', ...CESPED },
   puentes,
   revestimientos: revestimientosDelHumilladero,
   vehiculos,

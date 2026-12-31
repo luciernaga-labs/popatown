@@ -87,6 +87,27 @@ test('se camina sin cortes de la carrera 9 a la Lotería, por la calle 6, la car
   }
 });
 
+test('junto a las calles del recorrido no queda piso pelado, y la Casa de la Moneda tiene su adoquín', () => {
+  const parteEn = (p: Punto) =>
+    relieve.partes.find(
+      ({ anillos }) => anillos.filter((anillo) => rodea(anillo, p)).length % 2 === 1,
+    );
+  const vueltas = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2);
+  const alrededor = RECORRIDO.flatMap(pasos).flatMap((p) =>
+    vueltas.map((giro) => ({ x: p.x + Math.cos(giro) * 9, z: p.z + Math.sin(giro) * 9 })),
+  );
+  const pelados = alrededor.filter(
+    (p) => parteEn(p)?.superficie === 'base' && !casas.some(({ borde }) => rodea(borde, p)),
+  );
+  expect(pelados).toEqual([]);
+  for (const en of [
+    { x: -388, z: -250 },
+    { x: -400, z: -210 },
+  ]) {
+    expect(parteEn(en)?.dibujo?.cual).toBe('ladrillito');
+  }
+});
+
 test('el lote de la calle 4 está cercado y la Casa de la Moneda, en pie', () => {
   const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion));
   const llega = (de: Punto, a: Punto) => lejos(choques.mover(de, a, RADIO_JUGADOR), a) < 0.5;

@@ -224,15 +224,43 @@ describe('reparto del suelo', () => {
     const calle = repartirSuelo(
       {
         ...ciudad,
-        edificios: [{ id: 'casa', contorno: cuadrado(-20, 7, 20, 20) }],
+        edificios: [{ id: 'casa', contorno: cuadrado(-20, 12, 20, 25) }],
         suelos: [],
         vias: [{ id: 'calle', ancho: 6, trazado: [en(-50, 0), en(50, 0)] }],
       },
       proyeccion,
     );
     const anden = calle.find(({ superficie }) => superficie === 'anden')?.anillos ?? [];
-    expect(anden.some((anillo) => rodea(anillo, { x: 0, z: 6.9 }))).toBe(true);
+    expect(anden.some((anillo) => rodea(anillo, { x: 0, z: 11.9 }))).toBe(true);
     expect(anden.some((anillo) => rodea(anillo, { x: 0, z: -6.9 }))).toBe(false);
+  });
+
+  test('un lote grande se cubre y un patio no, y junto a la calle no queda nada pelado', () => {
+    const manzana = repartirSuelo(
+      {
+        ...ciudad,
+        // El patio, de 8 m, está encerrado entre las cuatro casas.
+        edificios: [
+          { id: 'frente', contorno: cuadrado(-20, 7, 20, 20) },
+          { id: 'fondo', contorno: cuadrado(-20, 28, 20, 40) },
+          { id: 'izquierda', contorno: cuadrado(-20, 20, -4, 28) },
+          { id: 'derecha', contorno: cuadrado(4, 20, 20, 28) },
+          { id: 'vecina', contorno: cuadrado(26, 7, 40, 40) },
+        ],
+        suelos: [],
+        vias: [{ id: 'calle', ancho: 6, trazado: [en(-50, 0), en(50, 0)] }],
+        baldios: { superficie: 'tierra', color: 7 },
+      },
+      proyeccion,
+    );
+    const enEl = (x: number, z: number) =>
+      manzana.find(
+        ({ anillos }) => anillos.filter((anillo) => rodea(anillo, { x, z })).length % 2 === 1,
+      );
+    expect(enEl(0, -30)).toMatchObject({ superficie: 'tierra', color: 7 });
+    expect(enEl(0, -1400)?.superficie).toBe('tierra');
+    expect(enEl(0, 24)?.superficie).toBe('base');
+    expect(enEl(23, 10)?.superficie).toBe('anden');
   });
 
   test('una ciudad sin suelos funciona', () => {

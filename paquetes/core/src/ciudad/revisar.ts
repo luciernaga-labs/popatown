@@ -202,6 +202,12 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     }
     if (dibujo) revisarDibujo(id, dibujo);
   }
+  if (ciudad.baldios) {
+    const { superficie, color = 0, dibujo } = ciudad.baldios;
+    if (superficie === 'agua') problemas.push('baldios: un lote no puede ser de agua.');
+    if (colorMalo(color)) problemas.push('baldios: el color debe estar entre 0 y 0xffffff.');
+    if (dibujo) revisarDibujo('baldios', dibujo);
+  }
   for (const [clave, { colores, musgo = 0, densidad }] of Object.entries(ciudad.especies ?? {})) {
     if ([colores.tronco, ...colores.hojas, musgo].some(colorMalo)) {
       problemas.push(`${clave}: un color no está entre 0 y 0xffffff.`);
