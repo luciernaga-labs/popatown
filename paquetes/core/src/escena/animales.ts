@@ -252,6 +252,12 @@ export function crearAnimales(
     ponerMancha(i, [x, piso + nivel, z], SOMBRA.perro * talla, 0);
   };
   let corre = false;
+  const esconder = () => {
+    const k = perros.length;
+    for (const copia of copiasDePerro[k] ?? []) malla.setVisibleAt(copia, false);
+    esferas[palomas.length + k]?.center.set(0, FUERA, 0);
+    ponerMancha(palomas.length + k, [0, 0, 0], 0, 0);
+  };
   /** Sentado de copiloto, si el carro tiene por dónde asomarse; si no, no se ve. */
   const llevar = (
     carro: (Pose & { readonly vehiculo: string }) | undefined,
@@ -260,12 +266,11 @@ export function crearAnimales(
   ) => {
     const k = perros.length;
     const ventana = vehiculos[carro?.vehiculo ?? '']?.ventana;
-    for (const copia of copiasDePerro[k] ?? []) malla.setVisibleAt(copia, ventana !== undefined);
     if (!carro || !ventana) {
-      esferas[palomas.length + k]?.center.set(0, FUERA, 0);
-      ponerMancha(palomas.length + k, [0, 0, 0], 0, 0);
+      esconder();
       return;
     }
+    for (const copia of copiasDePerro[k] ?? []) malla.setVisibleAt(copia, true);
     const { gesto, alto } = asomarse(carro, ventana, talla);
     const piso = terrenoEn(carro) + NIVEL_CALZADA + alto;
     ponerPerro(k, pararPerro(gesto, 0, ahora, talla), piso, 0, talla);
@@ -332,6 +337,10 @@ export function crearAnimales(
         const { talla } = companero.pelaje;
         const postura = pararPerro(gestoDe(acompana), 0, ahora, talla);
         ponerPerro(perros.length, postura, acompana.altura, 0, talla);
+      } else if (companero) {
+        corre = false;
+        iba = true;
+        esconder();
       }
       manchas.instanceMatrix.needsUpdate = true;
     },

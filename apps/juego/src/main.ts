@@ -3,6 +3,7 @@ import { popayan } from '@popatown/popayan';
 import { horaLocal, leerHora } from './hora.ts';
 import { medir } from './medir.ts';
 import { llegadaAlPuente } from './puente.ts';
+import { recordarSinSirio, vaSinSirio } from './sirio.ts';
 
 /** Antes de esta línea ya se leyeron y corrieron todos los módulos, y con ellos los datos de la ciudad. */
 const evaluado = performance.now();
@@ -20,6 +21,7 @@ const monopatin = buscar<HTMLButtonElement>('#monopatin');
 const carro = buscar<HTMLButtonElement>('#carro');
 const textoDelCarro = buscar('#carro span');
 const avisoDelCarro = buscar('#aviso-carro');
+const companero = buscar<HTMLButtonElement>('#companero');
 const portada = buscar('#portada');
 const barra = buscar<HTMLProgressElement>('#portada progress');
 
@@ -39,9 +41,11 @@ const { luz } = popayan;
 // Se entra a la hora que es allá. Las medidas usan siempre la misma, para poder compararlas.
 const ciudad =
   luz && !mide ? { ...popayan, luz: { ...luz, entrada: horaLocal(new Date(), luz.utc) } } : popayan;
+let conSirio = mide || !vaSinSirio();
 let aparecio = 0;
 const escena = await crearEscena(lienzo, ciudad, {
   cronometrar: mide,
+  sinCompanero: !conSirio,
   alPintar: () => {
     aparecio = performance.now();
     // Con `?hora` se alcanzaría a ver la ciudad a otra hora.
@@ -65,11 +69,23 @@ const escena = await crearEscena(lienzo, ciudad, {
 monopatin.addEventListener('click', escena.montar);
 monopatin.hidden = mide;
 carro.addEventListener('click', escena.usarCarro);
+nombrarCompanero();
+companero.hidden = mide;
+companero.addEventListener('click', () => {
+  conSirio = !conSirio;
+  escena.acompanar(conSirio);
+  nombrarCompanero();
+  recordarSinSirio(!conSirio);
+});
 if (hora !== undefined && !mide) {
   escena.fijarHora(hora);
   mostrar();
 }
 if (mide) medir(escena, popayan, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);
+
+function nombrarCompanero(): void {
+  companero.textContent = conSirio ? 'Ir sin Sirio' : 'Ir con Sirio';
+}
 
 function mostrar(): void {
   portada.remove();
