@@ -1,5 +1,5 @@
 import { crearAzar } from '../azar/azar.ts';
-import type { Gente, Prenda } from '../ciudad/contrato.ts';
+import type { Gente, Peinado, Personaje, Prenda, Ropa } from '../ciudad/contrato.ts';
 import type { Cuerpo } from './andar.ts';
 import type { Persona } from './persona.ts';
 
@@ -14,7 +14,16 @@ export interface Aspecto extends Cuerpo {
   readonly pelo: number;
   readonly arriba: number;
   readonly abajo: number;
-  readonly peloLargo: boolean;
+  readonly peinado: Peinado;
+  readonly vello?: 'bigote' | 'barba';
+  readonly gafas: boolean;
+  readonly ropa: Ropa;
+  readonly mangaLarga: boolean;
+  readonly zapatos: number;
+  readonly suela: number;
+  readonly medias: number;
+  /** De 0 a 1. */
+  readonly curvas: number;
   readonly falda: boolean;
   readonly pantaloneta: boolean;
   readonly tocado?: { readonly tipo: 'gorra' | 'sombrero'; readonly color: number };
@@ -45,6 +54,21 @@ const CONTEXTURAS: readonly {
 const ALTO_DE_NINO = 1.4;
 const CABEZA_DE_NINO = 1.24;
 
+const ZAPATOS = [0x2a2725];
+const MEDIAS = [0xf0efea];
+/** Unos zapatos claros o de color son tenis, y llevan suela blanca. */
+const SUELA_BLANCA = 0xe9e6df;
+const SUELA_OSCURA = 0x1f1c1b;
+/** Qué parte de las camisas es de manga larga. */
+const CAMISA_LARGA = 0.45;
+/** Qué parte de quienes están solos y sin oficio mira el celular. */
+const CON_CELULAR = 0.3;
+/** Lo que no cabe debajo de una gorra se recoge. */
+const BAJO_LA_GORRA: Readonly<Partial<Record<Peinado, Peinado>>> = {
+  crespo: 'corto',
+  mono: 'cola',
+};
+
 /** Metros: desde más lejos no se nota que dos personas llevan la misma ropa. */
 const CERCA = 6;
 const INTENTOS = 24;
@@ -64,7 +88,7 @@ export function vestir(
   for (const persona of personas) {
     const personaje = personajes[persona.personaje];
     if (!personaje) throw new Error(`No existe el personaje ${persona.personaje}`);
-    const { altura, colores, sombrero, falda = false, peloLargo = false } = personaje;
+    const { altura, colores, sombrero, falda = false } = personaje;
     const suerte = (uso: string) => crearAzar(semilla, uso, persona.id)();
     const entre = (uso: string, [minimo, maximo]: Rango) =>
       minimo + suerte(uso) * (maximo - minimo);
@@ -81,15 +105,33 @@ export function vestir(
     const carga = (['delantal', 'morral', 'bolso'] as const)
       .map((tipo) => ({ tipo, color: lleva(tipo, personaje[tipo]) }))
       .find((una): una is { tipo: Carga; color: number } => una.color !== undefined);
+    const uno = <Opcion>(uso: string, opciones: readonly Opcion[], siNo: Opcion): Opcion =>
+      opciones[Math.floor(suerte(uso) * opciones.length)] ?? siNo;
+    const peinado = uno<Peinado>('peinado', personaje.peinados ?? [], 'corto');
+    const ropa = uno<Ropa>('prenda', personaje.ropa ?? [], 'camiseta');
+    const zapatos = color('zapatos', personaje.zapatos ?? ZAPATOS);
+    const vello = velloDe(personaje, suerte('vello'));
     const cuerpo = {
       altura: altura * entre('altura', [0.96, 1.04]),
       ancho: entre('ancho', contextura.ancho),
       grosor: entre('grosor', contextura.grosor),
       barriga: entre('barriga', contextura.barriga),
       cabeza: altura < ALTO_DE_NINO ? CABEZA_DE_NINO : 1,
-      soltura: entre('soltura', [0.95, 1.05]),
+      // Con la edad los pasos se acortan.
+      soltura: entre('soltura', [0.95, 1.05]) * (1 - 0.14 * (personaje.encorvado ?? 0)),
       braceo: entre('braceo', [0.88, 1.1]),
-      peloLargo,
+      peinado: (gorra === undefined ? undefined : BAJO_LA_GORRA[peinado]) ?? peinado,
+      ...(vello ? { vello } : {}),
+      gafas: suerte('gafas') < (personaje.gafas ?? 0),
+      ropa,
+      mangaLarga: ropa === 'saco' || (ropa === 'camisa' && suerte('manga') < CAMISA_LARGA),
+      zapatos,
+      suela: esOscuro(zapatos) ? SUELA_OSCURA : SUELA_BLANCA,
+      medias: color('medias', personaje.medias ?? MEDIAS),
+      curvas: personaje.curvas ?? 0,
+      encorvado: personaje.encorvado ?? 0,
+      manera: suerte('manera'),
+      celular: estaDesocupada(persona) && altura >= ALTO_DE_NINO && suerte('celular') < CON_CELULAR,
       falda,
       pantaloneta: suerte('pantaloneta') < (personaje.pantaloneta ?? 0),
       ...(gorra === undefined
@@ -119,6 +161,18 @@ export function vestir(
   }
   return vestidas.slice(otras.length).map(({ aspecto }) => aspecto);
 }
+
+function velloDe({ bigote = 0, barba = 0 }: Personaje, suerte: number): Aspecto['vello'] {
+  if (suerte < bigote) return 'bigote';
+  return suerte < bigote + barba ? 'barba' : undefined;
+}
+
+const esOscuro = (color: number) => Math.max(color >> 16, (color >> 8) & 0xff, color & 0xff) < 0x70;
+
+/** Quien está en un sitio sin trabajar, conversar ni bailar. */
+const estaDesocupada = (persona: Persona) =>
+  persona.recorrido.tipo === 'sitio' &&
+  !['rutina', 'charla', 'baile'].some((oficio) => oficio in persona);
 
 function escogerContextura(suerte: number) {
   let suma = 0;

@@ -12,6 +12,12 @@ export interface Cuerpo {
   readonly soltura: number;
   /** Cuánto mueve los brazos: 1 es lo normal. */
   readonly braceo: number;
+  /** De 0 a 1: cuánto se inclina la espalda con la edad. */
+  readonly encorvado?: number;
+  /** De 0 a 1: su manera de pararse y de sentarse. */
+  readonly manera?: number;
+  /** Si está quieto, lo va mirando. */
+  readonly celular?: boolean;
 }
 
 /** Una parte rígida del cuerpo. `arriba` y `frente` miden 1, pero no siempre forman un ángulo recto. */
@@ -47,7 +53,7 @@ export const CUERPO = {
   /** Del centro a cada lado. */
   ladoCadera: 0.048,
   hombro: 0.302,
-  ladoHombro: 0.112,
+  ladoHombro: 0.107,
   brazo: 0.165,
   /** Del codo a la palma. */
   antebrazo: 0.2,
@@ -66,6 +72,16 @@ const LLEGADA = 0.26;
 /** Cuánto sube el pie en el aire, en partes de la altura. */
 const ALZADA = 0.03;
 const GRAVEDAD = 9.8;
+/** Al caminar el cuerpo se carga sobre el pie que apoya, y los hombros giran al contrario de la cadera. */
+const CARGA = 0.009;
+/** Lo que baja de más, para que el giro de la cadera no estire una pierna hasta el tope. */
+const HOLGURA = 0.006;
+const GIRO = { cadera: 0.1, hombros: 0.12 };
+/** En radianes: cuánto se abren las puntas de los pies de quien está parado. */
+export const PIES_ABIERTOS = 0.16;
+/** Tangente del ángulo: cuánto se echa hacia adelante cualquiera, y cuánto más alguien muy encorvado. */
+export const ERGUIDO = 0.035;
+export const ENCORVADO = 0.17;
 
 /** Metros que avanza en un ciclo: un paso con cada pie. */
 export function medirZancada({ altura, soltura }: Cuerpo, velocidad: number): number {
@@ -95,13 +111,23 @@ export function caminar(persona: Caminante, cuerpo: Cuerpo, segundos: number): P
   const talon = apoyar(-LLEGADA);
   const alcance = APOYO * zancada + talon.avance * cuerpo.altura;
   const estirada = Math.sqrt(((muslo + pierna) * cuerpo.altura) ** 2 - alcance ** 2);
-  const caida = Math.max((cadera - talon.alto) * cuerpo.altura - estirada, 0) * lugar.ritmo;
+  const caida =
+    (Math.max((cadera - talon.alto) * cuerpo.altura - estirada, 0) + HOLGURA * cuerpo.altura) *
+    lugar.ritmo;
   // Entre un pie y el otro las piernas están más abiertas y el cuerpo baja.
   const bajada = (caida * (1 - Math.cos(4 * Math.PI * ciclo))) / 2;
   const fuerza = (0.19 + velocidad * 0.09) * cuerpo.braceo * (0.55 + 0.45 * lugar.ritmo);
   return armar(cuerpo, lugar, {
     bajada,
     pies: [pie(0), pie(0.5)],
+    ladeo: -CARGA * Math.cos(2 * Math.PI * ciclo) * lugar.ritmo,
+    giroCadera: -GIRO.cadera * Math.sin(2 * Math.PI * ciclo) * lugar.ritmo,
+    // Quien empuja lleva las manos quietas en la manija.
+    giroHombros: persona.empuja
+      ? 0
+      : GIRO.hombros * cuerpo.braceo * Math.sin(2 * Math.PI * ciclo) * lugar.ritmo,
+    inclinacion: ERGUIDO + ENCORVADO * (cuerpo.encorvado ?? 0),
+    mirada: pasear(segundos, fase * 40),
     bracear: persona.empuja
       ? empujar(lugar, cuerpo.altura)
       : colgar((lado) => {
@@ -114,15 +140,33 @@ export function caminar(persona: Caminante, cuerpo: Cuerpo, segundos: number): P
   });
 }
 
+/** Hacia dónde mira alguien que no mira nada en especial. Son vaivenes que no coinciden: no se nota que se repiten. */
+export const pasear = (segundos: number, desfase: number): number => {
+  const t = segundos + desfase;
+  return 0.24 * Math.sin(t * 0.37) + 0.14 * Math.sin(t * 0.83);
+};
+
 /** De pie y quieto donde está en ese segundo. */
 export function pararse(persona: Caminante, cuerpo: Cuerpo, segundos: number): Postura {
   const lugar = dondeEsta(persona, segundos);
-  const pie: Pie = { ...lugar, alzada: 0, cabeceo: 0 };
+  const pie = (lado: number): Pie => ({
+    ...lugar,
+    rumbo: lugar.rumbo + lado * PIES_ABIERTOS,
+    alzada: 0,
+    cabeceo: 0,
+  });
   const bracear = persona.empuja
     ? empujar(lugar, cuerpo.altura)
     : colgar(() => ({ hombro: 0.03, codo: 0.2 }));
   const bajada = -ESTIRADO * cuerpo.altura;
-  return armar(cuerpo, lugar, { bajada, pies: [pie, pie], bracear });
+  return armar(cuerpo, lugar, {
+    bajada,
+    pies: [pie(-1), pie(1)],
+    bracear,
+    ladeo: persona.empuja ? 0 : ((cuerpo.manera ?? 0.5) - 0.5) * 0.04,
+    inclinacion: ERGUIDO + ENCORVADO * (cuerpo.encorvado ?? 0),
+    mirada: pasear(0, persona.fase * 40),
+  });
 }
 
 export interface Pie extends Lugar {
@@ -209,6 +253,13 @@ interface Pose {
   readonly inclinacion?: number;
   /** Hacia dónde gira la cabeza frente al cuerpo, en radianes. */
   readonly mirada?: number;
+  /** Cuánto baja la cara, en radianes. */
+  readonly agacha?: number;
+  /** Cuánto se corre la cadera hacia la derecha para cargar ese pie, en partes de la altura. */
+  readonly ladeo?: number;
+  /** Cuánto giran frente al rumbo, en radianes. */
+  readonly giroCadera?: number;
+  readonly giroHombros?: number;
 }
 
 /** Brazos que cuelgan y se mecen, según el ángulo del hombro y el del codo. */
@@ -235,22 +286,47 @@ export function armar(
   { x, y, z, rumbo }: Lugar,
   pose: Pose,
 ): Postura {
-  const { bajada, pies, bracear, sentada = false, ladoPie = LADO_PIE } = pose;
+  const { bajada, pies, bracear, sentada = false, ladoPie = LADO_PIE, ladeo = 0 } = pose;
+  const { giroCadera = 0, giroHombros = 0, agacha = 0 } = pose;
   const frente = mirar(rumbo);
-  const derecha = aLaDerecha(rumbo);
-  const cadera: Vector = [x, y + CUERPO.cadera * altura - bajada, z];
-  const tronco = normalizar(sumar(ARRIBA, frente, pose.inclinacion ?? 0.035));
+  const deLaCadera = aLaDerecha(rumbo + giroCadera);
+  const alFrente = mirar(rumbo + giroHombros);
+  const derecha = aLaDerecha(rumbo + giroHombros);
+  const enElCentro: Vector = [x, y + CUERPO.cadera * altura - bajada, z];
+  const tronco = normalizar(
+    // Los hombros se quedan casi en su lugar: se ladea la cadera, no todo el cuerpo.
+    sumar(sumar(ARRIBA, frente, pose.inclinacion ?? ERGUIDO), derecha, -ladeo * 2.2),
+  );
 
-  const pierna = (pie: Pie, lado: number) => {
-    const inicio = sumar(cadera, derecha, lado * CUERPO.ladoCadera * altura * ancho);
+  /** Dónde nace la pierna: del lado que no carga, un poco más abajo. */
+  const ingle = (desde: Vector, lado: number) =>
+    sumar(
+      sumar(desde, deLaCadera, lado * CUERPO.ladoCadera * altura * ancho),
+      ARRIBA,
+      lado * ladeo * 0.4 * altura,
+    );
+  const apoyos = pies.map((pie, i) => {
+    const lado = i === 0 ? -1 : 1;
     const punta = mirar(pie.rumbo);
     const { avance, alto } = apoyar(pie.cabeceo * pie.ritmo);
     const planta: Vector = [pie.x, pie.y + (alto + ALZADA * pie.alzada) * altura, pie.z];
-    const tobillo = sumar(
+    return sumar(
       sumar(planta, aLaDerecha(pie.rumbo), lado * ladoPie * altura * ancho),
       punta,
       avance * altura,
     );
+  });
+  const corrida = sumar(enElCentro, aLaDerecha(rumbo), ladeo * altura);
+  const cadera = sumar(
+    corrida,
+    ARRIBA,
+    -loQueFalta(apoyos, (i) => ingle(corrida, i * 2 - 1), altura),
+  );
+
+  const pierna = (pie: Pie, lado: number) => {
+    const inicio = ingle(cadera, lado);
+    const punta = mirar(pie.rumbo);
+    const tobillo = apoyos[lado < 0 ? 0 : 1] ?? inicio;
     const hacia = normalizar(sumar(frente, punta, 1));
     const { medio: rodilla, fin } = doblar(
       inicio,
@@ -278,7 +354,11 @@ export function armar(
       derecha,
       lado * CUERPO.ladoHombro * altura * ancho,
     );
-    const { brazo: arriba, antebrazo } = bracear(lado, origen, { cadera, frente, derecha });
+    const { brazo: arriba, antebrazo } = bracear(lado, origen, {
+      cadera,
+      frente: alFrente,
+      derecha,
+    });
     return {
       brazo: { origen, arriba, frente: cruz(arriba, derecha) },
       antebrazo: {
@@ -289,15 +369,16 @@ export function armar(
     };
   };
 
+  const mira = mirar(rumbo + (pose.mirada ?? 0));
   const [izquierda, derechaP] = [pierna(pies[0], -1), pierna(pies[1], 1)];
   const [brazoI, brazoD] = [brazo(-1), brazo(1)];
   return {
     sentada,
-    tronco: { origen: cadera, arriba: tronco, frente },
+    tronco: { origen: cadera, arriba: tronco, frente: alFrente },
     cabeza: {
       origen: sumar(cadera, tronco, CUERPO.cuello * altura),
-      arriba: ARRIBA,
-      frente: mirar(rumbo + (pose.mirada ?? 0)),
+      arriba: sumar(por(ARRIBA, Math.cos(agacha)), mira, Math.sin(agacha)),
+      frente: sumar(por(mira, Math.cos(agacha)), ARRIBA, -Math.sin(agacha)),
     },
     muslos: [izquierda.muslo, derechaP.muslo],
     piernas: [izquierda.pierna, derechaP.pierna],
@@ -305,6 +386,21 @@ export function armar(
     brazos: [brazoI.brazo, brazoD.brazo],
     antebrazos: [brazoI.antebrazo, brazoD.antebrazo],
   };
+}
+
+/** Cuánto debe bajar la cadera para que las dos piernas lleguen a su pie. Así ninguno se despega del piso. */
+function loQueFalta(
+  tobillos: readonly Vector[],
+  inglesEn: (lado: number) => Vector,
+  altura: number,
+): number {
+  const largo = (CUERPO.muslo + CUERPO.pierna) * altura * 0.9998;
+  return tobillos.reduce((falta, tobillo, i) => {
+    const ingle = inglesEn(i);
+    const alLado = Math.hypot(tobillo[0] - ingle[0], tobillo[2] - ingle[2]);
+    const alto = ingle[1] - tobillo[1];
+    return Math.max(falta, alto - Math.sqrt(Math.max(largo ** 2 - alLado ** 2, 0)));
+  }, 0);
 }
 
 /** Dónde queda el tobillo si el pie se inclina sobre la punta o sobre el talón, sin hundirse. */
@@ -326,7 +422,8 @@ export function doblar(desde: Vector, hasta: Vector, hacia: Vector, a: number, b
   const afuera = normalizar(sumar(hacia, abajo, -punto(hacia, abajo)));
   return {
     medio: sumar(sumar(desde, abajo, hastaElDoblez), afuera, salida),
-    fin: sumar(desde, abajo, largo),
+    // Si alcanza, llega justo ahí: ni un redondeo mueve un pie apoyado.
+    fin: distancia(desde, hasta) > largo ? sumar(desde, abajo, largo) : hasta,
   };
 }
 

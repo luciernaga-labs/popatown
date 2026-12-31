@@ -18,7 +18,14 @@ const persona = (velocidad: number): Caminante => ({
   velocidad,
   fase: 0.3,
 });
-const cuerpo = (altura: number): Cuerpo => ({ altura, ancho: 1, soltura: 1.05, braceo: 1 });
+const cuerpo = (altura: number, encorvado = 0): Cuerpo => ({
+  altura,
+  ancho: 1,
+  soltura: 1.05,
+  braceo: 1,
+  encorvado,
+  manera: 0.9,
+});
 /** Un punto de la suela, a `avance` partes de la altura del tobillo. */
 const suela = ({ origen, arriba, frente }: Hueso, avance: number, altura: number): Vector => {
   const poner = (i: 0 | 1 | 2) =>
@@ -28,55 +35,63 @@ const suela = ({ origen, arriba, frente }: Hueso, avance: number, altura: number
 const lejos = (a: Vector, b: Vector) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 describe.each([
-  [1.03, 1.55],
-  [1.25, 1.7],
-  [1.51, 1.78],
-])('a %d m/s y con %d m de altura, incluso al devolverse', (velocidad, altura) => {
-  const quien = persona(velocidad);
-  const forma = cuerpo(altura);
-  const posturas = Array.from({ length: 40 / PASO }, (_, i) => caminar(quien, forma, i * PASO));
+  [1.03, 1.55, 0],
+  [1.03, 1.55, 1],
+  [1.25, 1.7, 0],
+  [1.51, 1.78, 0],
+])(
+  'a %d m/s, con %d m de altura y encorvado %d, incluso al devolverse',
+  (velocidad, altura, encorvado) => {
+    const quien = persona(velocidad);
+    const forma = cuerpo(altura, encorvado);
+    const posturas = Array.from({ length: 40 / PASO }, (_, i) => caminar(quien, forma, i * PASO));
 
-  test('siempre hay un pie en el piso y ninguno se hunde', () => {
-    for (const { pies } of posturas) {
-      const alturas = pies.map((pie) =>
-        Math.min(...[-CUERPO.talon, CUERPO.punta].map((a) => suela(pie, a, altura)[1] - NIVEL)),
-      );
-      expect(Math.min(...alturas)).toBeGreaterThan(-0.003);
-      expect(Math.min(...alturas)).toBeLessThan(0.003);
-    }
-  });
+    test('siempre hay un pie en el piso y ninguno se hunde', () => {
+      for (const { pies } of posturas) {
+        const alturas = pies.map((pie) =>
+          Math.min(...[-CUERPO.talon, CUERPO.punta].map((a) => suela(pie, a, altura)[1] - NIVEL)),
+        );
+        expect(Math.min(...alturas)).toBeGreaterThan(-0.003);
+        expect(Math.min(...alturas)).toBeLessThan(0.003);
+      }
+    });
 
-  test('el punto que toca el piso no resbala', () => {
-    let peor = 0;
-    for (const lado of [0, 1] as const) {
-      for (const avance of [-CUERPO.talon, CUERPO.punta]) {
-        for (const [i, postura] of posturas.entries()) {
-          const antes = posturas[i - 1];
-          if (!antes) continue;
-          const [a, b] = [antes, postura].map(({ pies }) => suela(pies[lado], avance, altura));
-          if (!a || !b || Math.max(a[1], b[1]) > NIVEL + 0.0005) continue;
-          peor = Math.max(peor, Math.hypot(a[0] - b[0], a[2] - b[2]) / PASO);
+    test('el punto que toca el piso no resbala', () => {
+      let peor = 0;
+      for (const lado of [0, 1] as const) {
+        for (const avance of [-CUERPO.talon, CUERPO.punta]) {
+          for (const [i, postura] of posturas.entries()) {
+            const antes = posturas[i - 1];
+            if (!antes) continue;
+            const [a, b] = [antes, postura].map(({ pies }) => suela(pies[lado], avance, altura));
+            if (!a || !b || Math.max(a[1], b[1]) > NIVEL + 0.0005) continue;
+            peor = Math.max(peor, Math.hypot(a[0] - b[0], a[2] - b[2]) / PASO);
+          }
         }
       }
-    }
-    // En metros por segundo. El cuerpo va a más de uno.
-    expect(peor).toBeLessThan(0.05);
-  });
+      // En metros por segundo. El cuerpo va a más de uno.
+      expect(peor).toBeLessThan(0.05);
+    });
 
-  test('las partes siguen unidas y ninguna salta', () => {
-    for (const [i, { muslos, piernas, pies, cabeza }] of posturas.entries()) {
-      for (const lado of [0, 1] as const) {
-        expect(lejos(muslos[lado].origen, piernas[lado].origen)).toBeCloseTo(CUERPO.muslo * altura);
-        expect(lejos(piernas[lado].origen, pies[lado].origen)).toBeCloseTo(CUERPO.pierna * altura);
-        const antes = posturas[i - 1];
-        if (!antes) continue;
-        expect(lejos(antes.pies[lado].origen, pies[lado].origen) / PASO).toBeLessThan(6);
-        expect(lejos(antes.piernas[lado].origen, piernas[lado].origen) / PASO).toBeLessThan(6);
-        expect(lejos(antes.cabeza.origen, cabeza.origen) / PASO).toBeLessThan(1.7);
+    test('las partes siguen unidas y ninguna salta', () => {
+      for (const [i, { muslos, piernas, pies, cabeza }] of posturas.entries()) {
+        for (const lado of [0, 1] as const) {
+          expect(lejos(muslos[lado].origen, piernas[lado].origen)).toBeCloseTo(
+            CUERPO.muslo * altura,
+          );
+          expect(lejos(piernas[lado].origen, pies[lado].origen)).toBeCloseTo(
+            CUERPO.pierna * altura,
+          );
+          const antes = posturas[i - 1];
+          if (!antes) continue;
+          expect(lejos(antes.pies[lado].origen, pies[lado].origen) / PASO).toBeLessThan(6);
+          expect(lejos(antes.piernas[lado].origen, piernas[lado].origen) / PASO).toBeLessThan(6);
+          expect(lejos(antes.cabeza.origen, cabeza.origen) / PASO).toBeLessThan(1.7);
+        }
       }
-    }
-  });
-});
+    });
+  },
+);
 
 test('la zancada crece con la pierna y con la velocidad', () => {
   const normal = medirZancada({ altura: 1.71, ancho: 1, soltura: 1, braceo: 1 }, 1.25);

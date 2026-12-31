@@ -49,8 +49,50 @@ test('la misma semilla viste igual, y los cuerpos cambian poco', () => {
   expect(vestir(gente, personas)).toEqual(aspectos);
   expect(vestir({ ...gente, semilla: 6 }, personas)).not.toEqual(aspectos);
   expect(new Set(aspectos.map(({ altura }) => altura)).size).toBe(9);
-  for (const { altura, falda, peloLargo } of aspectos) {
+  for (const { altura, falda, peinado } of aspectos) {
     expect(Math.abs(altura / 1.6 - 1)).toBeLessThanOrEqual(0.04);
-    expect([falda, peloLargo]).toEqual([true, false]);
+    expect([falda, peinado]).toEqual([true, 'corto']);
   }
+});
+
+test('cada quien lleva solo lo que su personaje dice, y no todos lo mismo', () => {
+  const { ana } = gente.personajes;
+  if (!ana) throw new Error('Falta el personaje');
+  const peinados = ['crespo', 'mono', 'trenzas'] as const;
+  const ropa = ['camisa', 'saco'] as const;
+  const zapatos = [0xffffff, 0x101010];
+  const vestirCon = (gorra: number) =>
+    vestir(
+      {
+        ...gente,
+        personajes: {
+          ana: {
+            ...ana,
+            peinados,
+            ropa,
+            zapatos,
+            gafas: 0.5,
+            bigote: 0.3,
+            barba: 0.3,
+            ...(gorra ? { gorra: { parte: gorra, colores: [1] } } : {}),
+          },
+        },
+      },
+      Array.from({ length: 8 }, () => crear(50)).flatMap((nueve, i) =>
+        nueve.map((persona) => ({ ...persona, id: `${persona.id}-${i}` })),
+      ),
+    );
+  const aspectos = vestirCon(0);
+  const distintos = <Dato>(sacar: (uno: (typeof aspectos)[number]) => Dato) =>
+    new Set(aspectos.map(sacar));
+  expect(distintos(({ peinado }) => peinado)).toEqual(new Set(peinados));
+  expect(distintos(({ ropa: suya }) => suya)).toEqual(new Set(ropa));
+  expect(distintos(({ zapatos: suyos }) => suyos)).toEqual(new Set(zapatos));
+  expect(distintos(({ gafas }) => gafas).size).toBe(2);
+  expect(distintos(({ vello }) => vello).size).toBe(3);
+  // Quien camina no va mirando el celular.
+  expect(distintos(({ celular }) => celular)).toEqual(new Set([false]));
+  // Un crespo o una moña no caben debajo de una gorra.
+  const conGorra = new Set(vestirCon(1).map(({ peinado }) => peinado));
+  expect(conGorra).toEqual(new Set(['corto', 'cola', 'trenzas']));
 });

@@ -727,7 +727,21 @@ export interface Personaje {
     readonly abajo: readonly number[];
   };
   readonly falda?: boolean;
-  readonly peloLargo?: boolean;
+  /** Cada quien sale con uno de estos. Si falta, pelo corto. */
+  readonly peinados?: readonly Peinado[];
+  /** Cada quien sale con una de estas. Si falta, camiseta. */
+  readonly ropa?: readonly Ropa[];
+  /** Si faltan, zapatos oscuros y medias blancas. Las medias se ven con falda o pantaloneta. */
+  readonly zapatos?: readonly number[];
+  readonly medias?: readonly number[];
+  /** Parte de ellos que las lleva, de 0 a 1. Lo mismo el bigote y la barba. */
+  readonly gafas?: number;
+  readonly bigote?: number;
+  readonly barba?: number;
+  /** De 0 a 1: cuánto se angosta la cintura frente a la cadera. */
+  readonly curvas?: number;
+  /** De 0 a 1: cuánto se inclina la espalda con la edad. */
+  readonly encorvado?: number;
   /** Color del sombrero, si lleva. Quien lo lleva no usa gorra. */
   readonly sombrero?: number;
   readonly gorra?: Prenda;
@@ -741,6 +755,11 @@ export interface Personaje {
   /** Qué tan seguido aparece frente a los demás. Con 0 solo sale en los puestos que lo pidan. */
   readonly peso: number;
 }
+
+export type Peinado =
+  'corto' | 'crespo' | 'medio' | 'largo' | 'cola' | 'mono' | 'trenzas' | 'calvo';
+/** El saco siempre es de manga larga; la camisa, a veces. */
+export type Ropa = 'camiseta' | 'rayas' | 'camisa' | 'saco';
 
 /** Algo que solo algunos llevan. */
 export interface Prenda {

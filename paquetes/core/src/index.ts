@@ -53,6 +53,7 @@ export type {
   Parada,
   Paseo,
   Paso,
+  Peinado,
   Personaje,
   Pieza,
   PiezasDeVehiculo,

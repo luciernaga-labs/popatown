@@ -4,7 +4,7 @@ import { revisarCiudad } from '../ciudad/revisar.ts';
 import type { Vector } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
-import { CUERPO, type Postura } from './andar.ts';
+import { CUERPO, type Cuerpo, type Postura } from './andar.ts';
 import { gestoDe } from './gesto.ts';
 import { limitar, type Persona, poblar } from './persona.ts';
 import { ASIENTO_COMODO, manoDe, quedarse } from './quedarse.ts';
@@ -92,8 +92,8 @@ const uno = (resto: Partial<Puesto> = {}): Ocupante => {
   return quien;
 };
 const lejos = (a: Vector, b: Vector) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-const posar = (quien: Ocupante, altura: number, t: number) =>
-  quedarse(quien, { altura, ancho: 1, soltura: 1, braceo: 1 }, gestoDe(quien, t));
+const posar = (quien: Ocupante, altura: number, t: number, resto: Partial<Cuerpo> = {}) =>
+  quedarse(quien, { altura, ancho: 1, soltura: 1, braceo: 1, ...resto }, gestoDe(quien, t));
 
 describe('ocupar', () => {
   test('un puesto, una persona: en su sitio, a la altura del piso y con su giro', () => {
@@ -246,9 +246,16 @@ describe.each([
 ] as const)('%s', (_, asiento) => {
   const resto = asiento === undefined ? {} : { asiento };
   const PASO = 1 / 60;
-  describe.each([1.55, 1.7, 1.78])('con %d m de altura', (altura) => {
-    const quien = uno({ rutina: TODOS, ...resto });
-    const posturas = Array.from({ length: 45 / PASO }, (_, i) => posar(quien, altura, i * PASO));
+  describe.each([
+    ['trabajando', 1.55, { rutina: TODOS }, {}],
+    ['trabajando', 1.78, { rutina: TODOS }, { manera: 1 }],
+    ['mirando el celular', 1.7, {}, { celular: true, manera: 0.9 }],
+    ['encorvado', 1.55, {}, { encorvado: 1, manera: 0 }],
+  ] as const)('%s, con %d m de altura', (_, altura, oficio, cuerpo) => {
+    const quien = uno({ ...oficio, ...resto });
+    const posturas = Array.from({ length: 45 / PASO }, (_, i) =>
+      posar(quien, altura, i * PASO, cuerpo),
+    );
 
     test('los pies quedan en el piso o en su apoyo, y no se mueven', () => {
       const apoyo = 0.3 + Math.max((asiento ?? 0) - ASIENTO_COMODO, 0);
