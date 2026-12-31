@@ -132,8 +132,8 @@ export const topes: Readonly<Record<string, number>> = {
   'edificio-745996527': 2500,
 
   // --- edificioNegret ---
-  // Siete filas de ventanas en cuatro costados, más de 400, y la escultura. Antes gastaba 5.244. Propuesto.
-  'edificio-556832998': 2400,
+  // Unas 390 ventanas hondas, que se ven por los cuatro costados, y la escultura.
+  'edificio-556832998': 3500,
 
   // --- escuela-taller ---
   // Frente de yeso con siete ejes, frontones, balaustres y dos portones de hierro, y 54 m sobre la carrera 9. Propuesto.
