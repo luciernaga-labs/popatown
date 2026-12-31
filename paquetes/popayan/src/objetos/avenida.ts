@@ -70,7 +70,14 @@ export const modelosDeLaAvenida: Readonly<Record<string, Modelo>> = {
     piezas: [poste(7), ...brazos(5)],
     lejos: [{ desde: 45, piezas: [poste(3), ...brazos(3)] }],
     solidos: [{ en: [0, 0], radio: 0.15 }],
-    // Va apagada: la avenida queda fuera del mapa de luz.
+    // Blanca y con este alcance, como la farola del parque: es estimado.
+    focos: [-1, 1].map((lado) => ({
+      grupo: 'calle',
+      en: [0, lado * (BRAZO + 0.25)] as const,
+      radio: 24,
+      fuerza: 0.6,
+      lampara: { altura: ALTO + 0.06, radio: 0.16 },
+    })),
   },
 };
 

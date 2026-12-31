@@ -1,4 +1,3 @@
-import { conFocos } from '../alumbrado.ts';
 import { alcaldia } from './alcaldia.ts';
 import { bancoDeOccidente, bancolombia } from './bancos.ts';
 import { conCasaLarga } from './calle-4-carrera-6.ts';
@@ -90,9 +89,8 @@ const porElParque: Readonly<Record<string, Receta>> = {
   'conjunto-9900473': secretaria,
 };
 
-// La otra calle va de última: sus faroles quedan apagados, porque parte de ella está fuera del mapa de luz.
 export const parqueCaldas: Readonly<Record<string, Receta>> = Object.fromEntries(
-  Object.entries(conFocos(conDesgaste(porElParque))).map(([id, receta]) => [
+  Object.entries(conDesgaste(porElParque)).map(([id, receta]) => [
     id,
     CON_OTRA_CALLE[id]?.(receta) ?? receta,
   ]),

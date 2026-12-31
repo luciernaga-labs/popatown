@@ -1,7 +1,7 @@
 import { abrirCalles, type Ciudad, enderezarCalles } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
 import { afluencia } from './afluencia.ts';
-import { alumbrado } from './alumbrado.ts';
+import { alumbrado, conFocos } from './alumbrado.ts';
 import { animales, companero } from './animales.ts';
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { especiesDeLaCarrera11, guayacanesDeLaCarrera11 } from './arboles/carrera-11.ts';
@@ -168,7 +168,7 @@ export const popayan: Ciudad = {
   luz: { ...luz, alumbrado },
   viento,
   humo,
-  edificios: conVidrios(conCiegos(casas)),
+  edificios: conFocos(conVidrios(conCiegos(casas))),
   fachadasEstimadas,
   livianas: basurita,
   vias: [...viasRectas, ...caminos],

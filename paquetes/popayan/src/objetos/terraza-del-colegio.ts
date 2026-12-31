@@ -149,7 +149,17 @@ export const modelosDeLaTerraza: Readonly<Record<string, Modelo>> = {
     lejos: [{ desde: 25, piezas: mesa(false) }],
     solidos: [{ en: [0, 0], radio: 1.05 }],
   },
-  'farol-doble': { piezas: farolDoble(), solidos: [{ en: [0, 0], radio: 0.12 }] },
+  'farol-doble': {
+    piezas: farolDoble(),
+    solidos: [{ en: [0, 0], radio: 0.12 }],
+    focos: [-0.38, 0.38].map((x) => ({
+      grupo: 'parque',
+      en: [x, 0] as const,
+      radio: 8,
+      fuerza: 0.4,
+      lampara: { altura: 2.76, radio: 0.13 },
+    })),
+  },
   'matera-verde': {
     piezas: [
       { forma: 'caja', centro: [0, 0.22, 0], medidas: [2.2, 0.44, 0.5], color: 0xa9c9b8 },

@@ -292,7 +292,7 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   for (const { id, modelo, en, giro = 0, escala, negocio } of ciudad.objetos ?? []) {
     revisarId(id);
     revisarSuNegocio(id, negocio);
-    if (negocio !== undefined && ciudad.modelos?.[modelo]?.foco) {
+    if (negocio !== undefined && ciudad.modelos?.[modelo]?.focos?.length) {
       problemas.push(`${id}: lo que abre y cierra no puede llevar foco: alumbraría cerrado.`);
     }
     revisarPuntos(id, [en], 1);
@@ -304,8 +304,8 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       if (!(Number.isFinite(escala) && escala > 0)) {
         problemas.push(`${id}: la escala debe ser mayor que cero.`);
       }
-      const { solidos, foco } = ciudad.modelos?.[modelo] ?? {};
-      if (solidos || foco) {
+      const { solidos, focos } = ciudad.modelos?.[modelo] ?? {};
+      if (solidos || focos) {
         problemas.push(
           `${id}: con escala no puede llevar sólidos ni foco: quedarían de otro tamaño.`,
         );
@@ -1052,8 +1052,8 @@ function focosDe({ modelos = {}, edificios, luz }: Ciudad): (readonly [string, F
       return detalle.tipo === 'adorno' && detalle.foco ? [[id, detalle.foco] as const] : [];
     });
   return [
-    ...Object.entries(modelos).flatMap(([clave, { foco }]) =>
-      foco ? [[clave, foco] as const] : [],
+    ...Object.entries(modelos).flatMap(([clave, { focos = [] }]) =>
+      focos.map((foco) => [clave, foco] as const),
     ),
     ...edificios.flatMap(({ id, fachada }) =>
       (fachada ? [fachada, ...(fachada.cuerpos ?? [])] : [])

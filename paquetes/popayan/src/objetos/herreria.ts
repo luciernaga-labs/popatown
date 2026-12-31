@@ -48,6 +48,14 @@ const luces: Modelo = {
     bombillo(3, 1.4, 5.1),
   ],
   brillo: 0.9,
+  // El de la mitad del pórtico y el de su lado: el del balcón queda encima y no alumbra el piso.
+  focos: [en(3.3, 1.1, 2.3), en(0.55, 1.5, 2.02)].map(([x, altura, z]) => ({
+    grupo: 'parque',
+    en: [x, z] as const,
+    radio: 7,
+    fuerza: 0.6,
+    lampara: { altura, radio: 0.09 },
+  })),
 };
 
 export const modelosDeLaHerreria: Readonly<Record<string, Modelo>> = {

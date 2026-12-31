@@ -326,7 +326,19 @@ function barandaDe(puente: PuenteDeCalle, lado: 1 | -1) {
         ...farol([x, piso + 2.6, z]).slice(1),
       ]
     : [];
+  const deBalaustres = puente.baranda === 'balaustres' ? [-sur, norte] : [];
+  const encima: readonly Medida[] = [
+    ...deBalaustres.map((s) => punto(s, 0, 1.25)),
+    ...(conFarol ? [[x, piso + 2.6, z] as const] : []),
+  ];
   const modelo: Modelo = {
+    focos: encima.map(([lugarX, pieDelFarol, lugarZ]) => ({
+      grupo: 'parque',
+      en: [lugarX, lugarZ],
+      radio: 9,
+      fuerza: 0.7,
+      lampara: { altura: pieDelFarol + 0.73, radio: 0.15 },
+    })),
     piezas: [...medir(true), ...deLaEsquina],
     lejos: [{ desde: 40, piezas: [...medir(false), ...deLaEsquina] }],
     solidos: [

@@ -736,8 +736,8 @@ export interface Modelo {
   }[];
   /** Dónde se sienta alguien, a la altura del asiento y mirando hacia el frente del modelo. */
   readonly asientos?: readonly Medida[];
-  /** La luz que da de noche. */
-  readonly foco?: FocoDeModelo;
+  /** Las luces que da de noche. */
+  readonly focos?: readonly FocoDeModelo[];
   /** Cuánto brilla todo el modelo mientras haya focos prendidos, de 0 a 1. No alumbra lo que tiene cerca. */
   readonly brillo?: number;
 }
@@ -1240,7 +1240,6 @@ export interface Luz {
   readonly alumbrado?: Alumbrado;
 }
 
-/** Solo alumbra a menos de 110 m del origen de la ciudad. */
 export interface Alumbrado {
   /** Máximo cuatro. */
   readonly grupos: Readonly<Record<string, GrupoDeFocos>>;
