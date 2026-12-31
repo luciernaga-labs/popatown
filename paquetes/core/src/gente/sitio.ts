@@ -3,6 +3,7 @@ import type { Baile, Ciudad, Paso } from '../ciudad/contrato.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { ponerEn } from '../objetos/solidos.ts';
 import { nivelEn } from '../suelo/nivel.ts';
+import type { Relieve } from '../suelo/relieve.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { formar } from './formacion.ts';
 import { escoger, type Persona } from './persona.ts';
@@ -45,6 +46,23 @@ const JUNTO = 0.4;
 
 /** Metros de la cadera a los pies de quien está sentado. */
 export const A_LOS_PIES = 0.4;
+
+/**
+ * A quien está de pie le da la altura de su piso, contada desde el terreno: una zona con `cota` no lo sigue. Se
+ * calcula una vez, al poblar. El `asiento` de quien está sentado ya se cuenta desde el terreno, y quien baila sigue
+ * el nivel de su pista.
+ */
+export function pararEnSuPiso(
+  { alturaEn, terrenoEn }: Pick<Relieve, 'alturaEn' | 'terrenoEn'>,
+  ocupantes: readonly Ocupante[],
+): Ocupante[] {
+  return ocupantes.map((ocupante) => {
+    const { recorrido, baile } = ocupante;
+    if (baile || recorrido.asiento !== undefined) return ocupante;
+    const nivel = alturaEn(recorrido) - terrenoEn(recorrido);
+    return { ...ocupante, recorrido: { ...recorrido, nivel } };
+  });
+}
 
 /** Pone a quienes atienden los puestos, sienta gente en parte de los asientos libres y forma a quienes bailan. */
 export function ocupar(

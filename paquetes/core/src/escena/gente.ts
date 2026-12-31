@@ -21,7 +21,7 @@ import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts'
 import { type CuantaGente, crearPresencia } from '../gente/presencia.ts';
 import { quedarse } from '../gente/quedarse.ts';
 import { trazarRutas } from '../gente/rutas.ts';
-import { A_LOS_PIES, type Ocupante, ocupar } from '../gente/sitio.ts';
+import { A_LOS_PIES, type Ocupante, ocupar, pararEnSuPiso } from '../gente/sitio.ts';
 import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import type { Vista } from '../mapa/vista.ts';
@@ -144,7 +144,7 @@ export function crearGente(
     ...peatones,
     ...(tactil ? limitar(caminantes, CAMINANTES_EN_CELULAR, semilla) : caminantes),
     ...sacarAmbulantes(ciudad, suelo, proyeccion),
-    ...ocupar(ciudad, suelo, proyeccion, semilla),
+    ...pararEnSuPiso(relieve, ocupar(ciudad, suelo, proyeccion, semilla)),
   ];
   const cupo = ciudad.gente.andenes ? CUPO_EN_ANDENES : 0;
   if (fijos.length + cupo === 0) return vacio;

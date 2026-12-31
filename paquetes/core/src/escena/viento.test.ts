@@ -118,7 +118,8 @@ test('sopla hacia donde dice la ciudad y con «reducir movimiento» no empuja', 
 test('los materiales de Three.js todavía traen las partes donde entra el viento', () => {
   const brisa = crearBrisa(viento);
   const proyeccion = crearProyeccion(ciudad.origen);
-  const [arbol] = crearArboles(ciudad, { terrenoEn: () => 0 }, proyeccion, false, brisa).children;
+  const enPlano = { partes: [], alturaEn: () => 0, terrenoEn: () => 0 };
+  const [arbol] = crearArboles(ciudad, enPlano, proyeccion, false, brisa).children;
   const telas = crearTelas(ciudad, proyeccion, brisa, SIN_DESNIVEL);
   if (!(arbol instanceof Mesh) || !telas) throw new Error('Faltan el árbol o la bandera');
   for (const { material } of [arbol, telas.malla]) {

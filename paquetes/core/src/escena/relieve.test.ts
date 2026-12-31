@@ -4,9 +4,10 @@ import type { Ciudad, Coordenada, Edificio, Suelo } from '../ciudad/contrato.ts'
 import { revisarCiudad } from '../ciudad/revisar.ts';
 import { apoyarCasas, subir } from '../edificio/apoyo.ts';
 import { ponerEdificio } from '../edificio/edificio.ts';
+import { ocupar, pararEnSuPiso } from '../gente/sitio.ts';
 import { Malla } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { crearRelieve } from '../suelo/relieve.ts';
+import { crearRelieve, pieDeArbol } from '../suelo/relieve.ts';
 import { NIVEL_CALZADA } from '../suelo/repartir.ts';
 import { ponerSuelo } from '../suelo/suelo.ts';
 
@@ -171,6 +172,69 @@ describe('una zona de altura fija', () => {
     expect(hayEn(12, 10)).toBe(false);
     expect(hayEn(10, 10)).toBe(false);
     expect(hayEn(4, 10)).toBe(false);
+  });
+
+  test('quien está de pie pisa la grada; quien está sentado o baila queda como estaba', () => {
+    const gente: NonNullable<Ciudad['gente']> = {
+      densidad: 0,
+      alcance: 200,
+      semilla: 1,
+      personajes: {
+        alguien: {
+          altura: 1.7,
+          colores: { piel: [1], pelo: [2], arriba: [3], abajo: [4] },
+          peso: 1,
+        },
+      },
+      puestos: [
+        { id: 'de-pie', en: en(11, 10), giro: 0, personaje: 'alguien' },
+        { id: 'en-la-rampa', en: en(7, 11), giro: 0, personaje: 'alguien' },
+        { id: 'sentado', en: en(11, 11), giro: 0, personaje: 'alguien', asiento: 0.5 },
+      ],
+      bailes: [
+        {
+          id: 'baile',
+          en: en(13, 10),
+          giro: 0,
+          pulso: 100,
+          figuras: ['lados'],
+          bailarines: [{ personaje: 'alguien', lugar: [0, 0] }],
+        },
+      ],
+    };
+    const antes = ocupar({ ...conGradas, gente }, conCota.partes, proyeccion, 1);
+    const [dePie, enLaRampa, ...resto] = pararEnSuPiso(conCota, antes).map(
+      ({ recorrido }) => recorrido,
+    );
+    if (!dePie || !enLaRampa) throw new Error('Falta gente');
+    expect(conCota.terrenoEn(dePie) + dePie.nivel).toBeCloseTo(2.6);
+    expect(conCota.terrenoEn(enLaRampa) + enLaRampa.nivel).toBeCloseTo(1.9);
+    expect(resto).toEqual(antes.slice(2).map(({ recorrido }) => recorrido));
+    expect(resto).toHaveLength(2);
+  });
+
+  test('un árbol baja con el piso hondo, pero ni sube con el alto ni se mete al agua', () => {
+    const hondo = crearRelieve(
+      {
+        ...ciudad,
+        suelos: [
+          zona('hondonada', cuadro(4, 10, 8, 12), 0.5),
+          zona('terraza', cuadro(10, 14, 8, 12), 2.9),
+          { ...zona('estanque', cuadro(24, 28, 8, 12), 0.2), superficie: 'agua' },
+        ],
+      },
+      proyeccion,
+    );
+    const enTierra = { x: 40, z: 12 };
+    const [abajo, arriba, enAgua] = [
+      { x: 7, z: 10 },
+      { x: 12, z: 10 },
+      { x: 26, z: 10 },
+    ] as const;
+    expect(pieDeArbol(hondo, abajo)).toBe(0.5);
+    for (const punto of [arriba, enAgua, enTierra]) {
+      expect(pieDeArbol(hondo, punto)).toBe(hondo.terrenoEn(punto));
+    }
   });
 
   test('la casa que cabe entera se para en ella', () => {

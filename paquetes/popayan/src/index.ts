@@ -65,6 +65,7 @@ import {
 } from './suelo/avenida.ts';
 import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
 import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
+import { revestimientosDeLaBiblioteca } from './suelo/caras-de-la-biblioteca.ts';
 import {
   antejardinesDeLaMoneda,
   ensancharLaCarrera11,
@@ -204,6 +205,7 @@ export const popayan: Ciudad = {
     ...revestimientosDelHumilladero,
     ...revestimientosDelMolino,
     ...revestimientosDeLaHerreria,
+    ...revestimientosDeLaBiblioteca,
   ],
   vehiculos,
   trafico,

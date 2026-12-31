@@ -239,10 +239,16 @@ const casetaRedonda = (lados: number): Pieza[] => [
 
 const LONA = 0xf1efe9;
 const TUBO = 0xe2e2df;
+/** Metros que patas y manteles bajan de más: el empedrado es inclinado, y ninguno queda en el aire. */
+const BAJO_EL_PISO = 0.14;
 const patas = (ancho: number, fondo: number, alto: number, color: number) =>
   [-1, 1].flatMap((x) =>
     [-1, 1].map((z) =>
-      caja([(x * ancho) / 2, alto / 2, (z * fondo) / 2], [0.045, alto, 0.045], color),
+      caja(
+        [(x * ancho) / 2, (alto - BAJO_EL_PISO) / 2, (z * fondo) / 2],
+        [0.045, alto + BAJO_EL_PISO, 0.045],
+        color,
+      ),
     ),
   );
 const PAPELES = [0x6e514b, 0xc9c1af, 0x545d69, 0xd8d4c9, 0x626759, 0x978868, 0x4a494c, 0xa2a6a6];
@@ -273,7 +279,11 @@ const lona = (lado: number, alero: number, punta: number): Pieza => {
   };
 };
 const mesaConMantel = (x: number, z: number, largo: number, fondo: number): Pieza =>
-  caja([x, ALTO_DE_MESA / 2, z], [largo, ALTO_DE_MESA, fondo], 0xe7e5df);
+  caja(
+    [x, (ALTO_DE_MESA - BAJO_EL_PISO) / 2, z],
+    [largo, ALTO_DE_MESA + BAJO_EL_PISO, fondo],
+    0xe7e5df,
+  );
 /** Parados en fila sobre la mesa, unos más altos que otros. */
 const libros = (cuantos: number, filas: readonly number[], largo: number): Pieza[] => {
   const azar = crearAzar(1, 'libros', '');
@@ -323,11 +333,19 @@ const caseta = (cuelgan: number): Pieza[] => {
     agua(-1, 0, 0xc9cac7),
     agua(1, 0.03, SOMBRA),
     agua(-1, 0.03, SOMBRA),
-    caja([0, 1.1, atras], [FRENTE_DE_CASETA - 0.1, 2.2, 0.03], SOMBRA),
-    ...[-1, 1].map((lado) =>
-      caja([lado * (medio - 0.05), 1.1, -0.2], [0.03, 2.2, FONDO_DE_CASETA - 0.4], SOMBRA),
+    caja(
+      [0, 1.1 - BAJO_EL_PISO / 2, atras],
+      [FRENTE_DE_CASETA - 0.1, 2.2 + BAJO_EL_PISO, 0.03],
+      SOMBRA,
     ),
-    caja([0, 0.39, 0.65], [2.1, 0.78, 0.6], 0xdedbd2),
+    ...[-1, 1].map((lado) =>
+      caja(
+        [lado * (medio - 0.05), 1.1 - BAJO_EL_PISO / 2, -0.2],
+        [0.03, 2.2 + BAJO_EL_PISO, FONDO_DE_CASETA - 0.4],
+        SOMBRA,
+      ),
+    ),
+    caja([0, 0.39 - BAJO_EL_PISO / 2, 0.65], [2.1, 0.78 + BAJO_EL_PISO, 0.6], 0xdedbd2),
     ...Array.from({ length: cuelgan }, (_, i) => {
       const columna = i % 8;
       const alto = 0.2 + azar() * 0.22;

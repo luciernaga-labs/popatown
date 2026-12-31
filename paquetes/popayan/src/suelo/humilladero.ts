@@ -15,6 +15,7 @@ import {
 } from '@popatown/core';
 import { ORIGEN } from '../origen.ts';
 import { terreno } from '../terreno.ts';
+import { partirDondeCruza } from './cruces.ts';
 
 // El Puente del Humilladero, el de la Custodia y la explanada que queda entre ellos y la biblioteca. Dónde queda
 // cada cosa sale de OpenStreetMap; cómo es, de fotos propias del proyecto, de diciembre de 2026: en ellas se
@@ -286,7 +287,14 @@ const MURO_ALTO: readonly Metros[] = [
   [97.6, -211.4],
 ];
 /** Las gradas que suben a la plaza de la biblioteca, vistas desde el norte. */
-export const GRADAS_ALTAS = { x0: 97.6, x1: 104.4, pie: -211.4, cima: -205.4, cota: -1.2 } as const;
+export const GRADAS_ALTAS = {
+  x0: 97.6,
+  x1: 104.4,
+  pie: -211.4,
+  cima: -205.4,
+  arriba: -0.45,
+  cota: -1.45,
+} as const;
 /** El murete que baja de esas gradas y sigue sobre el talud hasta el puente. */
 const PRETIL_ALTO: readonly Metros[] = [
   [104.4, -211.4],
@@ -341,7 +349,7 @@ export const ESCALERA_ORIENTAL: Escalera = {
 };
 
 /** El plano que pasa por tres puntos. */
-function planoPor(...puntas: readonly [Alto, Alto, Alto]): Rampa {
+export function planoPor(...puntas: readonly [Alto, Alto, Alto]): Rampa {
   const [[x0, z0, y0], [x1, z1, y1], [x2, z2, y2]] = puntas;
   const [ax, az, ay] = [x1 - x0, z1 - z0, y1 - y0];
   const [bx, bz, by] = [x2 - x0, z2 - z0, y2 - y0];
@@ -827,11 +835,11 @@ const terrazaDelColegio: readonly Suelo[] = [
       desde: [(GRADAS_ALTAS.x0 + GRADAS_ALTAS.x1) / 2, GRADAS_ALTAS.cima],
       hasta: [(GRADAS_ALTAS.x0 + GRADAS_ALTAS.x1) / 2, GRADAS_ALTAS.pie],
       ancho: GRADAS_ALTAS.x1 - GRADAS_ALTAS.x0,
-      alturas: [0, GRADAS_ALTAS.cota],
+      alturas: [GRADAS_ALTAS.arriba, GRADAS_ALTAS.cota],
       gradas: 7,
     },
     CANTO,
-  ),
+  ).map(partirDondeCruza),
   zona(
     'rampa',
     'piedra',
@@ -878,7 +886,7 @@ const terrazaDelColegio: readonly Suelo[] = [
     ],
     { cota: TERRAZA, ...CON_BORDE },
   ),
-  // Sube apenas, junto al muro alto, hasta el pie de las gradas de la biblioteca.
+  // Baja apenas, junto al muro alto, hasta el pie de las gradas de la biblioteca.
   zona(
     'cruce',
     'piedra',
@@ -1226,7 +1234,11 @@ export const suelosDelHumilladero: readonly Suelo[] = [
 /** El pretil de piedra que cierra lo de arriba. Queda abierto en el puente y en la escalera. */
 function bordeDelMuro(): Suelo[] {
   const pretiles: readonly (readonly Metros[])[] = [
-    [[104.4, GRADAS_ALTAS.cima], ...PRETIL_ALTO, [129.3, -216], [134.1, -216.1]],
+    [
+      [127, -219.2],
+      [129.3, -216],
+      [134.1, -216.1],
+    ],
     [MURO_ORIENTAL[1], [177.9, -190.5]],
   ];
   const [[x0, z0], [x1, z1]] = MURO_ORIENTAL;
@@ -1242,6 +1254,11 @@ function bordeDelMuro(): Suelo[] {
   });
   const bajos = [
     ...pretiles.map((eje) => [eje, ALTO_DEL_PRETIL] as const),
+    // El que va junto al jardín de la plaza, que queda más abajo.
+    [
+      [[104.4, GRADAS_ALTAS.cima], ...PRETIL_ALTO],
+      GRADAS_ALTAS.arriba + ALTO_DEL_PRETIL + 0.1,
+    ] as const,
     [[...MURO_ALTO, [97.6, GRADAS_ALTAS.cima]], SOBRE_LA_PLAZA] as const,
   ];
   const muros = [...bajos, ...almenas];
@@ -1318,9 +1335,7 @@ function caminoAlto(): Suelo[] {
       'alto-occidente',
       [
         [135, -214],
-        [112, -215.5],
-        [108, -207],
-        [101, -203.2],
+        [128, -214.5],
       ],
       3.4,
     ),
