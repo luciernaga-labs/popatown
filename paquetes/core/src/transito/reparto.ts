@@ -21,6 +21,8 @@ const AFUERA = 215;
 const MUY_CERCA = 50;
 /** Metros. Al empezar pueden quedar a la vista, pero no encima de quien juega. */
 const AL_LADO = 8;
+/** Metros. Tan cerca de un carro que alguien dejó por ahí no aparece otro. */
+const JUNTO_A_OTRO = 7;
 /** Metros. Si el foco se mueve más en un paso, no caminó: se reparte todo otra vez. */
 const SALTO = 20;
 /** Segundos para volver a buscar sitio. */
@@ -53,11 +55,12 @@ export function sembrar(
   densidad: number,
   foco: Foco,
   viejos: readonly Carro[] = [],
+  ocupados: readonly Punto[] = [],
 ): readonly Carro[] {
   const { red, vehiculos } = calles;
   const sitios = red.sitios.filter((sitio) => {
     const lejos = distancia(sitio, foco);
-    return lejos < AFUERA && lejos > AL_LADO;
+    return lejos < AFUERA && lejos > AL_LADO && estaLibre(sitio, ocupados);
   });
   const cuantos = cuantosCaben(sitios, densidad);
   const cuerpos: Cuerpos = new Map();
@@ -85,6 +88,7 @@ export function reubicar(
   densidad: number,
   foco: Foco,
   dt: number,
+  ocupados: readonly Punto[] = [],
 ): readonly Carro[] {
   const { red, vehiculos, tapa } = calles;
   const tapado = (sitio: Punto) =>
@@ -122,7 +126,8 @@ export function reubicar(
       .filter((sitio) => distancia(sitio, foco) < AL_FRENTE && !tapado(sitio))
       .map(({ tramo }) => tramo),
   );
-  const puestos = [...cerca, ...puntasDe(red).filter((punta) => distancia(punta, foco) < AFUERA)];
+  const puntas = puntasDe(red).filter((punta) => distancia(punta, foco) < AFUERA);
+  const puestos = [...cerca, ...puntas].filter((sitio) => estaLibre(sitio, ocupados));
   const cuerpos = ubicarCuerpos(red, vehiculos, quedan);
   return quedan.map((carro) => {
     if (faltan <= 0 || !tocaPonerlo(carro)) return carro;
@@ -157,6 +162,9 @@ export const afuera = ({ id, viaje }: Pick<Carro, 'id' | 'viaje'>, espera = 1e-6
   quieto: 0,
   espera,
 });
+
+const estaLibre = (sitio: Punto, ocupados: readonly Punto[]) =>
+  ocupados.every((otro) => distancia(sitio, otro) > JUNTO_A_OTRO);
 
 const distancia = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
 

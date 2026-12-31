@@ -24,7 +24,7 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   viento: ['ciudad', 'luz'],
   humo: ['ciudad', 'mapa', 'azar', 'suelo'],
   livianas: ['ciudad', 'mapa', 'azar', 'suelo', 'choques'],
-  camara: [],
+  camara: ['mapa', 'choques', 'mundo'],
   mandos: [],
   azar: [],
   objetos: ['ciudad', 'mapa', 'malla', 'azar'],
@@ -32,7 +32,7 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   animales: ['ciudad', 'mapa', 'malla', 'azar', 'suelo', 'gente'],
   negocios: ['ciudad', 'mapa', 'edificio'],
   choques: ['ciudad', 'mapa', 'malla', 'edificio', 'objetos', 'suelo', 'gente', 'negocios'],
-  transito: ['ciudad', 'mapa', 'azar'],
+  transito: ['ciudad', 'mapa', 'azar', 'choques'],
   mundo: ['ciudad', 'mapa', 'choques', 'luz', 'animales', 'negocios', 'transito'],
 };
 

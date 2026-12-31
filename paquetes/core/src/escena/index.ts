@@ -3,6 +3,7 @@ import { reunirAves } from '../animales/aves.ts';
 import { reunirAnimales } from '../animales/manada.ts';
 import { aberturaAPie, campoAPie, campoDeToma } from '../camara/lente.ts';
 import { crearArriba } from '../choques/arriba.ts';
+import { crearChoquesDeCarro } from '../choques/calzada.ts';
 import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
@@ -14,6 +15,7 @@ import { ALCANCE_DE_LA_VISTA } from '../mapa/mirada.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { crearCalles } from '../transito/calles.ts';
+import { parquear } from '../transito/parqueados.ts';
 import type { Foco } from '../transito/reparto.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 import { crearAnimales } from './animales.ts';
@@ -47,6 +49,8 @@ const CERCA_EN_UNA_TOMA = 1;
 const DAN_SOMBRA = 130;
 /** Metros. Una toma más alta ya no está en la calle. */
 const DESDE_EL_AIRE = 12;
+/** Metros a los que el carro del jugador ve venir a quien cruza. Con toda, frena en menos. */
+const VE_A_LA_GENTE = 20;
 /** Los pasos de la carga, en orden, con los milisegundos que tarda cada uno en un computador. */
 const PASOS = {
   relieve: 100,
@@ -59,6 +63,7 @@ const PASOS = {
   gente: 90,
   vida: 15,
   luces: 45,
+  parqueados: 60,
   pintar: 90,
 };
 
@@ -123,7 +128,12 @@ export interface Avisos {
   readonly alMoverPalanca?: (palanca: Palanca | undefined) => void;
   /** Cada vez que la persona se sube al monopatín o se baja. */
   readonly alMontar?: (montado: boolean) => void;
+  /** Cada vez que un carro parqueado queda al alcance o deja de estarlo, y al subirse o bajarse. */
+  readonly alCambiarCarro?: (carro: CarroALaMano) => void;
 }
+
+/** Qué tiene la persona con los carros parqueados. */
+export type CarroALaMano = 'lejos' | 'cerca' | 'manejando';
 
 export type { Palanca };
 
@@ -134,6 +144,8 @@ export interface Escena {
   soltar(): void;
   /** Sube a la persona al monopatín, o la baja. */
   montar(): void;
+  /** La sube al carro parqueado que tenga al alcance, o la baja. Si no hay, no pasa nada. */
+  usarCarro(): void;
   contar(): Contadores;
   /** Lleva la ciudad a esa hora y la deja ahí. Sin hora, la detiene donde va. */
   fijarHora(hora?: number): void;
@@ -295,12 +307,29 @@ export async function crearEscena(
   let abiertos: readonly string[] | undefined;
   let livianas: LivianasEnEscena | undefined;
   gente.mover(segundos, menosMovimiento.matches);
+  let carroALaMano: CarroALaMano = 'lejos';
+  const avisarCarro = () => {
+    const ahora = paseo.carro ? 'manejando' : paseo.carroCerca && !toma ? 'cerca' : 'lejos';
+    if (ahora === carroALaMano) return;
+    carroALaMano = ahora;
+    avisos.alCambiarCarro?.(ahora);
+  };
+  /** De quién se aparta la gente: de quien camina, o del carro si maneja. */
+  const porDondeVa = () => {
+    if (toma) return {};
+    const { carro, en } = paseo;
+    const carros = paseo.bultos;
+    if (!carro) return { jugador: en, rapidez: paseo.monopatin?.rapidez, carros };
+    // Los ojos van atrás del carro: que nadie los tape.
+    return { jugador: camara.position, rapidez: carro.rapidez, carros };
+  };
   /** Deja todo en su sitio para el cuadro que sigue y dice a cuántos por segundo seguir. */
   const acomodar = (pasaron = 0): number => {
     const avance = Math.min(pasaron, AVANCE_MAXIMO);
     const quietos = menosMovimiento.matches;
     const ritmo = quietos || horaFija ? undefined : ciudad.luz?.ritmo;
-    const anda = !toma && paseo.seguir(avance, quietos, ritmo);
+    const cruzan = paseo.carro ? gente.enLaCalzada(paseo.en, VE_A_LA_GENTE) : undefined;
+    const anda = !toma && paseo.seguir(avance, quietos, ritmo, cruzan);
     if (toma) paseo.esperar(avance, quietos, dondeMirar());
     const cambiaron = paseo.abiertos !== abiertos;
     if (cambiaron) {
@@ -310,6 +339,7 @@ export async function crearEscena(
     }
     ponerCamara();
     ponerMonopatin();
+    avisarCarro();
     const llegaron = gente.acercar(camara);
     ponerLuz(paseo.hora);
     animales.mover(paseo, quietos ? 0 : paseo.segundos);
@@ -320,6 +350,7 @@ export async function crearEscena(
       const { antes, ahora, parte } = circulacion;
       transito.alumbrar(lucesDeNoche?.nivel() ?? 0);
       transito.mover(antes, ahora, parte, dondeMirar());
+      transito.parquear(paseo.parqueados, dondeMirar(), paseo.carro);
     }
     const hayCarros = transito?.seVe(camara) ?? false;
     const sopla = brisa.soplar(avance, paseo.hora, quietos);
@@ -333,7 +364,7 @@ export async function crearEscena(
     if (cambiaron || llegaron || (hayGente && (anda || !quietos)))
       gente.mover(segundos, quietos, {
         camara,
-        ...(toma ? {} : { jugador: paseo.en, rapidez: paseo.monopatin?.rapidez }),
+        ...porDondeVa(),
       });
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
     if ((hayGente || hayCarros || vistos.alguno) && !quietos) return calidad.cuadros;
@@ -357,10 +388,16 @@ export async function crearEscena(
   });
   const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
   const choques = crearChoques(estorbos);
+  await ceder('luces');
+  const deCarro = crearChoquesDeCarro(relieve, choques);
+  const manejo = ciudad.trafico?.parqueados &&
+    calles && { choques: deCarro, inicio: parquear(calles, ciudad.trafico, deCarro) };
   const entrada = crearEntrada(lienzo, rumbo, {
     alCambiar: bucle.pedir,
     alMoverPalanca: avisos.alMoverPalanca,
     alMontar: avisos.alMontar,
+    subirse: () => !toma && paseo.subirse(),
+    bajarse: () => paseo.bajarse(),
   });
   const conVaiven = !menosMovimiento.matches;
   const paseo = crearPaseo(
@@ -373,6 +410,7 @@ export async function crearEscena(
       aves,
       negocios: estorbos.negocios,
       calles,
+      manejo,
     },
     entrada,
     { conVaiven, alArrancar: avisos.alArrancar },
@@ -399,7 +437,7 @@ export async function crearEscena(
     return true;
   };
 
-  await ceder('luces');
+  await ceder('parqueados');
   const generar = trabajado;
   const generada = { generar, pasos: { ...pasos }, pausas: performance.now() - empezo - generar };
   const cronometrar = crearCronometro(pintor, avisos.cronometrar);
@@ -479,6 +517,7 @@ export async function crearEscena(
       bucle.pedir();
     },
     montar: entrada.montar,
+    usarCarro: entrada.usarCarro,
     contar: () => ({
       llamadas: pintor.info.render.calls,
       triangulos: pintor.info.render.triangles,

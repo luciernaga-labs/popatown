@@ -9,6 +9,28 @@ export interface Bulto extends Pose {
   readonly ancho: number;
 }
 
+/** Metros entre un punto y el siguiente. Menos que el ancho de una moto: ninguna cabe en medio. */
+const ENTRE_PUNTOS = 0.8;
+
+/** Puntos por todo el borde de un carro, con las esquinas. */
+export function bordeDe({ x, z, rumbo, largo, ancho }: Bulto): Punto[] {
+  const [sen, cos] = [Math.sin(rumbo), Math.cos(rumbo)];
+  const en = (adelante: number, derecha: number) => ({
+    x: x + sen * adelante + cos * derecha,
+    z: z - cos * adelante + sen * derecha,
+  });
+  const aLoLargo = Math.ceil(largo / ENTRE_PUNTOS);
+  const aLoAncho = Math.ceil(ancho / ENTRE_PUNTOS);
+  return [
+    ...Array.from({ length: aLoLargo + 1 }, (_, i) => largo * (i / aLoLargo - 0.5)).flatMap(
+      (adelante) => [en(adelante, -ancho / 2), en(adelante, ancho / 2)],
+    ),
+    ...Array.from({ length: aLoAncho - 1 }, (_, i) => ancho * ((i + 1) / aLoAncho - 0.5)).flatMap(
+      (derecha) => [en(-largo / 2, derecha), en(largo / 2, derecha)],
+    ),
+  ];
+}
+
 /** Los carros que quedan a menos de esos metros de un punto. */
 export function bultosCerca(
   { carros }: Circulacion,
@@ -50,6 +72,9 @@ export function rodear(desde: Punto, hacia: Punto, radio: number, bultos: readon
   }
   return bultos.some(queAcerca) ? desde : { x: desde.x + dx, z: desde.z + dz };
 }
+
+/** Metros de un punto al borde de un carro. Es negativo si está adentro. */
+export const lejosDelBulto = (punto: Punto, bulto: Bulto) => alBulto(punto, bulto)[2];
 
 /** Hacia dónde queda afuera del carro, y a cuántos metros está su borde. */
 function alBulto({ x, z }: Punto, bulto: Bulto): readonly [nx: number, nz: number, lejos: number] {

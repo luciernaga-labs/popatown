@@ -107,16 +107,29 @@
         <path d="M25 34h9" />
       </svg>
     </button>
+    <button id="carro" type="button" hidden>
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M6 31v-7l5-2 5-9h16l6 9 4 2v7M18 31h12M17 22h17" />
+        <circle cx="12" cy="32" r="4.5" />
+        <circle cx="36" cy="32" r="4.5" />
+      </svg>
+      <span>Manejar</span>
+    </button>
+    <p id="aviso-carro" hidden>
+      <span class="cerca"><kbd>E</kbd> para manejar</span>
+      <span class="manejando"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para manejar, <kbd>E</kbd> para bajarse</span>
+    </p>
     <div id="ayuda" hidden>
       <p class="con-teclas">
         <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para caminar, <kbd>Shift</kbd> para correr</span>
-        <span><kbd>E</kbd> para ir en monopatín</span>
+        <span><kbd>E</kbd> para ir en monopatín, o en carro junto a uno parqueado</span>
         <span>Flechas o ratón para mirar: clic lo toma y <kbd>Esc</kbd> lo suelta</span>
       </p>
       <p class="con-dedos">
         <span>Pulgar izquierdo: caminar. Hasta el borde: correr</span>
         <span>Pulgar derecho: mirar</span>
         <span>Botón de abajo: monopatín</span>
+        <span>Junto a un carro parqueado: otro para manejarlo</span>
       </p>
     </div>
     <div id="portada">
@@ -146,6 +159,11 @@
         ratón para mirar y <kbd>Shift</kbd> para correr. En celular: el pulgar izquierdo camina y el
         derecho mira. Para ir más rápido hay un monopatín: con <kbd>E</kbd> o con el botón de abajo
         se sube y se baja.
+      </p>
+      <p>
+        También se pueden manejar los carros parqueados. Al acercarse a uno, <kbd>E</kbd> o el botón
+        que aparece lo toman, y con lo mismo se baja uno. Se maneja con las mismas teclas, o con el
+        pulgar izquierdo. No entran al parque ni a las calles peatonales.
       </p>
       <h2>Quién lo hace</h2>
       <p>

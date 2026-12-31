@@ -30,4 +30,9 @@ export const vehiculos: Readonly<Record<string, Vehiculo>> = {
 };
 
 /** Alrededor de quien juega. Cerca del centro da el tope de vehículos. */
-export const trafico: Trafico = { densidad: 60, semilla: 1 };
+export const trafico: Trafico = {
+  densidad: 60,
+  semilla: 1,
+  // La ocupación es un supuesto. Solo caben donde sobra calzada al lado de los carriles.
+  parqueados: { ocupacion: 0.6, vehiculos: ['compacto', 'sedan', 'camioneta'] },
+};
