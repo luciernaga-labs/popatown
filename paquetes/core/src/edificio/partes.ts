@@ -8,8 +8,9 @@ import type {
   Frente,
   Rumbo,
 } from '../ciudad/contrato.ts';
+import { cajaDe } from '../malla/cajas.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
-import { type Anillo, giro, orientar, restar } from '../malla/poligonos.ts';
+import { type Anillo, cruzar, desplazar, giro, orientar, restar } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { buscarTramos, elMasLargo, type Tramo } from './tramo.ts';
 
@@ -49,7 +50,30 @@ export function partir(edificio: Edificio, estilo: Estilo, { aMetros }: Proyecci
   });
   const recorte = cuerpos.filter((cuerpo) => cuerpo.entero).flatMap((cuerpo) => cuerpo.anillos);
   if (recorte.length === 0) return [{ anillos, ...propia }, ...cuerpos];
-  return [{ anillos: restar(anillos, recorte), ...propia, entero, recortada: true }, ...cuerpos];
+  return [
+    { anillos: sinTiras(restar(anillos, recorte)), ...propia, entero, recortada: true },
+    ...cuerpos,
+  ];
+}
+
+/** Metros. Hay muros de 10 cm puestos a propósito; más angosto que esto ya es un error del corte. */
+const TIRA = 0.05;
+/** Metros que se perdonan al comparar, para no confundir el redondeo con una tira. */
+const HOLGURA = 0.002;
+
+/**
+ * Quita las tiras que deja un cuerpo cuyo borde no cae justo sobre el del edificio. Miden milímetros, pero
+ * cada una saca su muro y su alero completo por delante del cuerpo.
+ */
+function sinTiras(anillos: readonly Anillo[]): readonly Anillo[] {
+  const conCuerpo = desplazar(desplazar(anillos, -TIRA / 2), TIRA / 2 + HOLGURA);
+  const hayTiras = restar(anillos, conCuerpo).some((sobra) => largoDe(sobra) > 1);
+  return hayTiras ? cruzar(anillos, conCuerpo) : anillos;
+}
+
+function largoDe(anillo: Anillo): number {
+  const { x0, x1, z0, z1 } = cajaDe(anillo);
+  return Math.hypot(x1 - x0, z1 - z0);
 }
 
 /** Hasta dónde sube el muro que da a la calle. */
