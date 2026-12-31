@@ -125,7 +125,7 @@ test('los vidrios no suman copias, y sin ellos también se arma', () => {
       enLoma,
     ).grupo.children;
     if (!(malla instanceof BatchedMesh)) throw new Error('Falta la malla');
-    const brillan = malla.geometry.getAttribute('brillo').array.filter((uno) => uno === 1);
+    const brillan = malla.geometry.getAttribute('brillo').array.filter((uno) => uno > 0);
     return { copias: malla.instanceCount, brillan: brillan.length };
   };
   const sin = copias();

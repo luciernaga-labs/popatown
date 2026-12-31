@@ -208,6 +208,7 @@ export const sonidos: Sonidos = {
     compacto: 'carro',
     sedan: 'carro',
     camioneta: 'carro',
+    campero: 'carro',
     taxi: 'carro',
     buseta: 'diesel',
     busetaRoja: 'diesel',

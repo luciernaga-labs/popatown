@@ -15,6 +15,10 @@ export interface Visible extends Pose {
   readonly escala: number;
   /** Metros al centro de lo que se mira. */
   readonly lejos: number;
+  readonly ruta: readonly number[];
+  /** Metros de la ruta que lleva, y metros por segundo. */
+  readonly avance: number;
+  readonly marcha: number;
 }
 
 /**
@@ -48,7 +52,11 @@ export function carrosCercanos(
       const entrando = entradas.includes(ruta[0] ?? -1) ? avance : BORDE;
       const alBorde = Math.min(ALCANCE - lejos, entrando, largoDe(red, ruta) - avance);
       if (alBorde <= 0) return [];
-      return [{ ...pose, id, viaje, vehiculo, lejos, escala: Math.min(1, alBorde / BORDE) }];
+      const suya = antes.carros[i];
+      const marcha =
+        suya?.viaje === viaje ? suya.marcha + (carro.marcha - suya.marcha) * parte : carro.marcha;
+      const escala = Math.min(1, alBorde / BORDE);
+      return [{ ...pose, id, viaje, vehiculo, lejos, escala, ruta, avance, marcha }];
     })
     .toSorted((a, b) => a.lejos - b.lejos);
 }
@@ -58,6 +66,22 @@ const entre = (antes: Carro | undefined, { viaje, avance }: Carro, parte: number
   antes?.viaje === viaje && antes.espera <= 0
     ? antes.avance + (avance - antes.avance) * parte
     : avance;
+
+/** Metros antes y después de un carro en que se mide la curva por la que va. */
+const PARA_LA_CURVA = 1.2;
+
+/** Cuánto tuercen las llantas para seguir la calle por ahí. En radianes, positivo a la derecha. */
+export function timonDe(
+  { red, vehiculos }: Calles,
+  { ruta, avance, vehiculo }: Pick<Visible, 'ruta' | 'avance' | 'vehiculo'>,
+  entreEjes: number,
+): number {
+  const [antes = 0, despues = 0] = [-PARA_LA_CURVA, PARA_LA_CURVA].map(
+    (metros) => dondeVa(red, ruta, avance + metros, vehiculos[vehiculo]?.adelanta).rumbo,
+  );
+  const gira = Math.atan2(Math.sin(despues - antes), Math.cos(despues - antes));
+  return Math.atan((entreEjes * gira) / (2 * PARA_LA_CURVA));
+}
 
 /** Uno que podría llevar todo el detalle. */
 export interface Candidato {

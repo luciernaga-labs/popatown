@@ -1,5 +1,5 @@
 import type { Medida, Pieza } from '@popatown/core';
-import { casco, pegado } from './formas.ts';
+import { calco, casco, pegado } from './formas.ts';
 
 /** Un punto del plano: dos medidas en metros o en partes, según el caso. */
 export type Par = readonly [number, number];
@@ -11,6 +11,8 @@ interface Punta {
   readonly fondo: number;
   /** Cuánto se echa hacia atrás la punta a cada altura: pares de altura y metros. */
   readonly perfil: readonly Par[];
+  /** El parachoques: hasta qué altura llega y cuánto sobresale. Todo lo pegado encima sale con él. */
+  readonly parachoques?: { readonly hasta: number; readonly sale: number; readonly orilla: number };
 }
 
 export interface Forma {
@@ -22,6 +24,8 @@ export interface Forma {
   readonly corte: { readonly fino: readonly Par[]; readonly simple: readonly Par[] };
   /** Lo que sube el centro sobre los bordes: el lomo del capó o del techo. */
   readonly lomo: number;
+  /** Cuánto se levanta el centro del capó entre sus dos pliegues. */
+  readonly pliegue?: number;
   readonly trompa: Punta;
   /** Sin ella, termina en una cara plana. */
   readonly cola?: Punta;
@@ -48,12 +52,14 @@ export interface Piel {
   readonly costillas: readonly Costilla[];
 }
 
+/** Por dentro de esta parte del ancho, el capó va levantado. */
+export const PLIEGUE = 0.47;
 /** Entre la llanta y su hueco. */
 export const HOLGURA = 0.055;
 /** Dónde va cada corte cerca de una punta, en partes de lo que se cierra. */
 const HACIA_LA_PUNTA = { fino: [0, 0.05, 0.16, 0.32, 0.6, 1], simple: [0, 0.2, 1] };
 /** El hueco redondo, en partes de su radio. */
-const ARCO = { fino: [1.01, 0.985, 0.8, 0.4], simple: [1.01, 0.6] };
+const ARCO = { fino: [1.01, 0.992, 0.92, 0.77, 0.56, 0.3, 0], simple: [1.01, 0.6] };
 /** Lo que sobresale lo pegado. De lejos necesita más para no titilar. */
 const SALIDA = { fino: 0.007, simple: 0.014 };
 
@@ -114,6 +120,9 @@ export function crearPiel(forma: Forma, fino: boolean): Piel {
     .filter((z) => z >= atras && z <= adelante)
     .toSorted((a, b) => a - b)
     .filter((z, i, todas) => i === 0 || z - (todas[i - 1] ?? z) > 0.002);
+  // Se apaga hacia la punta, donde empieza la rejilla.
+  const pliegueEn = (z: number) =>
+    z > 0 ? (forma.pliegue ?? 0) * Math.max(0, Math.min(1, (adelante - z) / 0.3)) : 0;
   const costillas = zetas.map((z): Costilla => {
     const [piso, techo] = [leerCurva(abajo, z), leerCurva(arriba, z)];
     const cierra = (punta: Punta | undefined, lejos: number) =>
@@ -125,7 +134,9 @@ export function crearPiel(forma: Forma, fino: boolean): Piel {
       return echar(cola, z - atras) - echar(trompa, adelante - z);
     };
     const puntos = corte[cual(fino)].map(([aLoAncho, aLoAlto]): Medida => {
-      const y = entre(piso, techo, aLoAlto) + (aLoAlto >= 1 ? (1 - aLoAncho) * forma.lomo : 0);
+      const sube = aLoAncho <= PLIEGUE ? pliegueEn(z) : 0;
+      const y =
+        entre(piso, techo, aLoAlto) + (aLoAlto >= 1 ? (1 - aLoAncho) * forma.lomo + sube : 0);
       return [ancho * aLoAncho, y, z + corre(y)];
     });
     const eje = enHueco(z);
@@ -198,6 +209,107 @@ function quiebresDe(linea: readonly Par[]): number[] {
   });
 }
 
+/** Metros del centro al hueco de la llanta, siguiendo la superficie: hasta ahí llega el parachoques. */
+export function orillaDe(piel: Piel, punta: 1 | -1): number {
+  const { ejes, llanta } = piel.forma;
+  const eje = punta > 0 ? Math.max(...ejes) : Math.min(...ejes);
+  const tope = eje * punta + llanta + HOLGURA + 0.04;
+  const linea = vuelta(piel, punta, llanta * 1.5);
+  const largos = quiebresDe(linea);
+  return leer(
+    linea.map(([, z], i): Par => [-z * punta, largos[i] ?? 0]),
+    -tope,
+  );
+}
+/** Lo que sale el parachoques a `s` metros del centro. A los lados se pierde en la lámina. */
+function relieveEn({ forma, fino }: Piel, punta: 1 | -1, s: number, y: number): number {
+  const propio = (punta > 0 ? forma.trompa : forma.cola)?.parachoques;
+  if (!fino || !propio || y > propio.hasta) return 0;
+  return propio.sale * Math.max(0, Math.min(1, (propio.orilla - s) / 0.3));
+}
+
+/** El parachoques, con el escalón de arriba. */
+export const parachoquesDe = (piel: Piel, punta: 1 | -1, color: number): Pieza[] => {
+  const propio = (punta > 0 ? piel.forma.trompa : piel.forma.cola)?.parachoques;
+  if (!piel.fino || !propio) return [];
+  const base = leer(piel.forma.abajo, punta * Infinity) + 0.005;
+  const medio = propio.orilla;
+  const orilla = quiebresDe(vuelta(piel, punta, propio.hasta)).filter((s) => s < medio - 0.03);
+  const mitad = [...orilla, medio - 0.3, medio].filter((s) => s > 0).toSorted((a, b) => a - b);
+  const columnas = [...mitad.map((s) => -s).toReversed(), 0, ...mitad];
+  const { puntos = [] } = deLaPunta(piel, punta)[0] ?? {};
+  const alturas = [
+    base,
+    ...puntos.map(([, y]) => y).filter((y) => y > base + 0.02 && y < propio.hasta - 0.02),
+    propio.hasta,
+  ];
+  const fila = (y: number) => columnas.map((s) => enLaVuelta(piel, punta, s, y, 0.4));
+  const escalon = [propio.hasta, propio.hasta + 0.012];
+  return [calco(alturas.map(fila), color), calco(escalon.map(fila), color)];
+};
+
+/** Un punto sobre el capó, a una parte del ancho. */
+function enElCapo(piel: Piel, parte: number, z: number, capa: number): Medida {
+  const filas = piel.costillas.map(({ puntos }) => {
+    const ancho = Math.max(...puntos.map(([x]) => x));
+    // Del centro hacia afuera: lo de arriba va al final del corte.
+    const encima = puntos.slice(-5).toReversed();
+    const en = (eje: 1 | 2) =>
+      leer(
+        encima.map((punto): Par => [punto[0] / ancho, punto[eje]]),
+        Math.abs(parte),
+      );
+    return { x: ancho * parte, y: en(1), z: en(2) };
+  });
+  const leida = (eje: 'x' | 'y') =>
+    leer(
+      filas.map((fila): Par => [fila.z, fila[eje]]),
+      z,
+    );
+  return [leida('x'), leida('y') + SALIDA[cual(piel.fino)] * capa, z];
+}
+
+/** Una raya sobre el capó, por los dos lados: de `parte` del ancho, a lo largo. */
+export const rayasDelCapo = (
+  piel: Piel,
+  puntos: readonly Par[],
+  grueso: number,
+  color: number,
+): Pieza[] => {
+  const zetas = piel.costillas.map(({ z }) => z);
+  const [desde, hasta] = [puntos[0]?.[0] ?? 0, puntos.at(-1)?.[0] ?? 0];
+  const todas = [desde, ...zetas.filter((z) => z > desde + 0.02 && z < hasta - 0.02), hasta];
+  return [-1, 1].map((lado) =>
+    calco(
+      [-grueso, grueso].map((corre) =>
+        todas.map((z) => enElCapo(piel, lado * (leer(puntos, z) + corre), z, 1.3)),
+      ),
+      color,
+    ),
+  );
+};
+
+/** Un rectángulo tieso, de frente: una placa no se dobla con la lámina. */
+export const tiesa = (
+  piel: Piel,
+  punta: 1 | -1,
+  [abajo, alto, medio]: readonly [number, number, number],
+  color: number,
+  capa: number,
+): Pieza => {
+  // Se apoya en lo que más sale.
+  const z = [0, 0.5, 1]
+    .map((parte) => enLaVuelta(piel, punta, 0, abajo + alto * parte, capa)[2] * punta)
+    .reduce((a, b) => Math.max(a, b));
+  return calco(
+    [abajo, abajo + alto].map((y): Medida[] => [
+      [-medio, y, z * punta],
+      [medio, y, z * punta],
+    ]),
+    color,
+  );
+};
+
 /** Un punto de la vuelta, a `s` metros del centro siguiendo la superficie. Negativo es la otra mano. */
 function enLaVuelta(piel: Piel, punta: 1 | -1, s: number, y: number, capa: number): Medida {
   const linea = vuelta(piel, punta, y);
@@ -211,7 +323,10 @@ function enLaVuelta(piel: Piel, punta: 1 | -1, s: number, y: number, capa: numbe
   const [desde = 0, hasta = 0] = [largos[i - 1], largos[i]];
   const largo = hasta - desde || 1;
   const [dx, dz] = [(b[0] - a[0]) / largo, (b[1] - a[1]) / largo];
-  const [anda, salida] = [lejos - desde, SALIDA[cual(piel.fino)] * capa];
+  const [anda, salida] = [
+    lejos - desde,
+    SALIDA[cual(piel.fino)] * capa + relieveEn(piel, punta, lejos, y),
+  ];
   const x = a[0] + dx * anda - dz * salida * punta;
   return [Math.sign(s || 1) * x, y, a[1] + dz * anda + dx * salida * punta];
 }
@@ -253,7 +368,7 @@ export function cuerpo(piel: Piel, color: number): Pieza[] {
           .reverse(),
         ...derecha,
       ]);
-      return [pegado(filas, color)];
+      return [calco(filas, color)];
     }),
   ];
 }
@@ -286,12 +401,20 @@ export const enLaPunta = (
   { punta, abajo, arriba, color, capa = 1 }: Calcomania,
 ): Pieza => {
   const [[a, b], [c, d]] = [desdeHasta(abajo), desdeHasta(arriba)];
-  const [piso, techo] = [abajo, arriba].map((linea) => leer(linea, 0) + leer(linea, Infinity));
+  const [piso, techo] = [abajo, arriba].map(
+    (linea) => (linea[0]?.[1] ?? 0) + (linea.at(-1)?.[1] ?? 0),
+  );
   const [bajo, alto] = [(piso ?? 0) / 2, (techo ?? 0) / 2];
   const largos = quiebresDe(vuelta(piel, punta, (bajo + alto) / 2)).slice(1);
-  const columnas = cortar([0, ...largos, ...largos.map((s) => -s)], (a + c) / 2, (b + d) / 2);
+  // Un borde con más de dos puntos se dobla en cada uno.
+  const propios = [abajo, arriba].flatMap((linea) => linea.slice(1, -1).map(([s]) => s));
+  const columnas = cortar(
+    [0, ...largos, ...largos.map((s) => -s), ...propios],
+    (a + c) / 2,
+    (b + d) / 2,
+  );
   const alturas = deLaPunta(piel, punta)[0]?.puntos.map(([, y]) => y) ?? [];
-  return pegado(
+  return calco(
     cortar(alturas, bajo, alto).map((fila) =>
       columnas.map((parte): Medida => {
         const [sAbajo, sArriba] = [entre(a, b, parte), entre(c, d, parte)];
@@ -302,6 +425,27 @@ export const enLaPunta = (
     color,
   );
 };
+
+/** Un redondel que sigue la curva de una punta, a los dos lados: el bombillo de una farola. */
+export const redondelesEnLaPunta = (
+  piel: Piel,
+  punta: 1 | -1,
+  [s, y]: Par,
+  radio: number,
+  color: number,
+  capa: number,
+): Pieza[] =>
+  [-1, 1].map((lado) =>
+    calco(
+      [0.95, 0.55, -0.55, -0.95].map((alto) => {
+        const medio = Math.sqrt(1 - alto * alto);
+        return [-1, 1].map((parte) =>
+          enLaVuelta(piel, punta, lado * s + parte * medio * radio, y + alto * radio, capa),
+        );
+      }),
+      color,
+    ),
+  );
 
 /** Lo mismo a los dos lados. */
 export const enLasEsquinas = (piel: Piel, una: Calcomania): Pieza[] => {
@@ -320,7 +464,7 @@ export const enElCostado = (
   capa = 1,
 ): Pieza[] =>
   [-1, 1].map((lado) =>
-    pegado(
+    calco(
       filas.map((fila) =>
         fila.map(([z, y]): Medida => {
           const x = costadoEn(piel, z, y) + SALIDA[cual(piel.fino)] * capa;
@@ -372,15 +516,38 @@ export const franja = (piel: Piel, [desde, hasta]: Par, arriba: number, color: n
     });
 };
 
+/** Tapa por dentro el corte de la lámina, que es del color del carro y se veía claro junto a la llanta. */
+export const forroDelHueco = ({ costillas, forma }: Piel, eje: number, color: number): Pieza => {
+  const suyas = costillas.filter(
+    ({ z, hueco }) => hueco > 0 && Math.abs(z - eje) < forma.llanta * 2,
+  );
+  const [primera, ultima] = [suyas[0], suyas.at(-1)];
+  // Se mide sobre cada costilla: la trompa y la cola las echan hacia el centro del carro.
+  const fila = (una: Costilla, y: number): Medida[] => {
+    const { x, z } = enCostilla(una, y);
+    const adentro = z - Math.sign(una.z - eje) * 0.012;
+    return [
+      [-x, y, adentro],
+      [x, y, adentro],
+    ];
+  };
+  const alPiso = (una: Costilla | undefined) =>
+    una ? [fila(una, leer(forma.abajo, una.z) + 0.01)] : [];
+  return pegado(
+    [...alPiso(primera), ...suyas.map((una) => fila(una, una.hueco - 0.01)), ...alPiso(ultima)],
+    color,
+  );
+};
+
 /** El borde del hueco de cada llanta. */
 export const aletas = (piel: Piel, ancho: number, color: number, capa = 1.6): Pieza[] => {
   const { ejes, llanta, abajo } = piel.forma;
-  const partes = piel.fino ? 8 : 4;
+  const partes = piel.fino ? 14 : 4;
   const radio = llanta + HOLGURA;
   return ejes.flatMap((eje) =>
     enElCostado(
       piel,
-      [radio, radio + ancho].map((r) =>
+      [radio - 0.025, radio + ancho].map((r) =>
         Array.from({ length: partes + 1 }, (_, i): Par => {
           const angulo = -0.12 + ((Math.PI + 0.24) * i) / partes;
           const [y, z] = [llanta + Math.sin(angulo) * r, eje + Math.cos(angulo) * r];

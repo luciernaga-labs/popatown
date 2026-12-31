@@ -55,7 +55,7 @@ const SOLTAR = 4;
 /** Metros por segundo al cuadrado hacia el lado: a más velocidad, la curva sale más abierta. */
 const AGARRE = 7;
 /** Parte del largo que hay entre las llantas de adelante y las de atrás. */
-const ENTRE_EJES = 0.6;
+export const ENTRE_EJES = 0.6;
 /** Metros que deja entre su costado y otro carro. Es más de lo que respeta el tráfico: así nadie lo atraviesa. */
 const AIRE = 0.12;
 /** Metros ante quien camina: a cada lado del carro y delante de la trompa. */

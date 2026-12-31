@@ -97,6 +97,10 @@ export interface Paseo {
 type Alrededor = Pick<Condiciones, 'vista' | 'presentes'>;
 
 export interface CarroEnMano extends Pose, Pick<Parqueado, 'id' | 'vehiculo' | 'tono'> {
+  /** Metros por segundo: negativa si va para atrás. */
+  readonly velocidad: number;
+  /** Radianes que están torcidas las llantas de adelante, positivos a la derecha. */
+  readonly timon: number;
   /** Metros por segundo, siempre positiva. */
   readonly rapidez: number;
 }
@@ -209,10 +213,10 @@ export function crearPaseo(
     get carro() {
       const { carro, rumbo: ahora } = mundo.jugador;
       if (!carro) return undefined;
-      const { id, vehiculo, tono, velocidad } = carro;
+      const { id, vehiculo, tono, velocidad, timon } = carro;
       const { rumbo } = antes.jugador;
       return {
-        ...{ id, vehiculo, tono, x: en.x, z: en.z },
+        ...{ id, vehiculo, tono, velocidad, timon, x: en.x, z: en.z },
         rumbo: rumbo + girarHacia(rumbo, ahora) * (guardado / PASO),
         rapidez: Math.abs(velocidad),
       };

@@ -1,4 +1,4 @@
-import type { Medida, ModeloDeVehiculo, Pieza, PiezasDeVehiculo } from '@popatown/core';
+import type { Medida, ModeloDeVehiculo, Pieza, PiezasDeVehiculo, Rodaje } from '@popatown/core';
 import { caja, vara } from '../objetos/formas.ts';
 import {
   aLosLados,
@@ -25,12 +25,14 @@ import {
   type Piel,
   panel,
 } from './piel.ts';
-import { ejeDeLejos, rueda, ruedas } from './ruedas.ts';
+import { ejeDeLejos, huecos, rodajeDe, rueda } from './ruedas.ts';
 
 const BLANCO = 0xefeeea;
 const LAMINA = 0xc3c7c9;
 const UNION = 0x4a4d50;
 const RIN_DE_ACERO = { brazos: 6, color: 0x9a9ea1 };
+/** El eje de atrás del furgón. */
+const ATRAS = { medio: 0.93, z: -1.6, radio: 0.37 };
 
 /** Un rectángulo plano, de frente. */
 const tapa = ([x, y, z]: Medida, [ancho, alto]: Par, color: number): Pieza =>
@@ -165,7 +167,7 @@ const versionDeBuseta = (
       ...(fino ? hojasDeLaPuerta(piel) : []),
     ],
     fijas: [
-      ...ruedas(piel, RIN_DE_ACERO),
+      ...huecos(piel),
       ...franja(piel, [-3.2, 3.2], 0.72, faldon),
       ...panel(piel, [-3.1, 0, 3.05], [1.06, 1.15], raya, 1.3),
       ...([1, -1] as const).flatMap((punta) => [
@@ -185,11 +187,17 @@ const versionDeBuseta = (
     pintadas: cuerpo(piel, PINTADO),
     luces: [
       ...enLasEsquinas(piel, recta(1, [0.56, 0.98], [0.78, 0.98], FAROLA, 2.6)),
-      ...enLasEsquinas(piel, recta(-1, [0.76, 0.98], [0.76, 1.12], FRENO, 2.6)),
+      // De cerca el stop va aparte, y aquí queda su marco.
+      ...(fino ? marcosDelStop(piel) : stopsDeBuseta(piel)),
       centrada(piel, 1, 0.7, [2.2, 2.44], aviso, 2.6),
     ],
   };
 };
+
+const stopsDeBuseta = (piel: Piel): Pieza[] =>
+  enLasEsquinas(piel, recta(-1, [0.76, 0.98], [0.76, 1.12], FRENO, 2.6));
+const marcosDelStop = (piel: Piel): Pieza[] =>
+  enLasEsquinas(piel, recta(-1, [0.74, 1.0], [0.74, 1.14], 0x4a1013, 1.8));
 
 const hojasDeLaPuerta = (piel: Piel): Pieza[] => {
   const alto: Par = [PUERTA.abajo + 0.1, PUERTA.arriba - 0.08];
@@ -256,8 +264,13 @@ const detallesDeBuseta = (piel: Piel): Pieza[] => [
   ),
 ];
 
+const PIEL_DE_BUSETA = crearPiel(BUSETA, true);
+const DE_BUSETA = {
+  rodaje: rodajeDe(PIEL_DE_BUSETA, RIN_DE_ACERO),
+  stops: stopsDeBuseta(PIEL_DE_BUSETA),
+};
 const armarBuseta = (librea: Librea): ModeloDeVehiculo => ({
-  cerca: versionDeBuseta(librea, true),
+  cerca: { ...versionDeBuseta(librea, true), ...DE_BUSETA },
   lejos: versionDeBuseta(librea, false),
   pinturas: [BLANCO, BLANCO, 0xe4e2dc],
 });
@@ -338,10 +351,8 @@ const versionDeFurgon = (fino: boolean): PiezasDeVehiculo => {
         : [tapa([0, y, atras - 0.016], [medio * 2 - 0.08, alto - 0.1], LAMINA)]),
       // El chasís.
       caja([0, 0.66, -0.75], [0.8, 0.22, 3.7], NEGRO),
-      ...ruedas(piel, RIN_DE_ACERO),
-      ...(fino
-        ? [-1, 1].flatMap((lado) => rueda(lado * 0.93, -1.6, 0.37, 0.4, RIN_DE_ACERO))
-        : ejeDeLejos(0.93, -1.6, 0.37)),
+      ...huecos(piel),
+      ...(fino ? [] : ejeDeLejos(ATRAS.medio, ATRAS.z, ATRAS.radio)),
       centrada(piel, 1, 0.98, [0.47, 0.68], PLASTICO, 1.4),
       centrada(piel, 1, 0.44, [0.94, 1.06], NEGRO, 1.4),
       placa(piel, 1, 0.52),
@@ -354,11 +365,7 @@ const versionDeFurgon = (fino: boolean): PiezasDeVehiculo => {
     pintadas: cuerpo(piel, PINTADO),
     luces: [
       ...enLasEsquinas(piel, recta(1, [0.52, 0.92], [0.74, 0.92], FAROLA, 2.4)),
-      ...aLosLados(0.78, (x) =>
-        fino
-          ? caja([x, 0.7, atras], [0.22, 0.12, 0.05], FRENO)
-          : tapa([x, 0.7, atras - 0.016], [0.22, 0.12], FRENO),
-      ),
+      ...(fino ? [] : aLosLados(0.78, (x) => tapa([x, 0.7, atras - 0.016], [0.22, 0.12], FRENO))),
     ],
   };
 };
@@ -406,6 +413,19 @@ const detallesDeFurgon = (piel: Piel, [abajo, arriba]: Par): Pieza[] => {
   ];
 };
 
+const stopsDeFurgon = aLosLados(0.78, (x) =>
+  caja([x, 0.7, FURGON.atras], [0.22, 0.12, 0.05], FRENO),
+);
+
+/** Las dos llantas de cada lado, atrás, van en una sola pieza: giran juntas. */
+const rodajeDeFurgon = (): Rodaje => {
+  const { ruedas, ...igual } = rodajeDe(crearPiel(CABEZA, true), RIN_DE_ACERO);
+  const { medio, z, radio } = ATRAS;
+  const piezas = rueda(radio, 0.4, RIN_DE_ACERO);
+  const atras = [-1, 1].map((lado) => ({ centro: [lado * medio, radio, z] as const, piezas }));
+  return { ...igual, ruedas: [...ruedas, ...atras] };
+};
+
 export const modelosDeServicio = {
   /** Blanca con máscara azul y franja amarilla: la que más se ve en las fotos de prensa. */
   busetaAzul: armarBuseta({
@@ -419,7 +439,7 @@ export const modelosDeServicio = {
   /** Blanca con verde. */
   busetaVerde: armarBuseta({ faldon: 0x2f8f5b, raya: 0x2f8f5b, aviso: 0xf0ede2 }),
   furgon: {
-    cerca: versionDeFurgon(true),
+    cerca: { ...versionDeFurgon(true), rodaje: rodajeDeFurgon(), stops: stopsDeFurgon },
     lejos: versionDeFurgon(false),
     pinturas: [BLANCO, BLANCO, BLANCO, 0xb4b7ba, 0x2d5d94],
   },

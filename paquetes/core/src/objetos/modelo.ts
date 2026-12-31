@@ -130,8 +130,8 @@ function ponerTubo(malla: Malla, { puntos, lados, redondo, color, tonos }: Forma
   coser(malla, filas, color, true);
 }
 
-function ponerLamina(malla: Malla, { filas, color, tonos }: Forma<'lamina'>): void {
-  for (const cara of [1, -1]) {
+function ponerLamina(malla: Malla, { filas, color, tonos, desde }: Forma<'lamina'>): void {
+  for (const cara of desde ? [caraDeAfuera(filas, desde)] : [1, -1]) {
     const puntas = filas.map((fila, j) =>
       fila.map((en, i): Punta => {
         const ancho = sumar(fila[i + 1] ?? en, fila[i - 1] ?? en, -1);
@@ -142,6 +142,22 @@ function ponerLamina(malla: Malla, { filas, color, tonos }: Forma<'lamina'>): vo
     );
     coser(malla, puntas, color, false);
   }
+}
+
+/** Cuál de las dos caras de una lámina le da la espalda a ese punto. */
+function caraDeAfuera(filas: readonly (readonly Medida[])[], desde: Medida): 1 | -1 {
+  let suma = 0;
+  for (const [j, arriba] of filas.entries()) {
+    const abajo = filas[j - 1];
+    for (const [i, a] of (abajo ?? []).entries()) {
+      const [b, c] = [abajo?.[i + 1], arriba[i]];
+      if (!b || !c) continue;
+      const [x, y, z] = cruz(sumar(b, a, -1), sumar(c, a, -1));
+      const [dx, dy, dz] = sumar(a, desde, -1);
+      suma += x * dx + y * dy + z * dz;
+    }
+  }
+  return suma < 0 ? -1 : 1;
 }
 
 /** Une cada fila de puntas con la siguiente. */

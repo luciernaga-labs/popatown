@@ -10,6 +10,7 @@ import {
   crearProyeccion,
   crearRed,
   crearRelieve,
+  type PiezasDeCerca,
   reunirEstorbos,
 } from '@popatown/core';
 import { expect, test } from 'vitest';
@@ -120,12 +121,21 @@ test('los modelos caben en el presupuesto y en sus medidas', () => {
   expect(pesan(motos.filter(([, { adelanta }]) => adelanta)) / pesan(motos)).toBeGreaterThan(0.5);
   for (const [clave, { largo, ancho, modelo }] of entradas) {
     // De cerca van diez a la vez. De lejos, más de cien: ahí cada triángulo cuenta mucho más.
-    const topes = ancho < 1 ? { cerca: 2500, lejos: 450 } : { cerca: 4200, lejos: 980 };
+    const topes = ancho < 1 ? { cerca: 2500, lejos: 450 } : { cerca: 6000, lejos: 980 };
     for (const [version, tope] of [
       [modelo.cerca, topes.cerca],
       [modelo.lejos, topes.lejos],
     ] as const) {
-      const { posiciones } = armar(Object.values(version).flat());
+      const { rodaje, ...quietas }: PiezasDeCerca = version;
+      const cuerpo = armar(Object.values(quietas).flat()).posiciones;
+      // Las llantas se arman en el origen: aquí van a su sitio, con las de un lado de espaldas.
+      const llantas = (rodaje?.ruedas ?? []).flatMap(({ centro, piezas }) =>
+        Array.from(armar(piezas).posiciones, (valor, i) => {
+          const vuelta = centro[0] < 0 && i % 3 !== 1 ? -1 : 1;
+          return valor * vuelta + (centro[i % 3] ?? 0);
+        }),
+      );
+      const posiciones = [...cuerpo, ...llantas];
       expect(posiciones.length / 9, clave).toBeLessThanOrEqual(tope);
       const xs = posiciones.filter((_, i) => i % 3 === 0);
       const ys = posiciones.filter((_, i) => i % 3 === 1);
