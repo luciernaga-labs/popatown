@@ -67,8 +67,8 @@ const alLado = (lado: number, [x, y, z]: Medida): Medida => [x * lado, y, z];
 /** `medio` es para cuando van dos en la misma moto. */
 export type Detalle = 'cerca' | 'medio' | 'lejos';
 const LADOS = {
-  cerca: { tronco: 8, miembro: 6, cabeza: 9 },
-  medio: { tronco: 6, miembro: 4, cabeza: 6 },
+  cerca: { tronco: 12, miembro: 8, cabeza: 14 },
+  medio: { tronco: 8, miembro: 6, cabeza: 10 },
   lejos: { tronco: 6, miembro: 3, cabeza: 5 },
 };
 
@@ -240,7 +240,7 @@ const zapato = ([x, y, z]: Medida, detalle: Detalle): Pieza => {
 /** Le da la vuelta a la cara, de una sien a la otra. */
 const visera = ([, y, z]: Medida, fino: boolean): Pieza => {
   // Con menos puntas la cinta corta más derecho: necesita ir más afuera para no cruzar el casco.
-  const [puntas, radio] = fino ? [6, 0.147] : [3, 0.168];
+  const [puntas, radio] = fino ? [9, 0.143] : [3, 0.168];
   return pegado(
     [-0.035, 0.06].map((sube) =>
       Array.from({ length: puntas }, (_, i): Medida => {

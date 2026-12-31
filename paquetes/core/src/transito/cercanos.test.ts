@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import type { Circulacion } from './avanzar.ts';
 import type { Carro } from './carro.ts';
-import { carrosCercanos, pinturaDe } from './cercanos.ts';
+import { type Candidato, carrosCercanos, pinturaDe, repartirDetalle } from './cercanos.ts';
 import { crearRed } from './red.ts';
 import { ALCANCE } from './reparto.ts';
 
@@ -68,4 +68,31 @@ test('conserva su color en todo el viaje', () => {
   const color = (viaje: number) => pinturaDe(con([]), { id: 7, viaje }, pinturas);
   expect(color(0)).toBe(color(0));
   expect(new Set(Array.from({ length: 30 }, (_, i) => color(i))).size).toBeGreaterThan(3);
+});
+
+const enFila = (desde: number, cuantos: number, paso = 1): Candidato[] =>
+  Array.from({ length: cuantos }, (_, i) => ({ quien: `${i}`, lejos: desde + i * paso }));
+
+test('el detalle es para los diez más cercanos, anden o estén parqueados', () => {
+  const nadie = new Set<string>();
+  const andan = enFila(12, 8);
+  const parqueados = enFila(2, 8).map((uno) => ({ ...uno, quien: `parqueado ${uno.quien}` }));
+  const detallados = repartirDetalle([...andan, ...parqueados], nadie);
+  expect(detallados.size).toBe(10);
+  expect(parqueados.every(({ quien }) => detallados.has(quien))).toBe(true);
+  expect(repartirDetalle(enFila(40, 5), nadie).size).toBe(0);
+});
+
+test('quien ya lleva el detalle no lo pierde por centímetros', () => {
+  const uno = (lejos: number) => [{ quien: 'a', lejos }];
+  const antes = new Set(['a']);
+  expect(repartirDetalle(uno(30), new Set()).has('a')).toBe(false);
+  expect(repartirDetalle(uno(30), antes).has('a')).toBe(true);
+  expect(repartirDetalle(uno(35), antes).has('a')).toBe(false);
+  // Con el cupo lleno, otro se lo quita solo si está bastante más cerca.
+  const otros = enFila(1, 9).map((otro) => ({ ...otro, quien: `cerca ${otro.quien}` }));
+  const contra = (lejos: number) =>
+    repartirDetalle([...otros, ...uno(20), { quien: 'b', lejos }], antes);
+  expect(contra(18).has('a')).toBe(true);
+  expect(contra(14).has('b')).toBe(true);
 });

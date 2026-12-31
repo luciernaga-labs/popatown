@@ -17,6 +17,12 @@ export interface Visible extends Pose {
   readonly lejos: number;
 }
 
+/**
+ * Cuántos llevan todo el detalle, entre los que andan y los parqueados, y desde qué distancia en metros.
+ * Quien ya lo lleva lo suelta un poco más lejos: si no, en el borde cambiaría a cada paso.
+ */
+export const DETALLE = { cupo: 10, entra: 28, sale: 34, ventaja: 4 };
+
 /** Metros en que un carro crece al entrar a lo que se dibuja, y encoge al salir del mapa. */
 export const BORDE = 20;
 
@@ -52,6 +58,29 @@ const entre = (antes: Carro | undefined, { viaje, avance }: Carro, parte: number
   antes?.viaje === viaje && antes.espera <= 0
     ? antes.avance + (avance - antes.avance) * parte
     : avance;
+
+/** Uno que podría llevar todo el detalle. */
+export interface Candidato {
+  readonly quien: string;
+  /** Metros a quien mira. */
+  readonly lejos: number;
+}
+
+/** A quiénes les toca todo el detalle. `antes` son los que ya lo llevaban. */
+export function repartirDetalle(
+  candidatos: readonly Candidato[],
+  antes: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const { cupo, entra, sale, ventaja } = DETALLE;
+  return new Set(
+    candidatos
+      .filter(({ quien, lejos }) => lejos < (antes.has(quien) ? sale : entra))
+      .map(({ quien, lejos }) => ({ quien, turno: lejos - (antes.has(quien) ? ventaja : 0) }))
+      .toSorted((a, b) => a.turno - b.turno)
+      .slice(0, cupo)
+      .map(({ quien }) => quien),
+  );
+}
 
 /** De qué color va: el mismo durante todo el viaje, y otro cuando vuelve a entrar. */
 export const pinturaDe = (

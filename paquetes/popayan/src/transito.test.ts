@@ -119,11 +119,13 @@ test('los modelos caben en el presupuesto y en sus medidas', () => {
   expect(pesan(motos) / pesan(entradas)).toBeCloseTo(0.7);
   expect(pesan(motos.filter(([, { adelanta }]) => adelanta)) / pesan(motos)).toBeGreaterThan(0.5);
   for (const [clave, { largo, ancho, modelo }] of entradas) {
+    // De cerca van diez a la vez. De lejos, más de cien: ahí cada triángulo cuenta mucho más.
+    const topes = ancho < 1 ? { cerca: 2500, lejos: 450 } : { cerca: 4200, lejos: 980 };
     for (const [version, tope] of [
-      [modelo.cerca, 1900],
-      [modelo.lejos, 400],
+      [modelo.cerca, topes.cerca],
+      [modelo.lejos, topes.lejos],
     ] as const) {
-      const { posiciones } = armar([...version.fijas, ...version.pintadas, ...version.luces]);
+      const { posiciones } = armar(Object.values(version).flat());
       expect(posiciones.length / 9, clave).toBeLessThanOrEqual(tope);
       const xs = posiciones.filter((_, i) => i % 3 === 0);
       const ys = posiciones.filter((_, i) => i % 3 === 1);

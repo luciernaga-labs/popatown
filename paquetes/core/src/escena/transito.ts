@@ -1,6 +1,8 @@
 import {
   AdditiveBlending,
   BatchedMesh,
+  BufferAttribute,
+  type BufferGeometry,
   Color,
   Frustum,
   Group,
@@ -10,6 +12,11 @@ import {
   Vector3,
   Vector4,
 } from 'three';
+import {
+  mergeGeometries,
+  mergeVertices,
+  toCreasedNormals,
+} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {
   Ciudad,
   ColorDeSemaforo,
@@ -24,16 +31,21 @@ import { NIVEL_CALZADA } from '../suelo/repartir.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
 import type { Calles } from '../transito/calles.ts';
 import type { Pose } from '../transito/carro.ts';
-import { BORDE, carrosCercanos, pinturaDe } from '../transito/cercanos.ts';
+import {
+  BORDE,
+  type Candidato,
+  carrosCercanos,
+  DETALLE,
+  pinturaDe,
+  repartirDetalle,
+} from '../transito/cercanos.ts';
 import type { Parqueado } from '../transito/parqueados.ts';
 import { ALCANCE, CUPO } from '../transito/reparto.ts';
 import { colorDe } from '../transito/semaforos.ts';
+import { darBrillo, ponerBrillo } from './brillo.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas, RADIO_MANCHA, SIN_DIBUJAR } from './manchas.ts';
 
-/** Cuántos llevan todo el detalle, y hasta qué distancia en metros. */
-const CON_DETALLE = 4;
-const CERCA = 45;
 /** La sombra se sale un poco de la huella: en el centro la tapa el carro. */
 const SOMBRA = 1.45;
 /** Metros. La mancha de luz delante de cada carro: a cuánto de la trompa y cuánto mide a cada lado. */
@@ -42,10 +54,8 @@ const COLOR_DEL_CHARCO = new Color(0xffe2ae);
 /** Qué tan fuerte queda la luz en el piso con la noche cerrada. */
 const FUERZA_DEL_CHARCO = 0.85;
 
-/** Parqueados que se dibujan a la vez: los más cercanos. Los que llevan todo el detalle, y desde qué distancia. */
+/** Parqueados que se dibujan a la vez: los más cercanos. */
 const CUPO_PARQUEADOS = 72;
-const PARQUEADOS_CON_DETALLE = 2;
-const JUNTO_A_UNO = 14;
 /** Metros que hay que andar para volver a escogerlos. */
 const PASO_DE_PARQUEADOS = 1;
 
@@ -54,6 +64,8 @@ const PARTES = [
   'pintadas',
   'luces',
 ] as const satisfies readonly (keyof PiezasDeVehiculo)[];
+/** Cuánto refleja cada parte. Los vidrios van en la misma copia que las fijas: no suman ninguna. */
+const BRILLO = { fijas: 0, vidrios: 1, pintadas: 0.8, luces: 1 } as const;
 
 export interface TransitoEnEscena {
   readonly grupo: Group;
@@ -91,18 +103,28 @@ export function crearTransito(
   const modelos = new Set(Object.values(vehiculos).map(({ modelo }) => modelo));
   const geometrias = [...modelos].map((modelo) => {
     const [cerca, lejos] = [modelo.cerca, modelo.lejos].map((version) =>
-      PARTES.map((parte) => aGeometria(armar(version[parte]))),
+      PARTES.map((parte) =>
+        unir(
+          (parte === 'fijas' ? (['fijas', 'vidrios'] as const) : [parte]).flatMap((cual) => {
+            const piezas = version[cual] ?? [];
+            return piezas.length > 0 ? [enCurva(piezas, BRILLO[cual])] : [];
+          }),
+        ),
+      ),
     );
     return { modelo, versiones: [cerca ?? [], lejos ?? []] };
   });
-  const foco = aGeometria(armar([disco()]));
+  const foco = enCurva([disco()], 0);
   const todas = [foco, ...geometrias.flatMap(({ versiones }) => versiones.flat())];
   const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
+  const indices = todas.reduce((suma, una) => suma + (una.getIndex()?.count ?? 0), 0);
+  const material = crearMaterial();
+  darBrillo(material);
   const malla = new BatchedMesh(
     (CUPO + 1 + CUPO_PARQUEADOS + semaforos.length) * PARTES.length,
     vertices,
-    0,
-    crearMaterial(),
+    indices,
+    material,
   );
   const guardadas = new Map(
     geometrias.map(({ modelo, versiones }) => [
@@ -222,18 +244,33 @@ export function crearTransito(
     const pinturas = vehiculos[vehiculo]?.modelo.pinturas ?? [];
     return pinturas[Math.floor(cual * pinturas.length)] ?? 0;
   };
+  let detallados: ReadonlySet<string> = new Set();
+  /** Los parqueados más cercanos. Se escogen al andar un poco: hasta entonces su distancia casi no cambia. */
+  let cercanos: readonly {
+    readonly carro: Parqueado;
+    readonly quien: string;
+    readonly lejos: number;
+  }[] = [];
   let escogidos: { readonly de: readonly Parqueado[]; readonly centro: Punto } | undefined;
   /** Son muchos y no se mueven: solo se vuelven a poner al andar un poco o al cambiar alguno. */
-  const ponerQuietos = (parqueados: readonly Parqueado[], centro: Punto) => {
+  const escogerQuietos = (parqueados: readonly Parqueado[], centro: Punto): boolean => {
     const andado = escogidos
       ? Math.hypot(centro.x - escogidos.centro.x, centro.z - escogidos.centro.z)
       : Number.POSITIVE_INFINITY;
-    if (escogidos?.de === parqueados && andado < PASO_DE_PARQUEADOS) return;
+    if (escogidos?.de === parqueados && andado < PASO_DE_PARQUEADOS) return false;
     escogidos = { de: parqueados, centro: { x: centro.x, z: centro.z } };
-    const cercanos = parqueados
-      .map((carro) => ({ carro, lejos: Math.hypot(carro.x - centro.x, carro.z - centro.z) }))
+    cercanos = parqueados
+      .map((carro) => ({
+        carro,
+        quien: `parqueado ${carro.id}`,
+        lejos: Math.hypot(carro.x - centro.x, carro.z - centro.z),
+      }))
       .filter(({ lejos }) => lejos < ALCANCE)
-      .toSorted((a, b) => a.lejos - b.lejos);
+      .toSorted((a, b) => a.lejos - b.lejos)
+      .slice(0, CUPO_PARQUEADOS);
+    return true;
+  };
+  const ponerQuietos = () => {
     for (const [i, puesto] of quietos.entries()) {
       const cual = cercanos[i];
       const vehiculo = vehiculos[cual?.carro.vehiculo ?? ''];
@@ -241,12 +278,20 @@ export function crearTransito(
         quitar(puesto);
         continue;
       }
-      const { carro, lejos } = cual;
-      const version = i < PARQUEADOS_CON_DETALLE && lejos < JUNTO_A_UNO ? 0 : 1;
+      const { carro, quien, lejos } = cual;
+      const version = detallados.has(quien) ? 0 : 1;
       const escala = Math.min(1, (ALCANCE - lejos) / BORDE);
-      const suyo = { ...carro, escala, version, quien: `${carro.id}` } as const;
-      poner(puesto, vehiculo, suyo, () => pinturaPorTono(carro));
+      poner(puesto, vehiculo, { ...carro, escala, version, quien }, () => pinturaPorTono(carro));
     }
+  };
+  let andando: readonly Candidato[] = [];
+  /** Dice si le cambió a algún parqueado: los que andan se ponen en cada cuadro. */
+  const repartir = (): boolean => {
+    const antes = detallados;
+    // Vienen de cerca a lejos: más allá del cupo ninguno alcanza turno.
+    const candidatos = [andando, cercanos].flatMap((lista) => lista.slice(0, DETALLE.cupo * 2));
+    detallados = repartirDetalle(candidatos, antes);
+    return cercanos.some(({ quien }) => antes.has(quien) !== detallados.has(quien));
   };
 
   return {
@@ -263,7 +308,12 @@ export function crearTransito(
           malla.setColorAt(copia, pintura);
         }
       }
-      const carros = carrosCercanos(antes, ahora, parte, calles, centro);
+      const carros = carrosCercanos(antes, ahora, parte, calles, centro).map((carro) => ({
+        ...carro,
+        quien: `${carro.id}-${carro.viaje}`,
+      }));
+      andando = carros;
+      if (repartir()) ponerQuietos();
       for (const [i, puesto] of puestos.entries()) {
         const carro = carros[i];
         const vehiculo = vehiculos[carro?.vehiculo ?? ''];
@@ -271,15 +321,18 @@ export function crearTransito(
           quitar(puesto);
           continue;
         }
-        const version = i < CON_DETALLE && carro.lejos < CERCA ? 0 : 1;
-        const suyo = { ...carro, version, quien: `${carro.id}-${carro.viaje}` } as const;
-        poner(puesto, vehiculo, suyo, () => pinturaDe(ahora, carro, vehiculo.modelo.pinturas));
+        const version = detallados.has(carro.quien) ? 0 : 1;
+        poner(puesto, vehiculo, { ...carro, version }, () =>
+          pinturaDe(ahora, carro, vehiculo.modelo.pinturas),
+        );
       }
       sombras.instanceMatrix.needsUpdate = true;
       charcos.instanceMatrix.needsUpdate = charcos.visible;
     },
     parquear(parqueados, centro, propio) {
-      ponerQuietos(parqueados, centro);
+      const otros = escogerQuietos(parqueados, centro);
+      const cambio = otros && repartir();
+      if (otros || cambio) ponerQuietos();
       const vehiculo = vehiculos[propio?.vehiculo ?? ''];
       if (propio && vehiculo) {
         const suyo = { ...propio, escala: 1, version: 0, quien: `${propio.id}` } as const;
@@ -300,6 +353,46 @@ export function crearTransito(
       return puestos.some(({ esfera }) => esfera.radius > 0 && cono.intersectsSphere(esfera));
     },
   };
+}
+
+/** Dos caras que se juntan con menos de estos grados se funden en una curva. */
+const ARISTA = (42 * Math.PI) / 180;
+
+/**
+ * Las láminas y los cascos vienen con caras planas, y una carrocería así parece de papel doblado. Lo
+ * demás ya trae su curva. Al final los vértices iguales quedan una sola vez: con las caras fundidas son
+ * menos de la mitad, y es lo que más pesa con tantos carros.
+ */
+function enCurva(piezas: readonly Pieza[], brillo: number): BufferGeometry {
+  const esPlana = ({ forma }: Pieza) => forma === 'casco' || forma === 'lamina';
+  const grupos = [piezas.filter(esPlana), piezas.filter((pieza) => !esPlana(pieza))];
+  const geometrias = grupos.flatMap((suyas, i) => {
+    if (suyas.length === 0) return [];
+    const geometria = aGeometria(armar(suyas));
+    if (i > 0) return [geometria];
+    const curva = toCreasedNormals(geometria, ARISTA);
+    const normales = curva.getAttribute('normal');
+    // En el mismo formato de las demás, o no caben en una sola malla.
+    const cortas = new BufferAttribute(new Int16Array(normales.count * 4), 4, true);
+    for (let k = 0; k < normales.count; k++) {
+      cortas.setXYZ(k, normales.getX(k), normales.getY(k), normales.getZ(k));
+    }
+    return [curva.setAttribute('normal', cortas)];
+  });
+  const junta = unir(geometrias);
+  ponerBrillo(junta, brillo);
+  const lista = mergeVertices(junta);
+  junta.dispose();
+  return lista;
+}
+
+/** Varias geometrías en una sola. Las de antes se sueltan. */
+function unir(geometrias: readonly BufferGeometry[]): BufferGeometry {
+  const [sola, ...otras] = geometrias;
+  if (sola && otras.length === 0) return sola;
+  const junta = mergeGeometries([...geometrias]);
+  for (const una of geometrias) una.dispose();
+  return junta;
 }
 
 /** Un foco redondo que mira hacia +z. */

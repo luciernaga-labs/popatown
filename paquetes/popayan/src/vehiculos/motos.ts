@@ -7,7 +7,6 @@ import {
   caucho,
   cilindro,
   FRENO,
-  hexagono,
   LLANTA,
   LUZ,
   NEGRO,
@@ -49,15 +48,15 @@ const ruedaDeMoto = (z: number, { radio, grueso, brazos }: Rueda, fino: boolean)
   const rin = radio - grueso * 2;
   if (!fino) {
     return [
-      cilindro(centro, radio, grueso * 1.6, 8, LLANTA),
+      cilindro(centro, radio, grueso * 1.6, 12, LLANTA),
       ...aLosLados(grueso * 0.8 + 0.008, (x) =>
-        hexagono([x, radio, z], rin * 0.85, alambre ? 0x8b8f93 : 0x4a4e52),
+        redondel([x, radio, z], rin * 0.85, alambre ? 0x8b8f93 : 0x4a4e52),
       ),
     ];
   }
   return [
-    caucho(centro, radio, grueso, 14, 4),
-    aro(centro, [rin - 0.018, rin + 0.02], 14, alambre ? CROMO : 0x3a3d40),
+    caucho(centro, radio, grueso, 18, 5),
+    aro(centro, [rin - 0.018, rin + 0.02], 18, alambre ? CROMO : 0x3a3d40),
     ...radios(centro, rin, alambre ? 0.005 : 0.024, brazos, alambre ? CROMO : 0x3a3d40),
     cilindro(centro, 0.045, 0.13, 6, MOTOR),
     redondel([0.06, radio, z], radio * 0.36, 0x7d8184),
@@ -72,7 +71,7 @@ const guardabarros = (
   medio: number,
   color: number,
 ): Pieza => {
-  const partes = 6;
+  const partes = 9;
   const lejos = radio + 0.018;
   return pegado(
     Array.from({ length: partes + 1 }, (_, i): Medida[] => {
@@ -95,7 +94,16 @@ const deLejos = (cortes: readonly CorteDeMoto[]): readonly CorteDeMoto[] => {
   return cortes.filter((corte, i) => i === 0 || i === cortes.length - 1 || corte === ancho);
 };
 
-/** Un volumen de seis lados, con la panza a media altura: un tanque, una cola. De lejos, de cuatro. */
+/** Medio corte de abajo hacia arriba: partes del ancho y del alto. */
+const PANZA = [
+  [0.65, 0],
+  [0.93, 0.18],
+  [1, 0.45],
+  [0.88, 0.75],
+  [0.5, 1],
+] as const;
+
+/** Un volumen redondeado, con la panza a media altura: un tanque, una cola. De lejos, de cuatro lados. */
 const panzudo = (cortes: readonly CorteDeMoto[], color: number, fino: boolean): Pieza =>
   casco(
     (fino ? cortes : deLejos(cortes)).map(([z, medio, abajo, arriba]): Medida[] => {
@@ -107,15 +115,10 @@ const panzudo = (cortes: readonly CorteDeMoto[], color: number, fino: boolean): 
           [medio, abajo, z],
         ];
       }
-      const panza = abajo + (arriba - abajo) * 0.45;
-      return [
-        [-medio * 0.7, abajo, z],
-        [-medio, panza, z],
-        [-medio * 0.55, arriba, z],
-        [medio * 0.55, arriba, z],
-        [medio, panza, z],
-        [medio * 0.7, abajo, z],
-      ];
+      const derecha = PANZA.map(
+        ([ancho, alto]): Medida => [medio * ancho, abajo + (arriba - abajo) * alto, z],
+      );
+      return [...derecha, ...derecha.map(([x, y]): Medida => [-x, y, z]).reverse()];
     }),
     color,
   );
