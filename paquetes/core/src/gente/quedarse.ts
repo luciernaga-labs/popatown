@@ -4,8 +4,11 @@ import {
   armar,
   CUERPO,
   type Cuerpo,
+  ENCORVADO,
+  ERGUIDO,
   ESTIRADO,
   mirar,
+  PIES_ABIERTOS,
   type Pie,
   type Postura,
 } from './andar.ts';
@@ -26,15 +29,31 @@ export type Mano = readonly [afuera: number, arriba: number, adelante: number];
 
 export const DE_PIE: Mano = [0.135, -0.045, 0.045];
 const EN_LAS_PIERNAS: Mano = [0.06, 0.052, 0.16];
+/** Las dos manos sostienen el celular al frente del pecho. */
+const CON_CELULAR: Mano = [0.03, 0.2, 0.16];
+const CON_CELULAR_SENTADO: Mano = [0.035, 0.13, 0.19];
+/** En radianes: cuánto baja la cara para mirar el celular, o lo que tiene entre manos. */
+const MIRA_EL_CELULAR = 0.5;
+const MIRA_LO_QUE_HACE = 0.32;
+/** Cuánto se corre la cadera de quien descansa en un pie, en partes de la altura. */
+const DESCANSO = 0.019;
 const { sin, cos, PI } = Math;
 
 /** De pie o sentado en su sitio, con lo que estén haciendo las manos y la cabeza. */
-export function quedarse({ recorrido }: Ocupante, cuerpo: Cuerpo, gesto: Gesto): Postura {
-  const { altura, ancho } = cuerpo;
+export function quedarse(
+  { recorrido, charla, rutina }: Ocupante,
+  cuerpo: Cuerpo,
+  gesto: Gesto,
+): Postura {
+  const { altura, ancho, encorvado = 0, manera = 0.5, celular = false } = cuerpo;
   const { asiento } = recorrido;
-  const { movimiento, fuerza, habla, mirada } = gesto;
-  const reposo = asiento === undefined ? DE_PIE : EN_LAS_PIERNAS;
+  const { segundos, movimiento, fuerza, habla, mirada } = gesto;
+  const sentada = asiento !== undefined;
+  const quieta = sentada ? EN_LAS_PIERNAS : DE_PIE;
+  const conCelular = sentada ? CON_CELULAR_SENTADO : CON_CELULAR;
   const bracear = alcanzar(altura, (lado, { cadera, frente, derecha }) => {
+    // Unos lo sostienen con las dos manos y otros solo con la derecha.
+    const reposo = celular && (lado > 0 || manera > 0.5) ? conCelular : quieta;
     const suelta = mezclar(reposo, alHablar(gesto, lado, reposo), habla);
     const [afuera, arriba, adelante] = mezclar(suelta, alTrabajar(gesto, lado, suelta), fuerza);
     return sumar(
@@ -43,38 +62,85 @@ export function quedarse({ recorrido }: Ocupante, cuerpo: Cuerpo, gesto: Gesto):
       adelante * altura,
     );
   });
-  const inclinacion = 0.035 + (movimiento === 'frotar' ? 0.42 * fuerza : 0);
-  const { pies, bajada, ladoPie } = apoyarse(recorrido, altura);
+  const t = segundos + manera * 60;
+  const trabaja = rutina !== undefined;
+  // Al sentarse, unos se recuestan y otros se echan hacia adelante.
+  const alSentarse = sentada && !trabaja ? (manera - 0.45) * 0.24 : 0;
+  const inclinacion =
+    ERGUIDO +
+    ENCORVADO * encorvado +
+    alSentarse +
+    0.007 * sin(t * 1.5) +
+    (movimiento === 'frotar' ? 0.42 * fuerza : 0);
+  const { pies, bajada, ladoPie } = apoyarse(recorrido, altura, trabaja ? 0.5 : manera);
+  // Descansa en un pie un buen rato y después en el otro.
+  const enUnPie = Math.tanh(3 * sin(t * 0.23)) * DESCANSO;
   return armar(cuerpo, lugarDe(recorrido), {
     bajada,
-    pies: [pies, pies],
+    pies,
     bracear,
-    sentada: asiento !== undefined,
+    sentada,
     inclinacion,
-    mirada,
+    mirada: celular ? mirada * 0.25 : mirada,
+    agacha: agachar(gesto, { conversa: charla !== undefined, celular }),
+    ladeo: sentada ? 0 : enUnPie * (trabaja ? 0.4 : 1),
     ...(ladoPie === undefined ? {} : { ladoPie }),
   });
 }
 
+/** Cuánto baja la cara: hacia lo que hace, hacia el celular o para decir que sí. */
+function agachar(
+  { segundos, movimiento, fuerza, habla }: Gesto,
+  { conversa, celular }: { readonly conversa: boolean; readonly celular: boolean },
+): number {
+  // De vez en cuando levanta la cara.
+  if (celular) return MIRA_EL_CELULAR * (0.5 + 0.5 * Math.tanh(4 * (sin(segundos * 0.41) + 0.6)));
+  const haciendo =
+    movimiento === 'esperar' || movimiento === 'entregar' ? 0 : MIRA_LO_QUE_HACE * fuerza;
+  if (!conversa) return haciendo;
+  const asiente = Math.max(sin(segundos * 0.9), 0) * (0.5 + 0.5 * sin(segundos * 5)) * 0.16;
+  return haciendo + asiente * (1 - habla) + 0.04 * sin(segundos * 3.7) * habla;
+}
+
 const lugarDe = ({ x, z, nivel, rumbo }: Sitio) => ({ x, y: nivel, z, rumbo, ritmo: 0 });
 
-function apoyarse(sitio: Sitio, altura: number) {
+/** Un pie va más adelante que el otro según la manera de cada quien. */
+function apoyarse(sitio: Sitio, altura: number, manera: number) {
   const { asiento, nivel, rumbo } = sitio;
-  const quieto: Pie = { ...lugarDe(sitio), alzada: 0, cabeceo: 0 };
-  if (asiento === undefined) return { pies: quieto, bajada: -ESTIRADO * altura };
+  const uno = (lado: number, adelante: number, y: number, abierto: number): Pie => {
+    const [x, , z] = sumar([sitio.x, 0, sitio.z], mirar(rumbo), adelante * altura);
+    return { ...lugarDe(sitio), x, z, y, rumbo: rumbo + lado * abierto, alzada: 0, cabeceo: 0 };
+  };
+  const paso = (manera - 0.5) * 0.05;
+  if (asiento === undefined) {
+    const pies = [
+      uno(-1, paso, nivel, PIES_ABIERTOS),
+      uno(1, -paso, nivel, PIES_ABIERTOS),
+    ] as const;
+    return { pies, bajada: -ESTIRADO * altura };
+  }
   const { adelante, lado } = asiento < ASIENTO_COMODO * 0.8 ? PIES_EN_ASIENTO_BAJO : PIES;
-  const [x, , z] = sumar([sitio.x, 0, sitio.z], mirar(rumbo), adelante * altura);
+  const y = nivel + Math.max(asiento - ASIENTO_COMODO, 0);
+  const pies = [
+    uno(-1, adelante + paso, y, PIES_ABIERTOS / 2),
+    uno(1, adelante - paso, y, PIES_ABIERTOS / 2),
+  ] as const;
   return {
-    pies: { ...quieto, x, z, y: nivel + Math.max(asiento - ASIENTO_COMODO, 0) },
+    pies,
     bajada: (CUERPO.cadera - SOBRE_EL_ASIENTO) * altura - asiento,
     ladoPie: lado,
   };
 }
 
-/** Mueve una mano mientras habla; la otra sigue en reposo. */
+/** Una mano acompaña lo que dice; la otra se le une a ratos. */
 function alHablar({ segundos }: Gesto, lado: number, reposo: Mano): Mano {
-  if (lado < 0) return reposo;
-  return [0.09, 0.15 + 0.02 * sin(segundos * 3.1), 0.17 + 0.02 * sin(segundos * 2.3)];
+  const vaiven = sin(segundos * 3.1);
+  const gesto: Mano = [
+    0.09 + 0.02 * sin(segundos * 1.7),
+    0.15 + 0.025 * vaiven,
+    0.17 + 0.02 * sin(segundos * 2.3),
+  ];
+  return lado > 0 ? gesto : mezclar(reposo, gesto, 0.45 + 0.45 * sin(segundos * 0.8));
 }
 
 function alTrabajar({ movimiento, pasaron }: Gesto, lado: number, reposo: Mano): Mano {

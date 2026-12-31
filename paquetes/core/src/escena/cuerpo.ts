@@ -1,18 +1,11 @@
-import {
-  BoxGeometry,
-  BufferGeometry,
-  Float32BufferAttribute,
-  LatheGeometry,
-  SphereGeometry,
-  Vector2,
-  Vector3,
-} from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { BufferGeometry } from 'three';
 import { CUERPO, type Postura } from '../gente/andar.ts';
 import type { Vector } from '../malla/malla.ts';
+import { armarParte, aro, envolver, juntar, pintar, tender } from './arcilla.ts';
+import { cabezaDeCerca } from './cabeza.ts';
+import { CAMBIOS, troncoDeCerca } from './torso.ts';
 
-type Perfil = readonly (readonly [radio: number, y: number])[];
-
+const { muslo, pierna, tobillo, talon, punta, brazo } = CUERPO;
 const BORDE_FALDA = { radio: 0.13, y: -0.225, fondo: 0.86 };
 
 /** Cuánto se abre la falda hacia adelante y atrás para que la pierna no la atraviese. */
@@ -22,362 +15,362 @@ export function abrirFalda({ sentada, tronco, muslos }: Postura): number {
   const { radio, y, fondo } = BORDE_FALDA;
   const [x, , z] = tronco.frente;
   const inclinaciones = muslos.map(({ arriba }) => Math.abs(arriba[0] * x + arriba[2] * z));
-  const pierna = Math.max(...inclinaciones) * -y + 0.078;
-  return Math.max(pierna / (radio * fondo), 1);
+  const pierna = Math.max(...inclinaciones) * -y + 0.055;
+  return Math.min(Math.max(pierna / (radio * fondo), 1), 1.4);
 }
 
-/**
- * Las partes del cuerpo, en partes de la altura. Cada una se apoya en el origen de su hueso y mira
- * hacia +z; las extremidades cuelgan hacia abajo. Algunas traen formas que cada persona toma en parte:
- * en el tronco, la barriga; en el tocado y la carga, cuáles se esconden. La carga además se acomoda sobre la barriga.
+/*
+ * Todas las medidas van en partes de la altura. Cada parte se apoya en el origen de su hueso y mira hacia
+ * +z; las extremidades cuelgan hacia abajo.
  */
-export function crearPartes() {
-  const { muslo, pierna, tobillo, talon, punta, brazo, cuello } = CUERPO;
-  return {
-    // Abajo queda abierto y más ancho que los muslos, como una camisa por fuera.
-    tronco: conBarriga(
-      tornear(
-        [
-          [0.107, -0.035],
-          [0.1, 0.035],
-          [0.087, 0.11],
-          [0.1, 0.22],
-          [0.108, 0.285],
-          [0.084, 0.322],
-          [0.03, cuello],
-        ],
-        8,
-        0.78,
+
+/** Con pliegues, y más clara donde sobresalen. */
+export const falda = (lados: number, plisada: boolean): BufferGeometry => {
+  const altos = [
+    [BORDE_FALDA.y, BORDE_FALDA.radio],
+    [-0.15, 0.123],
+    [-0.08, 0.1155],
+    [-0.03, 0.109],
+    [0.012, 0.102],
+    // La pretina se cierra sobre la camisa.
+    [0.03, 0.0935],
+  ] as const;
+  return pintar(
+    tender(
+      altos.map(([y, radio], fila) =>
+        Array.from({ length: lados }, (_, i): Vector => {
+          const angulo = (i / lados) * Math.PI * 2;
+          const hondo = plisada && i % 2 === 1 ? 1 - 0.05 * Math.max(1 - fila / 4, 0) : 1;
+          return [
+            Math.sin(angulo) * radio * hondo,
+            y,
+            Math.cos(angulo) * radio * hondo * BORDE_FALDA.fondo,
+          ];
+        }),
       ),
+      true,
     ),
-    cabeza: unir(
-      tornear(
-        [
-          [0.032, -0.02],
-          [0.028, 0.045],
-        ],
-        5,
-      ),
-      new SphereGeometry(1, 8, 6).scale(0.047, 0.064, 0.055).translate(0, 0.09, 0.008),
-    ),
-    peloCorto: casquete(),
-    peloLargo: unir(
-      casquete(),
-      // Media vuelta por detrás, hasta los hombros.
-      new LatheGeometry(
-        [new Vector2(0.05, -0.035), new Vector2(0.056, 0.03), new Vector2(0.052, 0.1)],
-        6,
-        Math.PI / 2 + 0.15,
-        Math.PI - 0.3,
-      ).scale(1, 1, 1.1),
-    ),
-    falda: tornear(
-      [
-        [BORDE_FALDA.radio, BORDE_FALDA.y],
-        // Cubre los muslos y se cierra debajo de la camisa.
-        [0.115, -0.08],
-        [0.074, 0],
-      ],
-      8,
-      BORDE_FALDA.fondo,
-    ),
-    muslo: tornear(
-      [
-        [0.036, -muslo - 0.012],
-        [0.047, -0.1],
-        [0.036, 0.0],
-      ],
-      6,
-    ),
-    pierna: tornear(
-      [
-        [0.023, -pierna - 0.012],
-        [0.026, -pierna * 0.8],
-        [0.037, -pierna * 0.3],
-        [0.035, 0.012],
-        // La rodilla cierra el hueco cuando la pierna se dobla.
-        [0, 0.034],
-      ],
-      6,
-    ),
-    pie: zapato(tobillo, talon, punta),
-    brazo: tornear(
-      [
-        [0.026, -brazo - 0.008],
-        [0.032, -0.03],
-        [0.026, 0.012],
-        [0, 0.026],
-      ],
-      5,
-    ),
-    antebrazo: tornear(
-      [
-        [0, -0.215],
-        [0.018, -0.19],
-        [0.0145, -0.14],
-        [0.022, -0.04],
-        [0.02, 0.012],
-      ],
-      5,
-      0.85,
-    ),
-    tocado: conOpciones([
-      gorra(),
-      tornear(
-        [
-          [0.115, 0.112],
-          [0.066, 0.12],
-          [0.06, 0.178],
-          [0, 0.19],
-        ],
-        6,
-        1.1,
-      ),
-    ]),
-    carga: conOpciones([morral(), bolso(), delantal()], sobreLaBarriga),
-  };
-}
-
-export type Parte = keyof ReturnType<typeof crearPartes>;
-
-function tornear(perfil: Perfil, lados: number, fondo = 1): BufferGeometry {
-  const puntos = perfil.map(([radio, y]) => new Vector2(radio, y));
-  const malla = new LatheGeometry(puntos, lados).scale(1, 1, fondo);
-  // En una punta cerrada, la mitad de los triángulos no tiene área y solo gasta.
-  const enPunta = (vertice: number) => perfil[vertice % perfil.length]?.[0] === 0;
-  const indices = Array.from(malla.getIndex()?.array ?? []);
-  const llenos: number[] = [];
-  for (let i = 0; i < indices.length; i += 3) {
-    const trio = indices.slice(i, i + 3);
-    if (trio.filter(enPunta).length < 2) llenos.push(...trio);
-  }
-  malla.setIndex(llenos);
-  return malla;
-}
-
-/** Cubre la cabeza por encima y por detrás, y deja la cara libre. */
-const casquete = () =>
-  new SphereGeometry(1, 8, 3, 0, Math.PI * 2, 0, Math.PI * 0.56)
-    .scale(0.057, 0.074, 0.067)
-    .rotateX(-0.72)
-    .translate(0, 0.096, 0.002);
-
-function zapato(alto: number, talon: number, punta: number): BufferGeometry {
-  const caja = new BoxGeometry(0.046, alto, talon + punta);
-  const puntos = caja.getAttribute('position');
-  for (let i = 0; i < puntos.count; i++) {
-    const adelante = puntos.getZ(i) > 0;
-    // Baja hacia la punta y se angosta por encima, como un tenis.
-    if (puntos.getY(i) > 0) {
-      puntos.setX(i, puntos.getX(i) * 0.8);
-      if (adelante) puntos.setY(i, alto * -0.05);
-    }
-  }
-  caja.translate(0, -alto / 2, (punta - talon) / 2);
-  caja.computeVertexNormals();
-  return caja;
-}
-
-/** Hasta dónde sale la barriga hacia adelante y a los lados, y a qué altura. */
-const BARRIGA = { adelante: 0.058, lado: 0.03, y: 0.075 };
-
-/** Cuánto empuja la barriga más grande a un punto del tronco, o a lo que se apoya en él. */
-function correrPorBarriga(x: number, y: number, z: number): Vector {
-  const radio = Math.hypot(x, z) || 1;
-  // Baja despacio hacia el pecho y cae casi recta hacia el borde de la camisa.
-  const altura = (y - BARRIGA.y) / (y > BARRIGA.y ? 0.1 : 0.14);
-  const cuanto = Math.exp(-altura * altura);
-  const adelante = Math.max(z / radio, 0) ** 0.8;
-  return [(x / radio) * BARRIGA.lado * cuanto, 0, adelante * BARRIGA.adelante * cuanto];
-}
-
-/** La barriga más grande va como una forma que cada quien toma en parte. */
-function conBarriga(malla: BufferGeometry): BufferGeometry {
-  const puntos = malla.getAttribute('position');
-  const corridos = Array.from({ length: puntos.count }, (_, i) =>
-    correrPorBarriga(puntos.getX(i), puntos.getY(i), puntos.getZ(i)),
+    'primero',
   );
-  const llena = malla.clone();
-  const lleno = llena.getAttribute('position');
-  for (const [i, [dx, dy, dz]] of corridos.entries()) {
-    lleno.setXYZ(i, lleno.getX(i) + dx, lleno.getY(i) + dy, lleno.getZ(i) + dz);
-  }
-  const [antes, despues] = [normalesDe(malla), normalesDe(llena)];
-  return conFormas(malla, [
+};
+
+// Las extremidades. Las de cerca llevan ropa y piel aparte.
+
+/** Desde esa altura hacia abajo, el brazo ya no tiene manga corta. */
+const FIN_DE_MANGA = -0.098;
+
+const brazoDeCerca = () =>
+  armarParte(
+    pintar(
+      envolver(
+        [
+          aro(-0.06, 0.0312, 0.0335),
+          aro(-0.025, 0.0295, 0.0345),
+          aro(0, 0.0245, 0.032),
+          aro(0.011, 0.016, 0.0235),
+          aro(0.016, 0.006, 0.009),
+        ],
+        { lados: 8, cierraArriba: true },
+      ),
+      'primero',
+    ),
     {
-      posiciones: corridos.flat(),
-      normales: despues.map((valor, i) => valor - (antes[i] ?? 0)),
+      corta: juntar(
+        pintar(
+          envolver(
+            [
+              // El ruedo, y por dentro más oscuro.
+              aro(FIN_DE_MANGA + 0.012, 0.024),
+              aro(FIN_DE_MANGA, 0.033, 0.0345),
+              aro(-0.06, 0.0312, 0.0335),
+            ],
+            { lados: 8 },
+          ),
+          'primero',
+        ),
+        pintar(
+          envolver(
+            [
+              aro(-brazo - 0.018, 0.01),
+              aro(-brazo - 0.009, 0.0205),
+              aro(-brazo + 0.006, 0.0245),
+              aro(-0.12, 0.0262, 0.0272),
+              aro(-0.082, 0.0275, 0.029),
+            ],
+            { lados: 8, cierraAbajo: true },
+          ),
+          'segundo',
+        ),
+      ),
+      larga: pintar(
+        envolver(
+          [
+            aro(-brazo - 0.02, 0.01),
+            aro(-brazo - 0.01, 0.0225),
+            aro(-brazo + 0.006, 0.0272, 0.0278),
+            aro(-0.1, 0.0296, 0.0312),
+            aro(-0.06, 0.0312, 0.0335),
+          ],
+          { lados: 8, cierraAbajo: true },
+        ),
+        'primero',
+      ),
     },
-  ]);
-}
-
-/** Las normales suaves. Junta los puntos repetidos: el torno cierra la vuelta con una costura. */
-function normalesDe(malla: BufferGeometry): number[] {
-  const copia = malla.clone();
-  copia.computeVertexNormals();
-  const [puntos, normales] = [copia.getAttribute('position'), copia.getAttribute('normal')];
-  const clave = (i: number) =>
-    [puntos.getX(i), puntos.getY(i), puntos.getZ(i)].map((valor) => valor.toFixed(5)).join();
-  const juntas = new Map<string, Vector3>();
-  const una = new Vector3();
-  for (let i = 0; i < puntos.count; i++) {
-    const suma = juntas.get(clave(i)) ?? new Vector3();
-    juntas.set(clave(i), suma.add(una.fromBufferAttribute(normales, i)));
-  }
-  return Array.from({ length: puntos.count }, (_, i) =>
-    una
-      .copy(juntas.get(clave(i)) ?? una)
-      .normalize()
-      .toArray(),
-  ).flat();
-}
-
-/** Varias prendas en una sola malla, con una forma que esconde cada una: cada persona deja solo la suya. */
-function conOpciones(
-  prendas: readonly BufferGeometry[],
-  otras: (malla: BufferGeometry) => readonly Forma[] = () => [],
-): BufferGeometry {
-  const malla = unir(...prendas);
-  const posiciones = Array.from(malla.getAttribute('position').array);
-  const deCual = prendas.flatMap((prenda, i) =>
-    new Array<number>(prenda.getAttribute('position').count * 3).fill(i),
-  );
-  // Esconder es llevar todos sus puntos al origen: sin área no se pinta nada.
-  const esconder = (cual: number) => ({
-    posiciones: posiciones.map((valor, i) => (deCual[i] === cual ? -valor : 0)),
-    normales: posiciones.map(() => 0),
-  });
-  return conFormas(malla, [...prendas.map((_, i) => esconder(i)), ...otras(malla)]);
-}
-
-/** Lo que va sobre el tronco sale con la barriga. */
-function sobreLaBarriga(malla: BufferGeometry): readonly Forma[] {
-  const puntos = malla.getAttribute('position');
-  const posiciones = Array.from({ length: puntos.count }, (_, i) =>
-    correrPorBarriga(puntos.getX(i), puntos.getY(i), puntos.getZ(i)),
-  ).flat();
-  return [{ posiciones, normales: posiciones.map(() => 0) }];
-}
-
-interface Forma {
-  readonly posiciones: readonly number[];
-  readonly normales: readonly number[];
-}
-
-/** Lo que se suma a cada punto y a su normal. */
-function conFormas(malla: BufferGeometry, formas: readonly Forma[]): BufferGeometry {
-  malla.morphTargetsRelative = true;
-  malla.morphAttributes = {
-    position: formas.map(({ posiciones }) => new Float32BufferAttribute(posiciones, 3)),
-    normal: formas.map(({ normales }) => new Float32BufferAttribute(normales, 3)),
-  };
-  return malla;
-}
-
-/** Copa redonda y visera al frente, un poco caída. */
-const gorra = () =>
-  unir(
-    new SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2)
-      .scale(0.061, 0.066, 0.071)
-      .translate(0, 0.113, -0.002),
-    new LatheGeometry([new Vector2(0.058, 0.006), new Vector2(0.104, -0.006)], 3, -0.72, 1.44)
-      .scale(0.86, 1, 1.18)
-      .translate(0, 0.113, 0),
   );
 
-type Fila = readonly [izquierda: Vector3, derecha: Vector3];
-
-/** Una cinta que pasa por cada punto, tan ancha como `ancho`. */
-function cinta(
-  puntos: readonly (readonly [x: number, y: number, z: number])[],
-  [dx, dy]: readonly [number, number],
-): BufferGeometry {
-  const filas = puntos.map(
-    ([x, y, z]): Fila => [new Vector3(x - dx, y - dy, z), new Vector3(x + dx, y + dy, z)],
-  );
-  const malla = new BufferGeometry().setFromPoints(filas.flat());
-  malla.setIndex(
-    filas.slice(1).flatMap((_, i) => {
-      const a = i * 2;
-      return [a, a + 1, a + 2, a + 1, a + 3, a + 2];
-    }),
-  );
-  // Las demás partes la traen y para unirlas deben tener lo mismo.
-  malla.setAttribute('uv', new Float32BufferAttribute(new Array(filas.length * 4).fill(0), 2));
-  malla.computeVertexNormals();
-  return malla;
-}
-
-/** En la espalda, con una correa en cada hombro. */
-const morral = () =>
-  unir(
-    new BoxGeometry(0.15, 0.2, 0.065).translate(0, 0.19, -0.112),
-    new BoxGeometry(0.11, 0.085, 0.03).translate(0, 0.145, -0.158),
-    ...[-0.055, 0.055].map((x) =>
-      cinta(
+const mano = () =>
+  juntar(
+    pintar(
+      envolver(
         [
-          [x, 0.29, -0.08],
-          [x, 0.34, 0],
-          [x, 0.324, 0.053],
-          [x, 0.285, 0.071],
-          [x * 1.1, 0.17, 0.059],
+          aro(-0.236, 0.003, 0.006, 0.005, 0.004),
+          aro(-0.229, 0.0068, 0.0125, 0.011, 0.004),
+          aro(-0.21, 0.0085, 0.0165, 0.0155, 0.003),
+          aro(-0.19, 0.0098, 0.018, 0.018, 0.001),
+          aro(-0.17, 0.0108, 0.0175, 0.0175),
+          aro(-0.152, 0.0115, 0.0135),
+          aro(-0.138, 0.0125, 0.0135),
         ],
-        [0.011, 0],
+        { lados: 8, cierraAbajo: true },
+      ),
+      'segundo',
+    ),
+    // El pulgar, hacia adelante.
+    pintar(
+      envolver(
+        [
+          aro(-0.206, 0.0025, 0.0025, 0.0025, 0.0265),
+          aro(-0.2, 0.0055, 0.0055, 0.0055, 0.0255),
+          aro(-0.182, 0.0062, 0.006, 0.006, 0.0205),
+          aro(-0.164, 0.006, 0.006, 0.006, 0.011),
+        ],
+        { lados: 6, cierraAbajo: true },
+      ),
+      'segundo',
+    ),
+  );
+
+const antebrazoDeCerca = () =>
+  armarParte(
+    juntar(
+      pintar(
+        envolver(
+          [
+            aro(-0.145, 0.0125, 0.014),
+            aro(-0.11, 0.0172, 0.0182),
+            aro(-0.055, 0.0232, 0.0238),
+            aro(-0.012, 0.0246, 0.025),
+            aro(0.006, 0.023, 0.0235),
+            aro(0.018, 0.012, 0.012),
+          ],
+          { lados: 8, cierraArriba: true },
+        ),
+        'primero',
+      ),
+      mano(),
+    ),
+    {
+      // El puño de una manga larga, más ancho que la muñeca.
+      puno: pintar(
+        envolver(
+          [
+            aro(-0.146, 0.013, 0.015),
+            aro(-0.149, 0.019, 0.0205),
+            aro(-0.128, 0.0195, 0.021),
+            aro(-0.06, 0.0262, 0.0268),
+            aro(-0.005, 0.0272, 0.0278),
+            aro(0.012, 0.0225, 0.023),
+          ],
+          { lados: 8 },
+        ),
+        'primero',
+        0xf0f0f0,
+      ),
+      celular: pintar(
+        envolver(
+          [aro(-0.25, 0.0225, 0.0035), aro(-0.165, 0.0225, 0.0035)].map((uno) => ({
+            ...uno,
+            z: 0.02,
+            x: 0,
+          })),
+          {
+            lados: 8,
+            cuadrada: 7,
+            cierraAbajo: true,
+            cierraArriba: true,
+          },
+        ),
+        'propio',
+        0x1b1d22,
+      ),
+    },
+  );
+
+/** Con falda, de aquí para abajo se ve la piel. Lo de arriba va del color de la falda: si la roza, no se nota. */
+const BAJO_LA_FALDA = -0.17;
+
+const musloDeCerca = () =>
+  armarParte(
+    juntar(
+      pintar(
+        envolver(
+          [
+            aro(-muslo - 0.014, 0.034, 0.036),
+            aro(-muslo + 0.02, 0.0365, 0.039),
+            aro(BAJO_LA_FALDA, 0.0396, 0.0423),
+          ],
+          { lados: 8 },
+        ),
+        'segundo',
+      ),
+      pintar(
+        envolver(
+          [
+            aro(BAJO_LA_FALDA, 0.0396, 0.0423),
+            aro(-0.12, 0.0438, 0.0475),
+            aro(-0.07, 0.0465, 0.0515),
+            aro(-0.02, 0.0455, 0.053),
+            aro(0.012, 0.035, 0.044),
+          ],
+          { lados: 8, cierraArriba: true },
+        ),
+        'primero',
       ),
     ),
+    {},
   );
 
-/** Al frente de la cadera izquierda, con la correa desde el hombro derecho. */
-const bolso = () =>
-  unir(
-    new BoxGeometry(0.09, 0.07, 0.03).translate(-0.07, -0.005, 0.083),
-    cinta(
-      [
-        [-0.08, 0.03, 0.078],
-        [-0.035, 0.14, 0.065],
-        [0.03, 0.26, 0.082],
-        [0.054, 0.32, 0.064],
-        [0.062, 0.343, 0],
-        [0.05, 0.3, -0.08],
-        [-0.03, 0.15, -0.08],
-        [-0.085, 0.03, -0.058],
-      ],
-      [0.009, -0.005],
-    ),
-  );
+/** Hasta dónde sube una media. */
+const FIN_DE_MEDIA = -0.13;
 
-/** Peto y falda corta, con la tira que pasa por el cuello. Más largo atravesaría las piernas al sentarse. */
-const delantal = () =>
-  unir(
-    cinta(
-      [
-        [0, 0.275, 0.084],
-        [0, 0.12, 0.08],
-      ],
-      [0.055, 0],
-    ),
-    cinta(
-      [
-        [0, 0.12, 0.08],
-        [0, 0.03, 0.084],
-        [0, -0.075, 0.092],
-      ],
-      [0.082, 0],
-    ),
-    ...[-0.045, 0.045].map((x) =>
-      cinta(
+const piernaDeCerca = () =>
+  armarParte(
+    // La rodilla cierra el hueco cuando la pierna se dobla.
+    pintar(
+      envolver(
         [
-          [x, 0.27, 0.084],
-          [x * 0.95, 0.325, 0.056],
-          [x * 0.8, 0.345, 0],
+          aro(-0.03, 0.0305, 0.032),
+          aro(0, 0.0315, 0.0345),
+          aro(0.02, 0.026, 0.029),
+          aro(0.033, 0.01, 0.012),
         ],
-        [0.008, 0],
+        {
+          lados: 8,
+          cierraArriba: true,
+        },
+      ),
+      'primero',
+    ),
+    {
+      pantalon: pintar(
+        envolver(
+          [
+            aro(-pierna + 0.012, 0.022),
+            aro(-pierna - 0.004, 0.0335, 0.036, 0.0345),
+            aro(-pierna + 0.03, 0.0305, 0.0325, 0.032),
+            aro(-0.13, 0.031, 0.032, 0.035),
+            aro(-0.07, 0.034, 0.034, 0.039),
+            aro(-0.02, 0.0345, 0.0365, 0.037),
+            aro(0.008, 0.0335, 0.0355, 0.034),
+          ],
+          { lados: 8 },
+        ),
+        'primero',
+      ),
+      descubierta: juntar(
+        pintar(
+          envolver(
+            [
+              aro(FIN_DE_MEDIA - 0.004, 0.0225, 0.0225, 0.0265),
+              aro(-0.1, 0.0265, 0.0245, 0.034),
+              aro(-0.065, 0.0295, 0.0265, 0.0365),
+              aro(-0.025, 0.0302, 0.031, 0.0325),
+            ],
+            { lados: 8 },
+          ),
+          'primero',
+        ),
+        pintar(
+          envolver(
+            [
+              aro(-pierna - 0.012, 0.0185, 0.02),
+              aro(-pierna + 0.02, 0.0175, 0.0185, 0.0195),
+              aro(-0.165, 0.0198, 0.02, 0.0225),
+              aro(FIN_DE_MEDIA, 0.0242, 0.024, 0.0285),
+            ],
+            { lados: 8 },
+          ),
+          'segundo',
+        ),
+      ),
+    },
+  );
+
+/** El pie se apoya del talón a la punta: el centro de la suela queda adelante del tobillo. */
+export const SUELA = { medio: (talon + punta) / 2, z: (punta - talon) / 2 };
+
+const suela = (lados: number) =>
+  pintar(
+    envolver(
+      [
+        aro(-tobillo, 0.0235, SUELA.medio, SUELA.medio, SUELA.z),
+        aro(-tobillo + 0.011, 0.0252, SUELA.medio - 0.001, SUELA.medio, SUELA.z),
+      ],
+      { lados, cuadrada: 2.6, cierraAbajo: true, cierraArriba: true },
+    ),
+    'segundo',
+  );
+
+const pieDeCerca = () =>
+  armarParte(
+    juntar(
+      suela(12),
+      pintar(
+        envolver(
+          [
+            aro(-tobillo + 0.01, 0.0245, 0.069, 0.071, SUELA.z),
+            aro(-0.022, 0.0238, 0.066, 0.071, SUELA.z),
+            aro(-0.01, 0.0222, 0.05, 0.068, SUELA.z - 0.002),
+            aro(0.002, 0.02, 0.022, 0.058, SUELA.z - 0.012),
+            aro(0.012, 0.0195, 0.0105, 0.044, SUELA.z - 0.024),
+          ],
+          { lados: 12, cuadrada: 2.4 },
+        ),
+        'primero',
       ),
     ),
+    {
+      cordones: juntar(
+        ...[0, 1, 2].map((i) => {
+          const [y, z] = [-0.0115 + i * 0.0065, 0.072 - i * 0.0125];
+          return pintar(
+            tender([
+              [
+                [0.011, y - 0.002, z + 0.004],
+                [0, y + 0.001, z + 0.0045],
+                [-0.011, y - 0.002, z + 0.004],
+              ],
+              [
+                [0.011, y, z],
+                [0, y + 0.003, z],
+                [-0.011, y, z],
+              ],
+            ]),
+            'segundo',
+          );
+        }),
+      ),
+    },
   );
 
-function unir(...partes: BufferGeometry[]): BufferGeometry {
-  const junta = mergeGeometries(partes);
-  if (!junta) throw new Error('Las partes del cuerpo no se pueden unir');
-  return junta;
-}
+/** Las partes de quien está a pocos pasos: con cara, manos, zapatos y ropa. */
+export const crearPartesDeCerca = () => ({
+  tronco: troncoDeCerca(),
+  cabeza: cabezaDeCerca(),
+  falda: armarParte(falda(24, true), {}, CAMBIOS),
+  muslo: musloDeCerca(),
+  pierna: piernaDeCerca(),
+  pie: pieDeCerca(),
+  brazo: brazoDeCerca(),
+  antebrazo: antebrazoDeCerca(),
+});

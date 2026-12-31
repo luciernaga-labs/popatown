@@ -1,6 +1,7 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Paso } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
+import { pasear } from './andar.ts';
 import { suavizar } from './persona.ts';
 import type { Charla, Ocupante } from './sitio.ts';
 
@@ -39,9 +40,7 @@ const GIRO_MAXIMO = 1.1;
 export function gestoDe({ id, recorrido, rutina, charla }: Ocupante, segundos: number): Gesto {
   const paso = rutina ? pasoEn(rutina, segundos + desfaseDe(id, 60)) : EN_REPOSO;
   if (!charla) {
-    const t = segundos + desfaseDe(id, 100);
-    // Dos vaivenes que no coinciden: mira a un lado y al otro sin que se note que se repite.
-    const mirada = 0.3 * Math.sin(t * 0.37) + 0.18 * Math.sin(t * 0.83);
+    const mirada = pasear(segundos, desfaseDe(id, 100));
     return { ...paso, segundos, mirada };
   }
   const turno = (segundos + desfaseDe(charla.grupo, 60)) / TURNO;

@@ -134,6 +134,46 @@ test('con menos movimiento salen todos: al girar la cámara nadie los vuelve a c
   expect(tronco.count).toBe(entero.count);
 });
 
+test('solo los más cercanos van con detalle, sin pasar del cupo ni salir dos veces', () => {
+  if (!ciudad.gente) throw new Error('Falta la gente');
+  const puestos = Array.from({ length: 40 }, (_, i) => ({
+    id: `puesto-${i}`,
+    en: en((i % 8) - 4, 12 + Math.floor(i / 8)),
+    giro: 0,
+    personaje: 'ana',
+  }));
+  const llena = { ...ciudad, gente: { ...ciudad.gente, densidad: 0, puestos } };
+  const TOPE = { computador: 20, tactil: 12 };
+  for (const [aparato, tope] of Object.entries(TOPE)) {
+    const gente = crear(llena, aparato === 'tactil');
+    const mallas = gente.grupo.children.filter((malla) => malla instanceof InstancedMesh);
+    const contar = (metros: number) => {
+      const camara = mirar(new Vector3(0, 1.6, 12 - metros), new Vector3(0, 1.6, 40));
+      camara.near = 0.1;
+      camara.updateProjectionMatrix();
+      gente.mover(1, false, { camara });
+      // La primera malla de cada nivel es la del tronco.
+      const triangulos = mallas.map(({ geometry }) => geometry.index?.count ?? 0);
+      const deCerca = triangulos.indexOf(Math.max(...triangulos));
+      const [lejos, cerca] = [mallas[0]?.count ?? 0, mallas[deCerca]?.count ?? 0];
+      return { lejos, cerca };
+    };
+    expect(contar(30)).toEqual({ lejos: 40, cerca: 0 });
+    expect(contar(6)).toEqual({ lejos: 40 - tope, cerca: tope });
+    expect(contar(30)).toEqual({ lejos: 40, cerca: 0 });
+  }
+});
+
+test('con todos quietos, acercarse a alguien pide volver a dibujar', () => {
+  const gente = crear(ciudad);
+  const camara = mirar(new Vector3(0, 2, 30), new Vector3(0, 1, 0));
+  gente.acercar(camara);
+  gente.mover(1, true, { camara });
+  expect(gente.acercar(camara)).toBe(false);
+  camara.position.z = 5;
+  expect(gente.acercar(camara)).toBe(true);
+});
+
 test('una ciudad sin gente no dibuja nada', () => {
   const { gente: _, ...vacia } = ciudad;
   const gente = crear(vacia);
