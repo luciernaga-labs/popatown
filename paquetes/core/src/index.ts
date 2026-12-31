@@ -2,6 +2,7 @@ export { reunirFocos } from './alumbrado/focos.ts';
 export { encendido } from './alumbrado/horario.ts';
 export { crearVentanas } from './alumbrado/ventanas.ts';
 export { reunirAves } from './animales/aves.ts';
+export { reunirCompanero } from './animales/companero.ts';
 export { duracionDelCruce, posarCruce } from './animales/cruce.ts';
 export { reunirAnimales } from './animales/manada.ts';
 export { bultosDe } from './animales/perro.ts';
@@ -22,6 +23,7 @@ export type {
   Ave,
   Baile,
   Ciudad,
+  Companero,
   Coordenada,
   Credito,
   Cuerpo,
@@ -94,7 +96,7 @@ export { crearAndenes } from './gente/andenes.ts';
 export { vestir } from './gente/aspecto.ts';
 export { crearCercanos } from './gente/cercanos.ts';
 export { gestoDe } from './gente/gesto.ts';
-export { type Caminante, dondeEsta, type Lugar, poblar } from './gente/persona.ts';
+export { type Caminante, dondeEsta, type Lugar, poblar, poblarAndenes } from './gente/persona.ts';
 export { quedarse } from './gente/quedarse.ts';
 export { partirAndenes, trazarRutas } from './gente/rutas.ts';
 export { type Ocupante, ocupar } from './gente/sitio.ts';

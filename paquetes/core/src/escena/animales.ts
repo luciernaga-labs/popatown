@@ -9,19 +9,24 @@ import {
   Sphere,
   Vector3,
 } from 'three';
+import { giroCorto } from '../animales/andanza.ts';
 import type { PosturaDeAve } from '../animales/ave.ts';
 import { type Aves, type EstadoDeAves, SIN_AVES } from '../animales/aves.ts';
+import { asomarse, type EstadoDeCompanero } from '../animales/companero.ts';
 import { type Cruzan, posarCruce } from '../animales/cruce.ts';
 import type { Animales, EstadoDeAnimales } from '../animales/manada.ts';
 import { type PosturaDePaloma, posarPaloma } from '../animales/paloma.ts';
-import { posarPerro } from '../animales/perro.ts';
+import { CRIOLLO, vestirPerro } from '../animales/pelaje.ts';
+import { type PosturaDePerro, pararPerro, posarPerro } from '../animales/perro.ts';
 import { articulaciones, emplumar, type Plumaje } from '../animales/plumaje.ts';
 import { cuantas, type Posadas, posarAve } from '../animales/posarse.ts';
-import type { Pieza } from '../ciudad/contrato.ts';
+import type { Ciudad, Companero, Pelaje, Pieza } from '../ciudad/contrato.ts';
 import type { Hueso } from '../gente/andar.ts';
 import type { Vector } from '../malla/malla.ts';
 import { armar } from '../objetos/modelo.ts';
 import type { Relieve } from '../suelo/relieve.ts';
+import { NIVEL_CALZADA } from '../suelo/repartir.ts';
+import type { Pose } from '../transito/carro.ts';
 import { BICHOS, type Bicho, PALOMA } from './bichos.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas, RADIO_MANCHA, SIN_DIBUJAR } from './manchas.ts';
@@ -35,9 +40,21 @@ const LEJOS_DE_UNA_POSADA = 90;
 const SOMBRA = { paloma: 0.17, perro: 0.42 };
 /** Metros de altura a los que la mancha de quien vuela ya no se ve. */
 const SIN_SOMBRA = 3;
+/** Metros de altura de quien no se dibuja: ninguna cámara lo alcanza a ver. */
+const FUERA = -1000;
 
-/** Tronco, cabeza, ojos, cola, cuatro muslos y cuatro patas. */
-const PARTES_DE_PERRO = 12;
+/** Cuáles de las piezas de un perro van dibujadas, y cuántas veces. */
+const DE_PERRO = [
+  'tronco',
+  'cabeza',
+  'ojos',
+  'cola',
+  ...Array.from({ length: 4 }, () => 'muslo' as const),
+  ...Array.from({ length: 4 }, () => 'pata' as const),
+] as const;
+const OJOS = DE_PERRO.indexOf('ojos');
+/** Metros por segundo a los que un perro que corre pide todos los cuadros. */
+const CORRE = 0.3;
 const DE_PALOMA = [
   'cuerpoDePaloma',
   'cabezaDePaloma',
@@ -60,21 +77,41 @@ const LADOS = { cruza: 5, posa: 8 };
 export interface AnimalesEnEscena {
   readonly grupo: Group;
   /** Pone a cada uno donde va según el estado. `ahora` son segundos y solo mueve gestos. */
-  mover(estados: { animales: EstadoDeAnimales; aves: EstadoDeAves }, ahora: number): void;
-  /** Si la cámara alcanza a ver alguno, y si hay una paloma o un ave de las que se posan en el aire. No sabe si un edificio los tapa. */
+  mover(
+    estados: {
+      animales: EstadoDeAnimales;
+      aves: EstadoDeAves;
+      companero?: EstadoDeCompanero | undefined;
+      /** El que maneja el jugador. */
+      carro?: (Pose & { readonly vehiculo: string }) | undefined;
+    },
+    ahora: number,
+  ): void;
+  /** Si la cámara alcanza a ver alguno, y si hay una paloma o un ave de las que se posan en el aire, o el que acompaña va andando. No sabe si un edificio los tapa. */
   seVe(camara: PerspectiveCamera): { readonly alguno: boolean; readonly volando: boolean };
 }
 
 /** Dibuja a todos los animales en una llamada y sus sombras en otra. */
 export function crearAnimales(
-  { bandadas, perros, aves = SIN_AVES }: Animales & { readonly aves?: Aves },
+  {
+    bandadas,
+    perros,
+    aves = SIN_AVES,
+    companero,
+    vehiculos = {},
+  }: Animales & {
+    readonly aves?: Aves;
+    readonly companero?: Companero | undefined;
+    readonly vehiculos?: Ciudad['vehiculos'];
+  },
   { terrenoEn }: Pick<Relieve, 'terrenoEn'>,
 ): AnimalesEnEscena {
   const grupo = new Group();
   const palomas = bandadas.flatMap(({ id, palomas: suyas }) =>
     suyas.map((paloma) => ({ paloma, bandada: id })),
   );
-  const cuantos = palomas.length + perros.length;
+  const pelajes = [...perros, ...(companero ? [companero] : [])].map(({ pelaje }) => pelaje);
+  const cuantos = palomas.length + pelajes.length;
   const deAve = (ave: Cruzan | Posadas, cantidad: number) => {
     const { rutina, cuerpo } = ave;
     const erguida = rutina.clase === 'posa' ? (rutina.erguida * Math.PI) / 180 : 0;
@@ -94,11 +131,25 @@ export function crearAnimales(
   const geometrias = Object.entries(BICHOS).map(
     ([cual, piezas]) => [cual as Bicho, enGeometria(piezas)] as const,
   );
+  const dePerro = pelajes.map((pelaje) => {
+    // Un solo color se multiplica por el del criollo.
+    const [senas, color] = typeof pelaje === 'number' ? [CRIOLLO, pelaje] : [pelaje, 0xffffff];
+    const { talla } = senas;
+    const partes = vestirPerro(senas);
+    const suyas = new Map(
+      [...new Set(DE_PERRO)].map((parte) => [
+        parte,
+        enGeometria(partes[parte]).scale(talla, talla, talla),
+      ]),
+    );
+    return { color, suyas };
+  });
   const vertices = [
     ...geometrias.map(([, una]) => una),
+    ...dePerro.flatMap(({ suyas }) => [...suyas.values()]),
     ...[...delCielo, ...posadas].flatMap((una) => una.geometrias),
   ].reduce((suma, una) => suma + una.getAttribute('position').count, 0);
-  const partes = palomas.length * DE_PALOMA.length + perros.length * PARTES_DE_PERRO + plumas;
+  const partes = palomas.length * DE_PALOMA.length + pelajes.length * DE_PERRO.length + plumas;
   const malla = new BatchedMesh(partes, vertices, 0, crearMaterial());
   const guardadas = new Map(geometrias.map(([cual, una]) => [cual, malla.addGeometry(una)]));
   for (const [, una] of geometrias) una.dispose();
@@ -111,14 +162,15 @@ export function crearAnimales(
   const copiasDePaloma = palomas.map(({ paloma: { color } }) =>
     DE_PALOMA.map((cual) => agregar(cual, color)),
   );
-  const copiasDePerro = perros.map(({ color }) => ({
-    tronco: agregar('troncoDePerro', color),
-    cabeza: agregar('cabezaDePerro', color),
-    ojos: agregar('ojosDePerro', color),
-    cola: agregar('colaDePerro', color),
-    muslos: Array.from({ length: 4 }, () => agregar('musloDePerro', color)),
-    patas: Array.from({ length: 4 }, () => agregar('pataDePerro', color)),
-  }));
+  const copiasDePerro = dePerro.map(({ color, suyas }) => {
+    const ids = new Map([...suyas].map(([parte, una]) => [parte, malla.addGeometry(una)]));
+    for (const una of suyas.values()) una.dispose();
+    return DE_PERRO.map((parte) => {
+      const copia = malla.addInstance(ids.get(parte) ?? 0);
+      malla.setColorAt(copia, tono.setHex(color));
+      return copia;
+    });
+  });
   const criar = <De extends Cruzan | Posadas>({
     ave,
     cantidad,
@@ -181,9 +233,49 @@ export function crearAnimales(
     manchas.setMatrixAt(i, matriz);
   };
 
+  const ponerPerro = (
+    k: number,
+    { tronco, cabeza: testa, cola: rabo, muslos, patas, dormido }: PosturaDePerro,
+    piso: number,
+    nivel: number,
+    talla: number,
+  ) => {
+    const copias = copiasDePerro[k];
+    if (!copias) return;
+    for (const [j, hueso] of [tronco, testa, testa, rabo, ...muslos, ...patas].entries()) {
+      malla.setMatrixAt(copias[j] ?? 0, acomodarHueso(matriz, hueso, piso));
+    }
+    malla.setVisibleAt(copias[OJOS] ?? 0, dormido < 0.5);
+    const [x, y, z] = tronco.origen;
+    const i = palomas.length + k;
+    esferas[i]?.center.set(x, piso + y, z);
+    ponerMancha(i, [x, piso + nivel, z], SOMBRA.perro * talla, 0);
+  };
+  let corre = false;
+  /** Sentado de copiloto, si el carro tiene por dónde asomarse; si no, no se ve. */
+  const llevar = (
+    carro: (Pose & { readonly vehiculo: string }) | undefined,
+    { talla }: Pelaje,
+    ahora: number,
+  ) => {
+    const k = perros.length;
+    const ventana = vehiculos[carro?.vehiculo ?? '']?.ventana;
+    for (const copia of copiasDePerro[k] ?? []) malla.setVisibleAt(copia, ventana !== undefined);
+    if (!carro || !ventana) {
+      esferas[palomas.length + k]?.center.set(0, FUERA, 0);
+      ponerMancha(palomas.length + k, [0, 0, 0], 0, 0);
+      return;
+    }
+    const { gesto, alto } = asomarse(carro, ventana, talla);
+    const piso = terrenoEn(carro) + NIVEL_CALZADA + alto;
+    ponerPerro(k, pararPerro(gesto, 0, ahora, talla), piso, 0, talla);
+    ponerMancha(palomas.length + k, [0, 0, 0], 0, 0);
+  };
+  let iba = false;
+
   return {
     grupo,
-    mover({ animales: estados, aves: deAves }, ahora) {
+    mover({ animales: estados, aves: deAves, companero: acompana, carro }, ahora) {
       enElCielo.length = 0;
       for (const { ave, cantidad, poner } of bandadasDelCielo) {
         const estado = deAves[ave.id];
@@ -221,25 +313,25 @@ export function crearAnimales(
         const alto = paloma.comida ? plana.y - paloma.nivel : SIN_SOMBRA;
         ponerMancha(i, [postura.x, piso + paloma.nivel, postura.z], SOMBRA.paloma, alto);
       }
-      for (const [k, { id, andanza, nivel }] of perros.entries()) {
+      for (const [k, { id, andanza, nivel, talla }] of perros.entries()) {
         const estado = estados[id];
-        const copias = copiasDePerro[k];
-        if (!estado || !copias) continue;
-        const postura = posarPerro(andanza, nivel, estado.reloj, estado.marcha, ahora);
-        const [x, y, z] = postura.tronco.origen;
+        if (!estado) continue;
+        const postura = posarPerro(andanza, nivel, estado.reloj, estado.marcha, ahora, talla);
+        const [x, , z] = postura.tronco.origen;
         const piso = terrenoEn({ x, z });
-        const poner = (copia: number | undefined, hueso: Hueso) =>
-          malla.setMatrixAt(copia ?? 0, acomodarHueso(matriz, hueso, piso));
-        poner(copias.tronco, postura.tronco);
-        poner(copias.cabeza, postura.cabeza);
-        poner(copias.ojos, postura.cabeza);
-        malla.setVisibleAt(copias.ojos, postura.dormido < 0.5);
-        poner(copias.cola, postura.cola);
-        for (const [j, hueso] of postura.muslos.entries()) poner(copias.muslos[j], hueso);
-        for (const [j, hueso] of postura.patas.entries()) poner(copias.patas[j], hueso);
-        const i = palomas.length + k;
-        esferas[i]?.center.set(x, piso + y, z);
-        ponerMancha(i, [x, piso + nivel, z], SOMBRA.perro, 0);
+        ponerPerro(k, postura, piso, nivel, talla);
+      }
+      if (companero && acompana?.subido) {
+        corre = false;
+        iba = true;
+        llevar(carro, companero.pelaje, ahora);
+      } else if (companero && acompana) {
+        if (iba) for (const copia of copiasDePerro.at(-1) ?? []) malla.setVisibleAt(copia, true);
+        iba = false;
+        corre = acompana.rapidez > CORRE;
+        const { talla } = companero.pelaje;
+        const postura = pararPerro(gestoDe(acompana), 0, ahora, talla);
+        ponerPerro(perros.length, postura, acompana.altura, 0, talla);
       }
       manchas.instanceMatrix.needsUpdate = true;
     },
@@ -262,9 +354,27 @@ export function crearAnimales(
           enElCielo.some((esfera) => ve(esfera, LEJOS_EN_EL_CIELO)),
         // Las del cielo van lejos y parejo: no piden más cuadros por segundo.
         volando:
-          enElAire.some((vuela, i) => vuela && vistos[i]) || cerca.some(({ vuela }) => vuela),
+          enElAire.some((vuela, i) => vuela && vistos[i]) ||
+          cerca.some(({ vuela }) => vuela) ||
+          (corre && vistos.at(-1) === true),
       };
     },
+  };
+}
+
+/** Mientras acompaña mira a quien va con él; andando, de reojo. */
+function gestoDe({ x, z, rumbo, rapidez, zancadas, sentado, dueno }: EstadoDeCompanero) {
+  const haciaEl = giroCorto(Math.atan2(dueno.x - x, z - dueno.z) - rumbo);
+  const voltea = Math.min(Math.max(haciaEl, -1), 1);
+  return {
+    x,
+    z,
+    rumbo,
+    rapidez,
+    zancadas,
+    sentado,
+    paso: Math.min(rapidez * 1.5, 1),
+    mira: { lado: voltea * (0.15 + 0.85 * sentado), alto: 0.05 + 0.3 * sentado },
   };
 }
 

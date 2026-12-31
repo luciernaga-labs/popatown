@@ -9,7 +9,9 @@ import {
   Malla,
   nivelEn,
   type Punto,
+  partirAndenes,
   poblar,
+  poblarAndenes,
   ponerEdificio,
   reunirAnimales,
   reunirEstorbos,
@@ -72,6 +74,30 @@ describe('sitios', () => {
     }
     expect(cerca).toBeGreaterThan(0.25);
   });
+});
+
+test('la gente del andén no pasa por encima de Francia', () => {
+  const francia = animales.perros.find(({ id }) => id === 'francia');
+  if (!francia) throw new Error('Falta Francia');
+  const { centro, radio } = francia.andanza;
+  const vecinos = partirAndenes(popayan, suelo, proyeccion)
+    .filter(({ desde, hasta }) => Math.min(lejos(desde, centro), lejos(hasta, centro)) < 100)
+    .flatMap((tramo) => poblarAndenes(popayan, tramo.trazar(), 0, []));
+  expect(vecinos.length).toBeGreaterThan(5);
+  let cerca = Number.POSITIVE_INFINITY;
+  for (let segundos = 0; segundos < 600; segundos += 0.5) {
+    for (const uno of vecinos) cerca = Math.min(cerca, lejos(dondeEsta(uno, segundos), centro));
+  }
+  expect(cerca).toBeGreaterThan(radio + 0.6);
+});
+
+test('Francia empieza echada mirando a la calle', () => {
+  const francia = animales.perros.find(({ id }) => id === 'francia');
+  if (!francia) throw new Error('Falta Francia');
+  const [cadera, , cabeza] = bultosDe(francia.andanza, animales.inicio['francia']?.reloj ?? 0);
+  if (!cadera || !cabeza) throw new Error('Falta su cuerpo');
+  const rumbo = Math.atan2(cabeza.centro.x - cadera.centro.x, cadera.centro.z - cabeza.centro.z);
+  expect((rumbo * 180) / Math.PI).toBeCloseTo(69);
 });
 
 test('cada paloma de la cornisa tiene la cornisa justo debajo', () => {

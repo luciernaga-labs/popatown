@@ -1,5 +1,6 @@
 import { type Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { reunirAves } from '../animales/aves.ts';
+import { reunirCompanero } from '../animales/companero.ts';
 import { reunirAnimales } from '../animales/manada.ts';
 import { aberturaAPie, campoAPie, campoDeToma } from '../camara/lente.ts';
 import { crearArriba } from '../choques/arriba.ts';
@@ -221,7 +222,10 @@ export async function crearEscena(
   await ceder('gente');
   const fauna = reunirAnimales(ciudad, relieve.partes, proyeccion, tactil);
   const aves = reunirAves(ciudad, proyeccion, relieve);
-  const animales = crearAnimales({ ...fauna, aves }, relieve);
+  const animales = crearAnimales(
+    { ...fauna, aves, companero: ciudad.companero, vehiculos: ciudad.vehiculos },
+    relieve,
+  );
   const calles = crearCalles(ciudad, proyeccion);
   const transito = calles && crearTransito(ciudad, calles, relieve);
   await ceder('vida');
@@ -388,6 +392,8 @@ export async function crearEscena(
   });
   const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
   const choques = crearChoques(estorbos);
+  const arriba = crearArriba(relieve);
+  const companero = reunirCompanero(ciudad, relieve, choques, arriba);
   await ceder('luces');
   const deCarro = crearChoquesDeCarro(relieve, choques);
   const manejo = ciudad.trafico?.parqueados &&
@@ -405,7 +411,8 @@ export async function crearEscena(
     relieve,
     {
       choques,
-      arriba: crearArriba(relieve),
+      arriba,
+      companero,
       animales: fauna,
       aves,
       negocios: estorbos.negocios,

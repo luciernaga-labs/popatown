@@ -24,7 +24,7 @@ const ciudad = {
       colores: [0x888888],
       sitio: { en: en(0, 0), radio: 1.5 },
     },
-    { especie: 'perro', id: 'perro', color: 0xb98a55, en: en(6, 0), radio: 1.5 },
+    { especie: 'perro', id: 'perro', pelaje: 0xb98a55, en: en(6, 0), radio: 1.5 },
   ],
 } as unknown as Ciudad;
 const enPlano = { terrenoEn: () => 0 };

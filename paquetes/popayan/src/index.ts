@@ -1,7 +1,7 @@
 import { abrirCalles, type Ciudad, enderezarCalles } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
 import { alumbrado } from './alumbrado.ts';
-import { animales } from './animales.ts';
+import { animales, companero } from './animales.ts';
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
@@ -198,6 +198,7 @@ export const popayan: Ciudad = {
   negocios: { ...negocios, ...horariosDeBaile, ...horariosDeLaPlaza },
   gente: poblarCalles(viasRectas),
   animales,
+  companero,
   aves,
   paseo,
   creditos: [

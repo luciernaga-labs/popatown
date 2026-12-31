@@ -1,5 +1,11 @@
 import { type Aves, type EstadoDeAves, moverAves, SIN_AVES } from '../animales/aves.ts';
 import {
+  type Acompanante,
+  type EstadoDeCompanero,
+  moverCompanero,
+  traerCompanero,
+} from '../animales/companero.ts';
+import {
   type Animales,
   type EstadoDeAnimales,
   estorbosDeAnimales,
@@ -21,6 +27,7 @@ import type { Calles } from '../transito/calles.ts';
 import { type Bulto, bordeDe, bultosCerca, rodear } from '../transito/esquivar.ts';
 import { type Parqueado, parqueadosCerca } from '../transito/parqueados.ts';
 import type { Foco } from '../transito/reparto.ts';
+import { verCalle } from './compania.ts';
 import { type Marcha, manejar } from './manejo.ts';
 import { girarHacia, rodar, trasElGolpe } from './monopatin.ts';
 
@@ -58,6 +65,8 @@ export interface Mundo {
   readonly jugador: Jugador;
   readonly animales: EstadoDeAnimales;
   readonly aves: EstadoDeAves;
+  /** Falta si nadie acompaña al jugador. */
+  readonly companero?: EstadoDeCompanero;
   /** Claves de los negocios abiertos. No sale solo de la hora: el que abre espera a que el jugador se quite. */
   readonly abiertos: readonly string[];
   /** Los carros en la calle. Falta si la ciudad no tiene tránsito. */
@@ -73,6 +82,7 @@ export interface Entorno {
   readonly arriba?: Arriba | undefined;
   readonly animales?: Animales;
   readonly aves?: Aves;
+  readonly companero?: Acompanante | undefined;
   readonly negocios?: readonly NegocioPuesto[];
   readonly calles?: Calles | undefined;
   /** Falta si no hay a qué carro subirse. */
@@ -119,6 +129,7 @@ export function crearMundo(
   {
     animales = SIN_ANIMALES,
     aves = SIN_AVES,
+    companero,
     negocios = [],
     calles,
     manejo,
@@ -126,12 +137,14 @@ export function crearMundo(
 ): Mundo {
   const punto = crearProyeccion(origen).aMetros(paseo?.desde ?? origen);
   const hora = luz?.entrada ?? MEDIODIA;
+  const jugador = { ...punto, rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180 };
   return {
     paso: 0,
     hora,
-    jugador: { ...punto, rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180 },
+    jugador,
     animales: animales.inicio,
     aves: aves.inicio,
+    ...(companero && { companero: traerCompanero(jugador, companero) }),
     abiertos: abrirNegocios(negocios, [], hora, { ...punto, radio: RADIO_JUGADOR }),
     parqueados: manejo?.inicio ?? [],
     ...(calles && trafico ? { circulacion: crearCirculacion(calles, trafico, punto) } : {}),
@@ -163,13 +176,13 @@ export function avanzar(
   const { abiertos } = ponerHora(mundo, hora, negocios);
   const puestos = postesAbiertos(negocios, abiertos);
   const { circulacion } = mundo;
+  const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos];
   const tocaMoverlos = paso % PASOS_POR_CARRO === 0;
   const medidas = calles?.vehiculos[mundo.jugador.carro?.vehiculo ?? ''];
   const enLaCalle =
     calles && !mundo.jugador.arriba && seMueve(mundo.jugador, orden)
       ? carrosCerca(mundo, calles, CARROS_CERCA + (medidas?.largo ?? 0) / 2)
       : [];
-  const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos];
   const mover = (): Jugador => {
     const { carro } = mundo.jugador;
     if (carro && medidas && manejo) {
@@ -186,6 +199,23 @@ export function avanzar(
   // Animales y carros van después: así miran dónde quedó de verdad quien camina, y nunca se le meten encima.
   const radio = medidas ? medidas.largo / 2 : RADIO_JUGADOR;
   const visita = { ahora: jugador, radio, segundos: PASO, quietos, hora };
+  const acompana =
+    entorno.companero &&
+    mundo.companero &&
+    moverCompanero(
+      mundo.companero,
+      {
+        dueno: jugador,
+        enCarro: jugador.carro !== undefined,
+        mira: orden.rumbo,
+        segundos: PASO,
+        quietos,
+        estorbos: jugador.arriba ? [] : estorbos,
+        ...(calles && { calle: verCalle(circulacion, mundo.parqueados, calles, jugador) }),
+      },
+      entorno.companero,
+    );
+  const enElPiso = acompana && !acompana.arriba && !acompana.subido ? [acompana] : [];
   return {
     ...mundo,
     paso,
@@ -193,6 +223,7 @@ export function avanzar(
     jugador,
     animales: moverAnimales(animales, mundo.animales, visita),
     aves: moverAves(aves, mundo.aves, visita),
+    ...(acompana && { companero: acompana }),
     abiertos,
     ...(calles &&
       circulacion &&
@@ -200,7 +231,11 @@ export function avanzar(
         circulacion: avanzarTrafico(
           circulacion,
           calles,
-          { foco: foco ?? jugador, estorbos: anteQuienFrenan(mundo, jugador, calles), quietos },
+          {
+            foco: foco ?? jugador,
+            estorbos: [...anteQuienFrenan(mundo, jugador, calles), ...enElPiso],
+            quietos,
+          },
           PASO * PASOS_POR_CARRO,
         ),
       }),

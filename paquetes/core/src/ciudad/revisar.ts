@@ -17,6 +17,7 @@ import type {
   Luz,
   Modelo,
   ModeloDeVehiculo,
+  Pelaje,
   Pieza,
   Rango,
   Suelo,
@@ -45,6 +46,13 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     if (!puntos.every(esCoordenada)) problemas.push(`${id}: tiene coordenadas inválidas.`);
   };
   const revisarMedida = crearRevisor(problemas);
+  const revisarPelaje = (id: string, { talla, pelo, colores, arnes }: Pelaje) => {
+    revisarMedida(id, 'talla', talla);
+    if (!entre(pelo, 0, 1)) problemas.push(`${id}: el pelo debe estar entre 0 y 1.`);
+    if ([...Object.values(colores), ...Object.values(arnes ?? {})].some(colorMalo)) {
+      problemas.push(`${id}: sus colores deben estar entre 0 y 0xffffff.`);
+    }
+  };
 
   revisarPuntos('origen', [ciudad.origen], 1);
   if (ciudad.paseo) {
@@ -71,8 +79,11 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     }
   }
   for (const [clave, vehiculo] of Object.entries(ciudad.vehiculos ?? {})) {
-    const { modelo, adelanta: _, ...medidas } = vehiculo;
+    const { modelo, adelanta: _, ventana, ...medidas } = vehiculo;
     for (const [nombre, medida] of Object.entries(medidas)) revisarMedida(clave, nombre, medida);
+    if (ventana && !Object.values(ventana).every(Number.isFinite)) {
+      problemas.push(`${clave}: su ventana necesita tres medidas.`);
+    }
     revisarVehiculo(clave, modelo, problemas);
   }
   if (ciudad.trafico) {
@@ -322,6 +333,10 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     if (grupo.especie === 'perro') {
       revisarPuntos(id, [grupo.en], 1);
       revisarMedida(id, 'radio', grupo.radio);
+      if (grupo.giro !== undefined && !Number.isFinite(grupo.giro)) {
+        problemas.push(`${id}: el giro debe ser un número.`);
+      }
+      if (typeof grupo.pelaje !== 'number') revisarPelaje(id, grupo.pelaje);
       continue;
     }
     if (grupo.horario) revisarHoras(id, grupo.horario, problemas);
@@ -342,6 +357,11 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       revisarMedida(id, 'altura', cornisa.altura);
       if (!Number.isFinite(cornisa.giro)) problemas.push(`${id}: el giro debe ser un número.`);
     }
+  }
+  if (ciudad.companero) {
+    const { id, pelaje } = ciudad.companero;
+    revisarId(id);
+    revisarPelaje(id, pelaje);
   }
   for (const ave of ciudad.aves ?? []) {
     revisarId(ave.id);

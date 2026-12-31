@@ -143,6 +143,14 @@ function carrilesCerca(red: Red, { x, z }: Punto) {
   });
 }
 
+/** Metros de un punto al borde de lo que ocupan los que pasan. Es negativo si está en su camino. */
+export const metrosAlCarril = (red: Red, punto: Punto): number =>
+  Math.min(
+    ...carrilesCerca(red, punto).map(
+      ({ en, medio }) => Math.hypot(en.x - punto.x, en.z - punto.z) - medio,
+    ),
+  );
+
 /** De centro a centro. Dos calles casi paralelas pueden compartir la orilla. */
 const estanCerca = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z) < DE_UNO_A_OTRO * 0.75;
 
