@@ -3,11 +3,13 @@ import type { Ciudad } from '../ciudad/contrato.ts';
 import { cajaDe } from '../malla/cajas.ts';
 import { Malla } from '../malla/malla.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
+import { franjasDeCalzada } from '../suelo/pavimento.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import { ponerRevestimientos } from '../suelo/revestimientos.ts';
-import { empezarSuelo } from '../suelo/suelo.ts';
+import { type CalzadaPuesta, empezarSuelo } from '../suelo/suelo.ts';
 import type { Donde } from '../suelo/terreno.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
+import { gastarPavimento } from './pavimento.ts';
 import { pintarPisos } from './pisos.ts';
 import { compartirPuntas } from './puntas.ts';
 
@@ -19,6 +21,8 @@ const FRANJA = 80;
 export interface SueloEnEscena {
   /** Dos mallas desde el comienzo: la segunda queda vacía hasta que se completa. */
   readonly grupo: Group;
+  /** Otras dos, iguales, con las calles. Va hundida: no le da sombra a nada. Vacío si la ciudad no pide pavimento. */
+  readonly calzada: Group;
   /** Pone lo que faltaba. Entre un paso y otro llama a `ceder`. */
   completar(ceder: () => Promise<void>): Promise<void>;
 }
@@ -29,15 +33,20 @@ export interface SueloEnEscena {
  */
 export async function crearSuelo(
   relieve: Relieve,
-  { estilo, dibujos = {}, revestimientos = [] }: Ciudad,
+  { estilo, vias, dibujos = {}, revestimientos = [] }: Ciudad,
   proyeccion: Proyeccion,
   ceder: (parte: number) => Promise<void>,
   alaVista: Donde,
 ): Promise<SueloEnEscena> {
-  const poner = empezarSuelo(relieve.partes, estilo, dibujos, relieve, relieve.puentes);
+  const conPavimento = estilo.pavimento !== undefined;
+  const franjas = conPavimento ? franjasDeCalzada(vias, proyeccion) : [];
+  const poner = empezarSuelo(relieve.partes, estilo, dibujos, relieve, relieve.puentes, franjas);
   const listaDeDibujos = Object.values(dibujos);
-  const geometriaDe = (malla: Malla, tendido: readonly number[]) => {
+  const crearCalzada = (): CalzadaPuesta | undefined =>
+    conPavimento ? { malla: new Malla(), tendido: [], vias: [] } : undefined;
+  const geometriaDe = (malla: Malla, tendido: readonly number[], vias?: readonly number[]) => {
     const geometria = aGeometria(malla);
+    if (vias) geometria.setAttribute('via', new Float32BufferAttribute(vias, 4));
     if (listaDeDibujos.length > 0) {
       geometria.setAttribute('piso', new Float32BufferAttribute(tendido, 3));
     }
@@ -56,21 +65,33 @@ export async function crearSuelo(
   };
 
   const [malla, tendido]: [Malla, number[]] = [new Malla(), []];
-  poner(malla, tendido, alaVista);
+  const calles = crearCalzada();
+  poner(malla, tendido, alaVista, calles);
   revestir(malla, tendido, [...alEntrar]);
   const cerca = geometriaDe(malla, tendido);
+  const callesCerca = calles && geometriaDe(calles.malla, calles.tendido, calles.vias);
   await ceder(ARMADO);
-  const material = crearMaterial();
-  await pintarPisos(material, listaDeDibujos, (parte) => ceder(ARMADO + (1 - ARMADO) * parte));
+  const [material, deCalzada] = [crearMaterial(), crearMaterial()];
+  const materiales = conPavimento ? [material, deCalzada] : [material];
+  await pintarPisos(materiales, listaDeDibujos, (parte) => ceder(ARMADO + (1 - ARMADO) * parte));
+  gastarPavimento(deCalzada);
   const lejos = new Mesh(new BufferGeometry(), material);
-  lejos.visible = false;
+  const callesLejos = new Mesh(new BufferGeometry(), deCalzada);
+  lejos.visible = callesLejos.visible = false;
   const grupo = new Group();
   grupo.add(new Mesh(cerca, material), lejos);
+  const calzada = new Group();
+  if (callesCerca) calzada.add(new Mesh(callesCerca, deCalzada), callesLejos);
+  calzada.traverse((malla) => {
+    malla.receiveShadow = true;
+  });
 
   return {
     grupo,
+    calzada,
     async completar(ceder) {
       const [malla, tendido]: [Malla, number[]] = [new Malla(), []];
+      const calles = crearCalzada();
       const bordes = relieve.partes.flatMap(({ superficie, anillos }) =>
         superficie === 'calzada' ? anillos.flatMap((anillo) => anillo.map(({ x }) => x)) : [],
       );
@@ -79,16 +100,21 @@ export async function crearSuelo(
         [0, 0],
       );
       for (let x = hasta - FRANJA; x > desde; x -= FRANJA) {
-        poner(malla, tendido, ({ x1 }) => x1 > x);
+        poner(malla, tendido, ({ x1 }) => x1 > x, calles);
         await ceder();
       }
-      poner(malla, tendido);
+      poner(malla, tendido, undefined, calles);
       revestir(
         malla,
         tendido,
         revestimientos.filter((uno) => !alEntrar.has(uno)),
       );
       await ceder();
+      if (calles && calles.malla.posiciones.length > 0) {
+        callesLejos.geometry = geometriaDe(calles.malla, calles.tendido, calles.vias);
+        callesLejos.visible = true;
+        await ceder();
+      }
       if (malla.posiciones.length === 0) return;
       lejos.geometry = geometriaDe(malla, tendido);
       lejos.visible = true;

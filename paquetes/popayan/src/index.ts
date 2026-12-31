@@ -89,6 +89,7 @@ import { pradosDelOccidente, suelosDelOccidente } from './suelo/occidente.ts';
 import { revestimientosDelMolino } from './suelo/orillas-del-molino.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
+import { senalesDeLasCalles, viasDeConcreto } from './suelo/pavimento.ts';
 import { suelosDeLaPlaza } from './suelo/plaza-de-la-biblioteca.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
 import { plazoletaDeSanFrancisco } from './suelo/san-francisco.ts';
@@ -103,15 +104,12 @@ const { edificios, vias, suelos } = centro as unknown as Required<
   Pick<Ciudad, 'edificios' | 'vias' | 'suelos'>
 >;
 
-const viasDeCarros = sinCarros(
-  sinTapadas(
-    aplicarRecetas(porCuadras([...vias, ...oriente.vias, ...norte.vias, ...occidente.vias]), {
-      ...calles,
-      ...viasDeLaAvenida,
-      ...viasDeLaCarrera11,
-    }),
-  ),
+const viasConAncho = aplicarRecetas(
+  porCuadras([...vias, ...oriente.vias, ...norte.vias, ...occidente.vias]),
+  { ...calles, ...viasDeLaAvenida, ...viasDeLaCarrera11 },
 );
+// Aparte: juntas, la receta del concreto taparía la del ancho.
+const viasDeCarros = sinCarros(sinTapadas(aplicarRecetas(viasConAncho, viasDeConcreto)));
 /** Tienen detalles medidos sobre su muro. Las de las calles 4 y 5 no van: su contorno ya respeta la calle. */
 const casasFijas = new Set(Object.keys(parqueCaldas));
 
@@ -164,6 +162,7 @@ export const popayan: Ciudad = {
     },
     // Beige rosado, medido por Arte al pie de la Torre. La fuerza es la de la foto.
     desgaste: { color: 0xe0d3bf, alto: 1.35, fuerza: 1 },
+    pavimento: { concreto: 0x8f8c83 },
   },
   luz: { ...luz, alumbrado },
   viento,
@@ -182,6 +181,7 @@ export const popayan: Ciudad = {
     ...laderaDelMolino(viasRectas),
     ...pradosDelOccidente(viasRectas),
     ...suelosDeLaAvenida(viasRectas),
+    ...senalesDeLasCalles(viasRectas),
     ...suelosDeLaLoteria,
     ...suelosDelHumilladero,
     ...suelosDeLaLadera,

@@ -480,6 +480,8 @@ export interface Via {
   readonly ancho: number;
   /** Si falta, es calzada: va hundida y con bordillo. Con otra superficie queda a ras del andén. */
   readonly superficie?: Superficie;
+  /** De qué está hecha la calzada. Si falta, de asfalto. */
+  readonly pavimento?: 'asfalto' | 'concreto';
   /** Si falta, no pasan carros. */
   readonly transito?: Transito;
 }
@@ -1118,6 +1120,11 @@ export interface Estilo {
   };
   /** Cómo envejecen los muros claros. Si falta, quedan lisos. */
   readonly desgaste?: Desgaste;
+  /**
+   * Cómo se ve la calzada de cerca: su grano, por dónde ruedan las llantas, los parches, las juntas del concreto. El
+   * asfalto toma `colores.via`. Si falta, queda lisa.
+   */
+  readonly pavimento?: { readonly concreto: number };
 }
 
 export interface Desgaste {

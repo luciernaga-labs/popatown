@@ -6,6 +6,7 @@ import { type Anillo, sinHilos, triangular, unir } from '../malla/poligonos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { CotaPuesta } from './cota.ts';
 import { type Tramo, tramosDe } from './eje.ts';
+import { type Franja, repartirEnFranjas, SIN_RUMBO } from './pavimento.ts';
 import type { PuentePuesto } from './puentes.ts';
 import { HORIZONTE, type ParteDeSuelo } from './repartir.ts';
 import { crearTerreno, type Donde, EN_TODAS_PARTES, type TerrenoPuesto } from './terreno.ts';
@@ -25,8 +26,22 @@ const AGUA = 0x67705c;
 /** Para los vértices sin dibujo. */
 const LISO = -1;
 
-/** Pone en la malla el piso que falte en esos sitios y anota su dibujo. */
-export type PonerSuelo = (malla: Malla, tendido: number[], donde?: Donde) => void;
+/** La calzada va aparte del resto del piso: solo ella paga su desgaste. */
+export interface CalzadaPuesta {
+  readonly malla: Malla;
+  /** El dibujo de cada vértice, como en el resto del piso. */
+  readonly tendido: number[];
+  /** Los cuatro números de `EnLaVia` por vértice. */
+  readonly vias: number[];
+}
+
+/** Pone en la malla el piso que falte en esos sitios y anota su dibujo. Sin `calzada`, las calles van con lo demás. */
+export type PonerSuelo = (
+  malla: Malla,
+  tendido: number[],
+  donde?: Donde,
+  calzada?: CalzadaPuesta,
+) => void;
 
 /**
  * El piso entero, de una vez. Devuelve tres números por vértice, para pintar el dibujo: metros a lo largo,
@@ -89,10 +104,11 @@ function repartirAnillos(anillos: ParteDeSuelo['anillos']) {
  */
 export function empezarSuelo(
   partes: readonly ParteDeSuelo[],
-  { colores }: Estilo,
+  { colores, pavimento }: Estilo,
   dibujos: NonNullable<Ciudad['dibujos']> = {},
   { terrenoEn, fondo, empezarCorte, cortarLado }: TerrenoPuesto = PLANO,
   puentes: readonly PuentePuesto[] = [],
+  franjas: readonly Franja[] = [],
 ): PonerSuelo {
   const claves = Object.keys(dibujos);
   const { superficies = {}, bordillo = colores.piedra, caraDeBordillo = bordillo } = colores;
@@ -144,7 +160,32 @@ export function empezarSuelo(
   });
   let empezo = false;
 
-  return (malla, tendido, donde = EN_TODAS_PARTES) => {
+  const ponerCalzada = (
+    { malla, tendido, vias }: CalzadaPuesta,
+    { nivel, color: propio, dibujo }: ParteDeSuelo,
+    zonas: readonly (readonly Anillo[])[],
+  ) => {
+    const cual = dibujo ? claves.indexOf(dibujo.cual) : LISO;
+    const tramos = cual === LISO ? [] : tramosDe(dibujo?.eje ?? []);
+    for (const { anillos, franja } of zonas.flatMap((zona) => repartirEnFranjas(zona, franjas))) {
+      const pinta = propio ?? (franja?.concreto ? pavimento?.concreto : undefined) ?? color.calzada;
+      const triangulos = triangular(anillos, []);
+      for (const tramo of tramos.length > 0 ? tramos : [undefined]) {
+        for (const triangulo of triangulos) {
+          ponerPedazo(malla, tramo?.recortar(triangulo) ?? triangulo, nivel, pinta);
+        }
+        const { posiciones } = malla;
+        for (let i = tendido.length; i < posiciones.length; i += 3) {
+          const punto = { x: posiciones[i] ?? 0, z: posiciones[i + 2] ?? 0 };
+          tendido.push(...(tramo?.medir(punto) ?? [0, 0]), cual);
+          vias.push(...(franja?.medir(punto) ?? SIN_RUMBO));
+          posiciones[i + 1] = nivel + terrenoEn(punto);
+        }
+      }
+    }
+  };
+
+  return (malla, tendido, donde = EN_TODAS_PARTES, calzada) => {
     const { posiciones } = malla;
     const verticeEn = (i: number) =>
       [posiciones[i] ?? 0, posiciones[i + 1] ?? 0, posiciones[i + 2] ?? 0] as const;
@@ -170,6 +211,10 @@ export function empezarSuelo(
     for (const { parte, cortar, sacarLados } of piezas) {
       const { superficie, nivel, cota, color: propio, dibujo } = parte;
       const pedazos = cortar(donde);
+      if (calzada && superficie === 'calzada' && nivel < 0 && !cota) {
+        ponerCalzada(calzada, parte, pedazos);
+        continue;
+      }
       const cual = dibujo ? claves.indexOf(dibujo.cual) : LISO;
       // La moldura va en los costados; los demás dibujos, encima.
       const deCostado = dibujos[dibujo?.cual ?? '']?.tipo === 'moldura';

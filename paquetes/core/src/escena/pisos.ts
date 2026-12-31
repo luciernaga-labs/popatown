@@ -21,12 +21,12 @@ const LECTURAS_DE_LADO = 4;
 const REPETIR_MANCHAS = 13;
 
 /**
- * Pinta los dibujos del piso sin sumar triángulos ni llamadas: una textura con una capa por dibujo y
+ * Pinta los dibujos del piso en esos materiales, sin sumar triángulos ni llamadas: una textura con una capa por dibujo y
  * dos lecturas por píxel. La geometría debe traer en `piso` lo que anota `ponerSuelo`. Entre un dibujo y otro
  * llama a `ceder`, con la parte que lleva.
  */
 export async function pintarPisos(
-  material: MeshLambertMaterial,
+  materiales: readonly MeshLambertMaterial[],
   dibujos: readonly Dibujo[],
   ceder: (parte: number) => Promise<void>,
 ): Promise<void> {
@@ -59,7 +59,7 @@ export async function pintarPisos(
       }),
     },
   };
-  material.onBeforeCompile = (programa) => {
+  const alCompilar: MeshLambertMaterial['onBeforeCompile'] = (programa) => {
     Object.assign(programa.uniforms, uniformes);
     programa.vertexShader = agregar(programa.vertexShader, {
       common: `
@@ -92,6 +92,7 @@ export async function pintarPisos(
         diffuseColor.rgb = mix(diffuseColor.rgb, pintado, step(-0.5, vPiso.z));`,
     });
   };
+  for (const material of materiales) material.onBeforeCompile = alCompilar;
 }
 
 /** Desde qué valor de mancha queda por encima esa parte del total. Con cero, ninguna llega. */
