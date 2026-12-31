@@ -6,7 +6,7 @@ Una representación digital de Popayán, la Ciudad Blanca de Colombia, hecha con
 
 [![Representación digital de la Catedral de Popayán y el Parque Caldas, en Popatown](apps/juego/public/compartir.jpg)](https://popatown.com)
 
-Está en construcción. Hoy lo más detallado es el Parque Caldas, con sus fachadas, árboles, puestos, aves y la gente que lo llena; varias cuadras de las calles 4 y 5 hasta la Ermita, y el teatro, la biblioteca y dos museos. Por las calles pasan carros y motos, y a los que están parqueados se puede subir, igual que a unos monopatines. El día pasa: se entra a las 9 de la mañana y en 18 minutos vuelven a ser las 9; de noche alumbran los faroles, la Catedral y algunas ventanas.
+Está en construcción. Hoy lo más detallado es el Parque Caldas, con sus fachadas, árboles, puestos, aves y la gente que lo llena; varias cuadras de las calles 4 y 5 hasta la Ermita, y el teatro, la biblioteca y dos museos. Por las calles pasan carros y motos, y a los que están parqueados se puede subir, igual que a unos monopatines. El día pasa: se entra a la hora que es en Popayán y el día entero dura 18 minutos; de noche alumbran los faroles, la Catedral y algunas ventanas.
 
 ## Correrlo
 

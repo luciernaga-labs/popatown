@@ -1,5 +1,5 @@
-import type { Detalle, Medida, Pieza } from '@popatown/core';
-import { COLOMBIA, escudos, faroles } from './adornos.ts';
+import type { Detalle } from '@popatown/core';
+import { banderas, COLOMBIA, escudos, faroles } from './adornos.ts';
 import { placaDeSudameris } from './letreros.ts';
 import type { Receta } from './receta.ts';
 
@@ -12,45 +12,24 @@ const BALCONES = [EJE_2, EJE_6];
 /** Lo que se hunden puertas y ventanas. Estimado: es el de las casas del costado occidental. */
 const FONDO = 0.3;
 
-/** Metros desde el asta y los pliegues que ya trae sin viento. */
-const ONDAS = [
-  [0, 0],
-  [0.4, 0.12],
-  [0.8, 0.15],
-  [1.4, -0.1],
-  [1.75, 0.01],
-  [2.1, 0.12],
-] as const;
-
-/** Asta detrás del antepecho, con la bandera extendida hacia el oriente. Lo que se mete en el techo es estimado. */
-const BANDERA: Detalle = {
-  tipo: 'adorno',
-  en: [1.2],
-  base: 9.5,
-  piezas: [
-    {
-      forma: 'tubo',
-      puntos: [
-        [[0, 0, -1.2], 0.05],
-        [[0, 7.1, -1.2], 0.03],
-      ],
-      lados: 3,
-      color: 0x8a8d90,
-    },
-    // La franja amarilla ocupa la mitad.
-    ...COLOMBIA.franjas.map((color, i): Pieza => {
-      const orilla = (alto: number) =>
-        ONDAS.map(([lejos, fuera]): Medida => [-lejos, 6.6 - alto - lejos * 0.22, fuera - 1.2]);
-      const [arriba = 0, abajo = 0] =
-        [
-          [0, 0.8],
-          [0.8, 1.2],
-          [1.2, 1.6],
-        ][i] ?? [];
-      return { forma: 'lamina', filas: [orilla(arriba), orilla(abajo)], alViento: true, color };
-    }),
+/** Asta detrás del antepecho, con la bandera caída hacia el oriente. Cómo cae y lo que se mete en el techo es estimado. */
+const TELA_CAIDA = {
+  franjas: COLOMBIA.franjas,
+  // Junto al asta la franja amarilla ocupa la mitad, como en la bandera extendida.
+  cortes: [
+    [0.3, 0.6],
+    [0.45, 0.82],
   ],
-};
+} as const;
+const BANDERA = banderas([1.2], 9.5, TELA_CAIDA, {
+  alto: 7.1,
+  pie: -1.2,
+  sale: -1.2,
+  grueso: 0.05,
+  color: 0x8a8d90,
+  tela: [-0.75, 2.7],
+  cosido: 0.6,
+});
 
 const ESCUDO = 0x8c9096;
 

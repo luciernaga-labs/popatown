@@ -281,13 +281,18 @@ export const popayan: Ciudad = {
   sonidos,
   creditos: [
     {
-      texto: '© Colaboradores de OpenStreetMap',
+      texto: '© OpenStreetMap',
       enlace: 'https://www.openstreetmap.org/copyright',
+      aviso: 'Calles y edificios: © colaboradores de OpenStreetMap, con licencia ODbL.',
+      siempreALaVista: true,
     },
     {
       texto: 'Alturas: © DLR e.V. y Airbus, Copernicus GLO-30',
       enlace:
         'https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM',
+      // La licencia dicta estas palabras y permite traducir la segunda frase.
+      aviso:
+        'Alturas: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Las organizaciones a cargo del programa Copernicus, por ley o por delegación, no asumen ninguna responsabilidad por el uso de Copernicus WorldDEM-30.',
     },
   ],
 };

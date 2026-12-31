@@ -455,8 +455,15 @@ interface Asta {
   /** Metros que sube la punta sobre el piso del balcón y que se inclina hacia la calle. */
   readonly alto: number;
   readonly sale: number;
-  /** Ancho y largo de la tela, ya caída. */
+  /** Metros del pie del asta al muro: positivos hacia la calle. */
+  readonly pie?: number;
+  /** Radio del asta. */
+  readonly grueso?: number;
+  readonly color?: number;
+  /** Ancho y largo de la tela, ya caída. Con el ancho negativo cae hacia el otro lado del asta. */
   readonly tela: readonly [ancho: number, largo: number];
+  /** Qué parte del largo va cosida al asta. Si falta, todo. */
+  readonly cosido?: number;
 }
 
 /** De la orilla del asta a la suelta: parte del ancho y metros que sale el pliegue. */
@@ -469,14 +476,21 @@ const PLIEGUES = [
   [1, 0.12],
 ] as const;
 
-/** Bandera caída, sin viento, en un asta inclinada que nace en el balcón. */
+/** Bandera caída, sin viento, en un asta que nace en el balcón o detrás del antepecho. */
 export function banderas(
   en: readonly number[],
   piso: number,
   { franjas, cortes }: Bandera,
-  { alto, sale, tela: [ancho, largo] }: Asta = { alto: 3.1, sale: 1, tela: [0.5, 1.95] },
+  {
+    alto,
+    sale,
+    pie = 0.35,
+    grueso = 0.025,
+    color: delAsta = 0x2b2624,
+    tela: [ancho, largo],
+    cosido = 1,
+  }: Asta = { alto: 3.1, sale: 1, tela: [0.5, 1.95] },
 ): Detalle {
-  const pie = 0.35;
   /** `baja` va de 0, la punta del asta, a 1, el final de la tela. */
   const punto = (lado: number, baja: number, pliegue: number): Medida => {
     const y = alto - 0.1 - baja * largo;
@@ -487,7 +501,7 @@ export function banderas(
     return [lado * ancha, y, asta + (sale - asta) * suelta + 0.05 + pliegue];
   };
   // Sin viento la tela cuelga del asta con pliegues, y los cambios de color la cruzan en diagonal.
-  const orillas = ([[0, 0], ...cortes, [1, 1]] as const).map(([asta, suelta]) =>
+  const orillas = ([[0, 0], ...cortes, [cosido, 1]] as const).map(([asta, suelta]) =>
     PLIEGUES.map(([lado, pliegue]) => {
       const baja = asta + (suelta - asta) * lado;
       return punto(lado, baja, pliegue * baja);
@@ -501,11 +515,11 @@ export function banderas(
       {
         forma: 'tubo',
         puntos: [
-          [[0, 0, pie], 0.025],
-          [[0, alto, sale], 0.02],
+          [[0, 0, pie], grueso],
+          [[0, alto, sale], grueso * 0.8],
         ],
         lados: 3,
-        color: 0x2b2624,
+        color: delAsta,
       },
       ...franjas.map(
         (color, i): Pieza => ({

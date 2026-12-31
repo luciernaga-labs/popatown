@@ -20,6 +20,7 @@ const buscar = <Elemento extends HTMLElement>(selector: string): Elemento => {
 };
 const lienzo = buscar<HTMLCanvasElement>('#mundo');
 const creditos = buscar('#creditos');
+const avisos = buscar('#avisos');
 const palanca = buscar('#palanca');
 const pomo = buscar('#palanca span');
 const ayuda = buscar('#ayuda');
@@ -30,13 +31,13 @@ const pito = buscar<HTMLButtonElement>('#pito');
 const portada = buscar('#portada');
 const barra = buscar<HTMLProgressElement>('#portada progress');
 
-for (const { texto, enlace } of popayan.creditos) {
-  const a = document.createElement('a');
-  a.textContent = texto;
-  a.href = enlace;
-  a.target = '_blank';
-  a.rel = 'noopener';
-  creditos.append(a);
+for (const { texto, enlace, aviso = texto, siempreALaVista = false } of popayan.creditos) {
+  const corto = enlazar(texto, enlace);
+  corto.classList.toggle('si-cabe', !siempreALaVista);
+  creditos.append(corto);
+  const renglon = document.createElement('li');
+  renglon.append(enlazar(aviso, enlace));
+  avisos.append(renglon);
 }
 
 const pedido = new URLSearchParams(location.search);
@@ -82,6 +83,15 @@ for (const [i, sigue] of siguen.entries()) {
 // Al medir no suena nada, para que las medidas se puedan comparar con las de antes.
 if (!mide) ponerSonido(escena, ciudad, { sonido, pito });
 if (mide) medir(escena, ciudad, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);
+
+function enlazar(texto: string, enlace: string): HTMLAnchorElement {
+  const a = document.createElement('a');
+  a.textContent = texto;
+  a.href = enlace;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
+}
 
 /** Siempre la misma hora y toda la gente y los carros: así se compara con medidas viejas. */
 function paraMedir(): Ciudad {
