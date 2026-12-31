@@ -164,6 +164,13 @@ export function ponerHora(
   return { ...mundo, hora, abiertos: abrirNegocios(negocios, mundo.abiertos, hora, jugador) };
 }
 
+/** Trae a quien acompaña al jugador, a su lado, o lo manda a casa. */
+export function acompanar(mundo: Mundo, { companero }: Entorno, va: boolean): Mundo {
+  if (va === (mundo.companero !== undefined)) return mundo;
+  const { companero: _, ...solo } = mundo;
+  return va && companero ? { ...solo, companero: traerCompanero(mundo.jugador, companero) } : solo;
+}
+
 /** Un paso. A pie arranca y frena de una, sin resbalar: así se siente suelto. */
 export function avanzar(
   mundo: Mundo,

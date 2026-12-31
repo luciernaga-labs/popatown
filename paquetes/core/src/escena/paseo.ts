@@ -8,6 +8,7 @@ import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { doblarManubrio, girarHacia } from '../mundo/monopatin.ts';
 import {
+  acompanar,
   avanzar,
   type Condiciones,
   carrosDelJugador,
@@ -79,6 +80,8 @@ export interface Paseo {
   subirse(): boolean;
   /** Se baja a un lado del carro. Dice si había por dónde. */
   bajarse(): boolean;
+  /** Trae a quien acompaña, o lo manda a casa. */
+  acompanar(va: boolean): void;
   /** Lo detiene en seco. */
   frenar(): void;
 }
@@ -213,6 +216,11 @@ export function crearPaseo(
     frenar() {
       mundo = frenar(mundo);
       antes = { ...antes, jugador: mundo.jugador };
+    },
+    acompanar(va) {
+      mundo = acompanar(mundo, entorno, va);
+      // Aparece donde queda: no viene andando desde donde estaba.
+      antes = acompanar(antes, entorno, false);
     },
     ponerHora(hora) {
       mundo = ponerHora(mundo, hora, entorno.negocios);

@@ -1,4 +1,5 @@
 import {
+  acompanar,
   avanzar,
   bajarse,
   circulosDe,
@@ -113,6 +114,16 @@ describe.each([
     }
     expect(lejos(sirioDe(mundo), mundo.jugador)).toBeLessThan(4.5);
   });
+});
+
+test('se puede ir sin Sirio y volver a traerlo donde uno esté', () => {
+  const orden = { adelante: 1, lado: 0, rumbo: 1, correr: true };
+  let mundo = acompanar(crearMundo(popayan, entorno), entorno, false);
+  for (let i = 0; i < 5 / PASO; i++) mundo = avanzar(mundo, orden, entorno);
+  expect(mundo.companero).toBeUndefined();
+  mundo = acompanar(mundo, entorno, true);
+  expect(lejos(sirioDe(mundo), mundo.jugador)).toBeLessThan(4.5);
+  expect(acompanar(mundo, entorno, true)).toBe(mundo);
 });
 
 test('con Sirio al lado los carros siguen andando', () => {

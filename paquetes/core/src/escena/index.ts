@@ -116,6 +116,8 @@ export interface Avisos {
    * esto, `Contadores.carga` cuenta lo que tarda el procesador en pedirle cada cosa.
    */
   readonly cronometrar?: boolean;
+  /** Empieza sin `Ciudad.companero`. Con `Escena.acompanar` se trae después. */
+  readonly sinCompanero?: boolean;
   /** De 0 a 1 mientras se arma la ciudad. Nunca baja, y llega a 1 justo antes de `alPintar`. */
   readonly alAvanzar?: (parte: number) => void;
   /**
@@ -147,6 +149,8 @@ export interface Escena {
   montar(): void;
   /** La sube al carro parqueado que tenga al alcance, o la baja. Si no hay, no pasa nada. */
   usarCarro(): void;
+  /** Trae a `Ciudad.companero`, o lo manda a casa. Si la ciudad no tiene, no pasa nada. */
+  acompanar(va: boolean): void;
   contar(): Contadores;
   /** Lleva la ciudad a esa hora y la deja ahí. Sin hora, la detiene donde va. */
   fijarHora(hora?: number): void;
@@ -426,6 +430,7 @@ export async function crearEscena(
     entrada,
     { conVaiven, alArrancar: avisos.alArrancar },
   );
+  if (avisos.sinCompanero) paseo.acompanar(false);
 
   let ultimaToma = 0;
   const ajustarLente = () => {
@@ -529,6 +534,10 @@ export async function crearEscena(
     },
     montar: entrada.montar,
     usarCarro: entrada.usarCarro,
+    acompanar(va) {
+      paseo.acompanar(va);
+      bucle.pedir();
+    },
     contar: () => ({
       llamadas: pintor.info.render.calls,
       triangulos: pintor.info.render.triangles,
