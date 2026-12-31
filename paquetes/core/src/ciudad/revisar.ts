@@ -1,6 +1,7 @@
 import { AVISO, ENTRE_TODOS, PASO_AL_CRUZAR } from './cebras.ts';
 import type {
   Acabado,
+  Afluencia,
   Alumbrado,
   Ave,
   Ciudad,
@@ -334,8 +335,9 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       revisarSuNegocio(id, negocio);
       revisarPuntos(id, [en], 1);
     }
-    for (const { id, modelo, desde, hasta } of ciudad.gente.ambulantes ?? []) {
+    for (const { id, modelo, desde, hasta, negocio } of ciudad.gente.ambulantes ?? []) {
       revisarId(id);
+      revisarSuNegocio(id, negocio);
       revisarPuntos(id, [desde, hasta], 2);
       // Arrancar y frenar ocupan dos metros. Con las coordenadas malas ya hay otro aviso.
       if (metrosEntre(desde, hasta) < 2) {
@@ -346,9 +348,11 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       }
     }
   }
+  if (ciudad.afluencia) revisarAfluencia(ciudad.afluencia, problemas);
   for (const grupo of ciudad.animales ?? []) {
     const { id } = grupo;
     revisarId(id);
+    if (grupo.horario) revisarHoras(id, grupo.horario, problemas);
     if (grupo.especie === 'perro') {
       revisarPuntos(id, [grupo.en], 1);
       revisarMedida(id, 'radio', grupo.radio);
@@ -358,7 +362,6 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       if (typeof grupo.pelaje !== 'number') revisarPelaje(id, grupo.pelaje);
       continue;
     }
-    if (grupo.horario) revisarHoras(id, grupo.horario, problemas);
     const { cantidad, enCelular, colores, sitio, cornisa } = grupo;
     for (const cuantas of [cantidad, enCelular]) {
       if (!(Number.isInteger(cuantas) && cuantas >= 0)) {
@@ -950,6 +953,22 @@ function revisarHorario(id: string, { prende, apaga, demora }: Horario, problema
 function revisarHoras(id: string, { desde, hasta }: HorasDeAves, problemas: string[]): void {
   if (!sonDosHoras(desde, hasta)) {
     problemas.push(`${id}: el horario necesita dos horas distintas, entre 0 y 24.`);
+  }
+}
+
+function revisarAfluencia({ cambio, dias }: Afluencia, problemas: string[]): void {
+  if (!(cambio > 0)) problemas.push('afluencia: el cambio debe ser mayor que 0.');
+  for (const [dia, franjas] of Object.entries(dias)) {
+    if (franjas[0].desde !== 0) problemas.push(`afluencia: ${dia} debe empezar a las 0.`);
+    franjas.forEach(({ desde, ...partes }, i) => {
+      // Con un cambio más largo que la franja se saltaría de una cantidad a otra.
+      if (!((franjas[i + 1]?.desde ?? 24) - desde >= cambio)) {
+        problemas.push(`afluencia: ${dia} a las ${desde} dura menos que el cambio.`);
+      }
+      if (!Object.values(partes).every((parte) => entre(parte, 0, 1))) {
+        problemas.push(`afluencia: ${dia} a las ${desde} tiene partes por fuera de 0 a 1.`);
+      }
+    });
   }
 }
 

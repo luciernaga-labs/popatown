@@ -12,11 +12,13 @@ import { apoyarCasas } from '../edificio/apoyo.ts';
 import { crearEstimador } from '../estimadas/estimar.ts';
 import { crearALaVista } from '../malla/a-la-vista.ts';
 import type { Palanca } from '../mandos/dedos.ts';
-import { ALCANCE_DE_LA_VISTA } from '../mapa/mirada.ts';
+import { ALCANCE_DE_LA_VISTA, crearMirada } from '../mapa/mirada.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearMundo, partesDe } from '../mundo/mundo.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { crearCalles } from '../transito/calles.ts';
 import { parquear } from '../transito/parqueados.ts';
+import { turnarParqueados } from '../transito/presentes.ts';
 import type { Foco } from '../transito/reparto.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 import { crearAnimales } from './animales.ts';
@@ -41,6 +43,7 @@ import { crearSuelo } from './suelo.ts';
 import { crearTelas } from './telas.ts';
 import { crearTransito } from './transito.ts';
 import { crearBrisa, crearCercania, esferasDe } from './viento.ts';
+import { crearVista } from './vista.ts';
 
 /** Segundos. Tras una pausa la gente sigue donde iba, sin dar un salto. */
 const AVANCE_MAXIMO = 0.1;
@@ -152,7 +155,7 @@ export interface Escena {
   /** Trae a `Ciudad.companero`, o lo manda a casa. Si la ciudad no tiene, no pasa nada. */
   acompanar(va: boolean): void;
   contar(): Contadores;
-  /** Lleva la ciudad a esa hora y la deja ahí. Sin hora, la detiene donde va. */
+  /** Lleva la ciudad a esa hora del mismo día y la deja ahí. Sin hora, la detiene donde va. La gente y los carros se van acomodando. */
   fijarHora(hora?: number): void;
 }
 
@@ -222,7 +225,8 @@ export async function crearEscena(
   const humo = crearHumo(ciudad, relieve, proyeccion, brisa);
   const objetos = crearObjetos(ciudad, relieve, proyeccion, tactil);
   await ceder('objetos');
-  const gente = crearGente(ciudad, relieve, proyeccion, tactil);
+  const alEntrar = partesDe(crearMundo(ciudad), ciudad.afluencia);
+  const gente = crearGente(ciudad, relieve, proyeccion, tactil, alEntrar);
   await ceder('gente');
   const fauna = reunirAnimales(ciudad, relieve.partes, proyeccion, tactil);
   const aves = reunirAves(ciudad, proyeccion, relieve);
@@ -289,6 +293,11 @@ export async function crearEscena(
 
   const camara = new PerspectiveCamera();
   camara.far = ALCANCE_DE_LA_VISTA;
+  const vista = crearVista(
+    camara,
+    relieve.terrenoEn,
+    calles?.tapa ?? crearMirada(ciudad.edificios, proyeccion),
+  );
 
   let toma: Toma | undefined;
   const ponerCamara = () => {
@@ -337,8 +346,11 @@ export async function crearEscena(
     const quietos = menosMovimiento.matches;
     const ritmo = quietos || horaFija ? undefined : ciudad.luz?.ritmo;
     const cruzan = paseo.carro ? gente.enLaCalzada(paseo.en, VE_A_LA_GENTE) : undefined;
-    const anda = !toma && paseo.seguir(avance, quietos, ritmo, cruzan);
-    if (toma) paseo.esperar(avance, quietos, dondeMirar());
+    // Todavía con la cámara del cuadro anterior: es lo que se está viendo.
+    vista.enfocar();
+    const alrededor = { vista: vista.ve, presentes: gente.presentes };
+    const anda = !toma && paseo.seguir(avance, quietos, { ...alrededor, ritmo, gente: cruzan });
+    if (toma) paseo.esperar(avance, quietos, dondeMirar(), alrededor);
     const cambiaron = paseo.abiertos !== abiertos;
     if (cambiaron) {
       abiertos = paseo.abiertos;
@@ -348,12 +360,18 @@ export async function crearEscena(
     ponerCamara();
     ponerMonopatin();
     avisarCarro();
-    const llegaron = gente.acercar(camara);
+    const { circulacion } = paseo;
+    const reloj = circulacion
+      ? circulacion.antes.reloj +
+        (circulacion.ahora.reloj - circulacion.antes.reloj) * circulacion.parte
+      : 0;
+    const otros = gente.acercar(camara);
+    vista.enfocar();
+    const llegaron = gente.ajustar(paseo.partes, segundos, reloj, vista.ve) || otros;
     ponerLuz(paseo.hora);
     animales.mover(paseo, quietos ? 0 : paseo.segundos);
     const vistos = animales.seVe(camara);
     lucesDeNoche?.poner(paseo.hora);
-    const { circulacion } = paseo;
     if (transito && circulacion) {
       const { antes, ahora, parte } = circulacion;
       transito.alumbrar(lucesDeNoche?.nivel() ?? 0);
@@ -372,10 +390,7 @@ export async function crearEscena(
     if (cambiaron || llegaron || (hayGente && (anda || !quietos)))
       gente.mover(segundos, quietos, {
         camara,
-        reloj: circulacion
-          ? circulacion.antes.reloj +
-            (circulacion.ahora.reloj - circulacion.antes.reloj) * circulacion.parte
-          : 0,
+        reloj,
         ...porDondeVa(),
       });
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
@@ -404,8 +419,14 @@ export async function crearEscena(
   const companero = reunirCompanero(ciudad, relieve, choques, arriba);
   await ceder('luces');
   const deCarro = crearChoquesDeCarro(relieve, choques);
-  const manejo = ciudad.trafico?.parqueados &&
-    calles && { choques: deCarro, inicio: parquear(calles, ciudad.trafico, deCarro) };
+  const { trafico, afluencia } = ciudad;
+  const estacionar = () => {
+    if (!trafico?.parqueados || !calles) return undefined;
+    const inicio = parquear(calles, trafico, deCarro);
+    const parqueo = afluencia && turnarParqueados(inicio, trafico.semilla);
+    return { choques: deCarro, inicio, parqueo };
+  };
+  const manejo = estacionar();
   const entrada = crearEntrada(lienzo, rumbo, {
     alCambiar: bucle.pedir,
     alMoverPalanca: avisos.alMoverPalanca,
@@ -424,6 +445,8 @@ export async function crearEscena(
       animales: fauna,
       aves,
       negocios: estorbos.negocios,
+      personas: estorbos.personas,
+      afluencia,
       calles,
       manejo,
     },

@@ -6,8 +6,8 @@ import { type Caminante, escoger } from './persona.ts';
 
 /** Quien espera en el andén y pasa cuando le toca. Un turno sí y otro no: en el que sigue, vuelve. */
 export interface Peaton extends Caminante {
-  /** Segundos: cada cuánto cruza y cuándo. */
-  readonly cruza: { readonly ciclo: number; readonly desde: number };
+  /** Por cuál de las `Ciudad.cebras`, y en segundos, cada cuánto y cuándo. */
+  readonly cruza: { readonly cebra: string; readonly ciclo: number; readonly desde: number };
 }
 
 export const esPeaton = (persona: object): persona is Peaton => 'cruza' in persona;
@@ -37,7 +37,11 @@ export function sacarPeatones(
         recorrido: { tipo: 'ruta', desde: alLado(a), hasta: alLado(b), largo, nivel: 0 },
         velocidad: PASO_AL_CRUZAR,
         fase: 0,
-        cruza: { ciclo: turno.ciclo * 2, desde: turno.desde + tarda + (i % 2) * turno.ciclo },
+        cruza: {
+          cebra: id,
+          ciclo: turno.ciclo * 2,
+          desde: turno.desde + tarda + (i % 2) * turno.ciclo,
+        },
       };
     });
   });

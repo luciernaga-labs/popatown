@@ -1,10 +1,11 @@
 import type { Arbol, Ciudad } from '../ciudad/contrato.ts';
 import { type Estorbos, estorbosDe } from '../edificio/estorbos.ts';
+import { GIRO_DE_CARRITO } from '../gente/ambulantes.ts';
 import { AL_BAILAR } from '../gente/formacion.ts';
 import { ocupar } from '../gente/sitio.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
-import { type NegocioPuesto, repartirPostes } from '../negocios/negocios.ts';
+import { type NegocioPuesto, type PosteDeNegocio, repartirPostes } from '../negocios/negocios.ts';
 import { PIE } from '../objetos/portes.ts';
 import { solidosDe } from '../objetos/solidos.ts';
 import type { Relieve } from '../suelo/relieve.ts';
@@ -25,6 +26,13 @@ const RODILLAS = 0.25;
 /** Los estorbos que nunca cambian y, aparte, los de cada negocio. */
 export interface EstorbosDeCiudad extends Estorbos {
   readonly negocios: readonly NegocioPuesto[];
+  /** Los de la gente quieta que llega y se va. Sin `Ciudad.afluencia` no hay: van con los que nunca cambian. */
+  readonly personas: readonly PersonaQuieta[];
+}
+
+/** Lo que ocupa alguien que se queda en un sitio. */
+export interface PersonaQuieta extends PosteDeNegocio {
+  readonly id: string;
 }
 
 /** Todo lo que no deja pasar a pie en la ciudad. Quien camina no está: él es el que se corre. */
@@ -39,14 +47,26 @@ export function reunirEstorbos(
   const gradas = suelo.filter(({ nivel }) => nivel > SUBIDA_MAXIMA);
   const limite = paseo?.limite?.map(proyeccion.aMetros) ?? [];
   const quietos = gente ? ocupar(ciudad, suelo, proyeccion, gente.semilla) : [];
-  const { fijos, negocios } = repartirPostes(ciudad.negocios, [
-    ...solidosDe(ciudad, proyeccion),
-    ...quietos.map(({ recorrido: { x, z, rumbo, asiento }, negocio, baile }) => {
-      const adelante = asiento === undefined ? 0 : RODILLAS;
-      const centro = { x: x + Math.sin(rumbo) * adelante, z: z - Math.cos(rumbo) * adelante };
-      return { centro, radio: CUERPO + (baile ? AL_BAILAR : 0), negocio };
-    }),
-  ]);
+  const deGente = quietos.map(({ id, recorrido, negocio, baile, atiende = false }) => {
+    const { x, z, rumbo, asiento } = recorrido;
+    const adelante = asiento === undefined ? 0 : RODILLAS;
+    const centro = { x: x + Math.sin(rumbo) * adelante, z: z - Math.cos(rumbo) * adelante };
+    return { id, centro, radio: CUERPO + (baile ? AL_BAILAR : 0), negocio, atiende };
+  });
+  const varia = ({ atiende }: (typeof deGente)[number]) =>
+    ciudad.afluencia !== undefined && !atiende;
+  const paseos = (gente?.ambulantes ?? []).flatMap(({ desde, hasta, negocio }) =>
+    [desde, hasta].map((punta) => ({
+      centro: proyeccion.aMetros(punta),
+      radio: GIRO_DE_CARRITO,
+      negocio,
+    })),
+  );
+  const { fijos, negocios } = repartirPostes(
+    ciudad.negocios,
+    [...solidosDe(ciudad, proyeccion), ...deGente.filter((uno) => !varia(uno))],
+    [...paseos, ...deGente.filter(varia)],
+  );
   return {
     muros: [
       ...deEdificios.flatMap(({ muros }) => muros),
@@ -64,6 +84,7 @@ export function reunirEstorbos(
       ...arboles.map((arbol) => ({ centro: proyeccion.aMetros(arbol.en), radio: grosorDe(arbol) })),
     ],
     negocios,
+    personas: deGente.filter(varia),
   };
 }
 

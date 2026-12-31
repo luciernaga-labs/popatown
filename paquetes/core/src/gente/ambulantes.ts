@@ -19,7 +19,7 @@ export function sacarAmbulantes(
   proyeccion: Proyeccion,
 ): Caminante[] {
   if (!gente) return [];
-  return (gente.ambulantes ?? []).map(({ id, personaje, modelo, desde: a, hasta: b }) => {
+  return (gente.ambulantes ?? []).map(({ id, personaje, modelo, desde: a, hasta: b, negocio }) => {
     const [desde, hasta] = [proyeccion.aMetros(a), proyeccion.aMetros(b)];
     const largo = Math.hypot(hasta.x - desde.x, hasta.z - desde.z);
     return {
@@ -29,6 +29,7 @@ export function sacarAmbulantes(
       velocidad: VELOCIDAD,
       fase: crearAzar(gente.semilla, 'fase', id)() * 2,
       empuja: modelo,
+      ...(negocio === undefined ? {} : { negocio, atiende: true as const }),
     };
   });
 }

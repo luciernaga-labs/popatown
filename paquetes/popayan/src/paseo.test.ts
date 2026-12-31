@@ -25,10 +25,10 @@ const relieve = crearRelieve(popayan, proyeccion);
 const { partes: suelo } = relieve;
 const deCiudad = reunirEstorbos(popayan, relieve, proyeccion);
 const { negocios } = deCiudad;
-/** Con todos los negocios abiertos: es cuando más estorba la ciudad. */
+/** Con todos los negocios abiertos y toda la gente: es cuando más estorba la ciudad. */
 const estorbos: Estorbos = {
   muros: deCiudad.muros,
-  postes: [...deCiudad.postes, ...negocios.flatMap(({ postes }) => postes)],
+  postes: [...deCiudad.postes, ...deCiudad.personas, ...negocios.flatMap(({ postes }) => postes)],
 };
 const choques = crearChoques(estorbos);
 const cerrados = crearChoques(deCiudad);
@@ -224,8 +224,9 @@ describe('caminar por el parque', () => {
     ]);
     const chuzos = negocios.find(({ clave }) => clave === 'chuzos');
     if (!chuzos) throw new Error('Faltan los chuzos');
-    // Asador, mesa, quien vende y dos clientes.
-    expect(chuzos.postes).toHaveLength(6);
+    // Asador, mesa y quien vende. Los dos clientes van y vienen.
+    expect(chuzos.postes).toHaveLength(4);
+    expect(deCiudad.personas.filter(({ negocio }) => negocio === 'chuzos')).toHaveLength(2);
     for (const { centro } of chuzos.postes) {
       const encima = { ...centro, rumbo: 0 };
       expect(alas(17, encima)).toEqual([]);

@@ -186,3 +186,54 @@ test('revisa las horas, las claves y que nada alumbre cerrado', () => {
     ]),
   );
 });
+
+describe('a la vista de quien juega', () => {
+  const ve = () => true;
+  test('no abre ni cierra mientras lo miran', () => {
+    expect(ponerHora(inicio, 18, negocios, ve).abiertos).toEqual([]);
+    const abierto = ponerHora(inicio, 18, negocios);
+    expect(ponerHora(abierto, 22, negocios, ve).abiertos).toEqual(['cena']);
+    expect(ponerHora(abierto, 22, negocios).abiertos).toEqual([]);
+  });
+});
+
+describe('con más o menos gente', () => {
+  const llena = [{ desde: 0, gente: 1, andenes: 1, vehiculos: 1, parqueados: 1 }] as const;
+  const afluencia = {
+    entrada: 'domingo',
+    cambio: 1,
+    dias: {
+      ...{ lunes: llena, martes: llena, miercoles: llena, jueves: llena, viernes: llena },
+      ...{ sabado: llena, domingo: llena },
+    },
+  } as const;
+  const deHoras = { ...ciudad, afluencia };
+  const suyos = reunirEstorbos(deHoras, relieve, proyeccion);
+  const con = { choques: crearChoques(suyos), negocios: suyos.negocios, personas: suyos.personas };
+  const alOriente = { ...alNorte, rumbo: Math.PI / 2 };
+  /** `espera` está de pie en (20, 3). */
+  const llegaA = (quietos: readonly string[]) => {
+    let mundo: Mundo = { ...crearMundo(deHoras, con), jugador: { x: 15, z: 3, rumbo: 0 } };
+    const presentes = { quietos: new Set(quietos), cebras: new Set<string>() };
+    for (let i = 0; i < 300; i++) mundo = avanzar(mundo, alOriente, con, { presentes });
+    return mundo.jugador;
+  };
+
+  test('por donde no hay nadie se pasa, y a quien está hay que rodearlo', () => {
+    expect(suyos.personas.map(({ id }) => id)).toContain('espera');
+    expect(llegaA([]).z).toBeCloseTo(3);
+    expect(llegaA([]).x).toBeGreaterThan(21);
+    const { x, z } = llegaA(['espera']);
+    expect(x < 20 || Math.abs(z - 3) > 0.3).toBe(true);
+  });
+
+  test('a medianoche sigue el otro día', () => {
+    const ritmo = [{ desde: 0, segundosPorHora: 1 }];
+    let mundo: Mundo = { ...crearMundo(deHoras, con), hora: 23.9 };
+    expect(mundo.dia).toBe('domingo');
+    for (let i = 0; i < 30; i++) mundo = avanzar(mundo, alNorte, con, { ritmo });
+    expect(mundo.hora).toBeLessThan(1);
+    expect(mundo.dia).toBe('lunes');
+    expect(ponerHora(mundo, 0.1, []).dia).toBe('lunes');
+  });
+});

@@ -23,6 +23,10 @@ export interface Caminante extends Persona {
   readonly grupo?: string;
   /** Clave en `Ciudad.modelos` del carrito que empuja. */
   readonly empuja?: string;
+  /** Clave en `Ciudad.negocios`: solo sale mientras abre. */
+  readonly negocio?: string;
+  /** Trabaja ahí, haya la gente que haya. */
+  readonly atiende?: true;
 }
 
 export interface Lugar {

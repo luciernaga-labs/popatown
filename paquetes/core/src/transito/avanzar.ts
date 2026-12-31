@@ -52,6 +52,10 @@ export interface Alrededor {
   readonly estorbos?: readonly Estorbo[];
   /** Nadie se mueve, pero al que se aleja se le busca otro sitio. */
   readonly quietos?: boolean;
+  /** Cuántos debe haber frente a los de `Trafico`, de 0 a 1. Si falta, todos. */
+  readonly parte?: number | undefined;
+  /** Las cebras por las que está cruzando gente en estos días y horas. Si falta, por todas. */
+  readonly cruzan?: ReadonlySet<string> | undefined;
 }
 
 /** Todo en metros. */
@@ -101,8 +105,9 @@ export function crearCirculacion(
   calles: Calles,
   { densidad, semilla }: Trafico,
   foco: Punto,
+  parte?: number,
 ): Circulacion {
-  const carros = sembrar(calles, semilla, densidad, foco);
+  const carros = sembrar(calles, semilla, densidad, foco, [], [], parte);
   return { semilla, densidad, foco: { x: foco.x, z: foco.z }, carros, cruces: {}, reloj: 0 };
 }
 
@@ -114,18 +119,19 @@ export function crearCirculacion(
 export function avanzarTrafico(
   antes: Circulacion,
   calles: Calles,
-  { foco, estorbos = [], quietos = false }: Alrededor,
+  { foco, estorbos = [], quietos = false, parte, cruzan }: Alrededor,
   dt: number,
 ): Circulacion {
   const { semilla, densidad } = antes;
   const { red, vehiculos, semaforos = [], cebras = [] } = calles;
+  const usada = (id: string) => cruzan?.has(id) ?? true;
   const reloj = quietos ? antes.reloj : antes.reloj + dt;
   const nuevo = { semilla, densidad, foco: { x: foco.x, z: foco.z }, reloj };
   if (haySalto(antes.foco, foco)) {
-    const carros = sembrar(calles, semilla, densidad, foco, antes.carros, estorbos);
+    const carros = sembrar(calles, semilla, densidad, foco, antes.carros, estorbos, parte);
     return { ...nuevo, carros, cruces: {} };
   }
-  const carros = reubicar(antes.carros, calles, semilla, densidad, foco, dt, estorbos);
+  const carros = reubicar(antes.carros, calles, semilla, densidad, foco, dt, estorbos, parte);
   if (quietos) return { ...nuevo, carros, cruces: soltarTurnos(antes.cruces, carros) };
 
   const cuerpos = ubicarCuerpos(red, vehiculos, carros);
@@ -166,7 +172,7 @@ export function avanzarTrafico(
     const tope = Math.min(
       topeDe(red, carro, vehiculo, adelante, paradas.get(id)),
       aproximacion(libre - FRENTE_AL_ESTORBO),
-      aproximacion(hastaLaCebra(red, carro, vehiculo.largo, cebras, reloj, adelante)),
+      aproximacion(hastaLaCebra(red, carro, vehiculo.largo, cebras, reloj, adelante, usada)),
     );
     const nueva = Math.min(
       marcha + vehiculo.aceleracion * dt,
@@ -232,6 +238,7 @@ function hastaLaCebra(
   cebras: readonly Cebra[],
   reloj: number,
   adelante: DeAdelante | undefined,
+  usada: (id: string) => boolean,
 ): number {
   if (cebras.length === 0) return Number.POSITIVE_INFINITY;
   const trompa = avance + largo / 2;
@@ -246,7 +253,8 @@ function hastaLaCebra(
         adelante !== undefined &&
         adelante.trasera > inicio + pedazo.empieza &&
         adelante.trasera - HUECO - largo < inicio + pedazo.termina;
-      if (sinCampo || (cebra && estaOcupada(cebra, pedazo, reloj))) return Math.max(0, falta);
+      if (sinCampo || (cebra && usada(cebra.id) && estaOcupada(cebra, pedazo, reloj)))
+        return Math.max(0, falta);
     }
   }
   return Number.POSITIVE_INFINITY;

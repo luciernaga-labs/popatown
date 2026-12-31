@@ -2,7 +2,13 @@ import { describe, expect, test } from 'vitest';
 import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { type Andanza, andar } from './andanza.ts';
-import { type EstadoAnimal, entreAnimales, moverAnimales, reunirAnimales } from './manada.ts';
+import {
+  type EstadoAnimal,
+  entreAnimales,
+  estorbosDeAnimales,
+  moverAnimales,
+  reunirAnimales,
+} from './manada.ts';
 import { ARRIBA, posarPaloma } from './paloma.ts';
 import { bultosDe, cuantoEchado, posarPerro } from './perro.ts';
 
@@ -267,4 +273,29 @@ test('entre dos pasos se dibuja en el medio', () => {
   const a = animales.inicio;
   const b = pasar(a, LEJOS);
   expect(entreAnimales(a, b, 0.5).palomas?.reloj).toBeCloseTo(PASO / 2);
+});
+
+test('un perro con horario entra de noche y sale de día, si nadie lo mira', () => {
+  const [casero] = ciudad.animales.filter((grupo) => grupo.especie === 'perro');
+  if (!casero) throw new Error('Falta el perro');
+  const conHorario = reunirAnimales(
+    { animales: [{ ...casero, horario: { desde: 8, hasta: 20 } }] } as unknown as Ciudad,
+    [],
+    proyeccion,
+    false,
+  );
+  const mover = (estados: typeof animales.inicio, hora: number, seVe = false) =>
+    moverAnimales(conHorario, estados, {
+      ...{ ahora: LEJOS, radio: 0.35, segundos: PASO, quietos: false, hora },
+      seVe: () => seVe,
+    });
+  const estorba = (estados: typeof animales.inicio) =>
+    estorbosDeAnimales(conHorario, estados).length > 0;
+  const deDia = mover(conHorario.inicio, 12);
+  expect(estorba(deDia)).toBe(true);
+  expect(estorba(mover(deDia, 22, true))).toBe(true);
+  const deNoche = mover(deDia, 22);
+  expect(estorba(deNoche)).toBe(false);
+  expect(estorba(mover(deNoche, 9, true))).toBe(false);
+  expect(estorba(mover(deNoche, 9))).toBe(true);
 });

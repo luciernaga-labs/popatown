@@ -277,6 +277,8 @@ export function crearAnimales(
     ponerMancha(palomas.length + k, [0, 0, 0], 0, 0);
   };
   let iba = false;
+  /** Cuáles perros están en su casa. */
+  const adentro = perros.map(() => false);
 
   return {
     grupo,
@@ -321,6 +323,13 @@ export function crearAnimales(
       for (const [k, { id, andanza, nivel, talla }] of perros.entries()) {
         const estado = estados[id];
         if (!estado) continue;
+        if (adentro[k] !== (estado.adentro === true)) {
+          adentro[k] = estado.adentro === true;
+          for (const copia of copiasDePerro[k] ?? []) malla.setVisibleAt(copia, !adentro[k]);
+          esferas[palomas.length + k]?.center.set(0, FUERA, 0);
+          ponerMancha(palomas.length + k, [0, 0, 0], 0, 0);
+        }
+        if (estado.adentro) continue;
         const postura = posarPerro(andanza, nivel, estado.reloj, estado.marcha, ahora, talla);
         const [x, , z] = postura.tronco.origen;
         const piso = terrenoEn({ x, z });
