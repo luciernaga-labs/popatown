@@ -133,12 +133,20 @@ export function enderezarCalles(
     calles.map((via, i) => {
       const suyos = tramos[i] ?? [];
       const anchos = anchosDe[i] ?? [];
+      // Con el ancho ya decidido, una cuadra que casi deja sin andén a una acera le cede del que sobra al frente.
+      const ejesFinales = suyos.map((tramo, k) => {
+        const ancho = anchos[k] ?? via.ancho;
+        const eje = ejes[i]?.[k] ?? [];
+        return quedaDispareja(tramo, eje, ancho)
+          ? centrarEnLaCuadra(tramo, corridas, sonCruce, ancho, ancho)
+          : eje;
+      });
       const enSuSitio = (esquina: number) => sumar(esquinas[esquina], corridas[esquina]);
       const pedazos: { ancho: number; puntos: Punto[] }[] = [];
       for (const [k, tramo] of suyos.entries()) {
         const ancho = anchos[k] ?? via.ancho;
         const [a, b] = [enSuSitio(tramo.a), enSuSitio(tramo.b)];
-        const bocas = (ejes[i]?.[k] ?? []).slice(1, -1).map(({ avance, corrida }) => {
+        const bocas = (ejesFinales[k] ?? []).slice(1, -1).map(({ avance, corrida }) => {
           const recto = sumar(esquinas[tramo.a], por(tramo.rumbo, avance));
           return sumar(recto, por(tramo.normal, corrida));
         });
@@ -539,6 +547,7 @@ function centrarEnLaCuadra(
   corridas: readonly Punto[],
   sonCruce: readonly boolean[],
   ancho: number,
+  calzada = CALZADA_MINIMA,
 ): Corrida[] {
   const { a, b, rumbo, normal, largo, libres } = tramo;
   const [corridaA, corridaB] = [corridas[a] ?? CERO, corridas[b] ?? CERO];
@@ -549,7 +558,7 @@ function centrarEnLaCuadra(
     { avance: fin, corrida: punto(corridaB, normal) },
   ];
   const adentro = fin - inicio - BOCA * 2;
-  const minimo = CALZADA_MINIMA / 2 + ANDEN_MINIMO;
+  const minimo = calzada / 2 + ANDEN_MINIMO;
   const apretadas = libres.filter(([avance, izquierda, derecha]) => {
     const corrida = corridaEn(recto, avance);
     return Math.min(izquierda + corrida, derecha - corrida) < minimo - 0.05;
@@ -582,6 +591,18 @@ function centrarEnLaCuadra(
     return [{ avance, corrida: corridaEn(recto, avance) + corto }];
   });
   return [...recto.slice(0, 1), ...bocas, ...recto.slice(1)];
+}
+
+/** Si a una acera casi no le queda andén y a la del frente le sobra en ese mismo sitio. */
+function quedaDispareja({ libres }: Tramo, eje: readonly Corrida[], ancho: number): boolean {
+  const disparejas = libres.filter(([avance, izquierda, derecha]) => {
+    const corrida = corridaEn(eje, avance);
+    const [uno = 0, otro = 0] = [izquierda + corrida, derecha - corrida]
+      .map((lado) => lado - ancho / 2)
+      .sort((a, b) => a - b);
+    return uno < ANDEN_MINIMO - 0.05 && otro > ANDEN_DESEADO;
+  });
+  return disparejas.length >= APRETADAS;
 }
 
 /** Un solo ancho para toda la cuadra: el pedido o el que deja andén a los dos lados. */
