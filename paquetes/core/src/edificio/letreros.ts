@@ -36,19 +36,41 @@ export const largoDe = ({ ancho, alto }: Letrero): number => ancho / alto;
 /** Lo que se deja entre dos textos del mismo renglón, para que de lejos no se mezclen. */
 const AIRE = 0.5;
 
+/** Dónde lee un letrero su texto en la imagen. */
+interface Puesto {
+  readonly letrero: Letrero;
+  readonly renglon: number;
+  /** En altos de una mayúscula. */
+  readonly inicio: number;
+}
+
 /** Reparte los textos en renglones que miden lo que el más largo. En altos de una mayúscula. */
 export function acomodar(letreros: readonly Letrero[]) {
   const largo = Math.max(...letreros.map(largoDe));
-  /** Lo ocupado de cada renglón. Cada letrero va en el primero donde quepa: así la imagen sale más baja. */
+  // Del más largo al más corto, y cada uno en el primer renglón donde quepa: así la imagen sale más baja.
+  const porLargo = [...letreros].sort((uno, otro) => largoDe(otro) - largoDe(uno));
+  /** Lo ocupado de cada renglón. */
   const ocupado: number[] = [];
-  const puestos = letreros.map((letrero) => {
+  /** Un texto repetido con la misma forma se escribe una sola vez. */
+  const escritos = new Map<string, Puesto>();
+  const puestos = porLargo.map((letrero) => {
+    const clave = `${largoDe(letrero).toFixed(2)} ${letrero.texto}`;
+    const escrito = escritos.get(clave);
+    if (escrito) return { ...escrito, letrero };
     const cabe = ocupado.findIndex((inicio) => inicio + largoDe(letrero) <= largo);
     const renglon = cabe < 0 ? ocupado.length : cabe;
     const inicio = ocupado[renglon] ?? 0;
     ocupado[renglon] = inicio + largoDe(letrero) + AIRE;
-    return { letrero, renglon, inicio };
+    const puesto = { letrero, renglon, inicio };
+    escritos.set(clave, puesto);
+    return puesto;
   });
-  return { largo, renglones: Math.max(ocupado.length, 1), puestos };
+  return {
+    largo,
+    renglones: Math.max(ocupado.length, 1),
+    puestos,
+    escritos: [...escritos.values()],
+  };
 }
 
 /** Un rectángulo por letrero y dónde lee cada punta en la imagen de los textos. */

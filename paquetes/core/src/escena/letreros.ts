@@ -40,14 +40,14 @@ export function crearLetreros(
   const pincel = lienzo.getContext('2d');
   if (letreros.length === 0 || !pincel) return undefined;
 
-  const { largo: ancho, renglones, puestos } = acomodar(letreros);
+  const { largo: ancho, renglones, escritos } = acomodar(letreros);
   const alto = Math.ceil(RENGLON * MAYUSCULA);
   lienzo.width = Math.ceil(ancho * MAYUSCULA);
   lienzo.height = alto * renglones;
   pincel.fillRect(0, 0, lienzo.width, lienzo.height);
   pincel.fillStyle = 'white';
   pincel.textAlign = 'center';
-  for (const { letrero, renglon, inicio } of puestos) {
+  for (const { letrero, renglon, inicio } of escritos) {
     const largo = largoDe(letrero) * MAYUSCULA;
     const escribir = (tamano: number) => {
       pincel.font = `bold ${tamano}px ${LETRA}`;

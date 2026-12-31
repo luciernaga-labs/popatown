@@ -1,4 +1,5 @@
 import { biblioteca } from './biblioteca.ts';
+import { calle1 } from './calle-1.ts';
 import { calle2Oriente } from './calle-2-oriente.ts';
 import { calle3 } from './calle-3.ts';
 import { calle3Carrera4 } from './calle-3-carrera-4.ts';
@@ -44,7 +45,9 @@ import { carrera11Calle3 } from './carrera-11-calle-3.ts';
 import { carrera11Calle4 } from './carrera-11-calle-4.ts';
 import { carrera11Calle5 } from './carrera-11-calle-5.ts';
 import { conventoDeSanFrancisco } from './convento-san-francisco.ts';
+import { edificioNegret } from './edificio-negret.ts';
 import { escuelaTaller } from './escuela-taller.ts';
+import { loteria } from './loteria.ts';
 import { museoValencia } from './museo-valencia.ts';
 import { parqueCaldas } from './parque-caldas.ts';
 import type { Receta } from './receta.ts';
@@ -104,6 +107,9 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera11Calle4,
   carrera11Calle3,
   carrera11Calle2,
+  calle1,
+  loteria,
+  edificioNegret,
   biblioteca,
   { 'edificio-556832992': escuelaTaller },
   { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },
@@ -122,6 +128,10 @@ export const topes: Readonly<Record<string, number>> = {
   'conjunto-9900479': 2050,
   // Un portal de trece arcos y tres pisos de ventanas, en 51 m de frente.
   'edificio-745996527': 2500,
+
+  // --- edificioNegret ---
+  // Siete filas de ventanas en cuatro costados, más de 400, y la escultura. Antes gastaba 5.244. Propuesto.
+  'edificio-556832998': 2400,
 
   // --- escuela-taller ---
   // Frente de yeso con siete ejes, frontones, balaustres y dos portones de hierro, y 54 m sobre la carrera 9. Propuesto.
