@@ -18,11 +18,12 @@ export interface Empuje {
 }
 
 export interface Dedos {
-  /** Un dedo toca la pantalla, que tiene ese ancho. */
-  apoyar(id: number, en: Toque, ancho: number): void;
+  /** Un dedo toca la pantalla, que tiene ese ancho. `ahora` va en milisegundos. */
+  apoyar(id: number, en: Toque, ancho: number, ahora?: number): void;
   /** Devuelve cuánto giró la mirada, si ese dedo era el de mirar. */
   mover(id: number, en: Toque): Toque | undefined;
-  soltar(id: number): void;
+  /** Devuelve dónde tocó, si fue un toque corto y no un arrastre. Sin `ahora` el dedo se perdió: no es un toque. */
+  soltar(id: number, ahora?: number): Toque | undefined;
   soltarTodos(): void;
   empuje(): Empuje;
   /** Falta si nadie la está usando. */
@@ -39,6 +40,10 @@ const EMPIEZA_A_CORRER = 0.97;
 /** Es menor para que en el borde no se corra y se camine a tirones. */
 const DEJA_DE_CORRER = 0.8;
 
+/** Milisegundos y puntos de la página: más largo o más corrido ya es caminar o mirar. */
+const TOQUE_CORTO = 280;
+const SIN_CORRERSE = 10;
+
 const QUIETO: Empuje = { adelante: 0, lado: 0, correr: false };
 
 /**
@@ -49,17 +54,23 @@ export function crearDedos(): Dedos {
   let camina: { readonly id: number; centro: Toque; en: Toque } | undefined;
   let mira: { readonly id: number; en: Toque } | undefined;
   let corre = false;
+  /** Los que todavía pueden ser un toque corto, aunque no lleven la palanca ni la mirada. */
+  const cortos = new Map<number, { readonly en: Toque; readonly desde: number }>();
 
   const soltarPalanca = () => {
     camina = undefined;
     corre = false;
   };
   return {
-    apoyar(id, en, ancho) {
+    apoyar(id, en, ancho, ahora = 0) {
+      cortos.set(id, { en, desde: ahora });
       if (!camina && en.x < ancho / 2) camina = { id, centro: en, en };
       else mira ??= { id, en };
     },
     mover(id, en) {
+      const corto = cortos.get(id);
+      if (corto && Math.hypot(en.x - corto.en.x, en.y - corto.en.y) > SIN_CORRERSE)
+        cortos.delete(id);
       if (mira?.id === id) {
         const giro = { x: en.x - mira.en.x, y: en.y - mira.en.y };
         mira.en = en;
@@ -75,13 +86,17 @@ export function crearDedos(): Dedos {
       corre = lejos >= (corre ? DEJA_DE_CORRER : EMPIEZA_A_CORRER);
       return undefined;
     },
-    soltar(id) {
+    soltar(id, ahora = Number.POSITIVE_INFINITY) {
       if (camina?.id === id) soltarPalanca();
       if (mira?.id === id) mira = undefined;
+      const corto = cortos.get(id);
+      cortos.delete(id);
+      return corto && ahora - corto.desde <= TOQUE_CORTO ? corto.en : undefined;
     },
     soltarTodos() {
       soltarPalanca();
       mira = undefined;
+      cortos.clear();
     },
     empuje() {
       if (!camina) return QUIETO;

@@ -8,7 +8,10 @@ const claves = (objeto: object | undefined) => Object.keys(objeto ?? {}).sort();
 
 describe('Los sonidos de Popayán', () => {
   test('Cada motor, cada canto y cada ritmo es de alguien que existe, y nadie se queda mudo', () => {
-    expect(claves(sonidos.motores)).toEqual(claves(popayan.vehiculos));
+    const conMotor = Object.entries(popayan.vehiculos ?? {}).filter(
+      ([, { clase }]) => clase !== 'monopatin',
+    );
+    expect(claves(sonidos.motores)).toEqual(claves(Object.fromEntries(conMotor)));
     expect(claves(sonidos.cantos)).toEqual(popayan.aves?.map(({ id }) => id).sort());
     expect(claves(sonidos.ritmos)).toEqual(popayan.gente?.bailes?.map(({ id }) => id).sort());
   });

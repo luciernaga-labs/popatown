@@ -32,21 +32,29 @@ const HACIA_LA_CALLE_1 = trazadoDe('via-713170436');
 const [ALTO, CRUCE] = [SUBIDA[0], SUBIDA.at(-1)];
 if (!ALTO || !CRUCE) throw new Error('Falta la subida de la carrera 5.');
 
+const MONOPATIN = { id: -1, vehiculo: 'monopatin', tono: 0, velocidad: 0 };
+
 /** Lleva a alguien por esos puntos y devuelve por dónde pasó. */
 function llevar(
   puntos: readonly Punto[],
-  mando: { readonly correr: boolean; readonly monopatin?: boolean },
+  {
+    correr,
+    monopatin,
+  }: { readonly correr: boolean; readonly monopatin?: Mundo['jugador']['monopatin'] },
 ): Punto[] {
   const [salida, ...paradas] = puntos;
   if (!salida) throw new Error('Falta la salida.');
-  let mundo: Mundo = { ...crearMundo(popayan), jugador: { ...salida, rumbo: 0 } };
+  let mundo: Mundo = {
+    ...crearMundo(popayan),
+    jugador: { ...salida, rumbo: 0, ...(monopatin && { monopatin }) },
+  };
   const huella: Punto[] = [];
   for (const [i, parada] of paradas.entries()) {
     const falta = () => Math.hypot(parada.x - mundo.jugador.x, parada.z - mundo.jugador.z);
     for (let paso = 0; paso < 6000 && falta() > 0.6; paso++) {
       const { x, z } = mundo.jugador;
       const rumbo = Math.atan2(parada.x - x, z - parada.z);
-      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, ...mando }, { choques, arriba });
+      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr }, { choques, arriba });
       huella.push({ x: mundo.jugador.x, z: mundo.jugador.z });
     }
     expect(falta(), `parada ${i + 1}`).toBeLessThanOrEqual(0.6);
@@ -94,7 +102,7 @@ describe('la subida de la carrera 5', () => {
   test.each([
     ['a pie', { correr: false }],
     ['corriendo', { correr: true }],
-    ['en monopatín', { correr: true, monopatin: true }],
+    ['en monopatín', { correr: true, monopatin: MONOPATIN }],
   ] as const)('se recorre %s de la calle 1 a la calle 3 y al puente, sin saltos', (_, mando) => {
     const subida = [...HACIA_LA_CALLE_1.slice(0, 2).toReversed(), ...SUBIDA.toReversed()];
     for (const camino of [subida, subida.toReversed(), [...AL_PUENTE].toReversed()]) {

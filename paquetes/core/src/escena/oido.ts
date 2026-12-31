@@ -41,15 +41,15 @@ export function crearOido(
     });
   };
   return () => {
-    const { carro, monopatin, companero, tiempo } = paseo;
+    const { carro, montura, companero, tiempo } = paseo;
     const { x, z } = paseo.en;
     return {
       en: { x, z },
       mira: paseo.mira,
       hora: paseo.hora,
       piso: pisoEn(),
-      va: carro ? 'carro' : monopatin ? 'monopatin' : 'pie',
-      rapidez: carro?.rapidez ?? monopatin?.rapidez ?? 0,
+      va: carro ? 'carro' : montura ? 'monopatin' : 'pie',
+      rapidez: carro?.rapidez ?? montura?.rapidez ?? 0,
       ...(carro && { vehiculo: carro.vehiculo }),
       partes: paseo.partes,
       ...(tiempo && { tiempo }),

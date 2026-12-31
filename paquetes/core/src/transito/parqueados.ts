@@ -1,7 +1,7 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Choques } from '../choques/choques.ts';
-import type { Trafico } from '../ciudad/contrato.ts';
-import type { Punto } from '../mapa/proyeccion.ts';
+import type { Parqueadero, Trafico } from '../ciudad/contrato.ts';
+import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import type { Calles } from './calles.ts';
 import { dondeVa, enElCarril, type Pose, type Vehiculos } from './carro.ts';
 import { type Bulto, lejosDelBulto } from './esquivar.ts';
@@ -15,8 +15,13 @@ export interface Parqueado extends Pose {
   readonly vehiculo: string;
   /** De 0 a 1: cuál de las pinturas de su modelo lleva. */
   readonly tono: number;
-  /** Lo dejó ahí quien juega. Puede estorbar en un carril, así que el tráfico lo mira. */
+  /**
+   * Está donde alguien lo puso: quien juega, o la ciudad al empezar. No se va con la hora, y como puede estorbar
+   * en un carril, el tráfico lo mira.
+   */
   readonly movido?: true;
+  /** Si quedó encima de un puente. */
+  readonly arriba?: true;
 }
 
 /** Todo en metros. */
@@ -56,14 +61,29 @@ export function circulosDe({ x, z, rumbo }: Pose, largo: number, ancho: number):
   });
 }
 
-/** Reparte carros quietos junto a los andenes, solo donde no estorban a los que pasan. */
+/** Reparte vehículos quietos junto a los andenes, solo donde no estorban a los que pasan. */
 export function parquear(
   { red, vehiculos }: Calles,
   { semilla, parqueados }: Trafico,
   choques: Choques,
 ): readonly Parqueado[] {
-  if (!parqueados) return [];
-  const { ocupacion, vehiculos: claves } = parqueados;
+  const puestos: Parqueado[] = [];
+  for (const [i, grupo] of (parqueados ?? []).entries()) {
+    // Cada grupo tiene su propio azar: agregar otro no mueve a los de antes.
+    const cual = i === 0 ? 'parqueado' : `parqueado ${i}`;
+    puestos.push(...repartir({ red, vehiculos }, grupo, semilla, cual, choques, puestos));
+  }
+  return puestos;
+}
+
+function repartir(
+  { red, vehiculos }: Pick<Calles, 'red' | 'vehiculos'>,
+  { ocupacion, vehiculos: claves }: Parqueadero,
+  semilla: number,
+  cual: string,
+  choques: Choques,
+  antes: readonly Parqueado[],
+): Parqueado[] {
   const puestos: Parqueado[] = [];
   for (const [tramo, { desde, hasta, largo: metros, prioridad }] of red.tramos.entries()) {
     // Donde nadie cede el paso, uno quieto los frenaría a todos.
@@ -71,7 +91,7 @@ export function parquear(
     const deVuelta = red.tramos.some((otro) => otro.desde === hasta && otro.hasta === desde);
     // En una de dos sentidos, la izquierda es la derecha de los que vienen.
     for (const lado of deVuelta ? [1] : [1, -1]) {
-      const azar = crearAzar(semilla, 'parqueado', `${tramo} ${lado}`);
+      const azar = crearAzar(semilla, cual, `${tramo} ${lado}`);
       let avance = A_LA_ESQUINA + azar() * DE_UNO_A_OTRO;
       while (avance < metros - A_LA_ESQUINA) {
         const [ocupado, prefiere, tono] = [azar() < ocupacion, azar(), azar()];
@@ -82,8 +102,8 @@ export function parquear(
           : []) {
           const { largo = 0, ancho = 0 } = vehiculos[vehiculo] ?? {};
           const pose = orillar(red, tramo, avance, lado, { largo, ancho }, choques);
-          if (!pose || puestos.some((otro) => estanCerca(pose, otro))) continue;
-          puestos.push({ ...pose, id: puestos.length, vehiculo, tono });
+          if (!pose || [...antes, ...puestos].some((otro) => estanCerca(pose, otro))) continue;
+          puestos.push({ ...pose, id: antes.length + puestos.length, vehiculo, tono });
           break;
         }
         avance += DE_UNO_A_OTRO;
@@ -92,6 +112,21 @@ export function parquear(
   }
   return puestos;
 }
+
+/** Los que la ciudad puso a mano, con ids que siguen a los que ya hay. */
+export const ponerALaMano = (
+  { aLaMano = [] }: Trafico,
+  { aMetros }: Proyeccion,
+  desde: number,
+): readonly Parqueado[] =>
+  aLaMano.map(({ vehiculo, en, giro }, i) => ({
+    ...aMetros(en),
+    rumbo: (giro * Math.PI) / 180,
+    id: desde + i,
+    vehiculo,
+    tono: (i % 5) / 5,
+    movido: true,
+  }));
 
 type Medidas = Pick<Bulto, 'largo' | 'ancho'>;
 
@@ -181,16 +216,16 @@ const estanCerca = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z) < DE
 const cabe = (pose: Pose, { largo, ancho }: Medidas, choques: Choques) =>
   circulosDe(pose, largo, ancho).every((en) => choques.cabe(en, ancho / 2 + AL_BORDILLO));
 
-/** Lo que ocupan los que están cerca de un punto. */
+/** Lo que ocupan los que están cerca de un punto, por el suelo. A los de un puente se les pasa por debajo. */
 export const parqueadosCerca = (
   parqueados: readonly Parqueado[],
   vehiculos: Vehiculos,
   punto: Punto,
   metros: number,
 ): Bulto[] =>
-  parqueados.flatMap(({ x, z, rumbo, vehiculo }) => {
+  parqueados.flatMap(({ x, z, rumbo, vehiculo, arriba }) => {
     const medidas = vehiculos[vehiculo];
-    if (!medidas) return [];
+    if (!medidas || arriba) return [];
     const { largo, ancho } = medidas;
     return Math.hypot(x - punto.x, z - punto.z) < metros + largo / 2
       ? [{ x, z, rumbo, largo, ancho }]

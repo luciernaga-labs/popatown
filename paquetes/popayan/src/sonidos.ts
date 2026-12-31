@@ -214,6 +214,9 @@ export const sonidos: Sonidos = {
     busetaRoja: 'diesel',
     busetaVerde: 'diesel',
     furgon: 'diesel',
+    motoSola: 'moto',
+    deportivaSola: 'moto',
+    automaticaSola: 'automatica',
   } satisfies Record<keyof typeof vehiculos, Motor>,
   // Hechos de memoria con la forma general de cada canto, sin copiar una grabación.
   cantos: {

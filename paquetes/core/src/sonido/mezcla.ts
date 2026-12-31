@@ -236,8 +236,10 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
     const { va: anda, voces } = sonarMotor('propio', motor, antes, rapidez, segundos);
     propio = anda;
     const rueda = Math.min(rapidez / 12, 1);
+    // Una moto propia guarda con el carro propio la misma proporción que en la calle, y nada lo pasa.
+    const volumen = VOLUMEN.propio * Math.min(VOLUMEN[motor] / VOLUMEN.carro, 1);
     return [
-      ...voces.map((voz) => ({ ...voz, ...aqui(VOLUMEN.propio * voz.fuerza) })),
+      ...voces.map((voz) => ({ ...voz, ...aqui(volumen * voz.fuerza) })),
       {
         ...aqui(VOLUMEN.rodadura * rueda),
         ...{ clave: 'rodadura', onda: 'rodadura', tono: 0.7 + 0.5 * rueda, empieza: 0 },

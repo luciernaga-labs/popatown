@@ -10,7 +10,11 @@ import { crearRed } from './red.ts';
 const proyeccion = crearProyeccion([0, 0]);
 const compacto = { largo: 4, ancho: 1.7 };
 const vehiculos = { compacto } as unknown as Parameters<typeof parquear>[0]['vehiculos'];
-const trafico = { densidad: 1, semilla: 1, parqueados: { ocupacion: 1, vehiculos: ['compacto'] } };
+const trafico = {
+  densidad: 1,
+  semilla: 1,
+  parqueados: [{ ocupacion: 1, vehiculos: ['compacto'] }],
+};
 const ANCHO = 14;
 
 function repartir(transito: Transito, conCebra = false) {

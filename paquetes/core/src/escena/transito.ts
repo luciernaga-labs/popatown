@@ -24,6 +24,7 @@ import type {
   Pieza,
   PiezasDeVehiculo,
   Rueda,
+  Vehiculo,
 } from '../ciudad/contrato.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { ENTRE_EJES } from '../mundo/manejo.ts';
@@ -102,7 +103,10 @@ export interface TransitoEnEscena {
 }
 
 /** El carro que maneja el jugador, donde va. */
-export type Propio = Omit<Parqueado, 'movido'> & Pick<Andado, 'velocidad' | 'timon'>;
+export interface Propio extends Omit<Parqueado, 'movido'>, Pick<Andado, 'velocidad' | 'timon'> {
+  /** Si lo ve desde encima, aquí solo va su luz en el piso. */
+  readonly soloLuz?: boolean;
+}
 
 /** Las luces de los semáforos: el lado y el fondo de cada una, en metros, y su color prendida. */
 const FOCO = { radio: 0.11, fondo: 0.05, lados: 8 };
@@ -260,7 +264,7 @@ export function crearTransito(
   const equipar = (
     aparejo: Aparejo,
     vehiculo: string,
-    { modelo }: NonNullable<Ciudad['vehiculos']>[string],
+    { modelo }: Vehiculo,
     escala: number,
     luz: 'parqueado' | 'andando' | 'frenando',
   ) => {
@@ -288,7 +292,7 @@ export function crearTransito(
       if (rueda) malla.setMatrixAt(copia, ponerRueda(matriz, sitio, rueda, gesto, escala));
     }
   };
-  const chasisDe = ({ largo, modelo }: NonNullable<Ciudad['vehiculos']>[string]): Chasis => {
+  const chasisDe = ({ largo, modelo }: Vehiculo): Chasis => {
     const { radio = 1, brazos = 1, ruedas = [] } = modelo.cerca.rodaje ?? {};
     const ejes = ruedas.map(({ centro }) => centro[2]);
     return {
@@ -301,8 +305,9 @@ export function crearTransito(
   /** Pone un carro en su sitio. Solo le cambia la forma y el color si en ese puesto había otro. */
   const poner = (
     puesto: Puesto,
-    tipo: NonNullable<Ciudad['vehiculos']>[string],
+    tipo: Vehiculo,
     carro: Pose & {
+      readonly arriba?: true;
       readonly escala: number;
       readonly quien: string;
       readonly version: 0 | 1;
@@ -311,7 +316,7 @@ export function crearTransito(
     pinturaSuya: () => number,
     aparejo?: Aparejo,
   ) => {
-    const { largo, ancho, modelo } = tipo;
+    const { largo, ancho, modelo, clase } = tipo;
     const { indice, copias, esfera } = puesto;
     const { escala, version } = carro;
     const quien = `${carro.quien}-${version}`;
@@ -324,7 +329,10 @@ export function crearTransito(
       }
     }
     // Las llantas quedan más o menos a un tercio del largo.
-    apoyar(sitio, carro, largo / 3, ancho / 2, terrenoEn);
+    // Un monopatín también queda en un andén, en un parque o en un puente.
+    const debajo =
+      clase === 'monopatin' ? (en: Punto) => alturaEn(en, carro.arriba) - NIVEL_CALZADA : terrenoEn;
+    apoyar(sitio, carro, largo / 3, ancho / 2, debajo);
     const { radio, dosRuedas } = chasis.get(carro.vehiculo) ?? SIN_CHASIS;
     // El ancho de una moto es el del manubrio, y abajo apenas están las llantas.
     const medio = (ancho / 2) * (dosRuedas ? 0.55 : 1);
@@ -502,6 +510,11 @@ export function crearTransito(
         );
         dondeIba = { x: propio.x, z: propio.z };
         poner(elPropio, vehiculo, suyo, () => pinturaPorTono(propio), elDelPropio);
+        if (propio.soloLuz) {
+          for (const copia of elPropio.copias) malla.setVisibleAt(copia, false);
+          soltar(elDelPropio);
+          sombras.setMatrixAt(elPropio.indice, SIN_DIBUJAR);
+        }
       } else {
         quitar(elPropio);
         if (elDelPropio.quien) soltar(elDelPropio);

@@ -239,7 +239,7 @@ function poner(
 }
 
 function escogerVehiculo(vehiculos: Vehiculos, azar: Azar): string {
-  const todos = Object.entries(vehiculos);
+  const todos = Object.entries(vehiculos).filter(([, { peso }]) => peso > 0);
   let queda = azar() * todos.reduce((suma, [, { peso }]) => suma + peso, 0);
   const cual = todos.find(([, { peso }]) => {
     queda -= peso;

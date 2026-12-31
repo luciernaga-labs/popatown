@@ -99,22 +99,6 @@
   <body>
     <canvas id="mundo" aria-label="Vista 3D del centro de Popayán"></canvas>
     <div id="palanca" hidden><span></span></div>
-    <button id="monopatin" type="button" aria-label="Monopatín" aria-pressed="false" hidden>
-      <svg viewBox="0 0 48 48" aria-hidden="true">
-        <path d="M13 9h10M19 9l6 25M35 35H12" />
-        <circle cx="10" cy="38" r="4.5" />
-        <circle cx="38" cy="38" r="4.5" />
-        <path d="M25 34h9" />
-      </svg>
-    </button>
-    <button id="carro" type="button" hidden>
-      <svg viewBox="0 0 48 48" aria-hidden="true">
-        <path d="M6 31v-7l5-2 5-9h16l6 9 4 2v7M18 31h12M17 22h17" />
-        <circle cx="12" cy="32" r="4.5" />
-        <circle cx="36" cy="32" r="4.5" />
-      </svg>
-      <span>Manejar</span>
-    </button>
     <button id="pito" type="button" aria-label="Pito" hidden>
       <svg viewBox="0 0 48 48" aria-hidden="true">
         <circle cx="12" cy="24" r="7" />
@@ -128,22 +112,29 @@
         <path class="calla" d="M32 19l10 10M42 19L32 29" />
       </svg>
     </button>
-    <p id="aviso-carro" hidden>
-      <span class="cerca"><kbd>E</kbd> para manejar</span>
-      <span class="manejando"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para manejar, <kbd>H</kbd> para pitar, <kbd>E</kbd> para bajarse</span>
+    <p id="aviso-vehiculo" hidden>
+      <span class="con-teclas" data-para="carro-cerca"><kbd>E</kbd> para manejar</span>
+      <span class="con-teclas" data-para="moto-cerca"><kbd>E</kbd> para subirte a la moto</span>
+      <span class="con-teclas" data-para="monopatin-cerca"><kbd>E</kbd> para tomar el monopatín</span>
+      <span class="con-teclas" data-para="carro-encima moto-encima"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para manejar, <kbd>H</kbd> para pitar, <kbd>E</kbd> para bajarte</span>
+      <span class="con-teclas" data-para="monopatin-encima"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para andar, <kbd>E</kbd> para bajarte</span>
+      <span class="con-dedos" data-para="carro-cerca">Toca el carro para manejarlo</span>
+      <span class="con-dedos" data-para="moto-cerca">Toca la moto para subirte</span>
+      <span class="con-dedos" data-para="monopatin-cerca">Toca el monopatín para subirte</span>
+      <span class="con-dedos" data-para="carro-encima">Toca el carro para bajarte</span>
+      <span class="con-dedos" data-para="moto-encima monopatin-encima">Toca el manubrio para bajarte</span>
     </p>
     <div id="ayuda" hidden>
       <p class="con-teclas">
         <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para caminar, <kbd>Shift</kbd> para correr</span>
-        <span><kbd>E</kbd> para ir en monopatín, o en carro junto a uno parqueado</span>
+        <span><kbd>E</kbd> junto a un monopatín, una moto o un carro quieto: subirse y bajarse</span>
         <span>Flechas o ratón para mirar: clic lo toma y <kbd>Esc</kbd> lo suelta</span>
         <span><kbd>M</kbd> para quitar o poner el sonido</span>
       </p>
       <p class="con-dedos">
         <span>Pulgar izquierdo: caminar. Hasta el borde: correr</span>
         <span>Pulgar derecho: mirar</span>
-        <span>Botón de abajo: monopatín</span>
-        <span>Junto a un carro parqueado: otro para manejarlo</span>
+        <span>Junto a un monopatín, una moto o un carro quieto: tócalo para subirte</span>
       </p>
     </div>
     <div id="portada">
@@ -171,21 +162,24 @@
       <p>
         En computador: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para caminar, flechas o
         ratón para mirar y <kbd>Shift</kbd> para correr. En celular: el pulgar izquierdo camina y el
-        derecho mira. Para ir más rápido hay un monopatín: con <kbd>E</kbd> o con el botón de abajo
-        se sube y se baja.
+        derecho mira.
       </p>
       <p>
-        También se pueden manejar los carros parqueados. Al acercarse a uno, <kbd>E</kbd> o el botón
-        que aparece lo toman, y con lo mismo se baja uno. Se maneja con las mismas teclas, o con el
-        pulgar izquierdo, y se pita con <kbd>H</kbd> o con su botón. No entran al parque ni a las calles
-        peatonales.
+        Para ir más rápido hay monopatines: uno cerca de donde se entra y otros en sitios de paso.
+        También se pueden tomar las motos y los carros parqueados. Al lado de uno, <kbd>E</kbd> sube y
+        baja; en celular se toca el vehículo para subirse, y el manubrio o el carro para bajarse.
+        Queda donde lo dejes.
+      </p>
+      <p>
+        Se manejan con las mismas teclas, o con el pulgar izquierdo. Las motos y los carros pitan con
+        <kbd>H</kbd> o con su botón, y no entran al parque ni a las calles peatonales.
       </p>
       <p>
         La ciudad suena, y todo se fabrica con código, sin grabaciones. Con el botón de arriba a la
         izquierda, o con <kbd>M</kbd>, se quita y se pone.
       </p>
       <p>
-        Sirio, el perro, te acompaña. Si prefieres caminar sin él, toca «Ir sin Sirio»; con el mismo
+        Sirio, el perro, te acompaña. En carro va contigo, y en moto o monopatín corre al lado y te alcanza. Si prefieres ir sin él, toca «Ir sin Sirio»; con el mismo
         botón vuelve.
       </p>
       <h2>Quién lo hace</h2>

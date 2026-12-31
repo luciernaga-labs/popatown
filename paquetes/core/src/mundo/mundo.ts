@@ -15,7 +15,7 @@ import {
 import type { Arriba } from '../choques/arriba.ts';
 import type { Choques } from '../choques/choques.ts';
 import type { PersonaQuieta } from '../choques/reunir.ts';
-import type { Afluencia, Ciudad, Dia, Ritmo } from '../ciudad/contrato.ts';
+import type { Afluencia, Ciudad, Dia, Ritmo, Vehiculo } from '../ciudad/contrato.ts';
 import { pasarHora } from '../luz/dia.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import type { Vista } from '../mapa/vista.ts';
@@ -34,7 +34,7 @@ import { type Parqueado, parqueadosCerca } from '../transito/parqueados.ts';
 import { ajustarParqueados, type Parqueo } from '../transito/presentes.ts';
 import { ALCANCE, type Foco, MUY_CERCA } from '../transito/reparto.ts';
 import { verCalle } from './compania.ts';
-import { type Marcha, manejar } from './manejo.ts';
+import { EN_CARRO, EN_MOTO, type Marcha, manejar } from './manejo.ts';
 import { girarHacia, rodar, trasElGolpe } from './monopatin.ts';
 
 /** Lo que se le pide al jugador en un paso, venga de teclas, de dedos o de una prueba. */
@@ -46,8 +46,6 @@ export interface Orden {
   /** Hacia dónde mira, en radianes: 0 es el norte y crece hacia el oriente. */
   readonly rumbo: number;
   readonly correr: boolean;
-  /** Si va en monopatín. Ahí va hacia donde mira y `lado` no cuenta. */
-  readonly monopatin?: boolean;
 }
 
 export interface Jugador extends Punto {
@@ -55,13 +53,18 @@ export interface Jugador extends Punto {
   readonly rumbo: number;
   /** Si va por encima de un puente. Falta si va por el suelo. */
   readonly arriba?: true;
-  /** Falta si va a pie. La velocidad es en metros por segundo, negativa si va para atrás. */
-  readonly monopatin?: { readonly velocidad: number };
-  /** El carro que maneja. Falta si no va en uno. Ahí `x`, `z` y `rumbo` son los del carro. */
+  /** Falta si no va en uno. Ahí va hacia donde mira y `Orden.lado` no cuenta. */
+  readonly monopatin?: MonopatinPropio;
+  /** El carro o la moto que maneja. Falta si no va en uno. Ahí `x`, `z` y `rumbo` son los del carro. */
   readonly carro?: CarroPropio;
 }
 
-export interface CarroPropio extends Pick<Parqueado, 'id' | 'vehiculo' | 'tono'>, Marcha {}
+type Cual = Pick<Parqueado, 'id' | 'vehiculo' | 'tono'>;
+export interface CarroPropio extends Cual, Marcha {}
+export interface MonopatinPropio extends Cual {
+  /** Metros por segundo, negativa si va para atrás. */
+  readonly velocidad: number;
+}
 
 /** Todo lo que cambia mientras se juega. Son solo datos: se puede guardar y seguir después. */
 export interface Mundo {
@@ -81,7 +84,7 @@ export interface Mundo {
   readonly abiertos: readonly string[];
   /** Los carros en la calle. Falta si la ciudad no tiene tránsito. */
   readonly circulacion?: Circulacion;
-  /** Los carros quietos. El que maneja el jugador no está: vuelve a la lista donde lo deje. */
+  /** Los carros, motos y monopatines quietos. El que lleva el jugador no está: vuelve a la lista donde lo deje. */
   readonly parqueados: readonly Parqueado[];
 }
 
@@ -99,14 +102,14 @@ export interface Entorno {
   /** Si falta, a toda hora hay lo mismo. */
   readonly afluencia?: Afluencia | undefined;
   readonly calles?: Calles | undefined;
-  /** Falta si no hay a qué carro subirse. */
+  /** Falta si no hay a qué subirse. */
   readonly manejo?: Manejo | undefined;
 }
 
 export interface Manejo {
   /** Los de un carro: no se sale de la calzada. */
   readonly choques: Choques;
-  /** Todos los carros parqueados que puede haber. */
+  /** Todos los que puede haber quietos. */
   readonly inicio: readonly Parqueado[];
   /** Cuáles se quedan cuando hay menos. Si falta, están todos siempre. */
   readonly parqueo?: Parqueo | undefined;
@@ -302,7 +305,8 @@ export function avanzar(
       mundo.companero,
       {
         dueno: jugador,
-        enCarro: jugador.carro !== undefined,
+        // En una moto no cabe: corre al lado, como con el monopatín.
+        enCarro: jugador.carro !== undefined && medidas?.clase !== 'moto',
         mira: orden.rumbo,
         segundos: PASO,
         quietos,
@@ -402,10 +406,8 @@ function ubicar({ arriba: iba, ...jugador }: Jugador, arriba: Arriba): Jugador {
 /** Si en este paso puede cambiar de sitio o de rumbo. */
 export function seMueve({ rumbo, monopatin, carro }: Jugador, orden: Orden): boolean {
   if (carro) return orden.adelante !== 0 || carro.velocidad !== 0 || carro.timon !== 0;
-  // Bajarse también cuenta, aunque no se mueva de ahí.
-  if (!orden.monopatin) return orden.adelante !== 0 || orden.lado !== 0 || monopatin !== undefined;
-  const quieto = monopatin?.velocidad === 0 && girarHacia(rumbo, orden.rumbo) === 0;
-  return orden.adelante !== 0 || !quieto;
+  if (!monopatin) return orden.adelante !== 0 || orden.lado !== 0;
+  return orden.adelante !== 0 || monopatin.velocidad !== 0 || girarHacia(rumbo, orden.rumbo) !== 0;
 }
 
 /** Detiene el monopatín o el carro en seco, como al salir de la página. */
@@ -415,7 +417,7 @@ export function frenar(mundo: Mundo): Mundo {
     return { ...mundo, jugador: { ...jugador, carro: { ...jugador.carro, velocidad: 0 } } };
   }
   return jugador.monopatin
-    ? { ...mundo, jugador: { ...jugador, monopatin: { velocidad: 0 } } }
+    ? { ...mundo, jugador: { ...jugador, monopatin: { ...jugador.monopatin, velocidad: 0 } } }
     : mundo;
 }
 
@@ -429,7 +431,7 @@ function moverCarro(
   jugador: Jugador,
   { velocidad, timon, ...cual }: CarroPropio,
   orden: Orden,
-  medidas: Pick<Bulto, 'largo' | 'ancho'>,
+  medidas: Omit<Vehiculo, 'modelo'>,
   via: Parameters<typeof manejar>[3],
 ): Jugador {
   const { x, z, rumbo } = jugador;
@@ -439,13 +441,14 @@ function moverCarro(
     medidas,
     via,
     PASO,
+    medidas.clase === 'moto' ? EN_MOTO : EN_CARRO,
   );
   return { ...pose, carro: { ...cual, ...marcha } };
 }
 
 function moverJugador(jugador: Jugador, orden: Orden, ...obstaculos: Obstaculos): Jugador {
-  if (orden.monopatin) return moverEnMonopatin(jugador, orden, obstaculos);
-  const { monopatin: _seBajo, ...aPie } = jugador;
+  const { monopatin } = jugador;
+  if (monopatin) return moverEnMonopatin(jugador, monopatin, orden, obstaculos);
   const { adelante, lado, rumbo, correr } = orden;
   // En diagonal no se va más rápido.
   const fuerza = Math.max(1, Math.hypot(adelante, lado));
@@ -453,16 +456,19 @@ function moverJugador(jugador: Jugador, orden: Orden, ...obstaculos: Obstaculos)
   const [sen, cos] = [Math.sin(rumbo), Math.cos(rumbo)];
   const dx = (adelante * sen + lado * cos) * metros;
   const dz = (lado * sen - adelante * cos) * metros;
-  if (dx === 0 && dz === 0) return jugador.monopatin ? aPie : jugador;
-  return { ...aPie, ...desplazar(jugador, dx, dz, obstaculos), rumbo: Math.atan2(dx, -dz) };
+  if (dx === 0 && dz === 0) return jugador;
+  return { ...jugador, ...desplazar(jugador, dx, dz, obstaculos), rumbo: Math.atan2(dx, -dz) };
 }
 
-function moverEnMonopatin(jugador: Jugador, orden: Orden, obstaculos: Obstaculos): Jugador {
-  // Al subirse apunta a donde se mira.
-  const { velocidad: iba } = jugador.monopatin ?? { velocidad: 0 };
-  const apunta = jugador.monopatin ? jugador.rumbo : orden.rumbo;
-  const { velocidad, rumbo } = rodar({ velocidad: iba, rumbo: apunta }, orden, PASO);
-  if (velocidad === 0) return { ...jugador, rumbo, monopatin: { velocidad } };
+function moverEnMonopatin(
+  jugador: Jugador,
+  monopatin: MonopatinPropio,
+  orden: Orden,
+  obstaculos: Obstaculos,
+): Jugador {
+  const iba = { velocidad: monopatin.velocidad, rumbo: jugador.rumbo };
+  const { velocidad, rumbo } = rodar(iba, orden, PASO);
+  if (velocidad === 0) return { ...jugador, rumbo, monopatin: { ...monopatin, velocidad } };
   const metros = velocidad * PASO;
   const llega = desplazar(jugador, Math.sin(rumbo) * metros, -Math.cos(rumbo) * metros, obstaculos);
   const andado = Math.hypot(llega.x - jugador.x, llega.z - jugador.z);
@@ -470,7 +476,7 @@ function moverEnMonopatin(jugador: Jugador, orden: Orden, obstaculos: Obstaculos
     ...jugador,
     ...llega,
     rumbo,
-    monopatin: { velocidad: trasElGolpe(velocidad, andado, PASO) },
+    monopatin: { ...monopatin, velocidad: trasElGolpe(velocidad, andado, PASO) },
   };
 }
 

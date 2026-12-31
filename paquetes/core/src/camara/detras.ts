@@ -11,6 +11,8 @@ export interface Mirada {
 
 /** Radianes. Desde un poco arriba, para ver la calle por encima del techo. */
 const INCLINACION = -0.17;
+/** En una moto se mira desde la silla, casi derecho. */
+export const DESDE_LA_SILLA = -0.04;
 /** Segundos sin mirar a otro lado para que la cámara vuelva a su sitio. */
 const ESPERA = 1.2;
 /** Qué tan rápido vuelve y qué tan rápido se estira, por segundo. */
@@ -28,17 +30,18 @@ const SUBE = 1.2;
 const AL_MURO = 0.35;
 const AL_PISO = 0.5;
 
-/** Hacia dónde mirar al manejar: gira con el carro y, si nadie mira a otro lado, vuelve a quedar detrás. */
+/** Hacia dónde mirar al manejar: gira con el carro y, si nadie mira a otro lado, vuelve a mirar al frente. */
 export function seguirAlCarro(
   { rumbo, inclinacion }: Mirada,
   giro: number,
   rumboDelCarro: number,
   sinMirar: number,
   segundos: number,
+  vuelveA = INCLINACION,
 ): Mirada & { readonly llego: boolean } {
   if (sinMirar < ESPERA) return { rumbo: rumbo + giro, inclinacion, llego: false };
   const parte = 1 - Math.exp(-VUELVE * segundos);
-  const [aLado, arriba] = [girarHacia(rumbo, rumboDelCarro), INCLINACION - inclinacion];
+  const [aLado, arriba] = [girarHacia(rumbo, rumboDelCarro), vuelveA - inclinacion];
   return {
     rumbo: rumbo + aLado * parte,
     inclinacion: inclinacion + arriba * parte,

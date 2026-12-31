@@ -219,14 +219,12 @@ kbd {
   display: none;
 }
 
-/* Solo con dedos: en un teclado son la E y la H. */
-#monopatin,
-#pito,
-#carro {
+/* Solo con dedos: en un teclado es la H. */
+#pito {
   display: none;
 }
 
-#aviso-carro {
+#aviso-vehiculo {
   position: fixed;
   bottom: 64px;
   left: 50%;
@@ -242,14 +240,17 @@ kbd {
   pointer-events: none;
 }
 
-#aviso-carro[data-carro="cerca"] .manejando,
-#aviso-carro[data-carro="manejando"] .cerca {
+#aviso-vehiculo .con-dedos {
   display: none;
 }
 
 /* Al manejar solo hace falta leerlo una vez. */
-#aviso-carro[data-carro="manejando"] {
+#aviso-vehiculo.encima {
   animation: irse 1s 7s forwards;
+}
+
+#aviso-vehiculo.en-manubrio {
+  bottom: 28%;
 }
 
 @keyframes irse {
@@ -260,22 +261,31 @@ kbd {
 }
 
 #palanca[hidden],
-#aviso-carro[hidden],
+#aviso-vehiculo[hidden],
 #ayuda[hidden] {
   display: none;
 }
 
 @media (pointer: coarse) {
-  #aviso-carro {
-    display: none;
-  }
-
   #ayuda .con-teclas {
     display: none;
   }
 
   #ayuda .con-dedos {
     display: flex;
+  }
+
+  /* Encima del pito, entre los dos pulgares. */
+  #aviso-vehiculo {
+    bottom: calc(env(safe-area-inset-bottom) + 104px);
+  }
+
+  #aviso-vehiculo .con-teclas {
+    display: none;
+  }
+
+  #aviso-vehiculo .con-dedos:not([hidden]) {
+    display: inline;
   }
 
   /* Arriba la tapan los créditos, que en vertical ocupan tres renglones. */
@@ -286,9 +296,7 @@ kbd {
   }
 
   /* En el medio alcanzan los dos pulgares, y ninguno descansa ahí. */
-  #monopatin:not([hidden]),
-  #pito:not([hidden]),
-  #carro:not([hidden]) {
+  #pito:not([hidden]) {
     position: fixed;
     bottom: calc(env(safe-area-inset-bottom) + 16px);
     left: 50%;
@@ -306,41 +314,9 @@ kbd {
     touch-action: manipulation;
   }
 
-  #monopatin[aria-pressed="true"] {
-    background: #8c3f26;
-  }
-
-  /* Queda encima del monopatín, y en su sitio cuando él no está. */
-  #carro:not([hidden]) {
-    bottom: calc(env(safe-area-inset-bottom) + 100px);
-    padding: 6px 4px;
-    background: #8c3f26;
-    font: inherit;
-    font-weight: 600;
-  }
-
-  /* Al manejar, encima del botón de bajarse. */
-  #pito:not([hidden]) {
-    bottom: calc(env(safe-area-inset-bottom) + 100px);
-  }
-
-  #monopatin[hidden] ~ #carro:not([hidden]) {
-    bottom: calc(env(safe-area-inset-bottom) + 16px);
-  }
-
-  #carro svg {
-    width: 38px;
-    margin: 0 auto;
-  }
-
-  #carro svg,
-  #monopatin svg {
-    display: block;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 3.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  /* Por encima del manubrio, que es lo que hay que tocar. */
+  #aviso-vehiculo.en-manubrio {
+    bottom: 28%;
   }
 
   /* Abajo quedaría justo debajo del pulgar que mira. */

@@ -46,7 +46,7 @@ const ciudad: Ciudad = {
         toques: [{ horas: [12], golpes: 3, cada: 2 }],
       },
     ],
-    motores: { moto: 'moto', buseta: 'diesel' },
+    motores: { moto: 'moto', scooter: 'automatica', carro: 'carro', buseta: 'diesel' },
     ritmos: {
       baile: { bombo: ['x...............'], palmas: [], semillas: [], bajo: [], marimba: [] },
     },
@@ -181,6 +181,26 @@ describe('Los carros', () => {
       expect.arrayContaining(['propio-marcha', 'rodadura']),
     );
   });
+
+  test.each(['moto', 'scooter'])(
+    'Manejar una %s no suena más duro que manejar un carro',
+    (cual) => {
+      // Quieto, acelerando, parejo y frenando.
+      const rapidez = (t: number) =>
+        Math.min(Math.max(t - 1, 0) * 2.2, 11, Math.max(0, 14 - t) * 4);
+      const potencias = (vehiculo: string) =>
+        oir((t) => ({ va: 'carro', vehiculo, rapidez: rapidez(t) }), 15).map(({ voces }) =>
+          Math.hypot(
+            ...voces.filter(({ clave }) => clave.startsWith('propio')).map(({ fuerza }) => fuerza),
+          ),
+        );
+      const [suya, delCarro] = [potencias(cual), potencias('carro')];
+      expect(Math.max(...suya)).toBeLessThanOrEqual(Math.max(...delCarro));
+      expect(suya[0]).toBeLessThanOrEqual((delCarro[0] ?? 0) + 1e-9);
+      const suma = (lista: readonly number[]) => lista.reduce((total, una) => total + una, 0);
+      expect(suma(suya)).toBeLessThan(suma(delCarro));
+    },
+  );
 });
 
 describe('Lo demás', () => {

@@ -530,8 +530,10 @@ export interface Vehiculo {
   readonly frenado: number;
   /** Pasa por la izquierda de la fila donde la calle da el ancho, sin respetar su velocidad. */
   readonly adelanta?: boolean;
-  /** Qué tan seguido aparece frente a los demás. */
+  /** Qué tan seguido aparece frente a los demás. Con 0 no anda por las calles: solo está parqueado. */
   readonly peso: number;
+  /** Cómo se va en él al subirse. Si falta, como en un carro. Los que solo andan en el tráfico no la necesitan. */
+  readonly clase?: 'moto' | 'monopatin';
   /** Por dónde se asoma un perro que va de copiloto: el borde de abajo de la ventana. Si falta, no se ve. */
   readonly ventana?: { readonly derecha: number; readonly alto: number; readonly adelante: number };
   readonly modelo: ModeloDeVehiculo;
@@ -585,8 +587,21 @@ export interface Trafico {
   /** Por kilómetro de calle. Hay un tope: ver `transito/reparto.ts`. */
   readonly densidad: number;
   readonly semilla: number;
-  /** Los que están quietos junto al andén, donde la calle da el ancho. Si falta, no hay. */
-  readonly parqueados?: Parqueadero;
+  /**
+   * Los que están quietos junto al andén, donde la calle da el ancho. Si falta, no hay. Cada grupo se reparte
+   * en lo que dejó libre el anterior.
+   */
+  readonly parqueados?: readonly Parqueadero[];
+  /** Los que esperan en un sitio escogido, aunque no sea una calle, y nunca se van. */
+  readonly aLaMano?: readonly ALaMano[];
+}
+
+export interface ALaMano {
+  /** Clave en `Ciudad.vehiculos`. */
+  readonly vehiculo: string;
+  readonly en: Coordenada;
+  /** Grados desde el norte, hacia el oriente. */
+  readonly giro: number;
 }
 
 export interface Parqueadero {
