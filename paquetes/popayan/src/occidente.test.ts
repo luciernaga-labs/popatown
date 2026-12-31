@@ -1,4 +1,12 @@
-import { crearProyeccion, crearRelieve, type Punto, rodea } from '@popatown/core';
+import {
+  crearChoques,
+  crearProyeccion,
+  crearRelieve,
+  type Punto,
+  RADIO_JUGADOR,
+  reunirEstorbos,
+  rodea,
+} from '@popatown/core';
 import { expect, test } from 'vitest';
 import centro from '../datos/centro.json' with { type: 'json' };
 import norte from '../datos/norte.json' with { type: 'json' };
@@ -79,19 +87,30 @@ test('se camina sin cortes de la carrera 9 a la Lotería, por la calle 6, la car
   }
 });
 
-test('la Casa de la Moneda es un lote cercado, sin edificio', () => {
-  expect(casas.map(({ id }) => id)).not.toContain('edificio-556809931');
-  const [adentro, afuera] = [
-    { x: -350, z: -255 },
-    { x: -396, z: -240 },
-  ];
-  // El muro no se pasa: de afuera hacia adentro hay más de dos metros.
-  const alturas = Array.from({ length: 200 }, (_, i) =>
-    relieve.alturaEn({
-      x: afuera.x + ((adentro.x - afuera.x) * i) / 199,
-      z: afuera.z + ((adentro.z - afuera.z) * i) / 199,
-    }),
-  );
-  expect(Math.max(...alturas) - relieve.alturaEn(afuera)).toBeGreaterThan(2);
-  expect(casas.filter(({ borde }) => rodea(borde, adentro))).toEqual([]);
+test('el lote de la calle 4 está cercado y la Casa de la Moneda, en pie', () => {
+  const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion));
+  const llega = (de: Punto, a: Punto) => lejos(choques.mover(de, a, RADIO_JUGADOR), a) < 0.5;
+  const lote = { x: -375, z: -210 };
+  const moneda = casas.find(({ id }) => id === 'edificio-556809931')?.borde ?? [];
+  const adentro = { x: -350, z: -255 };
+  expect(rodea(moneda, adentro)).toBe(true);
+  expect(casas.filter(({ borde }) => rodea(borde, lote))).toEqual([]);
+
+  const andenDeLaCarrera11 = Array.from({ length: 106 }, (_, i) => ({
+    x: -404.5 + i * 0.3459,
+    z: -200 - i,
+  }));
+  const andenDeLaCalle4 = Array.from({ length: 38 }, (_, i) => ({
+    x: -399.6 + i,
+    z: -191 + i * 0.3264,
+  }));
+  for (const anden of [andenDeLaCarrera11, andenDeLaCalle4]) {
+    for (const [i, p] of anden.entries()) {
+      const sigue = anden[i + 1];
+      if (sigue) expect(llega(p, sigue)).toBe(true);
+      // Ni el muro ni el edificio tienen un hueco por donde colarse.
+      expect(llega(p, lote)).toBe(false);
+      expect(llega(p, adentro)).toBe(false);
+    }
+  }
 });

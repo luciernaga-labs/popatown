@@ -12,14 +12,10 @@ import centro from '../../datos/centro.json' with { type: 'json' };
 import oriente from '../../datos/oriente.json' with { type: 'json' };
 import { aplicarRecetas } from '../aplicar-recetas.ts';
 import { popayan } from '../index.ts';
-import { enPie } from '../occidente.ts';
 import { calles, cuadras, franjasDe, porCuadras } from './calles.ts';
 
 const { aMetros } = crearProyeccion(popayan.origen);
-const delMapa = enPie([
-  ...centro.edificios,
-  ...oriente.edificios,
-] as unknown as readonly Edificio[]);
+const delMapa = [...centro.edificios, ...oriente.edificios] as unknown as readonly Edificio[];
 const originales = new Map(delMapa.map((edificio) => [edificio.id, edificio]));
 const enMetros = (puntos: readonly Coordenada[]) => puntos.map(aMetros);
 const conEje = (vias: readonly Via[]) =>
