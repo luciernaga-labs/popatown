@@ -56,6 +56,15 @@ const TERRAZA = [
   p(97, -231.5),
   p(126, -234.6),
 ];
+// De la carrera 6 al puente por las gradas atravesadas, y por las largas al empedrado.
+const PLAZA = [
+  p(118.5, -183),
+  p(121.5, -192),
+  p(111, -199),
+  p(121, -206),
+  p(125, -200),
+  p(136, -212),
+];
 const CARRERA_7_Y_CALLE_1 = [
   p(112, -283),
   p(99, -285),
@@ -74,6 +83,7 @@ describe('en monopatín, a toda', () => {
     ['el Puente del Humilladero', PUENTE, 0.03, true],
     ['la subida de la Ermita', SUBIDA, 0.03, false],
     ['la escalera del puente', ESCALERA, 0.4, false],
+    ['las gradas de la plaza de la biblioteca', PLAZA, 0.4, false],
     ['la terraza del Colegio Mayor', TERRAZA, 0.41, false],
     ['el camino de escalones largos', BAJADA, 0.4, false],
     ['el puente de la carrera 7 y la calle 1', CARRERA_7_Y_CALLE_1, 0.4, false],

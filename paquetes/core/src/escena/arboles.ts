@@ -14,7 +14,7 @@ import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { levantarArbol } from '../objetos/arbol.ts';
 import { BORDE, repartirDetalle, triangulosVisibles } from '../objetos/detalle.ts';
 import type { Follaje } from '../objetos/follaje.ts';
-import type { Relieve } from '../suelo/relieve.ts';
+import { pieDeArbol, type Relieve } from '../suelo/relieve.ts';
 import { coloresCortos } from './geometria.ts';
 import { agregar } from './programa.ts';
 import { type Brisa, ONDAS } from './viento.ts';
@@ -33,7 +33,7 @@ const EN_LA_CARA = { nada: '0.3', toda: '1.0' };
  */
 export function crearArboles(
   { arboles = [], especies = {} }: Ciudad,
-  { terrenoEn }: Pick<Relieve, 'terrenoEn'>,
+  relieve: Pick<Relieve, 'partes' | 'alturaEn' | 'terrenoEn'>,
   proyeccion: Proyeccion,
   tactil: boolean,
   brisa: Brisa,
@@ -47,7 +47,7 @@ export function crearArboles(
     const pie = proyeccion.aMetros(arbol.en);
     const detalle = { value: 1 };
     const planta = new Mesh(aGeometria(follaje), crearMaterial(detalle, arbol.altura, brisa));
-    planta.position.set(pie.x, terrenoEn(pie), pie.z);
+    planta.position.set(pie.x, pieDeArbol(relieve, pie), pie.z);
     planta.castShadow = true;
     const { triangulosDeMadera, triangulosDeHojas } = follaje;
     const tamano = { triangulosDeMadera, triangulosDeHojas };

@@ -194,7 +194,41 @@ describe('a pie', () => {
         { x: 136.5, z: -213 },
       ]),
     );
+    revisar(caminar([{ x: 119, z: -183 }, { x: 121, z: -191 }, { x: 113, z: -196 }, cima]));
     expect(relieve.alturaEn(puerta)).toBe(PISO_DE_LA_BIBLIOTECA);
+  });
+
+  test('a la plaza se baja por gradas parejas, que mueren donde se juntan la losa y el empedrado', () => {
+    /** Los escalones que se pisan entre dos puntos, de arriba abajo. */
+    const escalones = (desde: Punto, hasta: Punto) => {
+      const pasos = 2000;
+      const alturas = Array.from({ length: pasos + 1 }, (_, i) =>
+        relieve.alturaEn({
+          x: desde.x + ((hasta.x - desde.x) * i) / pasos,
+          z: desde.z + ((hasta.z - desde.z) * i) / pasos,
+        }),
+      );
+      return alturas.slice(1).flatMap((altura, i) => {
+        const baja = (alturas[i] ?? 0) - altura;
+        return Math.abs(baja) > 0.01 ? [baja] : [];
+      });
+    };
+    const atravesadas = escalones({ x: 119, z: -183 }, { x: 121, z: -190 });
+    expect(atravesadas).toHaveLength(4);
+    for (const baja of atravesadas) expect(baja).toBeCloseTo(0.13, 2);
+    // Las largas, cada vez más al norte.
+    const largas = [
+      [116.5, -190.5],
+      [120, -195.6],
+      [124, -201.5],
+      [127.1, -206.2],
+    ].map(([x = 0, z = 0]) => escalones({ x, z }, { x: x - 3.6, z: z - 2.4 }));
+    expect(largas.map(({ length }) => length)).toEqual([3, 2, 1, 1]);
+    for (const baja of largas.flat()) {
+      expect(baja).toBeGreaterThan(0);
+      expect(baja).toBeLessThan(0.14);
+    }
+    expect(escalones({ x: 127.5, z: -209.6 }, { x: 125.5, z: -209.6 })).toEqual([]);
   });
 
   test('se sube al Palacio Nacional por la puerta y a su plazoleta por las dos escaleras', () => {

@@ -114,6 +114,33 @@ describe.each([
     }
     expect(lejos(sirioDe(mundo), mundo.jugador)).toBeLessThan(4.5);
   });
+
+  test('baja y sube las gradas de la plaza de la biblioteca, sin flotar ni hundirse', () => {
+    const bajada = [
+      { x: 118.5, z: -183 },
+      { x: 121.5, z: -192 },
+      { x: 111, z: -199 },
+      { x: 101, z: -203 },
+    ];
+    let mundo = crearMundo(popayan, entorno);
+    mundo = { ...mundo, jugador: { x: 118.5, z: -181, rumbo: Math.PI } };
+    const alturas: number[] = [];
+    for (const parada of [...bajada, ...bajada.toReversed()]) {
+      const tope = mundo.paso + 60 * 30;
+      while (lejos(parada, mundo.jugador) > 1.2) {
+        const { x, z } = mundo.jugador;
+        const rumbo = Math.atan2(parada.x - x, z - parada.z);
+        mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: false, monopatin }, entorno);
+        expect(mundo.paso).toBeLessThan(tope);
+        const sirio = sirioDe(mundo);
+        // Mientras sube un escalón le falta un pedazo, pero nunca más que el escalón.
+        expect(Math.abs(sirio.altura - relieve.alturaEn(sirio))).toBeLessThan(0.27);
+        alturas.push(sirio.altura);
+      }
+    }
+    expect(Math.min(...alturas)).toBeLessThan(-0.6);
+    expect(alturas.at(-1)).toBeCloseTo(0, 1);
+  });
 });
 
 test('se puede ir sin Sirio y volver a traerlo donde uno esté', () => {

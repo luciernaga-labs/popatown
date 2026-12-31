@@ -36,3 +36,16 @@ export function crearRelieve(ciudad: Ciudad, proyeccion: Proyeccion): Relieve {
     },
   };
 }
+
+/**
+ * A qué altura va el pie de un árbol: en el terreno, o en su piso si está más abajo. En lo más alto se queda en el
+ * terreno, con el tronco enterrado, y en el agua también: ahí el árbol es de la orilla.
+ */
+export function pieDeArbol(
+  { partes, alturaEn, terrenoEn }: Pick<Relieve, 'partes' | 'alturaEn' | 'terrenoEn'>,
+  punto: Punto,
+): number {
+  const terreno = terrenoEn(punto);
+  const parte = parteEn(partes, punto);
+  return !parte || parte.superficie === 'agua' ? terreno : Math.min(terreno, alturaEn(punto));
+}
