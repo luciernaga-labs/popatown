@@ -197,6 +197,30 @@ describe('reparto del suelo', () => {
     expect(pisa(2.2, 0)).toBe(false);
   });
 
+  test('si la casa llega casi hasta la esquina, la curva es más cerrada y deja andén', () => {
+    const pisaCon = (anden: number) => {
+      const cruce = repartirSuelo(
+        {
+          ...ciudad,
+          edificios: [{ id: 'casa', contorno: cuadrado(3 + anden, 3 + anden, 20, 20) }],
+          suelos: [],
+          vias: [
+            { id: 'calle', ancho: 6, trazado: [en(-50, 0), en(0, 0), en(50, 0)] },
+            { id: 'carrera', ancho: 6, trazado: [en(0, -50), en(0, 0), en(0, 50)] },
+          ],
+        },
+        proyeccion,
+      );
+      const calzada = cruce.find(({ superficie }) => superficie === 'calzada')?.anillos ?? [];
+      return (metros: number) =>
+        calzada.some((anillo) => rodea(anillo, { x: 3 + metros, z: 3 + metros }));
+    };
+    // La punta de la esquina ya es calzada, y la casa conserva su andén.
+    for (const anden of [2, 0.55, 0.42]) expect(pisaCon(anden)(0.05), `${anden} m`).toBe(true);
+    expect(pisaCon(0.55)(0.25)).toBe(false);
+    expect(pisaCon(0.42)(0.19)).toBe(false);
+  });
+
   test('donde una calle se angosta, el bordillo se cierra poco a poco', () => {
     const calle = repartirSuelo(
       {

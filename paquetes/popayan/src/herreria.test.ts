@@ -118,8 +118,8 @@ describe('en carro', () => {
   const deCarro = crearChoquesDeCarro(relieve, choques);
 
   test.each([
-    ['sube', SUBIDA.toReversed()],
-    ['baja', SUBIDA],
+    ['sube', [CRUCE, ALTO]],
+    ['baja', [ALTO, CRUCE]],
   ])('se maneja y %s la cuadra entera sin quedarse', (_, [desde, hasta]) => {
     const calles = crearCalles(popayan, proyeccion);
     if (!calles || !desde || !hasta) throw new Error('Faltan las calles o la subida.');

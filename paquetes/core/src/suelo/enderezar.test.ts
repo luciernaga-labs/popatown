@@ -234,3 +234,36 @@ test('si las casas dan un salto en un cruce, cada cuadra va por su centro y la c
   // Y la boca queda junto al cruce, no a media cuadra.
   expect(Math.abs(bocaA?.[0] ?? 100)).toBeLessThan(6);
 });
+
+test('si a una acera casi no le queda andén y a la otra le sobra, la cuadra se corre sin angostarse', () => {
+  const muro = (...puntos: readonly Par[]) => ({
+    contorno: puntos.map(([x, z]) => aCoordenada({ x, z })),
+  });
+  const carreras = [-100, 0].map((x) =>
+    calle(`carrera ${x}`, `Carrera ${x}`, 6, [
+      [x, -50],
+      [x, 0],
+      [x, 50],
+    ]),
+  );
+  const larga = calle('calle', 'Calle', 4, [
+    [-200, 0],
+    [-100, 0],
+    [0, 0],
+    [100, 0],
+  ]);
+  const casas = [
+    // Las dos aceras de la cuadra van paralelas, pero torcidas frente a la calle.
+    muro([-95, -5.6], [-5, -2.55], [-5, -15], [-95, -15]),
+    muro([-95, 2.55], [-5, 5.6], [-5, 15], [-95, 15]),
+    // Las de las cuadras vecinas no la dejan correrse entera.
+    ...[-195, 5].flatMap((x) => [casa(x, -15, x + 90, -2.7), casa(x, 2.7, x + 90, 15)]),
+  ];
+  const cuadra = ejes(enderezarCalles([larga, ...carreras], casas, ORIGEN)).find(
+    ({ eje }) => Math.abs((eje[0]?.[0] ?? 0) + 100) < 1,
+  );
+  expect(cuadra?.ancho).toBe(4);
+  expect(cuadra?.eje).toHaveLength(4);
+  expect(cuadra?.eje[1]?.[1]).toBeLessThan(-0.4);
+  expect(cuadra?.eje[2]?.[1]).toBeGreaterThan(0.4);
+});

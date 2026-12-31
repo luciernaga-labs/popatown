@@ -226,6 +226,8 @@ describe('con la semilla de la ciudad', () => {
         const b = puntos[i + 1] ?? a;
         const [dx, dz] = [b.x - a.x, b.z - a.z];
         const largo = Math.hypot(dx, dz);
+        // La boca, entre la cuadra y la esquina: ahí nadie da vueltas.
+        if (largo < 6) continue;
         const lados = andenes.flatMap(({ desde, hasta }) => {
           const [x, z] = [(desde.x + hasta.x) / 2 - a.x, (desde.z + hasta.z) / 2 - a.z];
           const avance = (x * dx + z * dz) / largo;
