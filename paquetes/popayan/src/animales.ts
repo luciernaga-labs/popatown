@@ -1,4 +1,4 @@
-import { crearProyeccion, type GrupoDeAnimales } from '@popatown/core';
+import { type Companero, crearProyeccion, type GrupoDeAnimales } from '@popatown/core';
 import { ORIGEN } from './origen.ts';
 
 const { aCoordenada } = crearProyeccion(ORIGEN);
@@ -13,6 +13,12 @@ const CORNISA = 9.55;
 
 /** Aclara a las 5:45 y a las 6:15 de la tarde se va la luz. */
 const DE_DIA = { desde: 5.9, hasta: 18.3 } as const;
+
+/**
+ * Dónde vive Francia: en la carrera 11, frente al parqueadero de la Casa de la Moneda. La heladería que tiene
+ * detrás está propuesta en ese local y falta confirmarla. Se echa mirando a la calle.
+ */
+const FRANCIA = { en: en(-362.7, -345.9), radio: 0.55, giro: 69 };
 
 /** Cantidades y sitios estimados: hay fotos con palomas junto al maíz, pero no un conteo. */
 export const animales: readonly GrupoDeAnimales[] = [
@@ -49,8 +55,55 @@ export const animales: readonly GrupoDeAnimales[] = [
     // Un perro criollo inventado, junto al lustrabotas.
     especie: 'perro',
     id: 'perro-del-parque',
-    color: 0xb58f66,
+    pelaje: 0xb58f66,
     en: en(20, 3),
     radio: 1.6,
   },
+  {
+    especie: 'perro',
+    id: 'francia',
+    tranquilo: true,
+    // Negra, de pelo corto y hocico canoso.
+    pelaje: {
+      talla: 1,
+      pelo: 0.25,
+      cola: 'baja',
+      orejas: 'colgadas',
+      colores: {
+        lomo: 0x1d1c1f,
+        flanco: 0x232225,
+        vientre: 0x2a282b,
+        patas: 0x212023,
+        pies: 0x2b292b,
+        gorro: 0x232225,
+        cara: 0x2a282b,
+        hocico: 0x8d8985,
+        orejas: 0x18171a,
+      },
+      arnes: { color: 0x77787c, detalle: 0xf26a21 },
+    },
+    ...FRANCIA,
+  },
 ];
+
+/** Un perro grande tipo malamute, que va con quien camina. */
+export const companero: Companero = {
+  id: 'sirio',
+  pelaje: {
+    talla: 1.3,
+    pelo: 1,
+    cola: 'enroscada',
+    colores: {
+      lomo: 0x232123,
+      flanco: 0x5a5553,
+      vientre: 0xe9dcc8,
+      patas: 0xe6d8c3,
+      pies: 0xefe5d5,
+      gorro: 0x242224,
+      cara: 0xf0e3d0,
+      hocico: 0xf6efe4,
+      orejas: 0xe4d6c6,
+    },
+    arnes: { color: 0x6b5233, detalle: 0x3c4230 },
+  },
+};

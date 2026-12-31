@@ -488,6 +488,8 @@ export interface Vehiculo {
   readonly adelanta?: boolean;
   /** Qué tan seguido aparece frente a los demás. */
   readonly peso: number;
+  /** Por dónde se asoma un perro que va de copiloto: el borde de abajo de la ventana. Si falta, no se ve. */
+  readonly ventana?: { readonly derecha: number; readonly alto: number; readonly adelante: number };
   readonly modelo: ModeloDeVehiculo;
 }
 
@@ -990,12 +992,45 @@ export type GrupoDeAnimales =
   | {
       readonly especie: 'perro';
       readonly id: string;
-      /** sRGB. */
-      readonly color: number;
+      /** Un color sRGB para uno mediano y de pelo corto, o todas sus señas. */
+      readonly pelaje: number | Pelaje;
       /** Camina y duerme dentro de este círculo de piso libre. */
       readonly en: Coordenada;
       readonly radio: number;
+      /** Se la pasa echado y solo de vez en cuando da una vuelta corta. */
+      readonly tranquilo?: boolean;
+      /** Hacia dónde queda mirando al echarse, en grados: 0 es el norte y crece hacia el oriente. */
+      readonly giro?: number;
     };
+
+/** Cómo es un perro. Los colores son sRGB. */
+export interface Pelaje {
+  /** 1 es uno mediano, de medio metro de alto. */
+  readonly talla: number;
+  /** De 0, corto, a 1, abundante. Pasado de la mitad lleva melena, antifaz y las orejas paradas. */
+  readonly pelo: number;
+  readonly cola: 'baja' | 'enroscada';
+  /** Las de uno de pelo corto. Si falta, medio caídas. */
+  readonly orejas?: 'colgadas';
+  readonly colores: {
+    readonly lomo: number;
+    readonly flanco: number;
+    readonly vientre: number;
+    readonly patas: number;
+    readonly pies: number;
+    readonly gorro: number;
+    readonly cara: number;
+    readonly hocico: number;
+    readonly orejas: number;
+  };
+  readonly arnes?: { readonly color: number; readonly detalle: number };
+}
+
+/** Un perro que anda con quien juega. */
+export interface Companero {
+  readonly id: string;
+  readonly pelaje: Pelaje;
+}
 
 /** Lo que se usa cuando un edificio no trae su propio dato. */
 export interface Estilo {
@@ -1271,6 +1306,7 @@ export interface Ciudad {
   readonly gente?: Gente;
   readonly animales?: readonly GrupoDeAnimales[];
   readonly aves?: readonly Ave[];
+  readonly companero?: Companero;
   /** Si falta, se empieza a caminar en el origen, mirando al norte. */
   readonly paseo?: Paseo;
   readonly creditos: readonly Credito[];

@@ -1,5 +1,6 @@
 import type { PerspectiveCamera } from 'three';
 import { type EstadoDeAves, entreAves } from '../animales/aves.ts';
+import { type EstadoDeCompanero, entreCompanero } from '../animales/companero.ts';
 import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
 import { crearDetras, type Detras, seguirAlCarro } from '../camara/detras.ts';
 import { crearOjos } from '../camara/ojos.ts';
@@ -45,6 +46,8 @@ export interface Paseo {
   /** Cómo se dibujan los animales en este cuadro. */
   readonly animales: EstadoDeAnimales;
   readonly aves: EstadoDeAves;
+  /** Falta si nadie acompaña a quien camina. */
+  readonly companero: EstadoDeCompanero | undefined;
   /** Claves de los negocios abiertos. Mientras no cambie, es la misma lista. */
   readonly abiertos: readonly string[];
   /** Los carros antes y después de su último paso, y cuánto va de uno a otro, de 0 a 1. */
@@ -219,6 +222,10 @@ export function crearPaseo(
     },
     get aves() {
       return entreAves(antes.aves, mundo.aves, guardado / PASO);
+    },
+    get companero() {
+      const { companero } = mundo;
+      return companero && entreCompanero(antes.companero ?? companero, companero, guardado / PASO);
     },
     get abiertos() {
       return mundo.abiertos;

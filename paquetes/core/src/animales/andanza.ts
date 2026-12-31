@@ -14,6 +14,8 @@ export interface Andanza {
   readonly turno: number;
   /** Cada cuántos turnos se repite el ciclo y en cuántos de ellos sale. En los demás no se mueve. */
   readonly ciclo: readonly [turnos: number, andando: number];
+  /** Radianes: hacia dónde queda mirando al terminar de andar. Si falta, hacia cualquier lado. */
+  readonly mira?: number;
 }
 
 export interface Andar extends Punto {
@@ -70,8 +72,15 @@ const salidaDe = (andanza: Andanza, turno: number) =>
 
 /** De dónde sale en ese turno. */
 function puntoDe(andanza: Andanza, turno: number): Punto {
-  const { id, centro, radio } = andanza;
-  const azar = crearAzar(salidaDe(andanza, turno - 1), 'punto', id);
+  const { id, centro, radio, mira, ciclo } = andanza;
+  const salida = salidaDe(andanza, turno - 1);
+  const faltan = ciclo[1] - 1 - lugarEnElCiclo(andanza, salida);
+  if (mira !== undefined && faltan < 2) {
+    // El último pedazo va derecho hacia donde debe quedar mirando.
+    const lejos = (faltan === 0 ? 0.7 : -0.7) * radio;
+    return { x: centro.x + Math.sin(mira) * lejos, z: centro.z - Math.cos(mira) * lejos };
+  }
+  const azar = crearAzar(salida, 'punto', id);
   const [angulo, lejos] = [azar() * Math.PI * 2, Math.sqrt(azar()) * radio];
   return { x: centro.x + Math.cos(angulo) * lejos, z: centro.z + Math.sin(angulo) * lejos };
 }

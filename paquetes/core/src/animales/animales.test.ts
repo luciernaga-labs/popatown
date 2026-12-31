@@ -20,7 +20,7 @@ const ciudad = {
       sitio: { en: en(0, 0), radio: 1.7 },
       cornisa: { desde: en(-47, 33), hasta: en(-44, 34), altura: 9.5, giro: 19 },
     },
-    { especie: 'perro', id: 'perro', color: 3, en: en(30, 0), radio: 1.6 },
+    { especie: 'perro', id: 'perro', pelaje: 3, en: en(30, 0), radio: 1.6 },
   ],
 } as const satisfies Partial<Ciudad>;
 const reunir = (tactil = false) =>
@@ -214,9 +214,11 @@ describe('perro', () => {
     const echado = Array.from({ length: 108 }, (_, segundos) => cuantoEchado(andanza, segundos));
     expect(echado.slice(0, 36).every((cuanto) => cuanto === 0)).toBe(true);
     expect(echado.filter((cuanto) => cuanto === 1).length).toBeGreaterThan(60);
-    const dormido = posarPerro(andanza, 0, 70, 1, 70);
+    const dormido = posarPerro(andanza, 0, 50, 1, 50);
     expect(dormido.dormido).toBe(1);
     expect(dormido.tronco.origen[1]).toBeLessThan(0.2);
+    // De rato en rato levanta la cabeza sin pararse.
+    expect(posarPerro(andanza, 0, 70, 1, 70)).toMatchObject({ dormido: 0, echado: 1 });
   });
 
   test('las patas no se hunden ni las articulaciones saltan', () => {

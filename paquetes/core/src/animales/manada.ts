@@ -1,5 +1,5 @@
 import { crearAzar } from '../azar/azar.ts';
-import type { Ciudad, GrupoDeAnimales, HorasDeAves } from '../ciudad/contrato.ts';
+import type { Ciudad, GrupoDeAnimales, HorasDeAves, Pelaje } from '../ciudad/contrato.ts';
 import { enHoras } from '../ciudad/horario.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { nivelEn } from '../suelo/nivel.ts';
@@ -39,7 +39,8 @@ export interface Perro {
   readonly id: string;
   readonly andanza: Andanza;
   readonly nivel: number;
-  readonly color: number;
+  readonly pelaje: number | Pelaje;
+  readonly talla: number;
 }
 
 export interface Bandada {
@@ -62,6 +63,8 @@ export interface Animales {
 const PALOMA = { velocidad: 0.5, turno: 3.4, ciclo: [1, 1] } as const;
 /** Sale cuatro veces y duerme algo más de un minuto. */
 const PERRO = { velocidad: 0.8, turno: 9, ciclo: [12, 4] } as const;
+/** Una vuelta corta cada tres minutos y medio. */
+const TRANQUILO = { ...PERRO, ciclo: [24, 2] } as const;
 /** Radianes entre una paloma y la siguiente: el ángulo con que crece un girasol las reparte parejo. */
 const GIRASOL = Math.PI * (3 - Math.sqrt(5));
 
@@ -91,16 +94,33 @@ export function reunirAnimales(
   const perros = animales.flatMap((grupo) => (grupo.especie === 'perro' ? [grupo] : []));
   const bandadas = animales.flatMap((grupo) => (grupo.especie === 'palomas' ? [grupo] : []));
   return {
-    perros: perros.map(({ id, en, radio, color }): Perro => {
+    perros: perros.map(({ id, en, radio, pelaje, tranquilo, giro }): Perro => {
       const centro = proyeccion.aMetros(en);
-      return { id, color, nivel: nivelEn(suelo, centro), andanza: { id, centro, radio, ...PERRO } };
+      return {
+        id,
+        pelaje,
+        talla: typeof pelaje === 'number' ? 1 : pelaje.talla,
+        nivel: nivelEn(suelo, centro),
+        andanza: {
+          ...{ id, centro, radio },
+          ...(tranquilo ? TRANQUILO : PERRO),
+          ...(giro !== undefined && { mira: (giro * Math.PI) / 180 }),
+        },
+      };
     }),
     bandadas: bandadas.map((grupo) => reunirBandada(grupo, suelo, proyeccion, tactil)),
     inicio: Object.fromEntries(
-      [...perros, ...bandadas].map(({ id }) => [id, { reloj: 0, marcha: 0, vuelo: 0, espera: 0 }]),
+      [...perros, ...bandadas].map((grupo) => [
+        grupo.id,
+        { reloj: relojInicial(grupo), marcha: 0, vuelo: 0, espera: 0 },
+      ]),
     ),
   };
 }
+
+/** El tranquilo ya está echado cuando alguien llega. */
+const relojInicial = (grupo: GrupoDeAnimales) =>
+  grupo.especie === 'perro' && grupo.tranquilo ? (TRANQUILO.ciclo[1] + 1) * TRANQUILO.turno : 0;
 
 function reunirBandada(
   grupo: Extract<GrupoDeAnimales, { especie: 'palomas' }>,
@@ -248,11 +268,11 @@ function moverBandada(
 const esperar = (id: string, reloj: number) =>
   ESPERA.minima + crearAzar(Math.floor(reloj), 'espera', id)() * ESPERA.mas;
 
-function moverPerro({ andanza }: Perro, estado: EstadoAnimal, visita: Visita): EstadoAnimal {
+function moverPerro({ andanza, talla }: Perro, estado: EstadoAnimal, visita: Visita): EstadoAnimal {
   const { ahora, radio, segundos, quietos } = visita;
   if (quietos) return { ...estado, marcha: 0 };
   const estorba = (reloj: number, espacio: number) =>
-    bultosDe(andanza, reloj).some(
+    bultosDe(andanza, reloj, talla).some(
       ({ centro, radio: suyo }) =>
         Math.hypot(centro.x - ahora.x, centro.z - ahora.z) < suyo + radio + espacio,
     );
@@ -267,7 +287,7 @@ function moverPerro({ andanza }: Perro, estado: EstadoAnimal, visita: Visita): E
 
 /** Lo que el jugador no puede pisar. Las palomas no están: ya se fueron cuando él llega. */
 export const estorbosDeAnimales = ({ perros }: Animales, estados: EstadoDeAnimales) =>
-  perros.flatMap(({ id, andanza }) => bultosDe(andanza, estados[id]?.reloj ?? 0));
+  perros.flatMap(({ id, andanza, talla }) => bultosDe(andanza, estados[id]?.reloj ?? 0, talla));
 
 /** Entre dos pasos, para dibujar sin tirones. */
 export function entreAnimales(

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { INVENTADA } from './animales/inventada.ts';
+import { CRIOLLO } from './animales/pelaje.ts';
 import {
   type Ave,
   alturaDe,
@@ -118,6 +119,32 @@ describe('revisión de la ciudad', () => {
     expect(con({}, cruza)).toEqual([]);
     expect(con({}, { ...cruza, cantidad: [6, 3] })).toHaveLength(1);
     expect(con({}, { ...cruza, sitios: [] })).toHaveLength(1);
+  });
+
+  test('avisa si un perro o el que acompaña están mal armados', () => {
+    const con = (cambio: object) => {
+      const pelaje = { ...CRIOLLO, ...cambio };
+      const acompana = revisarCiudad({ ...ciudad, companero: { id: 'perro', pelaje } });
+      const suelto = { especie: 'perro', id: 'perro', pelaje, en: [10, 45], radio: 1 } as const;
+      expect(revisarCiudad({ ...ciudad, animales: [suelto] })).toEqual(acompana);
+      return acompana;
+    };
+    expect(con({})).toEqual([]);
+    expect(con({ talla: 0 })).toHaveLength(1);
+    expect(con({ pelo: 2 })).toHaveLength(1);
+    expect(con({ arnes: { color: -1, detalle: 0 } })).toHaveLength(1);
+    expect(con({ colores: { ...CRIOLLO.colores, lomo: 0x1000000 } })).toHaveLength(1);
+  });
+
+  test('avisa si la ventana de un vehículo está mal', () => {
+    const con = (alto: number) => {
+      const partes = { fijas: [], pintadas: [], luces: [] };
+      const medidas = { largo: 4, ancho: 2, velocidad: 9, aceleracion: 2, frenado: 3, peso: 1 };
+      const ventana = { derecha: 0.7, alto, adelante: 0 };
+      const modelo = { cerca: partes, lejos: partes, pinturas: [0] };
+      return revisarCiudad({ ...ciudad, vehiculos: { carro: { ...medidas, ventana, modelo } } });
+    };
+    expect(con(Number.NaN)).toHaveLength(con(1).length + 1);
   });
 
   test('avisa si lo que arrastra el viento está mal armado', () => {

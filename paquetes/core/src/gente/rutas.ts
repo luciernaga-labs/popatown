@@ -43,6 +43,8 @@ const PASO_EN_ANDEN = 0.2;
 /** Por esquivar, los hombros pueden acercarse al muro más que al caminar. */
 const APRETARSE = 0.15;
 export const LARGO_MINIMO = 5.5;
+/** Metros que un perro puede salirse de su círculo, de la mitad del cuerpo a la nariz. */
+const LARGO_DE_PERRO = 0.6;
 /** Lo que se deja libre en cada punta, para que dos rutas seguidas no se encuentren. */
 const PUNTA = 1.64;
 /** Entre una muestra y otra. La mitad debe ser menor que `CUERPO`, o una esquina pasaría sin verse. */
@@ -365,7 +367,12 @@ function prepararZonas(
   const bailan = (ciudad.gente?.bailes ?? [])
     .flatMap((baile) => formar(baile, proyeccion))
     .map((centro) => ({ centro, radio: CUERPO + AL_BAILAR }));
-  const objetos = [...solidosDe(ciudad, proyeccion), ...puestos, ...bailan].map(
+  const perros = (ciudad.animales ?? []).flatMap((grupo) =>
+    grupo.especie === 'perro'
+      ? [{ centro: proyeccion.aMetros(grupo.en), radio: grupo.radio + LARGO_DE_PERRO }]
+      : [],
+  );
+  const objetos = [...solidosDe(ciudad, proyeccion), ...puestos, ...bailan, ...perros].map(
     ({ centro, radio }) => conCaja(circulo(centro, radio + CUERPO)),
   );
   const paseos = (ciudad.gente?.ambulantes ?? []).map((quien) =>
