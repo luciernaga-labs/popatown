@@ -2,7 +2,6 @@ import {
   type Cebra,
   type Coordenada,
   crearProyeccion,
-  engrosar,
   type Punto,
   type Suelo,
   type Transito,
@@ -10,6 +9,7 @@ import {
 } from '@popatown/core';
 import { ORIGEN } from '../origen.ts';
 import { coordenada, type Metros } from './humilladero.ts';
+import { AL_BORDILLO, franja, lineaEntera, RAYA_DE_PARE } from './pintura.ts';
 
 // La avenida de la calle 1, de la glorieta a la carrera 11. Por dónde va cada calzada, la glorieta y sus cebras salen
 // de OpenStreetMap; los dos carriles por sentido, el separador y el semáforo de la carrera 9, de Alejandro
@@ -164,13 +164,11 @@ export const cebras: readonly Cebra[] = [
   ),
 ];
 
-/** Metros. La calzada va hundida: la pintura, a su mismo nivel. */
-const EN_LA_CALZADA = { superficie: 'calzada', nivel: -0.15 } as const;
 const PINTURA = 0xb9b8b0;
 /** Metros de lo que se repinta alrededor de una raya, y de lo que se deja sin raya antes de un cruce. */
 const FRANJA = 0.5;
-/** Metros entre la raya de pare y la cebra, y su grueso. */
-const RAYA_DE_PARE = { antes: 0.45, grueso: 0.35 };
+/** Metros entre la raya de pare y la cebra. */
+const ANTES_DE_LA_CEBRA = 0.45;
 
 /** Entre dos carriles. Por x: ninguna pasa por un cruce. */
 const LINEAS: readonly {
@@ -197,12 +195,6 @@ const LINEAS: readonly {
   { via: CARRERA_6_SUR, entre: [[150, 73]] },
 ];
 
-/** El eje de una calle, aunque al enderezarla haya quedado en pedazos: ver `enderezarCalles`. */
-const lineaEntera = (vias: readonly Via[], id: string): Punto[] =>
-  vias
-    .filter((via) => via.id === id || via.id.startsWith(`${id}/`))
-    .flatMap(({ trazado }, i) => trazado.slice(i === 0 ? 0 : 1).map(aMetros));
-
 /** Lo que queda de una línea entre dos `x`. Todas van siempre hacia el mismo lado. */
 function recortar(linea: readonly Punto[], a: number, b: number): Punto[] {
   const en = (x: number): Punto => {
@@ -217,19 +209,6 @@ function recortar(linea: readonly Punto[], a: number, b: number): Punto[] {
   const [menor, mayor] = [Math.min(a, b), Math.max(a, b)];
   return [en(a), ...linea.filter(({ x }) => x > menor + 0.5 && x < mayor - 0.5), en(b)];
 }
-
-const franja = (
-  id: string,
-  linea: readonly Punto[],
-  ancho: number,
-  resto: Partial<Suelo>,
-): Suelo[] =>
-  engrosar([linea], ancho, 'rectas').map((anillo) => ({
-    id,
-    ...EN_LA_CALZADA,
-    contorno: anillo.map(aCoordenada),
-    ...resto,
-  }));
 
 /** Dónde corta una cebra a una calle, en metros. */
 function dondeCorta({ desde, hasta }: Cebra, { trazado }: Via) {
@@ -270,13 +249,13 @@ function pintura(vias: readonly Via[]): Suelo[] {
   const pasos = cebras.flatMap((una) =>
     deCarros.flatMap((via) =>
       dondeCorta(una, via).flatMap(({ en, rumbo, aLoLargo, seno }, i) => {
-        const medio = (via.ancho / 2 - 0.3) / seno;
+        const medio = (via.ancho / 2 - AL_BORDILLO) / seno;
         const punta = (lado: number): Punto => ({
           x: en.x + aLoLargo.x * medio * lado,
           z: en.z + aLoLargo.z * medio * lado,
         });
         const linea = [punta(-1), punta(1)];
-        const atras = una.ancho / 2 / seno + RAYA_DE_PARE.antes + RAYA_DE_PARE.grueso / 2;
+        const atras = una.ancho / 2 / seno + ANTES_DE_LA_CEBRA + RAYA_DE_PARE / 2;
         const alPare = linea.map(({ x, z }) => ({
           x: x - rumbo.x * atras,
           z: z - rumbo.z * atras,
@@ -286,7 +265,7 @@ function pintura(vias: readonly Via[]): Suelo[] {
           ...franja(id, linea, una.ancho, {
             dibujo: { cual: 'cebra', eje: linea.map(aCoordenada) },
           }),
-          ...franja(`pare-${id}`, alPare, RAYA_DE_PARE.grueso, { color: PINTURA }),
+          ...franja(`pare-${id}`, alPare, RAYA_DE_PARE, { color: PINTURA }),
         ];
       }),
     ),

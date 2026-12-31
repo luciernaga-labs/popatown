@@ -5,7 +5,7 @@ import { pintarPisos } from './pisos.ts';
 test('el material de Three.js todavía trae las partes donde entra el dibujo del piso', async () => {
   const material = new MeshLambertMaterial();
   const cesped = { tipo: 'cesped', tierra: 0x776655, calvas: 0.1 } as const;
-  await pintarPisos(material, [cesped], async () => {});
+  await pintarPisos([material], [cesped], async () => {});
   const { vertexShader, fragmentShader } = ShaderLib.lambert;
   const programa = { vertexShader, fragmentShader, uniforms: {} };
   material.onBeforeCompile(

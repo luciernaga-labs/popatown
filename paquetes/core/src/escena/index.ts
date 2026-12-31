@@ -251,6 +251,7 @@ export async function crearEscena(
   if (lucesDeNoche) {
     const alumbrados: Object3D[] = [
       suelo.grupo,
+      suelo.calzada,
       edificios.grupo,
       arboles,
       gente.grupo,
@@ -265,7 +266,7 @@ export async function crearEscena(
     }
     mundo.add(lucesDeNoche.grupo);
   }
-  mundo.add(suelo.grupo, edificios.grupo, arboles, gente.grupo, animales.grupo);
+  mundo.add(suelo.grupo, suelo.calzada, edificios.grupo, arboles, gente.grupo, animales.grupo);
   if (letreros) mundo.add(letreros);
   if (objetos) mundo.add(objetos.malla);
   if (telas) mundo.add(telas.malla);

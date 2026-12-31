@@ -1,4 +1,4 @@
-import { crearProyeccion, crearRelieve, type Punto, repartirSuelo } from '@popatown/core';
+import { crearProyeccion, crearRelieve, type Punto, repartirSuelo, restar } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from '../index.ts';
 
@@ -127,26 +127,27 @@ test('en el centro el bordillo no da escalones, menos donde una casa se sale', (
   /** El dentado del bordillo que sigue a una casa salida no cuenta: las casas no se mueven. */
   const PEGADO_A_UNA_CASA = 0.6;
   const casas = popayan.edificios.map(({ contorno }) => contorno.map(proyeccion.aMetros));
-  const escalones = repartirSuelo(popayan, proyeccion)
+  const calzada = repartirSuelo(popayan, proyeccion)
     .filter(({ superficie }) => superficie === 'calzada')
-    .flatMap(({ anillos }) => anillos)
-    .flatMap((anillo) =>
-      anillo.flatMap((a, i) => {
-        const [antes, b, despues] = [i - 1, i + 1, i + 2].map(
-          (k) => anillo[(k + anillo.length) % anillo.length] ?? a,
-        );
-        if (!antes || !b || !despues || Math.hypot(a.x, a.z) > 270) return [];
-        const largo = distancia(a, b);
-        const [entra, sale] = [giro(antes, a, b), giro(a, b, despues)];
-        const [menor, mayor] = [Math.abs(entra), Math.abs(sale)].sort((p, q) => p - q);
-        // Un giro casi completo es una aguja sin área: no se dibuja.
-        const esEscalon =
-          largo > 0.45 && largo < 2 && entra * sale < 0 && (menor ?? 0) > 25 && (mayor ?? 0) < 150;
-        const pegado = () =>
-          casas.some((casa) => [a, b].some((p) => lejania(casa, p) < PEGADO_A_UNA_CASA));
-        return esEscalon && !pegado() ? [`${sitio(a)}: ${largo.toFixed(2)} m`] : [];
-      }),
-    );
+    .flatMap(({ anillos }) => anillos);
+  // Restarles nada las une: el borde de una flecha pintada no es un bordillo.
+  const escalones = restar(calzada, []).flatMap((anillo) =>
+    anillo.flatMap((a, i) => {
+      const [antes, b, despues] = [i - 1, i + 1, i + 2].map(
+        (k) => anillo[(k + anillo.length) % anillo.length] ?? a,
+      );
+      if (!antes || !b || !despues || Math.hypot(a.x, a.z) > 270) return [];
+      const largo = distancia(a, b);
+      const [entra, sale] = [giro(antes, a, b), giro(a, b, despues)];
+      const [menor, mayor] = [Math.abs(entra), Math.abs(sale)].sort((p, q) => p - q);
+      // Un giro casi completo es una aguja sin área: no se dibuja.
+      const esEscalon =
+        largo > 0.45 && largo < 2 && entra * sale < 0 && (menor ?? 0) > 25 && (mayor ?? 0) < 150;
+      const pegado = () =>
+        casas.some((casa) => [a, b].some((p) => lejania(casa, p) < PEGADO_A_UNA_CASA));
+      return esEscalon && !pegado() ? [`${sitio(a)}: ${largo.toFixed(2)} m`] : [];
+    }),
+  );
   // En la esquina del parque la calzada se encuentra con la piedra, que va a ras.
   expect(escalones).toEqual(['-27, -67: 0.60 m']);
 });

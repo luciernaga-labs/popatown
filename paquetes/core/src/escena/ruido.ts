@@ -21,6 +21,14 @@ export function pedirManchas(): DataTexture {
   return hechas;
 }
 
+/** Lo que da la textura en promedio, de 0 a 1: así termina viéndose de lejos. */
+export function promediar({ image }: DataTexture): number {
+  const datos: ArrayLike<number> = image.data ?? [];
+  let suma = 0;
+  for (let i = 0; i < datos.length; i++) suma += datos[i] ?? 0;
+  return suma / (datos.length || 1) / 255;
+}
+
 function crearManchas(): DataTexture {
   const capas = CAPAS.map((celdas, i) => {
     const azar = crearAzar(SEMILLA, 'muros', `${i}`);

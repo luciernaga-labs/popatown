@@ -9,6 +9,8 @@ export const LARGO_TABLERO = 3.4;
 const CREMA = 0xc0b5a9;
 /** El blanco de la calle, con el polvo encima. */
 const PINTURA = 0xd6d5cd;
+/** El amarillo de los recuadros y los bordillos, ya apagado. */
+const AMARILLO = 0xb8964a;
 /** La de las calvas y los pies de los árboles. */
 export const TIERRA = 0x776854;
 /** Lado de una loseta. */
@@ -105,6 +107,23 @@ export const dibujos = {
     rayas: [{ entre: [0.05, 2.95], pinta: 0.5 }],
     pintura: PINTURA,
     gasto: 0.4,
+  },
+  // La forma la da la zona, como en una flecha: el dibujo solo pone el desgaste.
+  'pintura-blanca': {
+    tipo: 'rayas',
+    ancho: 4,
+    cada: 5,
+    rayas: [{ entre: [0, 4], pinta: 5 }],
+    pintura: PINTURA,
+    gasto: 0.42,
+  },
+  'pintura-amarilla': {
+    tipo: 'rayas',
+    ancho: 12,
+    cada: 9,
+    rayas: [{ entre: [0, 12], pinta: 9 }],
+    pintura: AMARILLO,
+    gasto: 0.42,
   },
   moldura: { tipo: 'moldura', alto: 0.35, tapa: 0.09, color: 0x946865 },
 } as const satisfies Record<string, Dibujo>;
