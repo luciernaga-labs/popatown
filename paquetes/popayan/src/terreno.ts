@@ -119,7 +119,8 @@ const CALLES = { x0: PLANO.oriente, x1: 1060, z0: -240, z1: 460 };
 /**
  * El valle del río Molino, al norte de la biblioteca: metros que baja, cada `PASO` desde su esquina. Nadie ha
  * publicado una medida, y los modelos de satélite no lo distinguen: el muro junto al puente tiene 6 m en
- * OpenStreetMap, y de ahí sale lo demás, por comparación en fotos. La carrera 5 queda en cero; hacia la 7 sigue la ladera de abajo.
+ * OpenStreetMap, y de ahí sale lo demás, por comparación en fotos. Al oriente sigue la hondonada de la calle 2, y
+ * hacia la carrera 7, la ladera.
  */
 const VALLE = {
   x: 60,
@@ -294,6 +295,85 @@ const alturaDeLaLadera = (punto: Punto) =>
       suavizar(1 - (punto.x - LADERA.x1) / 140) *
       suavizar((punto.z - LADERA.z0) / 160);
 
+/**
+ * La hondonada de la calle 2, de la carrera 5 a la 3: la calle queda abajo, casi plana, y las carreras suben a la
+ * calle 3. En fotos de Mapillary (kaxtillo, 6-02-2017) la carrera 5 cae apenas pasa la calle 3, a cerca de 9 %, y
+ * se aplana en la calle 2. La NASA (SRTM) marca 9 m entre las dos esquinas y las fotos, unos 8. Aquí son 6: la calle 2
+ * llega plana al puente, que ya estaba a esa altura. De la carrera 4 al oriente y la calle 1 salen solo del modelo.
+ */
+export const hondonada: Readonly<Record<string, readonly Esquina[]>> = {
+  calle3: [
+    [102, -132, 0],
+    [199, -101, 0.1],
+    [296, -71, 0.4],
+    [392, -41, 0.2],
+    [500, -8, 0],
+  ],
+  carrera5: [
+    [199, -101, 0.1],
+    [204, -114, -0.5],
+    [214, -140, -2.8],
+    [225, -169, -5.2],
+    [235, -196, -6],
+    [254, -246, -6],
+    [272, -297, -5.2],
+    [292, -352, -4.4],
+  ],
+  calle2: [
+    [157, -217, -6],
+    [235, -196, -6],
+    [330, -165, -5.4],
+    [425, -136, -2.4],
+    [522, -105, -0.3],
+  ],
+  carrera4: [
+    [296, -71, 0.4],
+    [330, -165, -5.4],
+    [345, -206, -5.8],
+    [365, -265, -5.4],
+    [392, -345, -4],
+  ],
+  carrera3: [
+    [392, -41, 0.2],
+    [425, -136, -2.4],
+    [459, -234, -2],
+  ],
+  carrera4A: [
+    [345, -206, -5.8],
+    [310, -218, -6],
+    [299, -242, -6],
+    [315, -282, -5.6],
+  ],
+  calle1: [
+    [272, -297, -5.2],
+    [315, -282, -5.6],
+    [365, -265, -5.4],
+    [459, -234, -2],
+  ],
+  /** La calle 1 junto al río ya estaba, y no se mueve. */
+  calle1Molino: [
+    [172, -338, -6],
+    [193, -338, -5.3],
+    [215, -347, -3.6],
+    [240, -377, -1],
+  ],
+};
+const deLaHondonada = Object.values(hondonada).flatMap((una) => enTramos(una.map(enMetros)));
+/** Dónde empieza, al oriente del puente, y dónde vuelve a cero, fuera de donde se camina. */
+const HONDONADA = { x0: 160, x1: 560, z0: -440 };
+/** De la calle 3 al sur nada cambia. */
+const alSurDeLaCalle3 = ({ x, z }: Punto) => z > -101 + (x - 199) * 0.31;
+
+/** Deja quieto el puente y su plaza. El cauce, que ya era más hondo, también. */
+function conLaHondonada(punto: Punto, antes: number): number {
+  if (punto.x <= HONDONADA.x0 || alSurDeLaCalle3(punto)) return antes;
+  const abajo =
+    alturaDeCalles(punto, deLaHondonada) *
+    suavizar((HONDONADA.x1 - punto.x) / 120) *
+    suavizar((punto.z - HONDONADA.z0) / 80);
+  return Math.min(antes, abajo);
+}
+
 const enLasCalles = ({ x, z }: Punto) =>
   x > CALLES.x0 && x < CALLES.x1 && z > CALLES.z0 && z < CALLES.z1;
 
@@ -313,7 +393,7 @@ export const terreno: Terreno = {
         alturaDelValle(punto) +
         alturaDeLaLadera(punto);
       // Al centímetro: así lo casi plano queda plano, y el piso no se corta de más.
-      return Math.round(altura * 100) / 100;
+      return Math.round(conLaHondonada(punto, altura) * 100) / 100;
     }),
   ),
 };

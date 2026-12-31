@@ -5,6 +5,7 @@ import { animales, companero } from './animales.ts';
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { especiesDeLaCarrera11, guayacanesDeLaCarrera11 } from './arboles/carrera-11.ts';
 import { arbolesDelNegret } from './arboles/edificio-negret.ts';
+import { arbolesDeLaHerreria } from './arboles/herreria.ts';
 import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
 import { arbolesDeLaPlaza } from './arboles/plaza-de-la-biblioteca.ts';
@@ -28,8 +29,10 @@ import { arboleda, modelosDeLaArboleda } from './objetos/arboleda.ts';
 import { modelosDeLaAvenida, objetosDeLaAvenida } from './objetos/avenida.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
 import { modelosDeLaCarrera11, objetosDeLaCarrera11 } from './objetos/carrera-11.ts';
+import { modelosDeLaCasaMosquera, objetosDeLaCasaMosquera } from './objetos/casa-mosquera.ts';
 import { modelosDelNegret, objetosDelNegret } from './objetos/edificio-negret.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
+import { modelosDeLaHerreria, objetosDeLaHerreria } from './objetos/herreria.ts';
 import { modelosDelHotel, objetosDelHotel } from './objetos/hotel-dann.ts';
 import { modelosDelHumilladero, objetosDelHumilladero } from './objetos/humilladero.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
@@ -69,6 +72,11 @@ import {
 import { dibujos } from './suelo/dibujos.ts';
 import { terrazaDelNegret } from './suelo/edificio-negret.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
+import {
+  llegarDerechoAlCruce,
+  revestimientosDeLaHerreria,
+  suelosDeLaHerreria,
+} from './suelo/herreria.ts';
 import { suelosDelHotel } from './suelo/hotel-dann.ts';
 import { CESPED, laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
 import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
@@ -122,7 +130,10 @@ const casas = abrirCalles(
   casasFijas,
 );
 const viasRectas = ensancharLaCarrera11(
-  enderezarCalles(viasDeCarros, casas, ORIGEN).map(apartarLaQueBaja).map(salirPorLaEsquina),
+  enderezarCalles(viasDeCarros, casas, ORIGEN)
+    .map(apartarLaQueBaja)
+    .map(salirPorLaEsquina)
+    .map(llegarDerechoAlCruce),
 );
 const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
 
@@ -182,12 +193,17 @@ export const popayan: Ciudad = {
     ...plazoletaDelPalacio,
     ...plazoletaDeSanFrancisco,
     ...suelosDelHotel,
+    ...suelosDeLaHerreria,
     ...terrazaDelNegret,
     ...trazado,
   ],
   baldios: { superficie: 'pasto', ...CESPED },
   puentes,
-  revestimientos: [...revestimientosDelHumilladero, ...revestimientosDelMolino],
+  revestimientos: [
+    ...revestimientosDelHumilladero,
+    ...revestimientosDelMolino,
+    ...revestimientosDeLaHerreria,
+  ],
   vehiculos,
   trafico,
   semaforos,
@@ -202,6 +218,7 @@ export const popayan: Ciudad = {
     ...guayacanesDeLaCarrera11(viasRectas),
     palmaDelHotel,
     ...arbolesDelNegret,
+    ...arbolesDeLaHerreria,
   ],
   modelos: {
     ...modelos,
@@ -223,9 +240,13 @@ export const popayan: Ciudad = {
     ...modelosDeLaAvenida,
     ...modelosDeLaLoteria,
     ...modelosDeLaCarrera11,
+    ...modelosDeLaCasaMosquera,
+    ...modelosDeLaHerreria,
   },
   objetos: [
     ...objetos,
+    ...objetosDeLaCasaMosquera,
+    ...objetosDeLaHerreria,
     ...objetosDePuestos,
     ...objetosDeBailes,
     ...objetosDeJardin,

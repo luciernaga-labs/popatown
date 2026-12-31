@@ -31,6 +31,7 @@ import { calle6Carrera10A } from './calle-6-carrera-10a.ts';
 import { carrera3 } from './carrera-3.ts';
 import { carrera4 } from './carrera-4.ts';
 import { carrera5 } from './carrera-5.ts';
+import { carrera5Calle2 } from './carrera-5-calle-2.ts';
 import { carrera6 } from './carrera-6.ts';
 import { carrera7 } from './carrera-7.ts';
 import { carrera7Calle3 } from './carrera-7-calle-3.ts';
@@ -48,6 +49,7 @@ import { conventoDeSanFrancisco } from './convento-san-francisco.ts';
 import { edificioNegret } from './edificio-negret.ts';
 import { escuelaTaller } from './escuela-taller.ts';
 import { glorieta } from './glorieta.ts';
+import { herreria } from './herreria.ts';
 import { loteria } from './loteria.ts';
 import { museoValencia } from './museo-valencia.ts';
 import { parqueCaldas } from './parque-caldas.ts';
@@ -95,6 +97,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera3,
   carrera4,
   carrera5,
+  carrera5Calle2,
   carrera6,
   carrera7,
   carrera7Calle3,
@@ -111,6 +114,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle1,
   loteria,
   edificioNegret,
+  herreria,
   glorieta,
   biblioteca,
   { 'edificio-556832992': escuelaTaller },
@@ -130,6 +134,10 @@ export const topes: Readonly<Record<string, number>> = {
   'conjunto-9900479': 2050,
   // Un portal de trece arcos y tres pisos de ventanas, en 51 m de frente.
   'edificio-745996527': 2500,
+
+  // --- herreria ---
+  // Cinco techos, un torreón, dos frentes con piedra y la rejita que va sobre 20 m de muro.
+  'edificio-712154870': 3000,
 
   // --- edificioNegret ---
   // Unas 390 ventanas hondas, que se ven por los cuatro costados, y la escultura.

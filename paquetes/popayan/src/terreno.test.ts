@@ -9,6 +9,7 @@ import {
   vanosDe,
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
+import { PISO as PISO_DE_LA_HERRERIA } from './fachadas/herreria-planta.ts';
 import { PISO_DE_LA_TERRAZA } from './fachadas/negret-planta.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { popayan } from './index.ts';
@@ -88,7 +89,15 @@ describe('las casas', () => {
         expect(base + desde - relieve.terrenoEn({ x, z })).toBeGreaterThan(-0.02);
       }
       // Debajo de estas hay un suelo con su propia altura, y sus costados son los que bajan al terreno.
-      if ([PISO_DE_LA_IGLESIA, PISO_DE_LA_BIBLIOTECA, PISO_DE_LA_TERRAZA].includes(base)) continue;
+      if (
+        [
+          PISO_DE_LA_IGLESIA,
+          PISO_DE_LA_BIBLIOTECA,
+          PISO_DE_LA_TERRAZA,
+          PISO_DE_LA_HERRERIA,
+        ].includes(base)
+      )
+        continue;
       for (const punto of edificio.contorno) {
         expect(pie).toBeLessThan(relieve.terrenoEn(proyeccion.aMetros(punto)) + 0.001);
       }
