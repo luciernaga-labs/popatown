@@ -19,7 +19,7 @@ export const CUPO = 140;
 export const ALCANCE = 200;
 const AFUERA = 215;
 /** Metros. Aunque un edificio los tape, más cerca no aparece ninguno. */
-const MUY_CERCA = 50;
+export const MUY_CERCA = 50;
 /** Metros. Al empezar pueden quedar a la vista, pero no encima de quien juega. */
 const AL_LADO = 8;
 /** Metros. Tan cerca de un carro que alguien dejó por ahí no aparece otro. */
@@ -57,13 +57,14 @@ export function sembrar(
   foco: Foco,
   viejos: readonly Carro[] = [],
   ocupados: readonly Punto[] = [],
+  parte = 1,
 ): readonly Carro[] {
   const { red, vehiculos } = calles;
   const sitios = red.sitios.filter((sitio) => {
     const lejos = distancia(sitio, foco);
     return lejos < AFUERA && lejos > AL_LADO && estaLibre(sitio, ocupados);
   });
-  const cuantos = cuantosCaben(sitios, densidad);
+  const cuantos = cuantosCaben(sitios, densidad, parte);
   const cuerpos: Cuerpos = new Map();
   return Array.from({ length: CUPO }, (_, id) => {
     const viaje = (viejos[id]?.viaje ?? -1) + 1;
@@ -80,7 +81,8 @@ export function sembrar(
 /**
  * Lleva a otro lado a los que se alejaron y a los que nadie ve moverse. Siempre los pone donde un
  * edificio los tapa, más allá de lo que se dibuja o en la punta de una calle que viene de fuera del mapa.
- * Ahí se dibuja creciendo desde cero, así que nadie aparece ni desaparece a la vista.
+ * Ahí se dibuja creciendo desde cero, así que nadie aparece ni desaparece a la vista. Con una `parte` menor
+ * que 1 hay menos: los que sobran se van cuando nadie los ve, o al salir del mapa.
  */
 export function reubicar(
   carros: readonly Carro[],
@@ -90,10 +92,32 @@ export function reubicar(
   foco: Foco,
   dt: number,
   ocupados: readonly Punto[] = [],
+  parte = 1,
 ): readonly Carro[] {
   const { red, vehiculos, tapa } = calles;
   const tapado = (sitio: Punto) =>
     !foco.desdeElAire && (tapa?.({ x: foco.x, z: foco.z }, sitio) ?? false);
+  /** Si un carro entero puede aparecer o irse de ahí sin que se note. */
+  const nadieVe = (sitio: Punto & { readonly tramo: number }) => {
+    const lejos = distancia(sitio, foco);
+    if (lejos > ALCANCE + MEDIO_CARRO) return true;
+    const rumbo = red.tramos[sitio.tramo]?.rumbo;
+    if (lejos < MUY_CERCA || !rumbo) return false;
+    return [-MEDIO_CARRO, 0, MEDIO_CARRO].every((metros) =>
+      tapado({ x: sitio.x + rumbo.x * metros, z: sitio.z + rumbo.z * metros }),
+    );
+  };
+  const retirar = (todos: readonly Carro[], cuantos: number) => {
+    let sobran = cuantos;
+    return todos.map((carro) => {
+      // Sin campo para más, no hace falta volver a mirar en cada paso.
+      if (carro.espera > 0) return tocaPonerlo(carro) ? { ...carro, espera: REINTENTO } : carro;
+      const en = sobran > 0 ? enSuTramo(red, carro) : undefined;
+      if (!en || !nadieVe(en)) return carro;
+      sobran--;
+      return afuera(carro, REINTENTO);
+    });
+  };
   const quedan = carros.map((carro) => {
     if (carro.espera > 0) return { ...carro, espera: Math.max(carro.espera - dt, 1e-6) };
     const en = enSuTramo(red, carro);
@@ -103,25 +127,20 @@ export function reubicar(
       (carro.quieto > TRANCADO && distancia(en, foco) > MUY_CERCA && tapado(en));
     return sobra ? afuera(carro) : carro;
   });
-  if (!quedan.some(tocaPonerlo)) return quedan;
+  const andan = quedan.filter(({ espera }) => espera <= 0).length;
+  if (!quedan.some(tocaPonerlo) && andan <= CUPO * parte) return quedan;
 
   const cerca = red.sitios.filter((sitio) => distancia(sitio, foco) < AFUERA);
   // Con filas largas no se meten más: cada uno que lleva rato quieto cuenta por varios.
-  let faltan = cuantosCaben(cerca, densidad);
+  const caben = cuantosCaben(cerca, densidad, parte);
+  if (parte < 1 && andan >= caben) return retirar(quedan, andan - caben);
+  let faltan = caben;
   for (const { espera, quieto } of quedan) {
     if (espera <= 0) faltan -= quieto > HACIENDO_FILA ? PESO_EN_FILA : 1;
   }
   if (faltan <= 0) return quedan;
-  const escondido = (sitio: Sitio) => {
-    const lejos = distancia(sitio, foco);
-    if (sitio.avance === 0) return lejos > AL_LADO;
-    if (lejos > ALCANCE + MEDIO_CARRO) return true;
-    const rumbo = red.tramos[sitio.tramo]?.rumbo;
-    if (lejos < MUY_CERCA || !rumbo) return false;
-    return [-MEDIO_CARRO, 0, MEDIO_CARRO].every((metros) =>
-      tapado({ x: sitio.x + rumbo.x * metros, z: sitio.z + rumbo.z * metros }),
-    );
-  };
+  const escondido = (sitio: Sitio) =>
+    sitio.avance === 0 ? distancia(sitio, foco) > AL_LADO : nadieVe(sitio);
   const aLaVista = new Set(
     cerca
       .filter((sitio) => distancia(sitio, foco) < AL_FRENTE && !tapado(sitio))
@@ -150,8 +169,9 @@ const puntasDe = ({ entradas, tramos, nodos }: Red): Sitio[] =>
 
 const tocaPonerlo = ({ espera }: Carro) => espera > 0 && espera <= 1e-6;
 
-const cuantosCaben = (sitios: readonly Sitio[], densidad: number) =>
-  Math.min(CUPO, Math.round((sitios.length * CADA_SITIO * densidad) / 1000));
+/** La parte se toma de los que caben: así con la mitad se ven la mitad, también donde el cupo se llena. */
+const cuantosCaben = (sitios: readonly Sitio[], densidad: number, parte: number) =>
+  Math.round(Math.min(CUPO, Math.round((sitios.length * CADA_SITIO * densidad) / 1000)) * parte);
 
 export const afuera = ({ id, viaje }: Pick<Carro, 'id' | 'viaje'>, espera = 1e-6): Carro => ({
   id,
@@ -170,13 +190,20 @@ const estaLibre = (sitio: Punto, ocupados: readonly Punto[]) =>
 const distancia = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Sobre el eje de la calle: para saber si está lejos no hace falta más. */
-function enSuTramo(red: Red, { ruta, avance }: Carro): Punto | undefined {
+function enSuTramo(
+  red: Red,
+  { ruta, avance }: Carro,
+): (Punto & { readonly tramo: number }) | undefined {
   const paso = pasosEntre(red, ruta, avance, avance)[0];
   const tramo = red.tramos[paso?.tramo ?? -1];
   const nodo = red.nodos[tramo?.desde ?? -1];
   if (!paso || !tramo || !nodo) return undefined;
   const metros = avance - paso.inicio;
-  return { x: nodo.x + tramo.rumbo.x * metros, z: nodo.z + tramo.rumbo.z * metros };
+  return {
+    tramo: paso.tramo,
+    x: nodo.x + tramo.rumbo.x * metros,
+    z: nodo.z + tramo.rumbo.z * metros,
+  };
 }
 
 function poner(

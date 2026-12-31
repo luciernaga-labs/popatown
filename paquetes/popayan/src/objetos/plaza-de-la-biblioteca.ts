@@ -801,17 +801,25 @@ const enPuesto = (
   };
 };
 export const genteDeLaPlaza: readonly Puesto[] = [
-  ...TOLDOS.map((sitio, i) =>
-    enPuesto(`vende-libros-${i + 1}`, sitio, VENDEN[i % 2] ?? 'vendedor', 0.4 - i * 0.4, -0.1, 0),
-  ),
+  ...TOLDOS.map((sitio, i) => ({
+    ...enPuesto(
+      `vende-libros-${i + 1}`,
+      sitio,
+      VENDEN[i % 2] ?? 'vendedor',
+      0.4 - i * 0.4,
+      -0.1,
+      0,
+    ),
+    atiende: true as const,
+  })),
   ...TOLDOS.map((sitio, i) =>
     enPuesto(`mira-libros-${i + 1}`, sitio, MIRAN[i] ?? 'mayor', i * 0.5 - 0.7, 1.95, 180),
   ),
   ...CASETAS.filter((_, i) => i % 2 === 0).map((sitio, i) =>
     enPuesto(`mira-artesanias-${i + 1}`, sitio, MIRAN[i + 1] ?? 'mayor', 0.3, 1.7, 180),
   ),
-  ...CASETAS.filter((_, i) => i % 3 === 1).map((sitio, i) =>
-    enPuesto(
+  ...CASETAS.filter((_, i) => i % 3 === 1).map((sitio, i) => ({
+    ...enPuesto(
       `vende-artesanias-${i + 1}`,
       sitio,
       VENDEN[(i + 1) % 2] ?? 'vendedora',
@@ -819,5 +827,6 @@ export const genteDeLaPlaza: readonly Puesto[] = [
       1.65,
       20,
     ),
-  ),
+    atiende: true as const,
+  })),
 ];

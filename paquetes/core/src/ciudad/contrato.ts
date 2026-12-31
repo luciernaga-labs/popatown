@@ -785,6 +785,8 @@ export interface Puesto {
   readonly grupo?: string;
   /** Clave en `Ciudad.negocios`: solo está mientras abre. Si falta, está siempre. */
   readonly negocio?: string;
+  /** Trabaja ahí: con `Ciudad.afluencia` está aunque haya poca gente, y los de su grupo también. */
+  readonly atiende?: true;
 }
 
 /**
@@ -800,6 +802,8 @@ export interface Ambulante {
   readonly modelo: string;
   readonly desde: Coordenada;
   readonly hasta: Coordenada;
+  /** Clave en `Ciudad.negocios`: solo sale mientras abre. Si falta, sale a toda hora. */
+  readonly negocio?: string;
 }
 
 /**
@@ -1057,6 +1061,8 @@ export type GrupoDeAnimales =
       readonly tranquilo?: boolean;
       /** Hacia dónde queda mirando al echarse, en grados: 0 es el norte y crece hacia el oriente. */
       readonly giro?: number;
+      /** Fuera de estas horas está adentro y no se ve. Si falta, vive en la calle. */
+      readonly horario?: HorasDeAves;
     };
 
 /** Cómo es un perro. Los colores son sRGB. */
@@ -1317,6 +1323,34 @@ export interface Terreno {
   readonly alturas: readonly (readonly number[])[];
 }
 
+export type Dia = 'lunes' | 'martes' | 'miercoles' | 'jueves' | 'viernes' | 'sabado' | 'domingo';
+
+/** Qué parte de lo que dicen `Gente` y `Trafico` hay desde una hora, de 0 a 1. */
+export interface Franja {
+  /** De 0 a 24. Dura hasta la que sigue. */
+  readonly desde: number;
+  /** En parques, bancas y puestos. */
+  readonly gente: number;
+  /** En `Gente.andenes` y en las cebras. */
+  readonly andenes: number;
+  /** Los que andan. */
+  readonly vehiculos: number;
+  readonly parqueados: number;
+}
+
+/**
+ * Cuánta gente y cuántos vehículos hay según el día y la hora. Quien llega o se va lo hace donde no lo ven, así
+ * que en la calle el cambio toma un poco más.
+ */
+export interface Afluencia {
+  /** Día en que se entra. A medianoche sigue el otro. */
+  readonly entrada: Dia;
+  /** Horas que toma pasar de una franja a la otra, la mitad antes y la mitad después. Ninguna dura menos. */
+  readonly cambio: number;
+  /** En orden de hora. La primera empieza a las 0. */
+  readonly dias: Readonly<Record<Dia, readonly [Franja, ...Franja[]]>>;
+}
+
 /** Todo lo que el core necesita saber de una ciudad. */
 export interface Ciudad {
   readonly id: string;
@@ -1361,6 +1395,8 @@ export interface Ciudad {
   readonly cebras?: readonly Cebra[];
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
+  /** Si falta, a toda hora hay la misma gente y los mismos vehículos. */
+  readonly afluencia?: Afluencia;
   readonly animales?: readonly GrupoDeAnimales[];
   readonly aves?: readonly Ave[];
   readonly companero?: Companero;

@@ -1,6 +1,7 @@
+import type { Ciudad } from '@popatown/core';
 import { type CarroALaMano, crearEscena, type Palanca } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
-import { horaLocal, leerHora } from './hora.ts';
+import { diaLocal, horaLocal, leerDia, leerHora } from './hora.ts';
 import { medir } from './medir.ts';
 import { llegadaAlPuente } from './puente.ts';
 import { recordarSinSirio, vaSinSirio } from './sirio.ts';
@@ -37,10 +38,7 @@ for (const { texto, enlace } of popayan.creditos) {
 const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
-const { luz } = popayan;
-// Se entra a la hora que es allá. Las medidas usan siempre la misma, para poder compararlas.
-const ciudad =
-  luz && !mide ? { ...popayan, luz: { ...luz, entrada: horaLocal(new Date(), luz.utc) } } : popayan;
+const ciudad = mide ? paraMedir() : deHoy(new Date());
 let conSirio = mide || !vaSinSirio();
 let aparecio = 0;
 const escena = await crearEscena(lienzo, ciudad, {
@@ -48,8 +46,7 @@ const escena = await crearEscena(lienzo, ciudad, {
   sinCompanero: !conSirio,
   alPintar: () => {
     aparecio = performance.now();
-    // Con `?hora` se alcanzaría a ver la ciudad a otra hora.
-    if (hora === undefined || mide) mostrar();
+    mostrar();
   },
   alAvanzar: (parte) => {
     barra.value = parte;
@@ -77,11 +74,26 @@ companero.addEventListener('click', () => {
   nombrarCompanero();
   recordarSinSirio(!conSirio);
 });
-if (hora !== undefined && !mide) {
-  escena.fijarHora(hora);
-  mostrar();
+if (hora !== undefined && !mide) escena.fijarHora();
+if (mide) medir(escena, ciudad, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);
+
+/** Siempre la misma hora y toda la gente y los carros: así se compara con medidas viejas. */
+function paraMedir(): Ciudad {
+  const { afluencia: _, ...llena } = popayan;
+  return llena;
 }
-if (mide) medir(escena, popayan, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);
+
+/** Se entra al día y a la hora que son allá, o a los que pida la dirección. */
+function deHoy(ahora: Date): Ciudad {
+  const { luz, afluencia } = popayan;
+  if (!luz) return popayan;
+  const dia = leerDia(pedido.get('dia')) ?? diaLocal(ahora, luz.utc);
+  return {
+    ...popayan,
+    luz: { ...luz, entrada: hora ?? horaLocal(ahora, luz.utc) },
+    ...(afluencia && { afluencia: { ...afluencia, entrada: dia } }),
+  };
+}
 
 function nombrarCompanero(): void {
   companero.textContent = conSirio ? 'Ir sin Sirio' : 'Ir con Sirio';

@@ -1,3 +1,4 @@
+export { DIAS } from './afluencia/afluencia.ts';
 export { reunirFocos } from './alumbrado/focos.ts';
 export { encendido } from './alumbrado/horario.ts';
 export { crearVentanas } from './alumbrado/ventanas.ts';
@@ -16,6 +17,7 @@ export { reunirEstorbos, SUBIDA_MAXIMA } from './choques/reunir.ts';
 export { alturaDe } from './ciudad/altura.ts';
 export type {
   Acabado,
+  Afluencia,
   Alumbrado,
   Ambiente,
   Ambulante,
@@ -30,6 +32,7 @@ export type {
   Cuerpo,
   Cupula,
   Detalle,
+  Dia,
   Dibujo,
   DibujoPuesto,
   Edificio,
@@ -39,6 +42,7 @@ export type {
   Foco,
   FocoDeModelo,
   FocoSuelto,
+  Franja,
   Frente,
   FuenteDeHumo,
   Gente,
@@ -133,4 +137,5 @@ export { avanzarTrafico, crearCirculacion } from './transito/avanzar.ts';
 export { crearCalles } from './transito/calles.ts';
 export { dondeVa, enElCarril, type Pose } from './transito/carro.ts';
 export { circulosDe, type Parqueado, parquear } from './transito/parqueados.ts';
+export { turnarParqueados } from './transito/presentes.ts';
 export { crearRed } from './transito/red.ts';

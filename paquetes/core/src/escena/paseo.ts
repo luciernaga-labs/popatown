@@ -1,10 +1,11 @@
 import type { PerspectiveCamera } from 'three';
+import type { Partes } from '../afluencia/afluencia.ts';
 import { type EstadoDeAves, entreAves } from '../animales/aves.ts';
 import { type EstadoDeCompanero, entreCompanero } from '../animales/companero.ts';
 import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
 import { crearDetras, type Detras, seguirAlCarro } from '../camara/detras.ts';
 import { crearOjos } from '../camara/ojos.ts';
-import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
+import type { Ciudad } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { doblarManubrio, girarHacia } from '../mundo/monopatin.ts';
 import {
@@ -18,6 +19,7 @@ import {
   type Orden,
   PASO,
   PASOS_POR_CARRO,
+  partesDe,
   ponerHora,
   repartirTiempo,
   seMueve,
@@ -43,6 +45,8 @@ export interface Paseo {
   readonly en: Punto;
   /** Qué hora es en la ciudad. */
   readonly hora: number;
+  /** Qué parte de la gente y de los vehículos debe haber ahora. */
+  readonly partes: Partes;
   ponerHora(hora: number): void;
   /** Cómo se dibujan los animales en este cuadro. */
   readonly animales: EstadoDeAnimales;
@@ -61,11 +65,10 @@ export interface Paseo {
   seguir(
     segundos: number,
     quietos: boolean,
-    ritmo?: readonly Ritmo[],
-    gente?: readonly Punto[],
+    alrededor?: Alrededor & Pick<Condiciones, 'ritmo' | 'gente'>,
   ): boolean;
   /** Pasa el tiempo sin que nadie camine ni cambie la hora, como cuando la cámara la lleva una toma. */
-  esperar(segundos: number, quietos: boolean, foco: Foco): void;
+  esperar(segundos: number, quietos: boolean, foco: Foco, alrededor?: Alrededor): void;
   ponerCamara(camara: PerspectiveCamera): void;
   /** Cómo se dibuja el monopatín en este cuadro. Falta si va a pie. */
   readonly monopatin: Montura | undefined;
@@ -85,6 +88,9 @@ export interface Paseo {
   /** Lo detiene en seco. */
   frenar(): void;
 }
+
+/** Lo que se ve y quiénes están. */
+type Alrededor = Pick<Condiciones, 'vista' | 'presentes'>;
 
 export interface CarroEnMano extends Pose, Pick<Parqueado, 'id' | 'vehiculo' | 'tono'> {
   /** Metros por segundo, siempre positiva. */
@@ -173,6 +179,9 @@ export function crearPaseo(
     get hora() {
       return mundo.hora;
     },
+    get partes() {
+      return partesDe(mundo, entorno.afluencia);
+    },
     get monopatin() {
       const { rumbo: ahora, monopatin } = mundo.jugador;
       if (!monopatin) return undefined;
@@ -247,13 +256,13 @@ export function crearPaseo(
     get segundos() {
       return mundo.paso * PASO + guardado;
     },
-    esperar(segundos, quietos, foco) {
-      pasar(segundos, QUIETO, { quietos, foco });
+    esperar(segundos, quietos, foco, alrededor) {
+      pasar(segundos, QUIETO, { ...alrededor, quietos, foco });
     },
-    seguir(segundos, quietos, ritmo, gente) {
+    seguir(segundos, quietos, alrededor) {
       const gira = entrada.girar(segundos);
       const orden = entrada.orden();
-      pasar(segundos, orden, { quietos, ritmo, gente });
+      pasar(segundos, orden, { ...alrededor, quietos });
       const parado = !seMueve(mundo.jugador, orden);
       // Al parar se dibuja donde quedó de verdad: entre dos pasos se vería un temblor al volver a arrancar.
       if (parado) antes = { ...antes, jugador: mundo.jugador };

@@ -4,6 +4,7 @@ import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { crearGente } from './gente.ts';
+import { crearVista } from './vista.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
 const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
@@ -300,4 +301,33 @@ test('quien cruza un puente va por su piso, y no por el terreno de abajo', () =>
     expect(cadera).toBeGreaterThan(0.6);
     expect(cadera).toBeLessThan(1.2);
   }
+});
+
+test('de noche queda menos gente y cuesta menos, pero nadie se va mientras lo miran', () => {
+  const llena = { ...ciudad, vias: ciudad.vias.map((via) => ({ ...via, ancho: 40 })) };
+  const gente = crear(llena);
+  const camara = mirar(new Vector3(0, 20, 60), new Vector3(0, 1, 0));
+  const vista = crearVista(camara, () => 0);
+  vista.enfocar();
+  const [tronco] = gente.grupo.children;
+  if (!(tronco instanceof InstancedMesh)) throw new Error('Falta la malla del tronco');
+  const cuantos = () => {
+    gente.mover(5, false);
+    return tronco.count;
+  };
+  const todos = cuantos();
+  expect(todos).toBeGreaterThan(10);
+  const noche = { gente: 0.1, andenes: 0.1 };
+  gente.ajustar(noche, 5, 0, vista.ve);
+  // La cámara ve el sendero completo.
+  expect(cuantos()).toBe(todos);
+  camara.lookAt(0, 20, 200);
+  vista.enfocar();
+  expect(gente.ajustar(noche, 5, 0, vista.ve)).toBe(true);
+  const pocos = cuantos();
+  expect(pocos).toBeLessThan(todos * 0.4);
+  camara.lookAt(0, 1, 0);
+  vista.enfocar();
+  expect(gente.ajustar({ gente: 1, andenes: 1 }, 5, 0, vista.ve)).toBe(false);
+  expect(cuantos()).toBe(pocos);
 });

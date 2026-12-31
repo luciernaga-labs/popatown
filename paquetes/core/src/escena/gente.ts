@@ -18,11 +18,13 @@ import { esPeaton, sacarPeatones, segundosCaminando } from '../gente/cruzar.ts';
 import { type Encuentro, esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
 import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
+import { type CuantaGente, crearPresencia } from '../gente/presencia.ts';
 import { quedarse } from '../gente/quedarse.ts';
 import { trazarRutas } from '../gente/rutas.ts';
 import { A_LOS_PIES, type Ocupante, ocupar } from '../gente/sitio.ts';
 import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import type { Vista } from '../mapa/vista.ts';
 import { armar } from '../objetos/modelo.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import { type Bulto, lejosDelBulto } from '../transito/esquivar.ts';
@@ -92,6 +94,10 @@ export interface GenteEnEscena {
   abrir(abiertos: readonly string[]): void;
   /** Deja listos a los de los andenes que queden cerca. Dice si son otros. */
   acercar(camara: PerspectiveCamera): boolean;
+  /** Acerca la gente que hay a esas partes. Con `ve`, solo llegan y se van donde nadie los ve. Dice si cambió alguien. */
+  ajustar(cuanta: CuantaGente, segundos: number, reloj: number, ve?: Vista): boolean;
+  /** Quiénes de los quietos están, y en qué cebras hay quien cruce. */
+  readonly presentes: Presentes;
   /** Pone a cada quien donde va en ese segundo. Quietos, no se mueven de ahí. */
   mover(segundos: number, quietos: boolean, mirada?: Mirada): void;
   /** Dónde van los que cruzan la calzada a menos de esos metros. */
@@ -100,18 +106,26 @@ export interface GenteEnEscena {
   seVe(camara: PerspectiveCamera): boolean;
 }
 
+export interface Presentes {
+  readonly quietos: ReadonlySet<string>;
+  readonly cebras: ReadonlySet<string>;
+}
+
 /** Dibuja a la gente con una malla por parte del cuerpo, repetida para todos: unas de cerca y otras de lejos. */
 export function crearGente(
   ciudad: Ciudad,
   relieve: Relieve,
   proyeccion: Proyeccion,
   tactil: boolean,
+  cuanta: CuantaGente = { gente: 1, andenes: 1 },
 ): GenteEnEscena {
   const grupo = new Group();
   const vacio = {
     grupo,
     abrir() {},
     acercar: () => false,
+    ajustar: () => false,
+    presentes: { quietos: new Set<string>(), cebras: new Set<string>() },
     mover() {},
     enLaCalzada: () => [],
     seVe: () => false,
@@ -208,7 +222,30 @@ export function crearGente(
   ]);
   const enAndenes = crearCercanos(LEJOS, cupo);
   let cercanos: readonly Caminante[] = [];
-  let gente: readonly Alguien[] = siempre;
+  const presencia = crearPresencia(semilla, cuanta);
+  presencia.agregar(
+    fijos.filter((persona) => !esPeaton(persona)),
+    'gente',
+  );
+  presencia.agregar(peatones, 'andenes');
+  let gente: readonly Alguien[] = [];
+  /** Deja en la lista solo a los que están: los demás no cuestan nada. */
+  const contar = () => {
+    const suyos = cercanos.flatMap((persona) => deAndenes.get(persona) ?? []);
+    gente = [...siempre, ...suyos].filter((alguien) => {
+      const esta = presencia.esta(alguien.persona);
+      if (!esta) alguien.puesto = undefined;
+      return esta;
+    });
+  };
+  const verPresentes = (): Presentes => {
+    const estan = fijos.filter(presencia.esta);
+    return {
+      quietos: new Set(estan.map(({ id }) => id)),
+      cebras: new Set(estan.filter(esPeaton).map(({ cruza }) => cruza.cebra)),
+    };
+  };
+  let presentes = verPresentes();
   /** Cambia de lista solo si cambió alguien. */
   const acercarA = (punto: Punto): boolean => {
     const llegan = llenarAndenes(punto);
@@ -219,20 +256,21 @@ export function crearGente(
         if (persona) deAndenes.set(persona, crearAlguien(persona, aspecto));
       }
       enAndenes.agregar(llegan);
+      presencia.agregar(llegan, 'andenes');
     }
     const nuevos = enAndenes.buscar(punto);
     if (nuevos === cercanos) return false;
     // Quien vuelva a entrar se calcula de una, aunque ese cuadro no sea su turno.
     const siguen = new Set(cercanos);
-    const suyos = nuevos.flatMap((persona) => {
+    for (const persona of nuevos) {
       const alguien = deAndenes.get(persona);
       if (alguien && !siguen.has(persona)) alguien.puesto = undefined;
-      return alguien ?? [];
-    });
+    }
     cercanos = nuevos;
-    gente = [...siempre, ...suyos];
+    contar();
     return true;
   };
+  contar();
   acercarA(ciudad.paseo ? proyeccion.aMetros(ciudad.paseo.desde) : { x: 0, z: 0 });
 
   const cono = new Frustum();
@@ -308,8 +346,15 @@ export function crearGente(
   };
 
   let abiertos: readonly string[] = [];
-  const falta = ({ persona }: Alguien) =>
-    'negocio' in persona && persona.negocio !== undefined && !abiertos.includes(persona.negocio);
+  const falta = ({ persona: { negocio } }: Alguien) =>
+    negocio !== undefined && !abiertos.includes(negocio);
+
+  /** Dónde va alguien, sin contar lo que se aparta. */
+  const lugarDe = (persona: Caminante | Ocupante, segundos: number, reloj: number) => {
+    const suyos = esPeaton(persona) ? segundosCaminando(persona, reloj) : segundos;
+    const { x, y, z } = 'velocidad' in persona ? dondeEsta(persona, suyos) : enSitio(persona);
+    return { x, y: pisoDe(persona, { x, z }) + y + ALTO_DE_LA_CADERA, z, suyos };
+  };
 
   /** Les da detalle a los más cercanos. Dice quiénes cambiaron. */
   const repartirDetalle = (
@@ -352,6 +397,21 @@ export function crearGente(
       const lejos = position.distanceTo(escogidoDesde) > VUELVE_A_ESCOGER;
       return son || (quietosAntes === true && lejos);
     },
+    ajustar(cuantos, segundos, reloj, ve) {
+      const seVe = (persona: Caminante | Ocupante) => {
+        const { negocio } = persona;
+        if (negocio !== undefined && !abiertos.includes(negocio)) return false;
+        const radio = llevaCarrito(persona) ? GIRO_DE_CARRITO : ALCANCE;
+        return ve?.(lugarDe(persona, segundos, reloj), radio, LEJOS) ?? false;
+      };
+      if (!presencia.ajustar(cuantos, ve && seVe)) return false;
+      contar();
+      presentes = verPresentes();
+      return true;
+    },
+    get presentes() {
+      return presentes;
+    },
     mover(segundos, quietos, mirada = {}) {
       // Quietos, nadie vuelve a calcularlos cuando la cámara gira: hay que ponerlos a todos.
       const camara = quietos ? undefined : mirada.camara;
@@ -366,9 +426,8 @@ export function crearGente(
           return [];
         }
         const { persona, esfera } = alguien;
-        const suyos = esPeaton(persona) ? segundosCaminando(persona, mirada.reloj ?? 0) : segundos;
-        const { x, y, z } = 'velocidad' in persona ? dondeEsta(persona, suyos) : enSitio(persona);
-        esfera.center.set(x, pisoDe(persona, { x, z }) + y + ALTO_DE_LA_CADERA, z);
+        const { x, y, z, suyos } = lugarDe(persona, segundos, mirada.reloj ?? 0);
+        esfera.center.set(x, y, z);
         if (camara && !estaEnVista(alguien, camara)) {
           alguien.puesto = undefined;
           return [];

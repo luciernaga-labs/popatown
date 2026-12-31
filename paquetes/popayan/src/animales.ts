@@ -14,6 +14,8 @@ const CORNISA = 9.55;
 /** Aclara a las 5:45 y a las 6:15 de la tarde se va la luz. */
 const DE_DIA = { desde: 5.9, hasta: 18.3 } as const;
 
+/** De noche duerme adentro. Las horas son supuestas. */
+const EN_LA_PUERTA = { desde: 8, hasta: 20 } as const;
 /**
  * Dónde vive Francia: en la carrera 11, frente al parqueadero de la Casa de la Moneda. La heladería que tiene
  * detrás está propuesta en ese local y falta confirmarla. Se echa mirando a la calle.
@@ -83,6 +85,7 @@ export const animales: readonly GrupoDeAnimales[] = [
       arnes: { color: 0x77787c, detalle: 0xf26a21 },
     },
     ...FRANCIA,
+    horario: EN_LA_PUERTA,
   },
 ];
 

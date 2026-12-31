@@ -27,6 +27,8 @@ export interface Ocupante extends Persona {
   readonly baile?: Baile;
   /** Clave en `Ciudad.negocios`: solo está mientras abre. */
   readonly negocio?: string;
+  /** Trabaja ahí o acompaña a quien trabaja: está siempre que su negocio abra, haya la gente que haya. */
+  readonly atiende?: true;
 }
 
 /** Una conversación vista por uno de los que están en ella. */
@@ -54,30 +56,33 @@ export function ocupar(
   const { gente } = ciudad;
   if (!gente) return [];
   const { puestos = [], bailes = [], ocupacion = 0, personajes, alcance } = gente;
-  const fijos = puestos.map(({ id, en, giro, personaje, asiento, rutina, grupo, negocio }) => {
-    const punto = proyeccion.aMetros(en);
-    const rumbo = (giro * Math.PI) / 180;
-    // Sentado en un bordillo, el piso que cuenta es el de los pies.
-    const pies = {
-      x: punto.x + Math.sin(rumbo) * A_LOS_PIES,
-      z: punto.z - Math.cos(rumbo) * A_LOS_PIES,
-    };
-    const recorrido: Sitio = {
-      tipo: 'sitio',
-      ...punto,
-      nivel: nivelEn(suelo, asiento === undefined ? punto : pies),
-      rumbo,
-      ...(asiento === undefined ? {} : { asiento }),
-    };
-    return {
-      id,
-      personaje,
-      recorrido,
-      grupo,
-      ...(rutina ? { rutina } : {}),
-      ...(negocio === undefined ? {} : { negocio }),
-    };
-  });
+  const fijos = puestos.map(
+    ({ id, en, giro, personaje, asiento, rutina, grupo, negocio, atiende }) => {
+      const punto = proyeccion.aMetros(en);
+      const rumbo = (giro * Math.PI) / 180;
+      // Sentado en un bordillo, el piso que cuenta es el de los pies.
+      const pies = {
+        x: punto.x + Math.sin(rumbo) * A_LOS_PIES,
+        z: punto.z - Math.cos(rumbo) * A_LOS_PIES,
+      };
+      const recorrido: Sitio = {
+        tipo: 'sitio',
+        ...punto,
+        nivel: nivelEn(suelo, asiento === undefined ? punto : pies),
+        rumbo,
+        ...(asiento === undefined ? {} : { asiento }),
+      };
+      return {
+        id,
+        personaje,
+        recorrido,
+        grupo,
+        ...(rutina ? { rutina } : {}),
+        ...(negocio === undefined ? {} : { negocio }),
+        ...(atiende ? { atiende } : {}),
+      };
+    },
+  );
   const sentados = (ciudad.objetos ?? []).flatMap((objeto) => {
     const pie = proyeccion.aMetros(objeto.en);
     if (Math.hypot(pie.x, pie.z) > alcance) return [];
@@ -111,16 +116,19 @@ export function ocupar(
     formar(baile, proyeccion).map(({ id, personaje, ...lugar }): Ocupante => {
       const recorrido: Sitio = { tipo: 'sitio', ...lugar, nivel: nivelEn(suelo, lugar) };
       const { negocio } = baile;
-      return { id, personaje, recorrido, baile, ...(negocio === undefined ? {} : { negocio }) };
+      // Su horario ya dice cuándo ensayan.
+      const suyo = negocio === undefined ? {} : { negocio, atiende: true as const };
+      return { id, personaje, recorrido, baile, ...suyo };
     }),
   );
-  const todos = [...fijos, ...sentados];
+  const todos: (Ocupante & { readonly grupo: string | undefined })[] = [...fijos, ...sentados];
   const quietos = todos.map(({ grupo, ...persona }): Ocupante => {
     const grupos = grupo === undefined ? [] : todos.filter((otro) => otro.grupo === grupo);
     if (grupo === undefined || grupos.length < 2) return persona;
     const lugares = grupos.map(({ recorrido: { x, z } }) => ({ x, z }));
     const propio = grupos.findIndex(({ id }) => id === persona.id);
-    return { ...persona, charla: { grupo, lugares, propio } };
+    const atiende = grupos.some((uno) => uno.atiende) ? { atiende: true as const } : {};
+    return { ...persona, ...atiende, charla: { grupo, lugares, propio } };
   });
   return [...quietos, ...bailan];
 }

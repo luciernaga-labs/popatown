@@ -121,3 +121,35 @@ test('en la orilla del mapa siguen llegando, por la punta de la calle y creciend
   expect(vacio).toBe(0);
   expect(porLaPunta).toBeGreaterThan(10);
 });
+
+test('de madrugada quedan pocos y al mediodía vuelven, sin aparecer ni irse a la vista', () => {
+  const foco = { x: 3, z: -150 };
+  const andan = ({ carros }: ReturnType<typeof crearCirculacion>) =>
+    carros.filter(({ espera }) => espera <= 0).length;
+  const trafico = { densidad: 15, semilla: 2 };
+  const llena = crearCirculacion(calles, trafico, foco);
+  let actual = llena;
+  const seguir = (parte: number, segundos: number) => {
+    for (let paso = 0; paso < segundos * 30; paso++) {
+      const antes = actual;
+      actual = avanzarTrafico(antes, calles, { foco, parte }, 1 / 30);
+      for (const [i, { espera, viaje, ruta, avance }] of actual.carros.entries()) {
+        const viejo = antes.carros[i];
+        if (!viejo) continue;
+        const sale = viejo.espera <= 0 && (espera > 0 || viaje !== viejo.viaje);
+        const llega = espera <= 0 && (viejo.espera > 0 || viaje !== viejo.viaje);
+        for (const sitio of [
+          ...(sale ? [lejosDe(foco, viejo.ruta, viejo.avance)] : []),
+          ...(llega ? [lejosDe(foco, ruta, avance)] : []),
+        ]) {
+          expect(sitio.lejos >= ALCANCE || tapa(foco, sitio)).toBe(true);
+        }
+      }
+    }
+    return andan(actual);
+  };
+  const pocos = seguir(0.1, 120);
+  expect(pocos).toBeLessThan(andan(llena) * 0.25);
+  expect(seguir(1, 120)).toBeGreaterThan(andan(llena) * 0.7);
+  expect(andan(crearCirculacion(calles, trafico, foco, 0.1))).toBeLessThan(andan(llena) * 0.15);
+});

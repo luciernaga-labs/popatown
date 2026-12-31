@@ -4,6 +4,7 @@ import {
   type Coordenada,
   crearProyeccion,
   type FuenteDeHumo,
+  type Negocio,
   type Objeto,
   type Paso,
   type Puesto,
@@ -24,17 +25,22 @@ const { aMetros, aCoordenada } = crearProyeccion(ORIGEN);
 const junto = ({ en, giro }: Objeto, desde: readonly [x: number, z: number]): Coordenada =>
   aCoordenada(ponerEn(aMetros(en), giro, desde));
 
+/** Las horas son supuestas: solo se sabe a qué hora abren los chuzos. */
+const DE_VENTA: Negocio = { abre: 8.5, cierra: 18.5 };
+
 const silla: Objeto = {
   id: 'lustrabotas-1',
   modelo: 'silla-lustrabotas',
   en: aCoordenada({ x: 15.55, z: 1.15 }),
   giro: 199.8,
+  negocio: 'lustrabotas',
 };
 const maiz: Objeto = {
   id: 'maiz-1',
   modelo: 'puesto-maiz',
   en: aCoordenada({ x: 10.2, z: 19.6 }),
   giro: 19.8,
+  negocio: 'maiz',
 };
 
 const paso = (movimiento: Paso['movimiento'], segundos: number): Paso => ({ movimiento, segundos });
@@ -48,6 +54,8 @@ const oficios: readonly Puesto[] = [
     asiento: ALTOS.lustrador,
     rutina: [paso('frotar', 9), paso('esperar', 3), paso('frotar', 7), paso('preparar', 4)],
     grupo: 'lustrada',
+    negocio: 'lustrabotas',
+    atiende: true,
   },
   {
     id: 'se-hace-lustrar',
@@ -56,6 +64,7 @@ const oficios: readonly Puesto[] = [
     giro: 199.8,
     asiento: ALTOS.cliente,
     grupo: 'lustrada',
+    negocio: 'lustrabotas',
   },
   {
     id: 'vende-maiz',
@@ -64,6 +73,8 @@ const oficios: readonly Puesto[] = [
     giro: 19.8,
     asiento: ALTOS.maiz,
     rutina: [paso('esperar', 14), paso('preparar', 4), paso('entregar', 4)],
+    negocio: 'maiz',
+    atiende: true,
   },
 ];
 
@@ -91,6 +102,8 @@ interface Venta {
   };
   /** Miran al carro y conversan entre ellos. */
   readonly clientes: readonly (readonly [personaje: string, en: EnElCarro])[];
+  /** Si falta, las de casi todos. */
+  readonly horas?: Negocio;
 }
 
 const ATENDER = [paso('esperar', 9), paso('preparar', 7), paso('entregar', 3)];
@@ -179,6 +192,7 @@ const ventas: readonly Venta[] = [
       rutina: [paso('esperar', 14), paso('entregar', 3)],
     },
     clientes: [['mayor', [1.75, 0.85]]],
+    horas: { abre: 6, cierra: 18 },
   },
   // Las sombrillas de colores entre el Palacio y la Torre.
   {
@@ -296,14 +310,14 @@ const ventas: readonly Venta[] = [
 ];
 
 const montar = ({ id, modelo, x, z, giro, vende, acompana, clientes }: Venta) => {
-  const carro: Objeto = { id, modelo, en: aCoordenada({ x, z }), giro };
+  const carro: Objeto = { id, modelo, en: aCoordenada({ x, z }), giro, negocio: id };
   const sentar = (quien: string, en: EnElCarro, butaco: string | undefined) =>
     butaco === undefined
       ? { en: junto(carro, en), butacos: [] }
       : {
           en: junto(carro, en),
           asiento: ALTO_BUTACO,
-          butacos: [{ id: `butaco-${quien}`, modelo: butaco, en: junto(carro, en), giro }],
+          butacos: [{ ...carro, id: `butaco-${quien}`, modelo: butaco, en: junto(carro, en) }],
         };
   const { butacos, ...sitio } = sentar(`vende-${id}`, vende.en ?? [0, -0.62], vende.butaco);
   const vendedor: Puesto = {
@@ -313,6 +327,8 @@ const montar = ({ id, modelo, x, z, giro, vende, acompana, clientes }: Venta) =>
     giro,
     ...(vende.rutina ? { rutina: vende.rutina } : {}),
     ...(acompana ? { grupo: `venta-${id}` } : {}),
+    negocio: id,
+    atiende: true,
   };
   const compania = acompana ? sentar(`acompana-${id}`, acompana.en, acompana.butaco) : undefined;
   const gente: Puesto[] = clientes.map(([personaje, en], i) => ({
@@ -322,6 +338,7 @@ const montar = ({ id, modelo, x, z, giro, vende, acompana, clientes }: Venta) =>
     // Miran al centro del carro, no todos de frente.
     giro: (giro + 180 + (Math.atan2(en[0], en[1] + 0.6) * -180) / Math.PI + 360) % 360,
     grupo: `clientes-${id}`,
+    negocio: id,
   }));
   if (acompana && compania) {
     const { butacos: _, ...suyo } = compania;
@@ -331,6 +348,8 @@ const montar = ({ id, modelo, x, z, giro, vende, acompana, clientes }: Venta) =>
       ...suyo,
       giro,
       grupo: `venta-${id}`,
+      negocio: id,
+      atiende: true,
     });
   }
   return {
@@ -339,11 +358,15 @@ const montar = ({ id, modelo, x, z, giro, vende, acompana, clientes }: Venta) =>
   };
 };
 
-/**
- * Alejandro contó que abre «casi a las 5», del lado de la Catedral. El cierre, el punto exacto y los
- * clientes son supuestos.
- */
-export const negocios: NonNullable<Ciudad['negocios']> = { chuzos: { abre: 17, cierra: 21 } };
+export const negocios: NonNullable<Ciudad['negocios']> = {
+  // Alejandro contó que abre «casi a las 5», del lado de la Catedral. El cierre, el punto exacto y los
+  // clientes son supuestos.
+  chuzos: { abre: 17, cierra: 21 },
+  lustrabotas: { abre: 7, cierra: 18 },
+  maiz: { abre: 8, cierra: 17.5 },
+  tinto: { abre: 6, cierra: 19 },
+  ...Object.fromEntries(ventas.map(({ id, horas = DE_VENTA }) => [id, horas])),
+};
 
 const asador: Objeto = {
   id: 'chuzos-asador',
@@ -382,6 +405,7 @@ const chuzos = {
         paso('esperar', 3),
       ],
       negocio: 'chuzos',
+      atiende: true,
     },
     ...(
       [
@@ -417,5 +441,6 @@ export const ambulantes: readonly Ambulante[] = [
     modelo: 'carrito-tinto',
     desde: aCoordenada({ x: -5, z: -47.2 }),
     hasta: aCoordenada({ x: 18.5, z: -39.9 }),
+    negocio: 'tinto',
   },
 ];

@@ -1,3 +1,4 @@
+import { afluenciaEn, correrDia, LLENO, type Partes } from '../afluencia/afluencia.ts';
 import { type Aves, type EstadoDeAves, moverAves, SIN_AVES } from '../animales/aves.ts';
 import {
   type Acompanante,
@@ -13,9 +14,11 @@ import {
 } from '../animales/manada.ts';
 import type { Arriba } from '../choques/arriba.ts';
 import type { Choques } from '../choques/choques.ts';
-import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
+import type { PersonaQuieta } from '../choques/reunir.ts';
+import type { Afluencia, Ciudad, Dia, Ritmo } from '../ciudad/contrato.ts';
 import { pasarHora } from '../luz/dia.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
+import type { Vista } from '../mapa/vista.ts';
 import { abrirNegocios, type NegocioPuesto, postesAbiertos } from '../negocios/negocios.ts';
 import {
   avanzarTrafico,
@@ -27,7 +30,8 @@ import type { Calles } from '../transito/calles.ts';
 import { cebrasAlFrente } from '../transito/cebras.ts';
 import { type Bulto, bordeDe, bultosCerca, rodear } from '../transito/esquivar.ts';
 import { type Parqueado, parqueadosCerca } from '../transito/parqueados.ts';
-import type { Foco } from '../transito/reparto.ts';
+import { ajustarParqueados, type Parqueo } from '../transito/presentes.ts';
+import { ALCANCE, type Foco, MUY_CERCA } from '../transito/reparto.ts';
 import { verCalle } from './compania.ts';
 import { type Marcha, manejar } from './manejo.ts';
 import { girarHacia, rodar, trasElGolpe } from './monopatin.ts';
@@ -63,6 +67,8 @@ export interface Mundo {
   readonly paso: number;
   /** De 0 a 24, sin llegar a 24. */
   readonly hora: number;
+  /** Falta si la ciudad es igual todos los días. A medianoche sigue el otro. */
+  readonly dia?: Dia;
   readonly jugador: Jugador;
   readonly animales: EstadoDeAnimales;
   readonly aves: EstadoDeAves;
@@ -85,6 +91,10 @@ export interface Entorno {
   readonly aves?: Aves;
   readonly companero?: Acompanante | undefined;
   readonly negocios?: readonly NegocioPuesto[];
+  /** La gente quieta que llega y se va. */
+  readonly personas?: readonly PersonaQuieta[];
+  /** Si falta, a toda hora hay lo mismo. */
+  readonly afluencia?: Afluencia | undefined;
   readonly calles?: Calles | undefined;
   /** Falta si no hay a qué carro subirse. */
   readonly manejo?: Manejo | undefined;
@@ -93,8 +103,10 @@ export interface Entorno {
 export interface Manejo {
   /** Los de un carro: no se sale de la calzada. */
   readonly choques: Choques;
-  /** Cómo están los carros parqueados al empezar. */
+  /** Todos los carros parqueados que puede haber. */
   readonly inicio: readonly Parqueado[];
+  /** Cuáles se quedan cuando hay menos. Si falta, están todos siempre. */
+  readonly parqueo?: Parqueo | undefined;
 }
 
 /** Lo que puede cambiar de un cuadro a otro sin ser parte del mundo. */
@@ -107,6 +119,12 @@ export interface Condiciones {
   readonly foco?: Foco | undefined;
   /** Dónde va quien camina cerca. Solo hace falta al manejar. */
   readonly gente?: readonly Punto[] | undefined;
+  /** Lo que alcanza a ver quien juega. Si falta, se supone por la distancia y los edificios. */
+  readonly vista?: Vista | undefined;
+  /** De la gente que llega y se va, quiénes están: los quietos, y las cebras por las que alguien cruza. */
+  readonly presentes?:
+    | { readonly quietos: ReadonlySet<string>; readonly cebras: ReadonlySet<string> }
+    | undefined;
 }
 
 /** Segundos de cada paso. Es fijo para que en un equipo lento y en uno rápido se llegue al mismo sitio. */
@@ -117,6 +135,14 @@ const PASOS_POR_CUADRO = 5;
 export const RADIO_JUGADOR = 0.35;
 /** Los carros se mueven cada tantos pasos: son lo más costoso y al dibujar no se nota. */
 export const PASOS_POR_CARRO = 2;
+/** Cada cuántos pasos llegan y se van los carros parqueados. */
+const PASOS_POR_PARQUEADO = 30;
+/** Metros a los que un puesto o un parqueado ya no se distingue. */
+const SE_PIERDE = 400;
+/** Metros. Aunque queden a la espalda, más cerca no llega ni se va un carro. */
+const A_LA_ESPALDA = 25;
+/** Metros a los que alguien quieto le puede estorbar a quien juega, a su carro o a quien lo acompaña. */
+const ESTORBA = 30;
 /** Metros a los que se mira si un carro estorba. */
 const CARROS_CERCA = 3;
 /** Metros desde el centro del carro. Con toda frena en menos. */
@@ -128,7 +154,13 @@ const CORRIENDO = 5.25;
 const SIN_ANIMALES: Animales = { bandadas: [], perros: [], inicio: {} };
 
 export function crearMundo(
-  { origen, paseo, luz, trafico }: Pick<Ciudad, 'origen' | 'paseo' | 'luz' | 'trafico'>,
+  {
+    origen,
+    paseo,
+    luz,
+    trafico,
+    afluencia,
+  }: Pick<Ciudad, 'origen' | 'paseo' | 'luz' | 'trafico' | 'afluencia'>,
   {
     animales = SIN_ANIMALES,
     aves = SIN_AVES,
@@ -141,27 +173,43 @@ export function crearMundo(
   const punto = crearProyeccion(origen).aMetros(paseo?.desde ?? origen);
   const hora = luz?.entrada ?? MEDIODIA;
   const jugador = { ...punto, rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180 };
+  const dia = afluencia?.entrada;
+  const partes = partesDe({ hora, ...(dia && { dia }) }, afluencia);
+  const { inicio = [], parqueo } = manejo ?? {};
   return {
     paso: 0,
     hora,
+    ...(dia && { dia }),
     jugador,
     animales: animales.inicio,
     aves: aves.inicio,
     ...(companero && { companero: traerCompanero(jugador, companero) }),
     abiertos: abrirNegocios(negocios, [], hora, { ...punto, radio: RADIO_JUGADOR }),
-    parqueados: manejo?.inicio ?? [],
-    ...(calles && trafico ? { circulacion: crearCirculacion(calles, trafico, punto) } : {}),
+    parqueados: parqueo ? ajustarParqueados(parqueo, inicio, partes.parqueados) : inicio,
+    ...(calles && trafico
+      ? { circulacion: crearCirculacion(calles, trafico, punto, partes.vehiculos) }
+      : {}),
   };
 }
 
-/** Lleva el mundo a una hora, con los negocios que abren a esa hora. */
+/** Qué parte de la gente y de los vehículos debe haber en ese momento. */
+export const partesDe = (
+  { dia, hora }: Pick<Mundo, 'dia' | 'hora'>,
+  afluencia?: Afluencia,
+): Partes => (afluencia && dia ? afluenciaEn(afluencia, dia, hora) : LLENO);
+
+/**
+ * Lleva el mundo a una hora del mismo día, con los negocios que abren a esa hora. Con `seVe`, los que están a la
+ * vista esperan.
+ */
 export function ponerHora(
   mundo: Mundo,
   hora: number,
   negocios: readonly NegocioPuesto[] = [],
+  seVe?: (centro: Punto, radio: number) => boolean,
 ): Mundo {
   const jugador = { ...mundo.jugador, radio: RADIO_JUGADOR };
-  return { ...mundo, hora, abiertos: abrirNegocios(negocios, mundo.abiertos, hora, jugador) };
+  return { ...mundo, hora, abiertos: abrirNegocios(negocios, mundo.abiertos, hora, jugador, seVe) };
 }
 
 /** Trae a quien acompaña al jugador, a su lado, o lo manda a casa. */
@@ -176,17 +224,28 @@ export function avanzar(
   mundo: Mundo,
   orden: Orden,
   entorno: Entorno,
-  { ritmo, quietos = false, foco, gente = [] }: Condiciones = {},
+  { ritmo, quietos = false, foco, gente = [], vista, presentes }: Condiciones = {},
 ): Mundo {
   const { choques, arriba, animales = SIN_ANIMALES, aves = SIN_AVES } = entorno;
-  const { negocios = [], calles, manejo } = entorno;
+  const { negocios = [], personas = [], calles, manejo, afluencia } = entorno;
   const paso = mundo.paso + 1;
   const hora = ritmo ? pasarHora(mundo.hora, PASO, ritmo) : mundo.hora;
   // Abren antes de que el jugador se mueva: así choca con ellos desde este mismo paso.
-  const { abiertos } = ponerHora(mundo, hora, negocios);
+  const seVe = vista && ((centro: Punto, radio: number) => vista(centro, radio, SE_PIERDE));
+  const { abiertos } = ponerHora(mundo, hora, negocios, seVe);
   const puestos = postesAbiertos(negocios, abiertos);
+  const quietosCerca = personas.filter(
+    ({ id, centro, negocio }) =>
+      Math.abs(centro.x - mundo.jugador.x) < ESTORBA &&
+      Math.abs(centro.z - mundo.jugador.z) < ESTORBA &&
+      (presentes?.quietos.has(id) ?? true) &&
+      (negocio === undefined || abiertos.includes(negocio)),
+  );
+  // Un día dura minutos: a medianoche empieza el siguiente.
+  const dia = mundo.dia && hora < mundo.hora ? correrDia(mundo.dia, 1) : mundo.dia;
+  const partes = partesDe({ hora, ...(dia && { dia }) }, afluencia);
   const { circulacion } = mundo;
-  const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos];
+  const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos, ...quietosCerca];
   const tocaMoverlos = paso % PASOS_POR_CARRO === 0;
   const medidas = calles?.vehiculos[mundo.jugador.carro?.vehiculo ?? ''];
   const enLaCalle =
@@ -200,7 +259,7 @@ export function avanzar(
       // Hacia atrás, el frente es la cola.
       const hacia = { x, z, rumbo: carro.velocidad < 0 ? rumbo + Math.PI : rumbo };
       const cebras = cebrasAlFrente(
-        calles?.cebras ?? [],
+        (calles?.cebras ?? []).filter(({ id }) => presentes?.cebras.has(id) ?? true),
         hacia,
         VE_LA_CEBRA,
         mundo.circulacion?.reloj ?? 0,
@@ -217,7 +276,7 @@ export function avanzar(
   const jugador = mover();
   // Animales y carros van después: así miran dónde quedó de verdad quien camina, y nunca se le meten encima.
   const radio = medidas ? medidas.largo / 2 : RADIO_JUGADOR;
-  const visita = { ahora: jugador, radio, segundos: PASO, quietos, hora };
+  const visita = { ahora: jugador, radio, segundos: PASO, quietos, hora, seVe };
   const acompana =
     entorno.companero &&
     mundo.companero &&
@@ -234,12 +293,31 @@ export function avanzar(
       },
       entorno.companero,
     );
+  const parqueo = paso % PASOS_POR_PARQUEADO === 0 ? manejo?.parqueo : undefined;
+  const parqueados = parqueo
+    ? ajustarParqueados(
+        parqueo,
+        mundo.parqueados,
+        partes.parqueados,
+        jugador.carro && { ...jugador, id: jugador.carro.id },
+        (carro) => {
+          const mira = foco ?? jugador;
+          const lejos = Math.hypot(carro.x - mira.x, carro.z - mira.z);
+          if (lejos > ALCANCE) return false;
+          const largo = calles?.vehiculos[carro.vehiculo]?.largo ?? 0;
+          if (vista) return lejos < A_LA_ESPALDA || vista(carro, largo / 2, ALCANCE);
+          return lejos < MUY_CERCA || !(calles?.tapa?.(mira, carro) ?? false);
+        },
+      )
+    : mundo.parqueados;
   const enElPiso = acompana && !acompana.arriba && !acompana.subido ? [acompana] : [];
   return {
     ...mundo,
     paso,
     hora,
+    ...(dia && { dia }),
     jugador,
+    parqueados,
     animales: moverAnimales(animales, mundo.animales, visita),
     aves: moverAves(aves, mundo.aves, visita),
     ...(acompana && { companero: acompana }),
@@ -254,6 +332,8 @@ export function avanzar(
             foco: foco ?? jugador,
             estorbos: [...anteQuienFrenan(mundo, jugador, calles), ...enElPiso],
             quietos,
+            parte: partes.vehiculos,
+            cruzan: presentes?.cebras,
           },
           PASO * PASOS_POR_CARRO,
         ),

@@ -20,6 +20,8 @@ export interface EstadoAnimal {
   readonly espera: number;
   /** Dónde estaba quien las espantó. */
   readonly desde?: Punto;
+  /** Un perro que a esta hora está en su casa: ni se ve ni estorba. */
+  readonly adentro?: true;
 }
 
 export type EstadoDeAnimales = Readonly<Record<string, EstadoAnimal>>;
@@ -33,6 +35,8 @@ export interface Visita {
   readonly quietos: boolean;
   /** De 0 a 24. */
   readonly hora: number;
+  /** Si quien juega ve ese sitio: un perro no sale ni entra mientras lo miran. */
+  readonly seVe?: ((punto: Punto, radio: number) => boolean) | undefined;
 }
 
 export interface Perro {
@@ -41,6 +45,8 @@ export interface Perro {
   readonly nivel: number;
   readonly pelaje: number | Pelaje;
   readonly talla: number;
+  /** Fuera de estas horas está adentro. */
+  readonly horario?: HorasDeAves;
 }
 
 export interface Bandada {
@@ -94,13 +100,14 @@ export function reunirAnimales(
   const perros = animales.flatMap((grupo) => (grupo.especie === 'perro' ? [grupo] : []));
   const bandadas = animales.flatMap((grupo) => (grupo.especie === 'palomas' ? [grupo] : []));
   return {
-    perros: perros.map(({ id, en, radio, pelaje, tranquilo, giro }): Perro => {
+    perros: perros.map(({ id, en, radio, pelaje, tranquilo, giro, horario }): Perro => {
       const centro = proyeccion.aMetros(en);
       return {
         id,
         pelaje,
         talla: typeof pelaje === 'number' ? 1 : pelaje.talla,
         nivel: nivelEn(suelo, centro),
+        ...(horario && { horario }),
         andanza: {
           ...{ id, centro, radio },
           ...(tranquilo ? TRANQUILO : PERRO),
@@ -268,7 +275,21 @@ function moverBandada(
 const esperar = (id: string, reloj: number) =>
   ESPERA.minima + crearAzar(Math.floor(reloj), 'espera', id)() * ESPERA.mas;
 
-function moverPerro({ andanza, talla }: Perro, estado: EstadoAnimal, visita: Visita): EstadoAnimal {
+/** Sale o entra según la hora, si nadie está mirando. */
+function saleOEntra(
+  { andanza: { centro, radio }, talla, horario }: Perro,
+  { adentro, ...estado }: EstadoAnimal,
+  { hora, seVe = () => false }: Visita,
+): EstadoAnimal {
+  const debe = horario !== undefined && !enHoras(horario, hora);
+  const cambia = debe !== (adentro === true) && !seVe(centro, radio + talla);
+  return (cambia ? debe : adentro) ? { ...estado, adentro: true } : estado;
+}
+
+function moverPerro(perro: Perro, antes: EstadoAnimal, visita: Visita): EstadoAnimal {
+  const { andanza, talla } = perro;
+  const estado = perro.horario ? saleOEntra(perro, antes, visita) : antes;
+  if (estado.adentro) return estado;
   const { ahora, radio, segundos, quietos } = visita;
   if (quietos) return { ...estado, marcha: 0 };
   const estorba = (reloj: number, espacio: number) =>
@@ -287,7 +308,9 @@ function moverPerro({ andanza, talla }: Perro, estado: EstadoAnimal, visita: Vis
 
 /** Lo que el jugador no puede pisar. Las palomas no están: ya se fueron cuando él llega. */
 export const estorbosDeAnimales = ({ perros }: Animales, estados: EstadoDeAnimales) =>
-  perros.flatMap(({ id, andanza, talla }) => bultosDe(andanza, estados[id]?.reloj ?? 0, talla));
+  perros.flatMap(({ id, andanza, talla }) =>
+    estados[id]?.adentro ? [] : bultosDe(andanza, estados[id]?.reloj ?? 0, talla),
+  );
 
 /** Entre dos pasos, para dibujar sin tirones. */
 export function entreAnimales(

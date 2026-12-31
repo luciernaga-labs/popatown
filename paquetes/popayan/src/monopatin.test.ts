@@ -20,7 +20,12 @@ import { ESCALERA_ORIENTAL, HUMILLADERO } from './suelo/humilladero.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
 const relieve = crearRelieve(popayan, proyeccion);
-const estorbos = reunirEstorbos(popayan, relieve, proyeccion);
+const { muros, postes, personas, negocios } = reunirEstorbos(popayan, relieve, proyeccion);
+/** Con todos los negocios abiertos y toda la gente: es cuando más estorba la ciudad. */
+const estorbos: Estorbos = {
+  muros,
+  postes: [...postes, ...personas, ...negocios.flatMap((negocio) => negocio.postes)],
+};
 const choques = crearChoques(estorbos);
 const inicio = crearMundo(popayan);
 const p = (x: number, z: number): Punto => ({ x, z });
