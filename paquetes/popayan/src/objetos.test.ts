@@ -24,6 +24,7 @@ import { objetosDeLaErmita } from './objetos/ermita.ts';
 import { objetosDelHotel } from './objetos/hotel-dann.ts';
 import { objetosDelHumilladero } from './objetos/humilladero.ts';
 import { objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
+import { objetosDeLaLoteria } from './objetos/loteria.ts';
 import { objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import { objetosDeLaPlaza } from './objetos/plaza-de-la-biblioteca.ts';
@@ -251,6 +252,7 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeSantoDomingo,
     ...objetosDeLaPlaza,
     ...objetosDeLaAvenida(popayan.vias),
+    ...objetosDeLaLoteria,
     ...objetosDeLaCarrera11(popayan.vias),
   ].filter(
     // La brasa va dentro del asador y los bombillos en su farol, que ya ocupan su sitio; los pilares son del suelo y
@@ -269,6 +271,9 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
         'farol-de-poste',
         'farol-del-humilladero',
         'vidrio-del-humilladero',
+        'globo-de-la-loteria',
+        'lampara-de-la-loteria',
+        'bordillo-de-la-loteria',
         'enredadera',
         'loma-pelada',
         'loma-con-arboles',

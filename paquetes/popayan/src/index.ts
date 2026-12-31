@@ -32,6 +32,7 @@ import { modelosDelHotel, objetosDelHotel } from './objetos/hotel-dann.ts';
 import { modelosDelHumilladero, objetosDelHumilladero } from './objetos/humilladero.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
 import { modelosDeLaLadera, objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
+import { modelosDeLaLoteria, objetosDeLaLoteria } from './objetos/loteria.ts';
 import { modelosDelPalacio, objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
 import {
@@ -69,6 +70,7 @@ import { suelosDelHotel } from './suelo/hotel-dann.ts';
 import { CESPED, laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
 import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { revestimientosDelHumilladero } from './suelo/ladrillo.ts';
+import { suelosDeLaLoteria } from './suelo/loteria.ts';
 import { pradosDelOccidente, suelosDelOccidente } from './suelo/occidente.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
@@ -162,6 +164,7 @@ export const popayan: Ciudad = {
     ...laderaDelMolino(viasRectas),
     ...pradosDelOccidente(viasRectas),
     ...suelosDeLaAvenida(viasRectas),
+    ...suelosDeLaLoteria,
     ...suelosDelHumilladero,
     ...suelosDeLaLadera,
     ...suelosDelOccidente,
@@ -211,6 +214,7 @@ export const popayan: Ciudad = {
     ...modelosDeLaPlaza,
     ...modelosDeSemaforo,
     ...modelosDeLaAvenida,
+    ...modelosDeLaLoteria,
     ...modelosDeLaCarrera11,
   },
   objetos: [
@@ -230,6 +234,7 @@ export const popayan: Ciudad = {
     ...objetosDeLaPlaza,
     ...objetosDeSemaforo,
     ...objetosDeLaAvenida(viasRectas),
+    ...objetosDeLaLoteria,
     ...objetosDeLaCarrera11(viasRectas),
   ],
   negocios: { ...negocios, ...horariosDeBaile, ...horariosDeLaPlaza },

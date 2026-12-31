@@ -103,6 +103,7 @@ export const alumbrado: Alumbrado = {
       'edificio-712154931', // esquina noroccidental
       'conjunto-9900472', // Gobernación
       'conjunto-9900473', // Secretaría
+      'edificio-556832996', // Lotería
     ],
   },
 };
