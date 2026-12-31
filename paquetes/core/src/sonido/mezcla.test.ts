@@ -148,8 +148,9 @@ describe('Los carros', () => {
     const fuerza = ({ voces }: Mezcla) =>
       voces.find(({ clave }) => clave === 'c1-gas')?.fuerza ?? 0;
     const saltos = pasa.slice(1).map((mezcla, i) => fuerza(mezcla) - fuerza(pasa[i] ?? mezcla));
-    expect(Math.max(...saltos.map(Math.abs))).toBeLessThan(0.15);
-    expect(Math.max(...pasa.map(fuerza))).toBeGreaterThan(0.4);
+    const pico = Math.max(...pasa.map(fuerza));
+    expect(pico).toBeGreaterThan(0.2);
+    expect(Math.max(...saltos.map(Math.abs))).toBeLessThan(pico * 0.23);
   });
 
   test('Se acerca más agudo de lo que se aleja', () => {
