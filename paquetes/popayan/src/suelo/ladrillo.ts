@@ -18,17 +18,17 @@ import {
 } from './humilladero.ts';
 
 // Los muros de ladrillo del Humilladero y de la Custodia, y los que llegan a ellos. En las fotos propias del
-// proyecto (diciembre de 2026) el ladrillo es crema y rosado, muy disparejo y más rojo abajo; cada arco lleva una
+// proyecto (diciembre de 2026) el ladrillo es crema tirando a gris, muy disparejo y más rojo abajo; cada arco lleva una
 // rosca ancha de ladrillos parados; entre arcos sube una pilastra más clara, y la baranda termina en lomo.
 
 const DIBUJO = 'ladrillo-viejo';
-const LADRILLO = 0xb9a48f;
-const ROJIZO = 0xa8836f;
-const ROSCA = 0xc6b299;
-const PILASTRA = 0xc9b69f;
-const BOVEDA = 0x97877a;
-const LOMO = 0x917a6c;
-const CORNISA = 0x9c8b7b;
+const LADRILLO = 0xc3b7a5;
+const ROJIZO = 0xab9080;
+const ROSCA = 0xcdc2b1;
+const PILASTRA = 0xcec4b4;
+const BOVEDA = 0xa0988e;
+const LOMO = 0x9a8b7f;
+const CORNISA = 0xa69c8f;
 
 const ALTO_DE_BARANDA = 0.86;
 const ALTO_DE_ZOCALO = 0.8;
@@ -437,6 +437,40 @@ const barandaDelOriente = (() => {
   );
 })();
 
+/** La trasera de las casas del oriente, sin revocar. Solo se ve una esquina en la foto: el resto es estimado. */
+const culata = (() => {
+  const [NORTE, ESQUINA, SUR] = [
+    [201.4, -248.7],
+    [183.5, -255.1],
+    // Hasta el fondo de la casita blanca.
+    [172.7, -224.9],
+  ] as const;
+  const [ABAJO, ARRIBA] = [-5.9, 0.2];
+  return (
+    [
+      [ESQUINA, SUR],
+      [NORTE, ESQUINA],
+    ] as const
+  ).map(([[x0, z0], [x1, z1]], i): Revestimiento => {
+    const largo = Math.hypot(x1 - x0, z1 - z0);
+    const [ux, uz] = [(x1 - x0) / largo, (z1 - z0) / largo];
+    const fila = (altura: number) =>
+      [-0.15, largo + 0.15].map(
+        (s): PuntaDeRevestimiento => ({
+          en: coordenada([x0 + ux * s - uz * 0.15, z0 + uz * s + ux * 0.15]),
+          altura,
+          enDibujo: [s, altura - ABAJO],
+        }),
+      );
+    return {
+      id: `culata-del-oriente-${i + 1}`,
+      filas: [fila(ABAJO), fila(ARRIBA)],
+      color: 0xb59482,
+      dibujo: 'ladrillo-a-la-vista',
+    };
+  });
+})();
+
 export const revestimientosDelHumilladero: readonly Revestimiento[] = [
   ...puenteDeLadrillo(
     {
@@ -460,4 +494,5 @@ export const revestimientosDelHumilladero: readonly Revestimiento[] = [
   ),
   ...muroDeLadrillo('ladrillo-del-ala', ALA, { grueso: 0.5, hasta: -6.6 }),
   ...barandaDelOriente,
+  ...culata,
 ];

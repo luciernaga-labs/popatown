@@ -51,6 +51,17 @@ const TERRAZA = [
   p(97, -231.5),
   p(126, -234.6),
 ];
+const CARRERA_7_Y_CALLE_1 = [
+  p(112, -283),
+  p(99, -285),
+  p(79, -279.6),
+  p(51, -279.8),
+  p(46.8, -281),
+  p(58.4, -319.5),
+  p(61, -325.4),
+  p(108, -318.6),
+  p(124, -316.4),
+];
 const BAJADA = [p(62, -241.2), p(79.5, -239), p(82, -258), p(87, -268), p(97, -282), p(112, -283)];
 
 describe('en monopatín, a toda', () => {
@@ -60,6 +71,7 @@ describe('en monopatín, a toda', () => {
     ['la escalera del puente', ESCALERA, 0.4, false],
     ['la terraza del Colegio Mayor', TERRAZA, 0.41, false],
     ['el camino de escalones largos', BAJADA, 0.4, false],
+    ['el puente de la carrera 7 y la calle 1', CARRERA_7_Y_CALLE_1, 0.4, false],
   ])('cruza %s de ida y vuelta sin caerse ni saltar', (_, ida, salto, porEncima) => {
     for (const [sale, ...paradas] of [ida, ida.toReversed()]) {
       if (!sale) throw new Error('Falta de dónde sale');

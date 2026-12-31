@@ -1,6 +1,7 @@
 import type { Acabado, Alumbrado, Coordenada, Detalle, FocoSuelto } from '@popatown/core';
 import { faroles } from './fachadas/adornos.ts';
 import type { Receta } from './fachadas/receta.ts';
+import { lamparasDelHumilladero } from './objetos/humilladero.ts';
 
 type Recetas = Readonly<Record<string, Receta>>;
 
@@ -56,6 +57,7 @@ export const alumbrado: Alumbrado = {
     },
   },
   focos: [
+    ...lamparasDelHumilladero,
     // Reflectores al pie de la fachada, a 1,2 m del muro.
     ...enFila(
       'reflector-catedral',

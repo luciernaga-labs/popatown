@@ -10,7 +10,7 @@ import {
 import { ORIGEN } from '../origen.ts';
 import { JARDIN_DEL_RELOJ, SITIO_DEL_RELOJ } from '../suelo/ladera-del-reloj.ts';
 import { terreno } from '../terreno.ts';
-import { farol } from './humilladero.ts';
+import { farol, LARGO_DE_LA_CERCA } from './humilladero.ts';
 
 // El Reloj de Sol y los puentes de las carreras 7, 8, 9 y 11 sobre el río Molino. Las fotos están en CREDITOS.md. Las formas
 // y los colores son vistos; las medidas son estimadas, por comparación con la gente y los carros.
@@ -196,12 +196,12 @@ interface PuenteDeCalle {
   readonly rio: number;
   /** Metros del eje a la mitad de la baranda. */
   readonly lejos: number;
-  /** Metros de baranda a cada lado del río. */
-  readonly mitad: number;
+  /** Metros de baranda a cada lado del río: hacia el sur y hacia el norte. */
+  readonly tramo: readonly [sur: number, norte: number];
   /** Alturas del agua al oriente y al occidente. */
   readonly agua: readonly [oriente: number, occidente: number];
-  /** Tableros que se turnan con balaustres. Si no, la baranda es un muro liso. */
-  readonly balaustres: boolean;
+  /** Tableros que se turnan con balaustres, tableros hundidos entre pilastrillas, o un muro liso. */
+  readonly baranda: 'balaustres' | 'tableros' | 'lisa';
 }
 
 const LARGO_DEL_TABLERO = 2;
@@ -242,20 +242,39 @@ function barandaDe(puente: PuenteDeCalle, lado: 1 | -1) {
     }),
     color,
   });
-  const cuantos = Math.round((puente.mitad * 2) / LARGO_DEL_TABLERO);
+  const [sur, norte] = puente.tramo;
+  const cuantos = Math.round((sur + norte) / LARGO_DEL_TABLERO);
+  /** El macizo donde termina la baranda de tableros, con uno hundido en cada cara. */
+  const remateDeEsquina = (s: number): Pieza[] => [
+    bloque([s - 0.55, s + 0.55], [-0.3, 1.2], 0.42),
+    bloque([s - 0.62, s + 0.62], [1.2, 1.32], 0.62),
+    bloque([s - 0.55, s + 0.55], [-0.3, 0.24], 0.52),
+    bloque([s - 0.55, s + 0.55], [1.02, 1.2], 0.52),
+    ...[-0.46, 0.46].map((k) => bloque([s + k - 0.09, s + k + 0.09], [0.24, 1.02], 0.52)),
+  ];
   const agua = puente.agua[lado === 1 ? 0 : 1] - cero;
   const medir = (fino: boolean): Pieza[] => {
     const tableros = Array.from({ length: cuantos }, (_, i): Pieza[] => {
-      const desde = -puente.mitad + i * LARGO_DEL_TABLERO;
+      const desde = -sur + i * LARGO_DEL_TABLERO;
       const hasta = desde + LARGO_DEL_TABLERO;
       const remate = bloque(
         [desde, hasta],
         [ALTO_DE_LA_BARANDA - 0.14, ALTO_DE_LA_BARANDA],
         GRUESO + 0.08,
       );
-      if (!puente.balaustres || i % 2 === 0) {
-        return [remate, bloque([desde, hasta], [-0.3, ALTO_DE_LA_BARANDA - 0.14], GRUESO)];
+      const muro = (grueso: number) =>
+        bloque([desde, hasta], [-0.3, ALTO_DE_LA_BARANDA - 0.14], grueso);
+      if (puente.baranda === 'tableros') {
+        const cara = GRUESO + 0.06;
+        return [
+          remate,
+          muro(GRUESO - 0.04),
+          bloque([desde - 0.14, desde + 0.14], [-0.3, ALTO_DE_LA_BARANDA - 0.14], cara + 0.02),
+          bloque([desde, hasta], [-0.3, 0.2], cara),
+          ...(fino ? [bloque([desde, hasta], [0.67, ALTO_DE_LA_BARANDA - 0.14], cara)] : []),
+        ];
       }
+      if (puente.baranda === 'lisa' || i % 2 === 0) return [remate, muro(GRUESO)];
       return [
         remate,
         bloque([desde, hasta], [-0.3, 0.16], GRUESO),
@@ -265,10 +284,14 @@ function barandaDe(puente: PuenteDeCalle, lado: 1 | -1) {
         }),
       ];
     }).flat();
-    const pilastras = [-puente.mitad, puente.mitad].flatMap((s) => [
-      bloque([s - 0.25, s + 0.25], [-0.3, 1.25], 0.5),
-      ...(puente.balaustres ? farol(punto(s, 0, 1.25)) : []),
-    ]);
+    const pilastras = [-sur, norte].flatMap((s) =>
+      puente.baranda === 'tableros'
+        ? remateDeEsquina(s)
+        : [
+            bloque([s - 0.25, s + 0.25], [-0.3, 1.25], 0.5),
+            ...(puente.baranda === 'balaustres' ? farol(punto(s, 0, 1.25)) : []),
+          ],
+    );
     // El arco no se ve en ninguna foto: la forma de la boca es estimada.
     const alto = Math.min(2.2, -agua - 0.5);
     const curva = (radio: number) =>
@@ -283,13 +306,36 @@ function barandaDe(puente: PuenteDeCalle, lado: 1 | -1) {
       { forma: 'lamina', filas: [curva(2.5), curva(0.01)], color: BOCA },
     ];
   };
+  // Un farol de poste junto al macizo de la esquina. Se ve uno en la foto; de qué lado va es estimado.
+  const conFarol = puente.baranda === 'tableros' && lado === 1;
+  const [x, piso, z] = punto(norte + 1.1, 0, 0);
+  const deLaEsquina: readonly Pieza[] = conFarol
+    ? [
+        {
+          forma: 'torno',
+          pie: [x, piso, z],
+          perfil: [
+            [0.13, 0],
+            [0.11, 0.5],
+            [0.05, 0.62],
+            [0.045, 3],
+          ],
+          lados: 6,
+          color: NEGRO,
+        },
+        ...farol([x, piso + 2.6, z]).slice(1),
+      ]
+    : [];
   const modelo: Modelo = {
-    piezas: medir(true),
-    lejos: [{ desde: 40, piezas: medir(false) }],
-    solidos: Array.from({ length: Math.ceil(puente.mitad * 2) + 1 }, (_, i) => {
-      const [x, , z] = punto(-puente.mitad + i, 0, 0);
-      return { en: [x, z] as const, radio: 0.55 };
-    }),
+    piezas: [...medir(true), ...deLaEsquina],
+    lejos: [{ desde: 40, piezas: [...medir(false), ...deLaEsquina] }],
+    solidos: [
+      ...Array.from({ length: Math.ceil(sur + norte) + 1 }, (_, i) => {
+        const [x, , z] = punto(-sur + i, 0, 0);
+        return { en: [x, z] as const, radio: 0.55 };
+      }),
+      ...(conFarol ? [{ en: [x, z] as const, radio: 0.15 }] : []),
+    ],
   };
   return { pie, modelo };
 }
@@ -302,9 +348,9 @@ const PUENTES: Readonly<Record<string, PuenteDeCalle>> = {
     ],
     rio: 11.6,
     lejos: 5.25,
-    mitad: 9,
+    tramo: [9, 9],
     agua: [-10.3, -11.2],
-    balaustres: true,
+    baranda: 'balaustres',
   },
   'carrera-7': {
     eje: [
@@ -313,9 +359,10 @@ const PUENTES: Readonly<Record<string, PuenteDeCalle>> = {
     ],
     rio: 24.6,
     lejos: 5.15,
-    mitad: 9,
+    // Larga por los dos lados, hasta la esquina de la calle 1.
+    tramo: [13, 13],
     agua: [-8.6, -9.2],
-    balaustres: false,
+    baranda: 'tableros',
   },
   // De estos dos no hay foto: cómo es la baranda es estimado.
   'carrera-9': {
@@ -325,9 +372,9 @@ const PUENTES: Readonly<Record<string, PuenteDeCalle>> = {
     ],
     rio: 11.8,
     lejos: 5.25,
-    mitad: 9,
+    tramo: [9, 9],
     agua: [-11.2, -11.8],
-    balaustres: false,
+    baranda: 'lisa',
   },
   'carrera-11': {
     eje: [
@@ -336,9 +383,9 @@ const PUENTES: Readonly<Record<string, PuenteDeCalle>> = {
     ],
     rio: 14.5,
     lejos: 4.25,
-    mitad: 9,
+    tramo: [9, 9],
     agua: [-11.8, -12.6],
-    balaustres: false,
+    baranda: 'lisa',
   },
 };
 
@@ -416,6 +463,18 @@ const setos: readonly Objeto[] = [
   }),
 );
 
+/** La cerca del borde del bosque, por el andén de la calle 1. Dónde empieza y dónde termina es estimado. */
+const cercas = Array.from({ length: 5 }, (_, i): Objeto => {
+  const avance = 4.3 + i * LARGO_DE_LA_CERCA;
+  const [dx, dz] = [0.989, 0.144];
+  return {
+    id: `cerca-del-bosque-${i + 1}`,
+    modelo: 'cerca-de-tres-varas',
+    en: proyeccion.aCoordenada({ x: 64 + dx * avance, z: -324.6 + dz * avance }),
+    giro: giroAlo(dx, dz),
+  };
+});
+
 const [x, z] = SITIO_DEL_RELOJ;
 export const objetosDeLaLadera: readonly Objeto[] = [
   {
@@ -432,4 +491,5 @@ export const objetosDeLaLadera: readonly Objeto[] = [
   })),
   ...matas,
   ...setos,
+  ...cercas,
 ];

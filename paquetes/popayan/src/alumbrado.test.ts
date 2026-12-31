@@ -10,6 +10,7 @@ import {
 import { describe, expect, test } from 'vitest';
 import { alumbrado } from './alumbrado.ts';
 import { popayan } from './index.ts';
+import { HUMILLADERO, medirEje } from './suelo/humilladero.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
 const relieve = crearRelieve(popayan, proyeccion);
@@ -17,13 +18,14 @@ const apoyos = apoyarCasas(popayan, proyeccion, relieve.terrenoEn);
 const focos = reunirFocos(popayan, relieve, proyeccion, apoyos);
 
 describe('la noche', () => {
-  test('alumbran los 24 faroles del parque, las 16 farolas de calle y todos los de pared', () => {
+  test('se prenden los faroles del parque, de calle, de pared, del Humilladero y los postes de su plaza', () => {
     const conLampara = focos.filter(({ lampara }) => lampara);
     const de = (inicio: string) => conLampara.filter(({ id }) => id.startsWith(inicio));
     expect(de('farol-parque')).toHaveLength(24);
     expect(de('farola-calle')).toHaveLength(16);
     // Si cambia, alguien puso o quitó un farol, o `conFocos` dejó de reconocer su vidrio.
-    expect(conLampara).toHaveLength(24 + 16 + 39);
+    expect(de('lampara-del-humilladero')).toHaveLength(8);
+    expect(conLampara).toHaveLength(24 + 16 + 39 + 8 + 5);
   });
 
   test('la cabeza de cada farola queda sobre la calzada', () => {
@@ -32,8 +34,19 @@ describe('la noche', () => {
     }
   });
 
-  test('ningún foco queda fuera del mapa de luz', () => {
-    for (const { id, en } of focos) {
+  test('los faroles del Humilladero se prenden arriba del puente y no debajo', () => {
+    const { en, enZ } = medirEje(HUMILLADERO);
+    for (const { id, en: sitio, lampara } of focos) {
+      if (!id.startsWith('lampara-del-humilladero')) continue;
+      const sobreElPiso = (lampara?.y ?? 0) - en(enZ(sitio.z)).altura;
+      expect(sobreElPiso, id).toBeGreaterThan(2.4);
+      expect(sobreElPiso, id).toBeLessThan(3.4);
+    }
+  });
+
+  test('ningún foco que alumbre el piso queda fuera del mapa de luz', () => {
+    for (const { id, en, fuerza } of focos) {
+      if (fuerza === 0) continue;
       expect(Math.max(Math.abs(en.x), Math.abs(en.z)), id).toBeLessThan(110);
     }
   });

@@ -1,12 +1,16 @@
-import { crearProyeccion, type Puesto, type Punto, ponerEn } from '@popatown/core';
+import { crearProyeccion, crearTerreno, type Puesto, type Punto, ponerEn } from '@popatown/core';
 import { ORIGEN } from './origen.ts';
+import { asientoDeLaGraderia } from './suelo/humilladero.ts';
 import { PISOS } from './suelo/parque-caldas.ts';
+import { terreno } from './terreno.ts';
 
 /**
  * Quienes descansan fuera de las bancas: sentados en el borde de los jardines o de pie, conversando.
  * En las fotos del 29 de diciembre de 2026 hay gente así por todo el parque; los sitios son estimados.
  */
-const { aCoordenada } = crearProyeccion(ORIGEN);
+const proyeccion = crearProyeccion(ORIGEN);
+const { aCoordenada } = proyeccion;
+const { terrenoEn } = crearTerreno(terreno, proyeccion);
 /** Metros entre dos que se sientan juntos. */
 const HOMBRO_A_HOMBRO = 0.68;
 
@@ -50,7 +54,27 @@ const enCorro = ({ id, x, z, giro, quienes }: Corro): Puesto[] => {
   });
 };
 
+/** En la gradería del Humilladero, mirando al puente. En las fotos la gente se sienta suelta, de a uno o de a dos. */
+const enLaGraderia = (muro: number, z: number, quienes: readonly string[]): Puesto[] => {
+  const { x, altura } = asientoDeLaGraderia(muro);
+  return quienes.map((personaje, i) => {
+    const en = { x, z: z + i * HOMBRO_A_HOMBRO };
+    return {
+      id: `graderia-${muro}-${i + 1}`,
+      personaje,
+      en: aCoordenada(en),
+      giro: 90,
+      // Se cuenta desde el terreno, que aquí queda debajo de la gradería.
+      asiento: altura - terrenoEn(en) + 0.04,
+      grupo: `graderia-${muro}`,
+    };
+  });
+};
+
 export const descansan: readonly Puesto[] = [
+  ...enLaGraderia(1, -260.4, ['mujer-jean', 'mujer-falda']),
+  ...enLaGraderia(3, -246.2, ['hombre-jean', 'estudiante']),
+  ...enLaGraderia(5, -254.8, ['estudiante']),
   ...[
     { id: 'plazoleta-sur', x: 0.33, z: 17.82, giro: 181.4, quienes: ['estudiante', 'mujer-jean'] },
     { id: 'plazoleta-oriente', x: 19.83, z: -1.02, giro: 91.4, quienes: ['hombre-jean'] },
@@ -77,6 +101,13 @@ export const descansan: readonly Puesto[] = [
     { id: 'oriente', x: 42, z: 10, giro: 100, quienes: ['hombre-jean', 'mayor'] },
     { id: 'sur', x: -16, z: 42, giro: 75, quienes: ['estudiante', 'estudiante', 'mujer-jean'] },
     { id: 'occidente', x: -46, z: -12, giro: 10, quienes: ['mayor', 'mujer-falda', 'nina'] },
+    {
+      id: 'humilladero',
+      x: 128,
+      z: -244.9,
+      giro: 60,
+      quienes: ['mujer-jean', 'hombre-jean', 'mayor'],
+    },
     { id: 'plazoleta', x: -3.5, z: -9.5, giro: 150, quienes: ['hombre-jean', 'mujer-jean'] },
   ].flatMap(enCorro),
 ];

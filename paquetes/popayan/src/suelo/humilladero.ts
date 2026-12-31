@@ -208,7 +208,7 @@ const PIEDRA = 0x6f6b65;
 const PRADO = 0x7f8152;
 const MURO = 0x7a7367;
 /** El muro de piedra del costado oriental. */
-const MURO_ORIENTAL_OSCURO = 0x605e5b;
+const MURO_ORIENTAL_OSCURO = 0x5b6067;
 
 export const zona = (
   id: string,
@@ -218,6 +218,8 @@ export const zona = (
 ): Suelo => ({ id: `humilladero-${id}`, superficie, contorno: contorno.map(coordenada), ...resto });
 
 export const CESPED = { color: PRADO, dibujo: { cual: 'cesped' } } as const;
+/** El del costado oriental, más verde y parejo que el de la plaza. */
+export const CESPED_VERDE = { color: 0x86995c, dibujo: { cual: 'cesped-tupido' } } as const;
 
 /** Un camino de cantos de río, con sus hiladas a lo largo. */
 export const camino = (id: string, eje: readonly Metros[], ancho: number): Suelo[] =>
@@ -425,6 +427,11 @@ const franja = (afuera: number, adentro: number): readonly Metros[] => [
   ...quiebres(adentro).toReversed(),
   [GRADAS.pie - adentro, GRADAS.norte - 0.4],
 ];
+/** Dónde se sienta uno en la gradería: el borde de ese muro, contado desde abajo. */
+export const asientoDeLaGraderia = (muro: number) => ({
+  x: GRADAS.pie - HUELLA * (muro - 1) - 0.16,
+  altura: PLAZA + ((EXPLANADA - PLAZA) * muro) / MUROS_DE_PASTO,
+});
 /** Los nueve muros, del más bajo al más alto. Cada uno mide lo que alcanza a subir quien camina. El primero es una grada de piedra; los demás llevan pasto encima. */
 const graderia = [
   zona(
@@ -1024,7 +1031,7 @@ const caminosDelColegio: readonly Suelo[] = [
 ];
 
 export const AGUA = 0x5f6a58;
-const NIVEL_DEL_AGUA = -8.6;
+export const NIVEL_DEL_AGUA = -8.6;
 /** Al occidente llega hasta el puente de la carrera 7: de ahí sigue en `ladera-del-reloj.ts`. */
 export const RIO: readonly Metros[] = [
   [55.1, -304.1],
@@ -1325,14 +1332,17 @@ function caminoAlto(): Suelo[] {
 const HASTA_EL_PASTO = 1.7;
 
 /** El prado que cubre todo lo que no es calle, de la carrera 8 a la 5 y hasta el barrio Bolívar. */
-export const laderaDelMolino = (vias: readonly Via[]): Suelo[] =>
-  prado('ladera', vias, [LADERA.map(punto)]);
+export const laderaDelMolino = (vias: readonly Via[]): Suelo[] => [
+  ...prado('ladera', vias, [LADERA.map(punto)]),
+  ...prado('prado-del-oriente', vias, [PRADO_DEL_ORIENTE.map(punto)], CESPED_VERDE),
+];
 
 /** Pasto en esos contornos, menos las calles con su andén. */
 export function prado(
   id: string,
   vias: readonly Via[],
   contornos: readonly (readonly Punto[])[],
+  cesped: Pick<Suelo, 'color' | 'dibujo'> = CESPED,
 ): Suelo[] {
   const deCarros = vias.filter(({ superficie = 'calzada' }) => superficie === 'calzada');
   const calles = deCarros.flatMap(({ trazado, ancho }) =>
@@ -1350,9 +1360,18 @@ export function prado(
       huecos: anillos
         .filter((otro) => adentroDe(otro).includes(anillo))
         .map((hueco) => hueco.map(proyeccion.aCoordenada)),
-      ...CESPED,
+      ...cesped,
     }));
 }
+
+/** Del puente a la carrera 5 y del muro al río: el cambio de verde queda en el agua y bajo los arcos. */
+const PRADO_DEL_ORIENTE: readonly Metros[] = [
+  [136, -216],
+  [134.8, -276],
+  ...RIO.filter(([x]) => x > 135),
+  [240, -292],
+  [226, -196],
+];
 
 const LADERA: readonly Metros[] = [
   [62, -196],

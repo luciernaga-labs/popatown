@@ -112,6 +112,21 @@ export const arbol = (copa: Copa, conTronco = true): Modelo => {
 };
 
 export const modelosDeLaArboleda: Readonly<Record<string, Modelo>> = {
+  // Las matas redondas de las jardineras del puente y de la orilla.
+  arbusto: {
+    ...arbol(
+      {
+        alto: 1.5,
+        bolas: [
+          [0, 0.42, 0, 0.42],
+          [0.42, 0.3, 0.1, 0.32],
+          [-0.4, 0.32, -0.12, 0.34],
+        ],
+      },
+      false,
+    ),
+    solidos: [{ en: [0, 0], radio: 0.5 }],
+  },
   'arbol-alto': arbol({
     alto: 21,
     bolas: [
@@ -152,7 +167,7 @@ const ALTOS: readonly Sitio[] = [
   [108, -299],
   [120, -291.5],
   [78, -292],
-  [54, -290],
+  [58.5, -291],
   [101, -290],
   [111, -288.5],
   [120, -285],
@@ -163,7 +178,7 @@ const ALTOS: readonly Sitio[] = [
   [81, -289],
   [80, -298],
   [66, -298],
-  [60, -288],
+  [62, -286],
   [100, -311],
   [86, -312],
   [70, -313],
@@ -178,24 +193,24 @@ const ANCHOS: readonly Sitio[] = [
   [87, -287],
   [74, -287],
   [73, -294],
-  [58, -296],
+  [62, -297],
   [93, -315],
   [106, -309.5],
   [78, -317],
-  [63, -311],
+  [66, -311.5],
   [66, -273],
   [75, -272],
 ];
 const BAJOS: readonly Sitio[] = [
   [107, -297],
   [114, -294],
-  [64, -316],
+  [67, -316.5],
   [71, -316.5],
   [79, -313],
   [86, -316],
   [93, -311],
   [100, -316],
-  [57, -302],
+  [63.5, -300.5],
   [65, -293],
   [92, -300],
   [100, -299.5],

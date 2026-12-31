@@ -20,7 +20,7 @@ const parqueadero = (id: string, contorno: readonly Metros[]) =>
   zona(`parqueadero-${id}`, 'calzada', contorno, { nivel: -0.15 });
 
 /** El agua baja entre los puentes con dos caídas, que quedan escondidas en el bosque. */
-const TRAMOS: readonly { readonly eje: readonly Metros[]; readonly cota: number }[] = [
+export const TRAMOS: readonly { readonly eje: readonly Metros[]; readonly cota: number }[] = [
   {
     eje: [
       [44.9, -307.3],
@@ -52,7 +52,7 @@ const TRAMOS: readonly { readonly eje: readonly Metros[]; readonly cota: number 
     cota: -11.2,
   },
 ];
-const ANCHO = 5.4;
+export const ANCHO_AL_OCCIDENTE = 5.4;
 
 /** Al occidente de la carrera 8, la calle 2 empieza con unas gradas. */
 export const GRADAS_DE_LA_CALLE_2: Escalera = {
@@ -217,6 +217,6 @@ export const suelosDeLaLadera: readonly Suelo[] = [
   ),
   ...escalera('gradas-de-la-calle-2', GRADAS_DE_LA_CALLE_2),
   ...TRAMOS.map(({ eje, cota }, i) =>
-    zona(`rio-molino-${i + 2}`, 'agua', orillas(eje, ANCHO), { cota, color: AGUA }),
+    zona(`rio-molino-${i + 2}`, 'agua', orillas(eje, ANCHO_AL_OCCIDENTE), { cota, color: AGUA }),
   ),
 ];
