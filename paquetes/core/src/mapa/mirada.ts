@@ -4,6 +4,9 @@ import type { Proyeccion, Punto } from './proyeccion.ts';
 /** Si un edificio tapa por completo la vista de un punto a otro. */
 export type Mirada = (desde: Punto, hacia: Punto) => boolean;
 
+/** Metros. Más allá no se dibuja nada. Sobra a propósito: los cerros se alejan cuando el mapa crece. */
+export const ALCANCE_DE_LA_VISTA = 8000;
+
 type Lado = readonly [Punto, Punto];
 
 /** Metros. Lado de cada cuadro en que se reparten los muros, para mirar solo los del camino. */

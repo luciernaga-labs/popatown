@@ -578,6 +578,22 @@ describe('revisión de la ciudad', () => {
     expect(problemas).toContain('parrilla: el humo no puede nacer bajo el piso.');
   });
 
+  test('revisa la escala de los objetos', () => {
+    const cerro = { id: 'cerro', modelo: 'cerro', en: ciudad.origen, escala: 3 };
+    const modelos = { ...ciudad.modelos, cerro: { piezas: [] } };
+    const problemasCon = (objeto: typeof cerro, mas = {}) =>
+      revisarCiudad({
+        ...ciudad,
+        modelos: { ...modelos, cerro: { ...modelos.cerro, ...mas } },
+        objetos: [...(ciudad.objetos ?? []), objeto],
+      }).filter((uno) => uno.includes('escala'));
+    expect(problemasCon(cerro)).toEqual([]);
+    for (const escala of [0, -1, Number.NaN]) {
+      expect(problemasCon({ ...cerro, escala })).toHaveLength(1);
+    }
+    expect(problemasCon(cerro, { solidos: [{ en: [0, 0], radio: 1 }] })).toHaveLength(1);
+  });
+
   test('encuentra los datos malos', () => {
     const mala: Ciudad = {
       ...ciudad,

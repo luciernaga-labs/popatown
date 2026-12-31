@@ -102,6 +102,7 @@ export { duracionDelDia, fuerzaDelSol, mezclarAmbientes, pasarHora } from './luz
 export { ubicarSol } from './luz/sol.ts';
 export { Malla, type Vector } from './malla/malla.ts';
 export { engrosar, restar, rodea } from './malla/poligonos.ts';
+export { ALCANCE_DE_LA_VISTA } from './mapa/mirada.ts';
 export { crearProyeccion, type Punto } from './mapa/proyeccion.ts';
 export { avanzar, crearMundo, type Mundo, PASO, ponerHora, RADIO_JUGADOR } from './mundo/mundo.ts';
 export { armar } from './objetos/modelo.ts';

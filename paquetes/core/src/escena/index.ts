@@ -10,6 +10,7 @@ import { apoyarCasas } from '../edificio/apoyo.ts';
 import { crearEstimador } from '../estimadas/estimar.ts';
 import { crearALaVista } from '../malla/a-la-vista.ts';
 import type { Palanca } from '../mandos/dedos.ts';
+import { ALCANCE_DE_LA_VISTA } from '../mapa/mirada.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { crearCalles } from '../transito/calles.ts';
@@ -267,7 +268,7 @@ export async function crearEscena(
   const alVientoCerca = crearCercania([...esferasDe(arboles), ...(telas?.esferas ?? [])]);
 
   const camara = new PerspectiveCamera();
-  camara.far = 4000;
+  camara.far = ALCANCE_DE_LA_VISTA;
 
   let toma: Toma | undefined;
   const ponerCamara = () => {

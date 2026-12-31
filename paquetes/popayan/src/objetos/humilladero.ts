@@ -8,6 +8,7 @@ import {
 } from '@popatown/core';
 import { faroles } from '../fachadas/adornos.ts';
 import { ORIGEN } from '../origen.ts';
+import { paseo } from '../paseo.ts';
 import {
   ANCHO_DEL_HUMILLADERO,
   ANCHO_DEL_RIO,
@@ -22,7 +23,7 @@ import {
 // Los faroles del Puente del Humilladero y las piedras y matas de alrededor. Los muros son de `suelo/ladrillo.ts`.
 
 const HIERRO = 0x1d1d1f;
-const { aCoordenada } = crearProyeccion(ORIGEN);
+const { aCoordenada, aMetros } = crearProyeccion(ORIGEN);
 
 const FAROL = 0.62;
 /** La misma caja de los faroles de pared, parada sobre la baranda. */
@@ -466,13 +467,35 @@ const enLaPlazaBaja: readonly Objeto[] = [
   ),
 ];
 
-/** Las dos que asoman sobre el puente mirando al oriente. A qué distancia quedan y cuánto miden es estimado. */
-const lomas = (
-  [
-    ['loma-pelada', 960, -230, 85],
-    ['loma-con-arboles', 960, 110, 112],
-  ] as const
-).map(([modelo, x, z, giro]): Objeto => ({ id: modelo, modelo, en: aCoordenada({ x, z }), giro }));
+/** Las dos que asoman sobre el puente mirando al oriente. Hacia dónde quedan y cuánto se ven es estimado. */
+const LOMAS = [
+  ['loma-pelada', 960, -230, 85],
+  ['loma-con-arboles', 960, 110, 112],
+] as const;
+/** Cuánto más grandes que desde el parque se pueden ver, aunque uno camine hacia ellas hasta el borde. */
+const CRECEN = 1.5;
+/**
+ * Se alejan y crecen por igual: desde el parque se ven idénticas, y desde el resto nunca quedan encima. Sale
+ * de hasta dónde se puede caminar hacia ellas, así que si el mapa crece se alejan solas.
+ */
+const ALEJAR = Math.max(
+  1,
+  ...LOMAS.flatMap(([, x, z]) =>
+    (paseo.limite ?? []).map(aMetros).map((borde) => {
+      const avance = (borde.x * x + borde.z * z) / (x * x + z * z);
+      return (avance * CRECEN) / (CRECEN - 1);
+    }),
+  ),
+);
+const lomas = LOMAS.map(
+  ([modelo, x, z, giro]): Objeto => ({
+    id: modelo,
+    modelo,
+    en: aCoordenada({ x: x * ALEJAR, z: z * ALEJAR }),
+    giro,
+    escala: ALEJAR,
+  }),
+);
 
 /** Lo suelto del costado oriental, medido por perspectiva. */
 const enElOriente = (
