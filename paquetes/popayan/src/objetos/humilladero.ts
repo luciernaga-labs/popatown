@@ -1,6 +1,8 @@
 import {
   crearAzar,
   crearProyeccion,
+  crearTerreno,
+  type FocoSuelto,
   type Medida,
   type Modelo,
   type Objeto,
@@ -19,11 +21,14 @@ import {
   medirEje,
   RIO,
 } from '../suelo/humilladero.ts';
+import { terreno } from '../terreno.ts';
 
 // Los faroles del Puente del Humilladero y las piedras y matas de alrededor. Los muros son de `suelo/ladrillo.ts`.
 
 const HIERRO = 0x1d1d1f;
-const { aCoordenada, aMetros } = crearProyeccion(ORIGEN);
+const proyeccion = crearProyeccion(ORIGEN);
+const { aCoordenada, aMetros } = proyeccion;
+const { terrenoEn } = crearTerreno(terreno, proyeccion);
 
 const FAROL = 0.62;
 /** La misma caja de los faroles de pared, parada sobre la baranda. */
@@ -89,11 +94,39 @@ const FAROLES = [
 /** Metros del puente entre la pila y el farol. */
 const TRAS_LA_PILA = 1.4;
 
-export const farolesDelHumilladero = FAROLES.flatMap(([pila, lado], i): Objeto[] => {
-  const arco = ARCOS[pila];
-  if (!arco) return [];
-  const { en, enZ } = medirEje(HUMILLADERO);
-  const { x, z } = en(enZ(arco.hasta) + TRAS_LA_PILA);
+const enCadaFarol = <T>(
+  poner: (s: number, lado: 1 | -1, i: number, eje: ReturnType<typeof medirEje>) => T,
+) => {
+  const eje = medirEje(HUMILLADERO);
+  return FAROLES.flatMap(([pila, lado], i) => {
+    const arco = ARCOS[pila];
+    return arco ? [poner(eje.enZ(arco.hasta) + TRAS_LA_PILA, lado, i, eje)] : [];
+  });
+};
+
+const ALTO_DEL_VIDRIO =
+  vidrio?.forma === 'torno'
+    ? vidrio.pie[1] +
+      (Math.min(...vidrio.perfil.map(([, y]) => y)) +
+        Math.max(...vidrio.perfil.map(([, y]) => y))) /
+        2
+    : 0;
+/** Lo que se ve encendido en cada farol. Va suelto porque un foco de objeto se cuenta desde debajo del puente. */
+export const lamparasDelHumilladero = enCadaFarol((s, lado, i, { en }): FocoSuelto => {
+  const { x, z, altura } = en(s, lado * DEL_EJE);
+  return {
+    id: `lampara-del-humilladero-${i + 1}`,
+    grupo: 'parque',
+    en: aCoordenada({ x, z }),
+    radio: 6,
+    // Queda fuera del mapa de luz: tiene halo, pero no alumbra el piso.
+    fuerza: 0,
+    lampara: { altura: altura + ALTO_DEL_VIDRIO - terrenoEn({ x, z }), radio: 0.15 },
+  };
+});
+
+export const farolesDelHumilladero = enCadaFarol((s, lado, i, { en }): Objeto[] => {
+  const { x, z } = en(s);
   return ['farol', 'vidrio'].map((cual) => ({
     id: `${cual}-del-humilladero-${i + 1}`,
     modelo: `${cual}-del-humilladero`,
@@ -102,7 +135,7 @@ export const farolesDelHumilladero = FAROLES.flatMap(([pila, lado], i): Objeto[]
     giro: lado > 0 ? 180 : 0,
     enPuente: true,
   }));
-});
+}).flat();
 
 const VERDES = [0x3f5229, 0x52652f, 0x34461f, 0x5e6e3a];
 /** La enredadera que cuelga sobre el primer arco: montones de hojas, más ralos hacia abajo. */
@@ -194,7 +227,9 @@ const piedra = (lados: number): Pieza => ({
 
 const GUADUA = 0x9c8a62;
 const POSTES_DE_CERCA = [-4, -2, 0, 2, 4];
-const cerca: readonly Pieza[] = [
+/** Metros de un pedazo de cerca al siguiente. */
+export const LARGO_DE_LA_CERCA = 8.2;
+const cerca = (varas: readonly number[]): readonly Pieza[] => [
   ...POSTES_DE_CERCA.map(
     (x, i): Pieza => ({
       forma: 'tubo',
@@ -206,7 +241,7 @@ const cerca: readonly Pieza[] = [
       color: 0x7d6f55,
     }),
   ),
-  ...[0.55, 1.02].map(
+  ...varas.map(
     (y, i): Pieza => ({
       forma: 'tubo',
       puntos: [
@@ -349,12 +384,16 @@ const CON_ARBOLES = [
   [340, 0],
 ] as const;
 
+/** Los bloques sueltos que dejan en la calle 2, en fila. */
+const TOPES = [-0.84, -0.28, 0.28, 0.84];
+
 export const modelosDelHumilladero: Readonly<Record<string, Modelo>> = {
   'farol-del-humilladero': {
     piezas: farolDelPuente(6),
     lejos: [{ desde: 40, piezas: farolDelPuente(3) }],
   },
-  // Aparte, porque es lo único que brilla de noche: el puente queda fuera del mapa de luz.
+  // Aparte, porque es lo único que brilla de noche: el puente queda fuera del mapa de luz. Su halo está en
+  // `lamparasDelHumilladero`.
   'vidrio-del-humilladero': { piezas: vidrio ? [vidrio] : [], brillo: 0.9 },
   enredadera: {
     piezas: enredadera(150, 0.2),
@@ -364,6 +403,14 @@ export const modelosDelHumilladero: Readonly<Record<string, Modelo>> = {
     piezas: posteDeLuz(6),
     lejos: [{ desde: 30, piezas: posteDeLuz(3) }],
     solidos: [{ en: [0, 0], radio: 0.12 }],
+    // Fuera del mapa de luz: se ve encendido, pero no alumbra el piso.
+    foco: {
+      grupo: 'calle',
+      en: [0, 1.15],
+      radio: 6,
+      fuerza: 0,
+      lampara: { altura: 6.12, radio: 0.12 },
+    },
   },
   'poste-de-reflectores': { piezas: posteAlto, solidos: [{ en: [0, 0], radio: 0.2 }] },
   'piedra-amarilla': {
@@ -372,8 +419,24 @@ export const modelosDelHumilladero: Readonly<Record<string, Modelo>> = {
     solidos: [{ en: [0, 0], radio: 0.55 }],
   },
   'cerca-de-guadua': {
-    piezas: cerca,
+    piezas: cerca([0.55, 1.02]),
     solidos: POSTES_DE_CERCA.map((x) => ({ en: [x, 0], radio: 0.12 })),
+  },
+  'cerca-de-tres-varas': {
+    piezas: cerca([0.36, 0.7, 1.04]),
+    solidos: Array.from({ length: 11 }, (_, i) => ({ en: [i * 0.82 - 4.1, 0], radio: 0.3 })),
+  },
+  'topes-de-concreto': {
+    piezas: TOPES.map(
+      (x, i): Pieza => ({
+        forma: 'caja',
+        centro: [x, 0.11, (i % 2) * 0.04],
+        medidas: [0.5, 0.3, 0.3],
+        tapa: [0.44, 0.24],
+        color: i % 2 ? 0xa7a49b : 0x98958d,
+      }),
+    ),
+    solidos: TOPES.map((x) => ({ en: [x, 0], radio: 0.2 })),
   },
   'poste-de-concreto': { piezas: posteDeConcreto, solidos: [{ en: [0, 0], radio: 0.2 }] },
   'arco-suelto': {
@@ -407,6 +470,26 @@ const orillas = RIO.slice(1).flatMap(([x1, z1], i): Objeto[] => {
       en: aCoordenada({
         x: x0 + u.x * avance - u.z * lado,
         z: z0 + u.z * avance + u.x * lado,
+      }),
+      giro: azar() * 360,
+    };
+  });
+});
+
+/** Piedras que asoman del agua. */
+const enElCauce = RIO.slice(2, -2).flatMap(([x0, z0], i, eje): Objeto[] => {
+  const [x1, z1] = eje[i + 1] ?? [x0, z0];
+  const largo = Math.hypot(x1 - x0, z1 - z0);
+  const azar = crearAzar(1, 'cauce', String(i));
+  return Array.from({ length: Math.round(largo / 3) }, (_, k): Objeto => {
+    const parte = azar();
+    const lado = (k % 2 ? 1 : -1) * (0.5 + azar() * 0.8);
+    return {
+      id: `molino-cauce-${i + 1}-${k + 1}`,
+      modelo: 'piedra-de-rio',
+      en: aCoordenada({
+        x: x0 + (x1 - x0) * parte - ((z1 - z0) / largo) * lado,
+        z: z0 + (z1 - z0) * parte + ((x1 - x0) / largo) * lado,
       }),
       giro: azar() * 360,
     };
@@ -510,6 +593,19 @@ const enElOriente = (
     ['mata', 139.4, -266, 200],
     ['mata', 138.8, -254, 300],
     ['mata', 152, -236, 80],
+    ['mata', 146.4, -243, 10],
+    ['mata', 157, -229, 130],
+    ['topes-de-concreto', 172.5, -214.5, 17],
+    // En las jardineras de los arcos, contra las pilas, y en el cuadro de la araucaria.
+    ['arbusto', 137, -252.8, 0],
+    ['arbusto', 136.8, -263.4, 80],
+    ['arbusto', 136.9, -271.8, 200],
+    ['arbusto', 137, -274.4, 310],
+    ['arbusto', 129.4, -260.2, 40],
+    // Entre las bancas y el bosque.
+    ['arbusto', 124.8, -283.6, 120],
+    ['arbusto', 118.6, -287.4, 250],
+    ['arbusto', 113.6, -291, 15],
   ] as const
 ).map(
   ([modelo, x, z, giro], i): Objeto => ({
@@ -528,5 +624,6 @@ export const objetosDelHumilladero: readonly Objeto[] = [
   ...lomas,
   ...enElOriente,
   ...orillas,
+  ...enElCauce,
   ...jardin,
 ];

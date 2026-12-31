@@ -57,7 +57,7 @@ export const dibujos = {
     ancho: 0.075,
     largo: 0.27,
     junta: 0.014,
-    viejos: { variacion: 0.2, otro: 0x96705c },
+    viejos: { variacion: 0.2, otro: 0xa08573 },
   },
   /** Cantos de colores, más sueltos entre el mortero. */
   'canto-de-rio': {
@@ -79,6 +79,16 @@ export const dibujos = {
     partida: true,
   },
   cesped: { tipo: 'cesped', tierra: TIERRA, calvas: 0.12 },
+  /** El prado del oriente del puente, casi sin calvas. */
+  'cesped-tupido': { tipo: 'cesped', tierra: TIERRA, calvas: 0.02 },
+  /** El ladrillo naranja de una culata sin revocar. */
+  'ladrillo-a-la-vista': {
+    tipo: 'ladrillos',
+    ancho: 0.095,
+    largo: 0.25,
+    junta: 0.015,
+    viejos: { variacion: 0.16, otro: 0x997361 },
+  },
   /** Pintura blanca gastada, como en las fotos de 2016. Las medidas son estimadas. */
   'raya-de-carril': {
     tipo: 'rayas',

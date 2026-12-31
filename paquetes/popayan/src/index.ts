@@ -75,6 +75,7 @@ import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { revestimientosDelHumilladero } from './suelo/ladrillo.ts';
 import { suelosDeLaLoteria } from './suelo/loteria.ts';
 import { pradosDelOccidente, suelosDelOccidente } from './suelo/occidente.ts';
+import { revestimientosDelMolino } from './suelo/orillas-del-molino.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { suelosDeLaPlaza } from './suelo/plaza-de-la-biblioteca.ts';
@@ -186,7 +187,7 @@ export const popayan: Ciudad = {
   ],
   baldios: { superficie: 'pasto', ...CESPED },
   puentes,
-  revestimientos: revestimientosDelHumilladero,
+  revestimientos: [...revestimientosDelHumilladero, ...revestimientosDelMolino],
   vehiculos,
   trafico,
   semaforos,
