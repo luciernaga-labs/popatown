@@ -14,3 +14,14 @@ export const palmasDeSanFrancisco: readonly Arbol[] = [12.4, 16.6].map((sale, i)
   alturaLibre: 7.2,
   radioTronco: 0.2,
 }));
+
+/** La del antejardín del hotel, vista en una foto de Bernard Gagnon (19-01-2020). Alto y puesto son estimados. */
+export const palmaDelHotel: Arbol = {
+  id: 'palma-del-hotel',
+  especie: 'palma-payanesa',
+  en: enSanFrancisco(6.6, 63.8),
+  altura: 7,
+  radioCopa: 2,
+  alturaLibre: 5.4,
+  radioTronco: 0.17,
+};

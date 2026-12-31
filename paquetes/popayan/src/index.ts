@@ -7,7 +7,7 @@ import { especiesDeLaCarrera11, guayacanesDeLaCarrera11 } from './arboles/carrer
 import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
 import { arbolesDeLaPlaza } from './arboles/plaza-de-la-biblioteca.ts';
-import { palmasDeSanFrancisco } from './arboles/san-francisco.ts';
+import { palmaDelHotel, palmasDeSanFrancisco } from './arboles/san-francisco.ts';
 import { aves } from './aves.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
 import { basurita } from './basurita.ts';
@@ -28,6 +28,7 @@ import { modelosDeLaAvenida, objetosDeLaAvenida } from './objetos/avenida.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
 import { modelosDeLaCarrera11, objetosDeLaCarrera11 } from './objetos/carrera-11.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
+import { modelosDelHotel, objetosDelHotel } from './objetos/hotel-dann.ts';
 import { modelosDelHumilladero, objetosDelHumilladero } from './objetos/humilladero.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
 import { modelosDeLaLadera, objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
@@ -64,6 +65,7 @@ import {
 } from './suelo/carrera-11.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
+import { suelosDelHotel } from './suelo/hotel-dann.ts';
 import { CESPED, laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
 import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { revestimientosDelHumilladero } from './suelo/ladrillo.ts';
@@ -172,6 +174,7 @@ export const popayan: Ciudad = {
     ...suelosDeLaPlaza,
     ...plazoletaDelPalacio,
     ...plazoletaDeSanFrancisco,
+    ...suelosDelHotel,
     ...trazado,
   ],
   baldios: { superficie: 'pasto', ...CESPED },
@@ -189,6 +192,7 @@ export const popayan: Ciudad = {
     ...palmasDeSanFrancisco,
     ...arbolesDeLaPlaza,
     ...guayacanesDeLaCarrera11(viasRectas),
+    palmaDelHotel,
   ],
   modelos: {
     ...modelos,
@@ -198,6 +202,7 @@ export const popayan: Ciudad = {
     ...modelosDeLaErmita,
     ...modelosDelPalacio,
     ...modelosDeSanFrancisco,
+    ...modelosDelHotel,
     ...modelosDelHumilladero,
     ...modelosDeLaTerraza,
     ...modelosDeLaArboleda,
@@ -216,6 +221,7 @@ export const popayan: Ciudad = {
     ...objetosDeLaErmita,
     ...objetosDelPalacio,
     ...objetosDeSanFrancisco,
+    ...objetosDelHotel,
     ...objetosDelHumilladero,
     ...objetosDeLaTerraza,
     ...arboleda,

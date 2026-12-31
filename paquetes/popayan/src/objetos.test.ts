@@ -21,6 +21,7 @@ import { objetosDeLaAvenida } from './objetos/avenida.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
 import { objetosDeLaCarrera11 } from './objetos/carrera-11.ts';
 import { objetosDeLaErmita } from './objetos/ermita.ts';
+import { objetosDelHotel } from './objetos/hotel-dann.ts';
 import { objetosDelHumilladero } from './objetos/humilladero.ts';
 import { objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
 import { objetosDelPalacio } from './objetos/palacio-nacional.ts';
@@ -240,6 +241,7 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeBailes,
     ...objetosDelPalacio,
     ...objetosDeSanFrancisco,
+    ...objetosDelHotel,
     ...objetosDeSemaforo,
     ...objetosDeLaLadera,
     ...objetosDeLaErmita,
@@ -252,12 +254,15 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeLaCarrera11(popayan.vias),
   ].filter(
     // La brasa va dentro del asador y los bombillos en su farol, que ya ocupan su sitio; los pilares son del suelo y
-    // los otros faroles van sobre un muro. La enredadera cuelga y las piedras del río nadie las pisa. A las lomas no se llega.
+    // los otros faroles van sobre un muro. En el claustro chocan los pilares; las puertas van contra el muro. La enredadera cuelga y las piedras del río nadie las pisa. A las lomas no se llega.
     ({ modelo }) =>
       ![
         'luces-de-piso',
         'brasa-chuzos',
         'bombillos-san-francisco',
+        'vidrio-del-hotel',
+        'esquina-del-claustro',
+        'puertas-del-claustro',
         'pilar-del-palacio',
         'reja-del-palacio',
         'mata',

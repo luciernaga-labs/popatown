@@ -193,8 +193,8 @@ export const topes: Readonly<Record<string, number>> = {
   // --- calle4Carrera8 ---
   // San Francisco: frente tallado, torre de tres cuerpos con doce columnas, 56 m sobre la calle 4 y el ábside. Propuesto.
   'edificio-197022286': 15200,
-  // El antiguo convento: 39 m de arcos y ventanas. Propuesto.
-  'conjunto-9900484': 3000,
+  // El antiguo convento: 39 m de corredor, terraza y ventanas en dos planos, y el claustro. El claustro va en objetos.
+  'conjunto-9900484': 3300,
 
   // --- calle4Carrera7 ---
   // La Cosecha: esquina muy visible desde el parque, con siete puertas-balcón y balcón corrido en el chaflán.
