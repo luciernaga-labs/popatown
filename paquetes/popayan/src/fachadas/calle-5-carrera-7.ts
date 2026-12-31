@@ -119,7 +119,7 @@ const casaDeLadrillo: Receta = {
 
 /** Dónde empieza el muro blanco y liso que sigue hasta el parque. */
 const LINDERO = 57.3;
-const enLaRoja = alNorte(46.2, 68);
+const enLaRoja = alNorte(46.2, LINDERO);
 const enLaBlanca = alNorte(LINDERO, 68);
 const ALERO_BLANCO = 8.5;
 const BALCONES_ROJOS = enLaRoja([52, 55.6]);

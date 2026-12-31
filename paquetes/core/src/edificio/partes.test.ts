@@ -57,6 +57,15 @@ function dibujar(edificio: Edificio) {
   }));
 }
 
+test('un cuerpo que no cae justo sobre el borde no deja un alero suelto por delante', () => {
+  // Faltan 7 mm para llegar a la calle del sur.
+  const baja = { contorno: caja(10, 12, 30, 19.993), altura: 4.5, techo: 'teja', frentes } as const;
+  const vertices = dibujar(casa({ techo: 'teja', frentes, cuerpos: [baja] }));
+  // Más arriba que la teja de la casa baja y lejos del alero de la alta.
+  const sueltos = vertices.filter(({ x, y, z }) => x > 12 && z > 14 && y > 7);
+  expect(sueltos).toEqual([]);
+});
+
 test('un frente va en el muro más largo, o en el que diga', () => {
   const enEle: Edificio = {
     ...casa({ techo: 'teja', frentes }),
