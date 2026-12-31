@@ -101,8 +101,8 @@ test('junto a las calles del recorrido no queda piso pelado, y la Casa de la Mon
   );
   expect(pelados).toEqual([]);
   for (const en of [
-    { x: -388, z: -250 },
-    { x: -400, z: -210 },
+    { x: -381.9, z: -252 },
+    { x: -398.2, z: -211 },
   ]) {
     expect(parteEn(en)?.dibujo?.cual).toBe('ladrillito');
   }

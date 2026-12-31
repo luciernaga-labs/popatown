@@ -36,7 +36,7 @@ const RIO: readonly { readonly eje: readonly Metros[]; readonly cota: number }[]
   },
   {
     eje: [
-      [-324.4, -443.6],
+      [-326.2, -444.3],
       [-328.8, -445.2],
       [-366.2, -456.1],
       [-384.5, -466.1],

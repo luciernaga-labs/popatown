@@ -19,6 +19,7 @@ import { popayan } from './index.ts';
 import { arboleda } from './objetos/arboleda.ts';
 import { objetosDeLaAvenida } from './objetos/avenida.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
+import { objetosDeLaCarrera11 } from './objetos/carrera-11.ts';
 import { objetosDeLaErmita } from './objetos/ermita.ts';
 import { objetosDelHumilladero } from './objetos/humilladero.ts';
 import { objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
@@ -248,6 +249,7 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeSantoDomingo,
     ...objetosDeLaPlaza,
     ...objetosDeLaAvenida(popayan.vias),
+    ...objetosDeLaCarrera11(popayan.vias),
   ].filter(
     // La brasa va dentro del asador y los bombillos en su farol, que ya ocupan su sitio; los pilares son del suelo y
     // los otros faroles van sobre un muro. La enredadera cuelga y las piedras del río nadie las pisa. A las lomas no se llega.

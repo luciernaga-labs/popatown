@@ -22,6 +22,9 @@ export const FRENADO_SUAVE = 3.25;
 /** Metros entre dos carros detenidos. La curva de una esquina acorta el camino: con 1,5 se alcanzaban a tocar. */
 export const HUECO = 2.5;
 
+/** Metros que la cola de quien dobla sigue asomada en la calle que deja: quien viene detrás todavía no pasa. */
+const COLA_ASOMADA = 1.5;
+
 export function ubicarCuerpos(red: Red, vehiculos: Vehiculos, carros: readonly Carro[]): Cuerpos {
   const cuerpos: Cuerpos = new Map();
   for (const carro of carros) if (carro.espera <= 0) anotar(red, vehiculos, cuerpos, carro);
@@ -32,7 +35,12 @@ export function anotar(red: Red, vehiculos: Vehiculos, cuerpos: Cuerpos, carro: 
   const { id, vehiculo, ruta, avance, marcha } = carro;
   const { largo = 0, adelanta = false } = vehiculos[vehiculo] ?? {};
   const medio = largo / 2;
-  for (const { tramo, indice, inicio } of pasosEntre(red, ruta, avance - medio, avance + medio)) {
+  for (const { tramo, indice, inicio } of pasosEntre(
+    red,
+    ruta,
+    avance - medio - COLA_ASOMADA,
+    avance + medio,
+  )) {
     const centro = avance - inicio;
     const cuerpo = {
       id,

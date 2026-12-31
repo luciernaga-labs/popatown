@@ -110,9 +110,17 @@ test('ninguna calle se tuerce, menos en sus curvas de verdad', () => {
   );
 });
 
+/** Donde la calzada sí cambia de golpe, medido en fotos. */
+const CAMBIAN = [
+  'Carrera 11 en -313, -465: se abre en dos calzadas',
+  'Carrera 11 en -415, -194: la diagonal sale a la cuadra de la Casa de la Moneda',
+  'Carrera 11 en -518, -149: entra a la diagonal de la calle 5 a la 4',
+];
+
 test('de una cuadra a la siguiente la calzada cambia a lo sumo un metro por lado', () => {
   const saltos = empalmes.filter(({ una, otra }) => Math.abs(una.ancho - otra.ancho) > 2.01);
-  expect(saltos.map(({ una, puntaA }) => `${una.nombre} en ${sitio(puntaA)}`)).toEqual([]);
+  const donde = new Set(saltos.map(({ una, puntaA }) => `${una.nombre} en ${sitio(puntaA)}`));
+  expect([...donde].sort()).toEqual(CAMBIAN.map((cual) => cual.replace(/:.*/, '')));
 });
 
 test('en el centro el bordillo no da escalones, menos donde una casa se sale', () => {

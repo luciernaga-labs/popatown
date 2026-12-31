@@ -3,6 +3,7 @@ import centro from '../datos/centro.json' with { type: 'json' };
 import { alumbrado } from './alumbrado.ts';
 import { animales, companero } from './animales.ts';
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
+import { especiesDeLaCarrera11, guayacanesDeLaCarrera11 } from './arboles/carrera-11.ts';
 import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
 import { arbolesDeLaPlaza } from './arboles/plaza-de-la-biblioteca.ts';
@@ -25,6 +26,7 @@ import { norte } from './norte.ts';
 import { arboleda, modelosDeLaArboleda } from './objetos/arboleda.ts';
 import { modelosDeLaAvenida, objetosDeLaAvenida } from './objetos/avenida.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
+import { modelosDeLaCarrera11, objetosDeLaCarrera11 } from './objetos/carrera-11.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
 import { modelosDelHumilladero, objetosDelHumilladero } from './objetos/humilladero.ts';
 import { modelosDeJardin } from './objetos/jardines.ts';
@@ -55,6 +57,11 @@ import {
 } from './suelo/avenida.ts';
 import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
 import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
+import {
+  antejardinesDeLaMoneda,
+  ensancharLaCarrera11,
+  viasDeLaCarrera11,
+} from './suelo/carrera-11.ts';
 import { dibujos } from './suelo/dibujos.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
 import { CESPED, laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
@@ -82,6 +89,7 @@ const viasDeCarros = sinCarros(
     aplicarRecetas(porCuadras([...vias, ...oriente.vias, ...norte.vias, ...occidente.vias]), {
       ...calles,
       ...viasDeLaAvenida,
+      ...viasDeLaCarrera11,
     }),
   ),
 );
@@ -105,9 +113,9 @@ const casas = abrirCalles(
   ORIGEN,
   casasFijas,
 );
-const viasRectas = enderezarCalles(viasDeCarros, casas, ORIGEN)
-  .map(apartarLaQueBaja)
-  .map(salirPorLaEsquina);
+const viasRectas = ensancharLaCarrera11(
+  enderezarCalles(viasDeCarros, casas, ORIGEN).map(apartarLaQueBaja).map(salirPorLaEsquina),
+);
 const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
 
 export const popayan: Ciudad = {
@@ -155,6 +163,7 @@ export const popayan: Ciudad = {
     ...suelosDelHumilladero,
     ...suelosDeLaLadera,
     ...suelosDelOccidente,
+    ...antejardinesDeLaMoneda(viasRectas),
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...franjasDeLaPlazoleta,
     ...atrioDeSanJose,
@@ -173,8 +182,14 @@ export const popayan: Ciudad = {
   semaforos,
   cebras,
   dibujos,
-  especies,
-  arboles: [...arboles, ...arbolesDelMolino, ...palmasDeSanFrancisco, ...arbolesDeLaPlaza],
+  especies: { ...especies, ...especiesDeLaCarrera11 },
+  arboles: [
+    ...arboles,
+    ...arbolesDelMolino,
+    ...palmasDeSanFrancisco,
+    ...arbolesDeLaPlaza,
+    ...guayacanesDeLaCarrera11(viasRectas),
+  ],
   modelos: {
     ...modelos,
     ...modelosDePuestos,
@@ -191,6 +206,7 @@ export const popayan: Ciudad = {
     ...modelosDeLaPlaza,
     ...modelosDeSemaforo,
     ...modelosDeLaAvenida,
+    ...modelosDeLaCarrera11,
   },
   objetos: [
     ...objetos,
@@ -208,6 +224,7 @@ export const popayan: Ciudad = {
     ...objetosDeLaPlaza,
     ...objetosDeSemaforo,
     ...objetosDeLaAvenida(viasRectas),
+    ...objetosDeLaCarrera11(viasRectas),
   ],
   negocios: { ...negocios, ...horariosDeBaile, ...horariosDeLaPlaza },
   gente: poblarCalles(viasRectas),

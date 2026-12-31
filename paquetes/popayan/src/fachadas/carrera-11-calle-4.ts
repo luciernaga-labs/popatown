@@ -139,20 +139,20 @@ const casaDeTresVentanas: Receta = casona(
   },
 );
 
-const enLaDeTresPisos = alNorte(0, 16.1);
-const VENTANAS_ALTAS = enLaDeTresPisos([1.8, 5, 8, 10.8, 13.8]);
+const enLaDeTresPisos = alNorte(0, 19.7);
+const VENTANAS_ALTAS = enLaDeTresPisos([1.8, 5.3, 8.8, 12.3, 15.8, 18.3]);
 /** Tres pisos, los dos de arriba salidos sobre el andén. Por la calle 4 no se ve. */
 const esquinaDeTresPisos: Receta = casona(
   9.6,
   { muro: 0xc9ae7a, techo: 0x7a5a49, hierro: HIERRO },
   {
     sur: [
-      relieve([0], 16, 3.2, 0.3, 0.45, 0xb0966a),
+      relieve([0], 19.6, 3.2, 0.3, 0.45, 0xb0966a),
       ...[4, 6.9].map((base) => ventanas(VENTANAS_ALTAS, base, 1.7, 1.1, VIDRIO)),
-      ventanas(enLaDeTresPisos([2, 13.6]), 0, 2.6, 2.4, 0x6d5a45),
+      ventanas(enLaDeTresPisos([2, 16.4]), 0, 2.6, 2.4, 0x6d5a45),
       puertas(enLaDeTresPisos([5.6, 8.2]), 1.2, 0x8c3f2c),
       ventanas(enLaDeTresPisos([10.6]), 0.9, 1.7, 1.3, VIDRIO),
-      canal(16.1, 9.6),
+      canal(19.7, 9.6),
     ],
   },
 );
@@ -161,7 +161,7 @@ const esquinaDeTresPisos: Receta = casona(
 
 const enLasBajas = alSur(0, 38.1);
 /** Desde la carrera 11, por la calle 5. */
-const enLaEsquina = (puestos: readonly number[]) => desdeLaIzquierda(19.1, puestos);
+const enLaEsquina = (puestos: readonly number[]) => desdeLaIzquierda(17.7, puestos);
 const REJAS = enLasBajas([6.6, 23.4]);
 const DE_BARRIGA = enLasBajas([28.8, 34.2]);
 /** Una fila de casas bajas con un solo tejado, y la esquina de la calle 5. */
@@ -190,9 +190,9 @@ const casasBajas: Receta = casona(
       puertas(enLaEsquina([8.4]), 1.1, OSCURA),
       ventanas(enLaEsquina([11.4]), 0.6, 2.1, 0.8, VIDRIO),
       puertas(enLaEsquina([13.6, 15.6]), 0.95, OSCURA),
-      faroles(enLaEsquina([17.8]), 2.4, 0.7),
+      faroles(enLaEsquina([16.9]), 2.4, 0.7),
       desagues(enLaEsquina([9.8, 14.6]), UN_PISO),
-      canal(19.1, UN_PISO),
+      canal(17.7, UN_PISO),
     ],
   },
 );
@@ -223,7 +223,7 @@ const casaDeSeisBalcones: Receta = casona(
   },
 );
 
-const enLaDeDos = alSur(0, 12.9);
+const enLaDeDos = alSur(0, 12.8);
 /** El portón de tablas y, al lado, dos balcones sobre una moldura corrida. */
 const casaDelPorton: Receta = casona(
   6.7,
@@ -232,19 +232,19 @@ const casaDelPorton: Receta = casona(
     norte: [
       puertas(enLaDeDos([2.2]), 2.8, 0x2f231d),
       relieve(enLaDeDos([0.4]), 0.8, 0, 0.95, 0.05, 0x6f2f2a),
-      relieve(enLaDeDos([8.4]), 9, 3.45, 0.2, 0.14),
+      relieve(enLaDeDos([8.3]), 8.9, 3.45, 0.2, 0.14),
       ...balcones(enLaDeDos([6.4, 9.4]), { piso: 3.65, ancho: 1.5, barrotes: 7, mensula: false }),
-      ...pintada({ desde: -6.45, hasta: 2.55, alto: 1.1, vuelo: 0.05, color: 0xa6704f }, [
+      ...pintada({ desde: -6.35, hasta: 2.55, alto: 1.1, vuelo: 0.05, color: 0xa6704f }, [
         puertas(enLaDeDos([6.2, 11.8]), 0.95, OSCURA),
         ventanas(enLaDeDos([8.7]), 0, 2.7, 1.9, OSCURA),
       ]),
       rejas(enLaDeDos([8.7]), 0, 2.7, 1.9),
-      canal(12.9, 6.7),
+      canal(12.8, 6.7),
     ],
   },
 );
 
-const enElColegio = alSur(0, 31.6);
+const enElColegio = alSur(0, 33.3);
 const cuadricula = (
   en: readonly number[],
   base: number,
@@ -263,8 +263,8 @@ const colegio: Receta = casona(
       ...cuadricula(enElColegio([4]), 2, 1, 1.5),
       ventanas(enElColegio([11, 14.4]), 1.7, 1.1, 0.8, VIDRIO),
       franja(3.7, 0.08, 0.05),
-      faroles(enElColegio([1, 30.2]), 2.7, 0.75),
-      canal(31.6, 7.2, 0x8a8781),
+      faroles(enElColegio([1, 31.8]), 2.7, 0.75),
+      canal(33.3, 7.2, 0x8a8781),
     ],
   },
 );

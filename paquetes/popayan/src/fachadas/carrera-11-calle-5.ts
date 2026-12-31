@@ -380,8 +380,8 @@ const casasDeBalcon: Receta = casona(
   },
 );
 
-const EN_LA_CALLE_5 = desdeLaIzquierda(15.7, [2, 5.4, 8.8, 12.2]);
-const EN_LA_PUNTA = desdeLaIzquierda(7.6, [1.7, 4, 6.2]);
+const EN_LA_CALLE_5 = desdeLaIzquierda(13, [1.8, 5, 8.2, 11.4]);
+const EN_LA_PUNTA = desdeLaIzquierda(9.4, [2.1, 5, 7.7]);
 /** La esquina de pilastras: vidrieras abajo y arriba, entre fajas de ladrillo. */
 const esquinaDePilastras: Receta = (() => {
   const base = casona(DOS_PISOS, { muro: BEIGE, techo: TEJA, hierro: HIERRO }, {});
@@ -406,12 +406,8 @@ const esquinaDePilastras: Receta = (() => {
           muro: 1,
           pisos: [],
           detalles: [
-            ...entrePilastras(
-              EN_LA_CALLE_5,
-              desdeLaIzquierda(15.7, [0.3, 3.7, 7.1, 10.5, 14]),
-              2.5,
-            ),
-            canal(15.7, DOS_PISOS),
+            ...entrePilastras(EN_LA_CALLE_5, desdeLaIzquierda(13, [0.3, 3.4, 6.6, 9.8, 12.7]), 2.5),
+            canal(13, DOS_PISOS),
           ],
         },
         {
@@ -419,11 +415,11 @@ const esquinaDePilastras: Receta = (() => {
           muro: 0,
           pisos: [],
           detalles: [
-            ...entrePilastras(EN_LA_PUNTA.slice(0, 2), desdeLaIzquierda(7.6, [0.4, 2.9, 5.1]), 1.4),
+            ...entrePilastras(EN_LA_PUNTA.slice(0, 2), desdeLaIzquierda(9.4, [0.4, 3.6, 6.4]), 1.4),
             ventanas(EN_LA_PUNTA.slice(2), 4.5, 1.6, 1.6, VIDRIO),
             puertas(EN_LA_PUNTA.slice(2), 1.2, MADERA),
-            faroles(desdeLaIzquierda(7.6, [7.3]), 2.4, 0.7),
-            canal(7.6, DOS_PISOS),
+            faroles(desdeLaIzquierda(9.4, [9.1]), 2.4, 0.7),
+            canal(9.4, DOS_PISOS),
           ],
         },
       ],
