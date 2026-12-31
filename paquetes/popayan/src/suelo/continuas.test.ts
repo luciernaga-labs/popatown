@@ -64,6 +64,7 @@ const SIN_CAMPO: Readonly<Record<string, readonly [metros: number, motivo: strin
   'Calle 6, Carrera 9 a Carrera 10: edificio-754717582': [10, 'Se cierra hasta 4,6 m entre casas.'],
   'Calle 5, Carrera 12 a Carrera 11: edificio-1001267750': [2, 'Es la punta de la esquina.'],
   'Calle 2, Carrera 11 a Carrera 12: edificio-95177750': [18, 'Hay 4,6 m entre las casas.'],
+  'Carrera 11, Calle 1 a sin cruce: sin casa': [3, 'Es la punta del separador, no un andén.'],
 };
 /** Donde el bordillo sí da un salto, con su motivo. */
 const CON_DIENTE: Readonly<Record<string, string>> = {
@@ -74,8 +75,9 @@ const CON_DIENTE: Readonly<Record<string, string>> = {
   'Calle 1A, Carrera 4 a sin cruce': 'Da una curva de verdad.',
   'Calle 1A, sin cruce a Carrera 4A': 'Da una curva de verdad.',
   'Carrera 8, Calle 1 Bis a Carrera 7': 'Da la curva hacia la glorieta.',
-  'Calle 1, Carrera 9 a Carrera 10': 'Se juntan las dos calzadas de la avenida.',
   'Calle 1, Carrera 11 a Carrera 9': 'Se juntan las dos calzadas de la avenida.',
+  'Calle 1, Carrera 9 a sin cruce': 'Empieza y termina el separador.',
+  'Calle 1, sin cruce a Carrera 9': 'Empieza y termina el separador.',
   'Calle 1, sin cruce a sin cruce': 'Sale en curva de la avenida al barrio.',
   'Carrera 11, sin cruce a Calle 1': 'Se abre en dos calzadas.',
   'Carrera 11, Calle 1 a sin cruce': 'Se abre en dos calzadas.',
@@ -96,6 +98,7 @@ const DOBLAN: Readonly<Record<string, string>> = {
   'Carrera 11 en -417, -195': 'Va en diagonal de la calle 5 a la 4.',
   'Carrera 11 en -313, -465': 'Se abre en dos calzadas.',
   'Carrera 11 en -303, -492': 'Se abre en dos calzadas.',
+  'Carrera 11 en -307, -492': 'Se abre en dos calzadas.',
   'Calle 1 en -303, -492': 'La avenida dobla en la carrera 11.',
   'Calle 1 en -301, -500': 'La avenida dobla en la carrera 11.',
   'Calle 1 en -307, -492': 'La avenida dobla en la carrera 11.',

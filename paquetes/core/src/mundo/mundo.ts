@@ -24,6 +24,7 @@ import {
   type Estorbo,
 } from '../transito/avanzar.ts';
 import type { Calles } from '../transito/calles.ts';
+import { cebrasAlFrente } from '../transito/cebras.ts';
 import { type Bulto, bordeDe, bultosCerca, rodear } from '../transito/esquivar.ts';
 import { type Parqueado, parqueadosCerca } from '../transito/parqueados.ts';
 import type { Foco } from '../transito/reparto.ts';
@@ -118,6 +119,8 @@ export const RADIO_JUGADOR = 0.35;
 export const PASOS_POR_CARRO = 2;
 /** Metros a los que se mira si un carro estorba. */
 const CARROS_CERCA = 3;
+/** Metros desde el centro del carro. Con toda frena en menos. */
+const VE_LA_CEBRA = 20;
 const MEDIODIA = 12;
 /** Metros por segundo, como en Bogotown. */
 const CAMINANDO = 1.7;
@@ -186,7 +189,16 @@ export function avanzar(
   const mover = (): Jugador => {
     const { carro } = mundo.jugador;
     if (carro && medidas && manejo) {
-      const via = { choques: manejo.choques, estorbos, carros: enLaCalle, gente };
+      const { x, z, rumbo } = mundo.jugador;
+      // Hacia atrás, el frente es la cola.
+      const hacia = { x, z, rumbo: carro.velocidad < 0 ? rumbo + Math.PI : rumbo };
+      const cebras = cebrasAlFrente(
+        calles?.cebras ?? [],
+        hacia,
+        VE_LA_CEBRA,
+        mundo.circulacion?.reloj ?? 0,
+      );
+      const via = { choques: manejo.choques, estorbos, carros: enLaCalle, gente, cebras };
       return moverCarro(mundo.jugador, carro, orden, medidas, via);
     }
     const movido =
@@ -268,9 +280,11 @@ export function carrosDelJugador(
 /** El jugador, con su carro si lo lleva, y los que ha dejado por ahí. Los demás parqueados no estorban. */
 const anteQuienFrenan = (mundo: Mundo, jugador: Jugador, calles: Calles): readonly Estorbo[] => [
   ...(jugador.arriba || jugador.carro ? [] : [jugador]),
-  ...carrosDelJugador({ ...mundo, jugador }, calles, Number.POSITIVE_INFINITY).map((bulto) => ({
+  ...carrosDelJugador({ ...mundo, jugador }, calles, Number.POSITIVE_INFINITY).map((bulto, i) => ({
     ...{ x: bulto.x, z: bulto.z },
     borde: bordeDe(bulto),
+    // El que maneja va de primero.
+    ...(i === 0 && jugador.carro && { marcha: jugador.carro.velocidad }),
   })),
 ];
 

@@ -222,6 +222,7 @@ const edificio: Receta = {
       frente('sur', deLaBase(17.6, 8), 0),
       frente('norte', deLaBase(31.83, 12), 5),
       // Lo que mira a la carrera 7 y a la glorieta.
+      frente('norte', deLaBase(6.9, 3), 0),
       frente('norte', deLaBase(14.34, 6), 3),
       frente('norte', deLaBase(16.12, 7), 4),
       frente('occidente', deLaBase(FONDO, 9), 0),

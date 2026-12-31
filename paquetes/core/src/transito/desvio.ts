@@ -1,5 +1,6 @@
 import { pasosEntre, trazarViaje } from './carro.ts';
 import { type Cuerpos, VISTA } from './cuerpos.ts';
+import { vaPorLaIzquierda } from './filas.ts';
 import type { Red } from './red.ts';
 import { crucesDe, type EnLaCalle, enUnaSolaPasada, hayCampo, type Turnos } from './turnos.ts';
 
@@ -17,7 +18,7 @@ export function buscarDesvio(
   cuerpos: Cuerpos,
   turnos: Turnos,
 ): readonly number[] | undefined {
-  const { carro, largo } = uno;
+  const { carro, largo, adelanta } = uno;
   const { id, viaje, ruta, avance, quieto } = carro;
   if (quieto < SE_CANSA) return undefined;
   const juntos = enUnaSolaPasada(uno, turnos);
@@ -28,12 +29,21 @@ export function buscarDesvio(
   );
   if (hastaElCruce === -1) return undefined;
   const comun = ruta.slice(0, hastaElCruce + 1);
+  // Su cola puede ir todavía por el tramo de atrás.
+  const enEl = pasosEntre(red, ruta, avance - largo, avance)[0]?.indice ?? 0;
   for (const otra of red.tramos[ultimo.de]?.siguientes ?? []) {
     if (otra === ultimo.a) continue;
     const nueva = [...comun, ...trazarViaje(red, semilla, id, viaje, otra)];
+    // Entre dos filas de carros ya no alcanza a pasarse a la otra, y la fila depende de toda la ruta.
+    const cambiaDeFila = comun.some(
+      (_, i) =>
+        i >= enEl &&
+        vaPorLaIzquierda(red, nueva, i, adelanta) !== vaPorLaIzquierda(red, ruta, i, adelanta),
+    );
+    if (cambiaDeFila) continue;
     const porAlla = { ...carro, ruta: nueva };
-    const cruces = crucesDe(red, porAlla, largo, ultimo.adelanta);
-    const desviado = { carro: porAlla, largo, cruces };
+    const cruces = crucesDe(red, porAlla, largo, adelanta);
+    const desviado = { carro: porAlla, largo, adelanta, cruces };
     const pasos = enUnaSolaPasada(desviado, turnos);
     if (hayCampo(red, desviado, pasos, cuerpos, turnos) === 'libre') return nueva;
   }

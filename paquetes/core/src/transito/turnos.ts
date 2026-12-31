@@ -1,16 +1,11 @@
-import { type Carro, pasosEntre } from './carro.ts';
+import type { Punto } from '../mapa/proyeccion.ts';
+import { type Carro, caminoEnElCruce, type Giro, pasosEntre } from './carro.ts';
 import { type Cuerpos, enSuCarril, FRENADO_SUAVE, HUECO, VISTA } from './cuerpos.ts';
-import type { Red } from './red.ts';
-
-/** Por dónde pasa un carro en un cruce: de qué tramo a cuál. */
-interface Paso {
-  readonly de: number;
-  readonly a: number;
-  readonly adelanta: boolean;
-}
+import { giroEntre, tieneDosFilas, vaPorLaIzquierda } from './filas.ts';
+import { ANTES_DEL_CRUCE, type Red, type Tramo } from './red.ts';
 
 /** El turno de un carro en un cruce. */
-export interface Reserva extends Paso {
+export interface Reserva extends Giro {
   readonly carro: number;
   readonly viaje: number;
   /** Metros de su ruta en que lo suelta. */
@@ -21,7 +16,7 @@ export interface Reserva extends Paso {
 export type Turnos = Readonly<Record<number, readonly Reserva[]>>;
 
 /** Un cruce en el camino de un carro. */
-interface CruceCercano extends Paso {
+interface CruceCercano extends Giro {
   readonly nodo: number;
   /** Metros de la ruta en que el centro del carro debe parar, y en que ya lo dejó libre. */
   readonly parada: number;
@@ -32,12 +27,14 @@ interface CruceCercano extends Paso {
 export interface EnLaCalle {
   readonly carro: Carro;
   readonly largo: number;
+  readonly adelanta: boolean;
   readonly cruces: readonly CruceCercano[];
 }
 
-/** Del centro de un cruce a la trompa de quien espera, y a la cola de quien ya pasó. Metros. */
-const ANTES_DEL_CRUCE = 6;
+/** Metros del centro de un cruce a la cola de quien ya pasó. */
 const TRAS_EL_CRUCE = 4;
+/** Lo que se suma si por ahí pasan dos filas de carros: la calle es más ancha. */
+const TRAS_DOS_FILAS = 2.5;
 /** Metros de sobra entre dos cruces para esperar ahí: si cabe justo, el de atrás queda atravesado. */
 const HOLGURA = 4;
 /** Metros antes de la parada, para pedir el turno sin tener que frenar. Quien va rápido, desde antes. */
@@ -47,6 +44,12 @@ const pedirDesde = (marcha: number) => Math.max(PEDIR_TURNO, marcha ** 2 / (2 * 
 const GIRO_A_LA_PAR = 0.3;
 /** Segundos. Quien lleva más en un cruce corta la fila de la otra calle. */
 const PACIENCIA = 4;
+/** Segundos. Quien va a entrar a una glorieta espera más: adentro tienen la vía. */
+const PACIENCIA_AL_ENTRAR = 12;
+/** Metros. A quien viene por la glorieta desde más cerca se le cede. */
+const VIENE_CERCA = 22;
+/** Metros del eje de una calle hasta donde se sabe que alguien va por ella. */
+const A_LO_ANCHO = 4;
 /** Segundos. Una fila normal avanza antes: quien lleva más está en una espera cruzada. */
 const SIN_SALIDA = 40;
 /** Metros que le faltan hasta la parada a quien ya es el primero de su fila. */
@@ -72,17 +75,29 @@ export function crucesDe(
   largo: number,
   adelanta: boolean,
 ): CruceCercano[] {
-  const despues = TRAS_EL_CRUCE + largo / 2;
-  const pasos = pasosEntre(red, ruta, avance - despues, avance + VISTA * 2);
+  const atras = TRAS_EL_CRUCE + TRAS_DOS_FILAS + largo / 2;
+  const pasos = pasosEntre(red, ruta, avance - atras, avance + VISTA * 2);
   const cerca: CruceCercano[] = [];
-  for (const [i, { tramo, fin }] of pasos.entries()) {
-    const nodo = red.tramos[tramo]?.hasta ?? -1;
-    if (!red.nodos[nodo]?.cruce || fin + despues <= avance) continue;
-    const parada = fin - ANTES_DEL_CRUCE - largo / 2;
+  for (const [i, { tramo, indice, fin }] of pasos.entries()) {
+    const { hasta: nodo = -1, alto = ANTES_DEL_CRUCE } = red.tramos[tramo] ?? {};
+    const cruce = red.nodos[nodo];
+    if (!cruce?.cruce) continue;
+    const ancho = cruce.entradas.some((i) => tieneDosFilas(red.tramos[i])) ? TRAS_DOS_FILAS : 0;
+    const despues = TRAS_EL_CRUCE + ancho + largo / 2;
+    if (fin + despues <= avance) continue;
+    const parada = fin - alto - largo / 2;
     // Los pegados se piden juntos: si la vista cortara el grupo, el carro quedaría encerrado en la mitad.
     if (fin > avance + VISTA && !vanJuntos(cerca.at(-1), parada)) break;
     const a = pasos[i + 1]?.tramo ?? -1;
-    cerca.push({ nodo, de: tramo, a, adelanta, parada, salida: fin + despues });
+    cerca.push({
+      nodo,
+      de: tramo,
+      a,
+      adelanta: vaPorLaIzquierda(red, ruta, indice, adelanta),
+      sale: vaPorLaIzquierda(red, ruta, indice + 1, adelanta),
+      parada,
+      salida: fin + despues,
+    });
   }
   return cerca;
 }
@@ -121,6 +136,8 @@ export function repartirTurnos(
   antes: Turnos,
   /** Si el semáforo del final de un tramo no está en verde. */
   cerrado: (tramo: number) => boolean = () => false,
+  /** Alguien que no lleva ruta y también va andando por la calle. */
+  sueltos: readonly Punto[] = [],
 ): Turnos {
   const turnos: Record<number, readonly Reserva[]> = { ...antes };
   for (const uno of enLaCalle) devolverTurnos(red, uno, cuerpos, turnos, cerrado);
@@ -131,10 +148,35 @@ export function repartirTurnos(
   /** Los tramos en que hay carros que le estorban a quien apartó: los de ahí salen primero. */
   const enSuCamino = new Set<number>();
   // Quien ya está adentro de un cruce va primero y no respeta lo apartado: si no sale, tampoco entra quien espera.
+  const parados = new Set(
+    enLaCalle.flatMap(({ carro }) => (carro.quieto > PACIENCIA ? [carro.id] : [])),
+  );
   const adentro = new Set(enLaCalle.filter((uno) => estaAdentro(uno, turnos)));
+  const ceden = (nodo: number) =>
+    red.nodos[nodo]?.entradas.some((i) => red.tramos[i]?.prioridad) ?? false;
+  /** Cuánto espera antes de que nadie más se le pueda meter. */
+  const pacienciaPara = ({ de, nodo }: CruceCercano) =>
+    ceden(nodo) && !red.tramos[de]?.prioridad ? PACIENCIA_AL_ENTRAR : PACIENCIA;
+  const esAmplio = ({ nodo }: CruceCercano) => red.nodos[nodo]?.amplio === true;
+  /** Las esquinas de una glorieta por las que está por pasar alguien que ya va adentro. */
+  const conPaso = new Set([
+    ...enLaCalle.flatMap(({ carro, cruces }) =>
+      cruces.flatMap(({ nodo, de, parada }) =>
+        red.tramos[de]?.prioridad && parada - carro.avance < VIENE_CERCA ? [nodo] : [],
+      ),
+    ),
+    ...sueltos.flatMap((punto) => porDondePasa(red, punto)),
+  ]);
+  const turno = (uno: EnLaCalle) => {
+    if (adentro.has(uno)) return 2;
+    const cruce = uno.cruces[0];
+    if (!cruce || !ceden(cruce.nodo)) return 0;
+    return red.tramos[cruce.de]?.prioridad || uno.carro.quieto > PACIENCIA_AL_ENTRAR ? 1 : 0;
+  };
+  const rangos = new Map(enLaCalle.map((uno) => [uno, turno(uno)]));
   const enOrden = enLaCalle.toSorted(
     (a, b) =>
-      Number(adentro.has(b)) - Number(adentro.has(a)) ||
+      (rangos.get(b) ?? 0) - (rangos.get(a) ?? 0) ||
       b.carro.quieto - a.carro.quieto ||
       a.carro.id - b.carro.id,
   );
@@ -145,6 +187,8 @@ export function repartirTurnos(
     if (!pedido || pedido.parada - carro.avance > pedirDesde(carro.marcha)) continue;
     const sale = adentro.has(uno) || enSuCamino.has(pedido.de);
     if (juntos.some(({ nodo, de }) => (!sale && apartados.has(nodo)) || cerrado(de))) continue;
+    const entra = ceden(pedido.nodo) && !red.tramos[pedido.de]?.prioridad;
+    if (entra && conPaso.has(pedido.nodo) && carro.quieto <= PACIENCIA_AL_ENTRAR) continue;
     const salida = carrilDeSalida(red, juntos);
     if (!sale && salidasApartadas.has(salida)) continue;
     const campo = hayCampo(red, uno, juntos, cuerpos, turnos);
@@ -156,29 +200,54 @@ export function repartirTurnos(
     if (campo !== 'libre') {
       // Una buseta pide varios cruces de una vez y siempre se le mete alguien adelante: se le aparta el paso.
       const enLaRaya = pedido.parada - carro.avance < EN_LA_RAYA;
-      if (campo === 'va detrás' && enLaRaya && carro.quieto > SIN_SALIDA) apartar();
+      const seLeMeten = campo === 'va detrás' || (juntos.length > 1 && juntos.some(esAmplio));
+      if (seLeMeten && enLaRaya && carro.quieto > SIN_SALIDA) apartar();
       continue;
     }
     const estorban = juntos.flatMap((paso) =>
       (turnos[paso.nodo] ?? []).filter((otro) => seCruzan(red, paso, otro)),
     );
     if (estorban.length > 0) {
-      if (carro.quieto > PACIENCIA) {
+      if (carro.quieto > pacienciaPara(pedido)) {
         apartar();
-        // Si le estorba uno de su misma calle, puede estar detrás de otro que tampoco ha salido. Solo como último
-        // recurso: si se hace siempre, una calle sale completa y las demás esperan el doble.
-        if (carro.quieto > SIN_SALIDA && estorban.some(({ de }) => de === pedido.de)) {
+        // Si uno de su misma calle le estorba y tampoco se mueve, puede estar detrás de otro que no ha salido. Solo
+        // como último recurso: si se hace siempre, una calle sale completa y las demás esperan el doble.
+        const trabado = estorban.some(
+          ({ de, carro: cual }) => de === pedido.de && (parados.has(cual) || !esAmplio(pedido)),
+        );
+        if (carro.quieto > SIN_SALIDA && trabado) {
           enSuCamino.add(pedido.de);
         }
       }
       continue;
     }
-    for (const { nodo, de, a, adelanta, salida } of juntos) {
-      const turno = { carro: carro.id, viaje: carro.viaje, hasta: salida, de, a, adelanta };
+    for (const { nodo, de, a, adelanta, sale: porLaIzquierda, salida } of juntos) {
+      const { id, viaje } = carro;
+      const turno = { carro: id, viaje, hasta: salida, de, a, adelanta, sale: porLaIzquierda };
       turnos[nodo] = [...(turnos[nodo] ?? []), turno];
     }
   }
   return turnos;
+}
+
+/** Las próximas esquinas de una calle con prioridad para quien va por ella sin ruta. */
+function porDondePasa(red: Red, punto: Punto): number[] {
+  let actual = red.tramos.find(({ prioridad, desde, rumbo, largo }) => {
+    const nodo = red.nodos[desde];
+    if (!prioridad || !nodo) return false;
+    const [dx, dz] = [punto.x - nodo.x, punto.z - nodo.z];
+    const avance = dx * rumbo.x + dz * rumbo.z;
+    return avance >= 0 && avance <= largo && Math.abs(dz * rumbo.x - dx * rumbo.z) < A_LO_ANCHO;
+  });
+  const nodos: number[] = [];
+  let lejos = 0;
+  while (actual && lejos < VIENE_CERCA) {
+    const { hasta, largo, siguientes }: Tramo = actual;
+    nodos.push(hasta);
+    lejos += largo;
+    actual = siguientes.map((i) => red.tramos[i]).find((tramo) => tramo?.prioridad);
+  }
+  return nodos;
 }
 
 /**
@@ -213,25 +282,25 @@ type Campo = 'libre' | 'lleno' | 'va detrás';
  */
 export function hayCampo(
   red: Red,
-  { carro: { id, ruta, avance }, largo }: EnLaCalle,
+  { carro: { id, ruta, avance }, largo, adelanta }: EnLaCalle,
   juntos: readonly CruceCercano[],
   cuerpos: Cuerpos,
   turnos: Turnos,
 ): Campo {
   const ultimo = juntos.at(-1);
   if (!ultimo) return 'libre';
-  const { nodo, a, adelanta, salida } = ultimo;
+  const { nodo, a, salida } = ultimo;
   const libre = salida - largo / 2;
   let ocupan = 0;
   /** Quien va doblando pisa dos tramos: se cuenta una sola vez. */
   const contados = new Set<number>();
-  for (const { tramo, inicio } of pasosEntre(
+  for (const { tramo, indice, inicio } of pasosEntre(
     red,
     ruta,
     avance,
     Math.max(avance + VISTA, salida + VISTA / 2),
   )) {
-    const adelante = enSuCarril(red, cuerpos, tramo, adelanta)
+    const adelante = enSuCarril(red, cuerpos, tramo, vaPorLaIzquierda(red, ruta, indice, adelanta))
       .filter((otro) => otro.id !== id && !contados.has(otro.id) && inicio + otro.centro > avance)
       .toSorted((uno, otro) => uno.centro - otro.centro);
     for (const otro of adelante) {
@@ -252,35 +321,63 @@ export function hayCampo(
   return 'libre';
 }
 
+/** Metros a cada lado del centro del cruce en que se comparan dos caminos. */
+const ALREDEDOR = 9;
+/** Metros entre los centros de dos que pasan a la vez: si van derecho, y si alguno dobla y su cola barre más calle. */
+const DE_LADO_A_LADO = 2.9;
+const AL_LADO_DE_QUIEN_DOBLA = 4;
+
+/** Lo mismo para el mismo par: cada cuadro se pregunta muchas veces. */
+const comparados = new WeakMap<Red, Map<string, boolean>>();
+
+/** Si dos que llegan por calles distintas pasan por el mismo sitio. Los de sentidos opuestos, por ejemplo, no. */
+function seEncuentran(red: Red, uno: Giro, otro: Giro): boolean {
+  if (uno.a === otro.a || uno.a < 0 || otro.a < 0) return true;
+  const suyos = comparados.get(red) ?? new Map<string, boolean>();
+  comparados.set(red, suyos);
+  const [a, b] = uno.de < otro.de ? [uno, otro] : [otro, uno];
+  const cuales = [a, b]
+    .map(({ de, a: hacia, adelanta, sale }) => `${de},${hacia},${adelanta},${sale}`)
+    .join('|');
+  const sabido = suyos.get(cuales);
+  if (sabido !== undefined) return sabido;
+  const doblan = [a, b].some((giro) => Math.abs(giroDe(red, giro)) > GIRO_A_LA_PAR);
+  const minimo = doblan ? AL_LADO_DE_QUIEN_DOBLA : DE_LADO_A_LADO;
+  const camino = caminoEnElCruce(red, b, ALREDEDOR);
+  const seTocan = caminoEnElCruce(red, a, ALREDEDOR).some(({ x, z }) =>
+    camino.some((punto) => Math.hypot(punto.x - x, punto.z - z) < minimo),
+  );
+  suyos.set(cuales, seTocan);
+  return seTocan;
+}
+
 /** Si dos caminos se tocan. Los que vienen por el mismo carril van en fila: el de atrás cuida al otro. */
-function seCruzan(red: Red, uno: Paso, otro: Paso): boolean {
-  if (uno.de !== otro.de) return true;
+function seCruzan(red: Red, uno: CruceCercano, otro: Giro): boolean {
+  const amplio = red.nodos[uno.nodo]?.amplio === true;
+  if (uno.de !== otro.de) return !amplio || seEncuentran(red, uno, otro);
+  // Llegan por el mismo carril y uno sale por el de adentro: si la calle dobla, le corta el paso al que va adelante.
+  const seAbren = uno.adelanta === otro.adelanta && uno.a === otro.a && uno.sale !== otro.sale;
+  if (amplio && seAbren && Math.abs(giroDe(red, uno)) > GIRO_A_LA_PAR) return true;
   if (uno.adelanta === otro.adelanta || !tieneDos(red, uno.de)) return false;
   const [izquierda, derecha] = uno.adelanta ? [uno, otro] : [otro, uno];
-  // Al doblar, la cola de un carro barre el carril de la izquierda.
-  if (Math.abs(giroDe(red, derecha)) > GIRO_A_LA_PAR) return true;
+  if (izquierda.a === derecha.a && !(izquierda.sale && !derecha.sale)) return true;
+  // Al doblar, la cola de un carro barre el carril del lado.
+  const quienes = amplio ? [izquierda, derecha] : [derecha];
+  if (quienes.some((giro) => Math.abs(giroDe(red, giro)) > GIRO_A_LA_PAR)) return true;
   if (izquierda.a === derecha.a) return !tieneDos(red, derecha.a);
   return giroDe(red, izquierda) >= giroDe(red, derecha);
 }
 
 /** Por dónde sale del último cruce. Una buseta que no cabe en la fila no detiene a quien va por el otro carril. */
 function carrilDeSalida(red: Red, juntos: readonly CruceCercano[]): string {
-  const { a = -1, adelanta = false } = juntos.at(-1) ?? {};
-  return `${a}${adelanta && tieneDos(red, a) ? ' al adelantar' : ''}`;
+  const { a = -1, sale = false } = juntos.at(-1) ?? {};
+  return `${a}${sale && tieneDos(red, a) ? ' al adelantar' : ''}`;
 }
 
 const tieneDos = (red: Red, tramo: number) =>
   red.tramos[tramo]?.carril !== red.tramos[tramo]?.alAdelantar;
 
-/** En radianes, positivo a la derecha. */
-function giroDe(red: Red, { de, a }: Paso): number {
-  const [antes, despues] = [red.tramos[de]?.rumbo, red.tramos[a]?.rumbo];
-  if (!antes || !despues) return 0;
-  return Math.atan2(
-    antes.x * despues.z - antes.z * despues.x,
-    antes.x * despues.x + antes.z * despues.z,
-  );
-}
+const giroDe = (red: Red, { de, a }: Giro) => giroEntre(red, de, a);
 
 /**
  * Suelta los cruces que ya quedaron atrás. Mira cuánto recorrió el carro y no dónde está: una ruta

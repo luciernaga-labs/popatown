@@ -22,6 +22,7 @@ export type {
   Arbol,
   Ave,
   Baile,
+  Cebra,
   Ciudad,
   Companero,
   Coordenada,
@@ -95,6 +96,7 @@ export { ANCHO_DE_CARRITO, GIRO_DE_CARRITO, sacarAmbulantes } from './gente/ambu
 export { crearAndenes } from './gente/andenes.ts';
 export { vestir } from './gente/aspecto.ts';
 export { crearCercanos } from './gente/cercanos.ts';
+export { sacarPeatones, segundosCaminando } from './gente/cruzar.ts';
 export { gestoDe } from './gente/gesto.ts';
 export { type Caminante, dondeEsta, type Lugar, poblar, poblarAndenes } from './gente/persona.ts';
 export { quedarse } from './gente/quedarse.ts';
@@ -120,6 +122,6 @@ export { repartirSuelo } from './suelo/repartir.ts';
 export { crearTerreno } from './suelo/terreno.ts';
 export { avanzarTrafico, crearCirculacion } from './transito/avanzar.ts';
 export { crearCalles } from './transito/calles.ts';
-export { dondeVa, type Pose } from './transito/carro.ts';
+export { dondeVa, enElCarril, type Pose } from './transito/carro.ts';
 export { circulosDe, type Parqueado, parquear } from './transito/parqueados.ts';
 export { crearRed } from './transito/red.ts';

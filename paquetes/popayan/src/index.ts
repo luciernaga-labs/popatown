@@ -23,6 +23,7 @@ import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
 import { norte } from './norte.ts';
 import { arboleda, modelosDeLaArboleda } from './objetos/arboleda.ts';
+import { modelosDeLaAvenida, objetosDeLaAvenida } from './objetos/avenida.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
 import { modelosDelHumilladero, objetosDelHumilladero } from './objetos/humilladero.ts';
@@ -45,6 +46,13 @@ import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
 import { humo, negocios, objetosDePuestos } from './puestos.ts';
 import { modelosDeSemaforo, objetosDeSemaforo, semaforos } from './semaforos.ts';
+import {
+  apartarLaQueBaja,
+  cebras,
+  salirPorLaEsquina,
+  suelosDeLaAvenida,
+  viasDeLaAvenida,
+} from './suelo/avenida.ts';
 import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
 import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
 import { dibujos } from './suelo/dibujos.ts';
@@ -71,10 +79,10 @@ const { edificios, vias, suelos } = centro as unknown as Required<
 
 const viasDeCarros = sinCarros(
   sinTapadas(
-    aplicarRecetas(
-      porCuadras([...vias, ...oriente.vias, ...norte.vias, ...occidente.vias]),
-      calles,
-    ),
+    aplicarRecetas(porCuadras([...vias, ...oriente.vias, ...norte.vias, ...occidente.vias]), {
+      ...calles,
+      ...viasDeLaAvenida,
+    }),
   ),
 );
 /** Tienen detalles medidos sobre su muro. Las de las calles 4 y 5 no van: su contorno ya respeta la calle. */
@@ -97,7 +105,9 @@ const casas = abrirCalles(
   ORIGEN,
   casasFijas,
 );
-const viasRectas = enderezarCalles(viasDeCarros, casas, ORIGEN);
+const viasRectas = enderezarCalles(viasDeCarros, casas, ORIGEN)
+  .map(apartarLaQueBaja)
+  .map(salirPorLaEsquina);
 const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
 
 export const popayan: Ciudad = {
@@ -141,6 +151,7 @@ export const popayan: Ciudad = {
     ...occidente.suelos,
     ...laderaDelMolino(viasRectas),
     ...pradosDelOccidente(viasRectas),
+    ...suelosDeLaAvenida(viasRectas),
     ...suelosDelHumilladero,
     ...suelosDeLaLadera,
     ...suelosDelOccidente,
@@ -160,6 +171,7 @@ export const popayan: Ciudad = {
   vehiculos,
   trafico,
   semaforos,
+  cebras,
   dibujos,
   especies,
   arboles: [...arboles, ...arbolesDelMolino, ...palmasDeSanFrancisco, ...arbolesDeLaPlaza],
@@ -178,6 +190,7 @@ export const popayan: Ciudad = {
     ...modelosDeSantoDomingo,
     ...modelosDeLaPlaza,
     ...modelosDeSemaforo,
+    ...modelosDeLaAvenida,
   },
   objetos: [
     ...objetos,
@@ -194,6 +207,7 @@ export const popayan: Ciudad = {
     ...objetosDeSantoDomingo,
     ...objetosDeLaPlaza,
     ...objetosDeSemaforo,
+    ...objetosDeLaAvenida(viasRectas),
   ],
   negocios: { ...negocios, ...horariosDeBaile, ...horariosDeLaPlaza },
   gente: poblarCalles(viasRectas),

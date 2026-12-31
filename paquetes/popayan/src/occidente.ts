@@ -86,17 +86,23 @@ const cerrarRanura = (edificio: Edificio): Edificio =>
  * La calle 1 Bis, junto a la estación de gasolina, trae dos puntos seguidos en su curva. Tan cerca, los carros los
  * tomarían por la boca de un cruce y se saldrían de la calle: queda sin el primero.
  */
-const CURVA_CON_DOS_PUNTOS = { id: 'via-172717184', sobra: 1 };
-const sinPuntoDeMas = (via: Via): Via =>
-  via.id === CURVA_CON_DOS_PUNTOS.id
-    ? { ...via, trazado: via.trazado.filter((_, i) => i !== CURVA_CON_DOS_PUNTOS.sobra) }
-    : via;
+const DE_MAS: Readonly<Record<string, readonly number[]>> = {
+  'via-172717184': [1],
+  // La subida a la calle 1 por la carrera 9: con tantos quiebres pasaría una sola fila, y de seis metros.
+  'via-489577032': [1, 3],
+  // La carrera 11 antes de la calle 1: su quiebre cae justo en la cebra.
+  'via-378150000': [8],
+};
+const sinPuntosDeMas = (via: Via): Via => {
+  const sobran = DE_MAS[via.id];
+  return sobran ? { ...via, trazado: via.trazado.filter((_, i) => !sobran.includes(i)) } : via;
+};
 
 /** La calle 6 hasta la carrera 11, y de ahí por la calle 1 hasta la Lotería del Cauca. */
 export const occidente = {
   edificios: edificios.map(cerrarRanura),
   vias: [...vias.filter(seVe), ...viasDelNorte.filter(({ id }) => DE_LA_CALLE_1.has(id))]
-    .map(sinPuntoDeMas)
+    .map(sinPuntosDeMas)
     .map(desdeUnaEsquina)
     .flatMap(hastaElBorde),
   suelos,

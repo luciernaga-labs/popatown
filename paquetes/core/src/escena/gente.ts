@@ -21,6 +21,7 @@ import { crearAndenes } from '../gente/andenes.ts';
 import { type Aspecto, type Carga, vestir } from '../gente/aspecto.ts';
 import { bailar } from '../gente/bailar.ts';
 import { crearCercanos } from '../gente/cercanos.ts';
+import { esPeaton, sacarPeatones, segundosCaminando } from '../gente/cruzar.ts';
 import { type Encuentro, esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
 import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
@@ -73,6 +74,8 @@ export interface Mirada {
   readonly jugador?: Punto;
   /** Metros por segundo del jugador si va en monopatín: se le quitan desde más lejos. */
   readonly rapidez?: number | undefined;
+  /** El de los carros, en segundos: con él pasan quienes cruzan una calle. */
+  readonly reloj?: number;
   /** El carro del jugador y los que ha dejado cerca: se apartan de ellos antes que de él. */
   readonly carros?: readonly Bulto[];
 }
@@ -221,10 +224,14 @@ export function crearGente(
   const { semilla } = ciudad.gente;
   const { partes: suelo, terrenoEn } = relieve;
   /** De dónde se cuenta el nivel de alguien. */
-  const pisoDe = ({ recorrido }: Caminante | Ocupante, punto: Punto) =>
-    'enPuente' in recorrido ? relieve.alturaEn(punto, true) : terrenoEn(punto);
+  const pisoDe = (persona: Caminante | Ocupante, punto: Punto) =>
+    'enPuente' in persona.recorrido || esPeaton(persona)
+      ? relieve.alturaEn(punto, 'enPuente' in persona.recorrido)
+      : terrenoEn(punto);
   const caminantes = poblar(ciudad, trazarRutas(ciudad, suelo, proyeccion), semilla);
+  const peatones = sacarPeatones(ciudad, proyeccion);
   const fijos = [
+    ...peatones,
     ...(tactil ? limitar(caminantes, CAMINANTES_EN_CELULAR, semilla) : caminantes),
     ...sacarAmbulantes(ciudad, suelo, proyeccion),
     ...ocupar(ciudad, suelo, proyeccion, semilla),
@@ -288,7 +295,10 @@ export function crearGente(
     return persona ? [crearAlguien(persona, aspecto)] : [];
   });
   const deAndenes = new Map<Caminante, Alguien>();
-  const llenarAndenes = crearAndenes(ciudad, suelo, proyeccion, semilla, VECINDAD, caminantes);
+  const llenarAndenes = crearAndenes(ciudad, suelo, proyeccion, semilla, VECINDAD, [
+    ...caminantes,
+    ...peatones,
+  ]);
   const enAndenes = crearCercanos(LEJOS, cupo);
   let cercanos: readonly Caminante[] = [];
   let gente: readonly Alguien[] = siempre;
@@ -333,12 +343,14 @@ export function crearGente(
   const poner = (
     alguien: Alguien,
     segundos: number,
+    /** Lo que lleva moviéndose. Es distinto en quien espera para cruzar. */
+    suyos: number,
     quietos: boolean,
     lejos: number,
     { jugador, rapidez, carros }: Mirada,
   ) => {
     const { persona, aspecto, esfera } = alguien;
-    const postura = posar(persona, aspecto, segundos, quietos);
+    const postura = posar(persona, aspecto, suyos, quietos);
     const pasaron = Math.max(segundos - (alguien.puesto ?? segundos), 0);
     alguien.puesto = segundos;
     const [x, y, z] = postura.tronco.origen;
@@ -414,8 +426,8 @@ export function crearGente(
           return false;
         }
         const { persona, esfera } = alguien;
-        const { x, y, z } =
-          'velocidad' in persona ? dondeEsta(persona, segundos) : enSitio(persona);
+        const suyos = esPeaton(persona) ? segundosCaminando(persona, mirada.reloj ?? 0) : segundos;
+        const { x, y, z } = 'velocidad' in persona ? dondeEsta(persona, suyos) : enSitio(persona);
         esfera.center.set(x, pisoDe(persona, { x, z }) + y + ALTO_DE_LA_CADERA, z);
         if (camara && !estaEnVista(alguien, camara)) {
           alguien.puesto = undefined;
@@ -424,7 +436,7 @@ export function crearGente(
         const lejos = camara ? esfera.center.distanceTo(camara.position) : 0;
         const cada = TURNOS.find(({ desde }) => lejos > desde)?.cada ?? 1;
         const leToca = alguien.puesto === undefined || cambio || (cuadro + i) % cada === 0;
-        if (leToca) poner(alguien, segundos, quietos, lejos, mirada);
+        if (leToca) poner(alguien, segundos, suyos, quietos, lejos, mirada);
         return alguien.seDibuja;
       });
       const mismos =

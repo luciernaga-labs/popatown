@@ -8,28 +8,46 @@ const { nodos, tramos } = crearRed(popayan, proyeccion);
 
 type Punto = ReturnType<typeof proyeccion.aMetros>;
 
-test('los dos semáforos mandan en el mismo cruce, cada uno en su calle', () => {
+test('cada semáforo manda en un cruce, y los dos de la calle 3 en el mismo', () => {
   const mandan = semaforos.map((_, i) => tramos.filter(({ semaforo }) => semaforo === i));
-  expect(mandan.map((suyos) => suyos.map(({ nombre }) => nombre))).toEqual([
+  expect(mandan.slice(0, 2).map((suyos) => suyos.map(({ nombre }) => nombre))).toEqual([
     ['Calle 3'],
     ['Carrera 3'],
   ]);
-  const cruces = new Set(mandan.flat().map(({ hasta }) => hasta));
-  expect(cruces.size).toBe(1);
-  for (const cruce of cruces) expect(nodos[cruce]?.cruce).toBe(true);
+  for (const suyos of mandan) expect(suyos).toHaveLength(1);
+  expect(new Set(mandan.slice(0, 2).map(([suyo]) => suyo?.hasta)).size).toBe(1);
+  for (const { hasta } of mandan.flat()) expect(nodos[hasta]?.cruce).toBe(true);
+});
+
+/** Los de una misma esquina: sus paradas quedan a menos de media cuadra. */
+const esquinas = semaforos.reduce<(typeof semaforos)[number][][]>((juntos, uno) => {
+  const cerca = (otro: typeof uno) => {
+    const [a, b] = [proyeccion.aMetros(uno.en), proyeccion.aMetros(otro.en)];
+    return Math.hypot(a.x - b.x, a.z - b.z) < 50;
+  };
+  const suya = juntos.find((esquina) => esquina.some(cerca));
+  if (suya) suya.push(uno);
+  else juntos.push([uno]);
+  return juntos;
+}, []);
+
+test('hay semáforo en la calle 3 con carrera 3 y, por la calle 1, en las carreras 9 y 11', () => {
+  expect(esquinas.map(({ length }) => length)).toEqual([2, 4, 4]);
 });
 
 test('nunca hay dos calles en verde o en ámbar a la vez', () => {
-  for (let reloj = 0; reloj < (semaforos[0]?.ciclo ?? 0); reloj += 0.1) {
-    const abiertos = semaforos.filter(
-      ({ verde, ambar }) => reloj >= verde.desde && reloj < verde.desde + verde.dura + ambar,
-    );
-    expect(abiertos.length).toBeLessThan(2);
+  for (const esquina of esquinas) {
+    for (let reloj = 0; reloj < (esquina[0]?.ciclo ?? 0); reloj += 0.1) {
+      const abiertos = esquina.filter(
+        ({ verde, ambar }) => reloj >= verde.desde && reloj < verde.desde + verde.dura + ambar,
+      );
+      expect(new Set(abiertos.map(({ verde }) => verde.desde)).size).toBeLessThan(2);
+    }
   }
 });
 
 test('los postes quedan en el andén: ni en la calzada ni contra un muro', () => {
-  expect(objetosDeSemaforo).toHaveLength(2);
+  expect(objetosDeSemaforo).toHaveLength(semaforos.length);
   const calles = popayan.vias.filter(({ transito }) => transito);
   for (const { en } of objetosDeSemaforo) {
     const pie = proyeccion.aMetros(en);

@@ -34,6 +34,8 @@ export interface Via {
   readonly carros: readonly Bulto[];
   /** Quienes caminan. Ante ellos frena solo. */
   readonly gente: readonly Punto[];
+  /** Dónde empiezan las cebras por las que pasa gente: ahí para, si todavía alcanza a frenar. */
+  readonly cebras?: readonly Punto[];
 }
 
 /** Metros por segundo. */
@@ -85,7 +87,11 @@ export function manejar(
     ),
   };
   const { velocidad: pide, timon } = conducir(marcha, pedales, largo, segundos);
-  const velocidad = anteLaGente(pide, pose, largo, ancho, via.gente);
+  const alcanza = largo / 2 + marcha.velocidad ** 2 / (2 * FRENADO);
+  const paradas = (via.cebras ?? []).filter(
+    ({ x, z }) => Math.hypot(x - pose.x, z - pose.z) >= alcanza,
+  );
+  const velocidad = anteLaGente(pide, pose, largo, ancho, [...via.gente, ...paradas]);
   if (velocidad === 0) return { pose, velocidad, timon };
   const metros = velocidad * segundos;
   const llega = acomodar(pose, avanzarPose(pose, metros, timon, largo), largo, ancho, via);

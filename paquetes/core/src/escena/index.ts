@@ -368,6 +368,10 @@ export async function crearEscena(
     if (cambiaron || llegaron || (hayGente && (anda || !quietos)))
       gente.mover(segundos, quietos, {
         camara,
+        reloj: circulacion
+          ? circulacion.antes.reloj +
+            (circulacion.ahora.reloj - circulacion.antes.reloj) * circulacion.parte
+          : 0,
         ...porDondeVa(),
       });
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;

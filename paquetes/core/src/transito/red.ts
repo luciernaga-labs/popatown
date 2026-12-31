@@ -1,6 +1,8 @@
 // Los giros permitidos y el orden en que se arma la red se adaptan de Bogotown (MIT). Ver CREDITOS.md.
+import type { PedazoDeCebra } from '../ciudad/cebras.ts';
 import type { Ciudad, Via } from '../ciudad/contrato.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { tieneDosFilas } from './filas.ts';
 
 export interface Nodo extends Punto {
   /** Índices en `Red.tramos`. */
@@ -8,6 +10,8 @@ export interface Nodo extends Punto {
   readonly salidas: readonly number[];
   /** Se juntan o se separan varias calles, o una dobla: pasan por turnos. */
   readonly cruce: boolean;
+  /** Aquí, o cerca, hay dos filas, una cebra o una calle con prioridad: ver `repartirTurnos`. */
+  readonly amplio?: true;
 }
 
 /** La entrada o la salida de un cruce en el que la calle se corre hacia un lado. */
@@ -16,6 +20,15 @@ export interface Boca {
   readonly avance: number;
   /** Metros a la derecha de la línea que une las dos esquinas. */
   readonly lado: number;
+}
+
+/** El pedazo de una cebra que pisan los carros de un tramo. */
+export interface CebraEnTramo extends PedazoDeCebra {
+  /** Índice en `Ciudad.cebras`. */
+  readonly cual: number;
+  /** Metros desde el inicio del tramo. */
+  readonly empieza: number;
+  readonly termina: number;
 }
 
 /** Un pedazo recto de calle, en un solo sentido. */
@@ -31,6 +44,14 @@ export interface Tramo {
   readonly carril: number;
   /** Por donde van los que adelantan. Es el mismo carril si no caben dos en fila. */
   readonly alAdelantar: number;
+  /** Los dos carriles son para todos: ver `vaPorLaIzquierda`. */
+  readonly dosFilas?: true;
+  /** Quien ya va por aquí pasa primero. */
+  readonly prioridad?: true;
+  /** Metros del centro del cruce a la trompa de quien espera, si algo lo hace parar antes. */
+  readonly alto?: number;
+  /** Las que cruzan por aquí, en orden. */
+  readonly cebras?: readonly CebraEnTramo[];
   /** Por dónde va el centro de la calle, si no va recto de esquina a esquina. En orden de `avance`. */
   readonly bocas: readonly Boca[];
   /** En metros por segundo. */
@@ -78,6 +99,8 @@ const CASI_RECTO = 0.95;
 /** Metros a la derecha del eje: quien va en fila, y quien adelanta por la izquierda. */
 const EN_FILA = 0.8;
 const ADELANTANDO = -1.65;
+/** Metros del centro de un cruce a la trompa de quien espera, si no hay una cebra antes. */
+export const ANTES_DEL_CRUCE = 6;
 /** Metros. Entre dos cruces más pegados no cabe un carro parado sin estorbar en alguno. */
 const ENTRE_CRUCES = 16;
 /** Metros entre dos sitios donde se pueden poner carros. */
@@ -87,7 +110,10 @@ export const CADA_SITIO = 10;
  * Une las calles con tránsito en las esquinas. Solo deja las que sirven para cruzar el mapa: por una
  * que no lleva a ninguna parte, o a la que nadie puede llegar, no pasan carros.
  */
-export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion: Proyeccion): Red {
+export function crearRed(
+  ciudad: Pick<Ciudad, 'vias' | 'semaforos' | 'cebras'>,
+  proyeccion: Proyeccion,
+): Red {
   const lineas = ciudad.vias.map((via) => ({ via, puntos: via.trazado.map(proyeccion.aMetros) }));
   const puntos: Punto[] = [];
   const nodoEn = (punto: Punto) => {
@@ -164,6 +190,15 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion:
         return coseno(antes, despues) < CASI_RECTO;
       }),
     );
+  /** Donde empiezan o se acaban dos filas de carros, unos se meten entre otros: también va por turnos. */
+  const cambianLasFilas = (
+    tramos: readonly Tramo[],
+    entradas: readonly number[],
+    salidas: readonly number[],
+  ) =>
+    entradas.some((i) =>
+      salidas.some((j) => tieneDosFilas(tramos[i]) !== tieneDosFilas(tramos[j])),
+    );
   const conCruces = (tramos: readonly Tramo[]) =>
     puntos.map((punto, nodo) => {
       const entradas = renumerar(vecinos[nodo]?.entradas);
@@ -176,15 +211,28 @@ export function crearRed(ciudad: Pick<Ciudad, 'vias' | 'semaforos'>, proyeccion:
         ...punto,
         entradas,
         salidas,
-        cruce: lados.size > 2 || doblan(tramos, entradas, salidas),
+        cruce:
+          lados.size > 2 ||
+          doblan(tramos, entradas, salidas) ||
+          cambianLasFilas(tramos, entradas, salidas),
       };
     });
-  const { tramos, nodos } = enFilaPorLasCurvas(deCorrido, conCruces);
-  const parejos = ponerSemaforos(
-    emparejarCarriles(tramos, nodos),
-    nodos,
-    (ciudad.semaforos ?? []).map(({ en }) => proyeccion.aMetros(en)),
+  const { tramos, nodos: sinMarcar } = enFilaPorLasCurvas(deCorrido, conCruces);
+  const conCebras = ponerCebras(
+    ponerSemaforos(
+      emparejarCarriles(tramos, sinMarcar),
+      sinMarcar,
+      (ciudad.semaforos ?? []).map(({ en }) => proyeccion.aMetros(en)),
+    ),
+    sinMarcar,
+    (ciudad.cebras ?? []).map(({ desde, hasta, ancho }) => ({
+      a: proyeccion.aMetros(desde),
+      b: proyeccion.aMetros(hasta),
+      ancho,
+    })),
   );
+  const nodos = marcarAmplios(conCebras, sinMarcar);
+  const parejos = apartarParadas(conCebras, nodos);
   return {
     nodos,
     tramos: parejos,
@@ -233,6 +281,105 @@ function ponerSemaforos(
   return tramos.map((tramo, i) => {
     const semaforo = donde.get(i);
     return semaforo === undefined ? tramo : { ...tramo, semaforo };
+  });
+}
+
+/** Metros. Las calles que llegan a un cruce amplio se llenan con él, y les sirven las mismas reglas. */
+const ALIMENTAN = 150;
+
+function marcarAmplios(tramos: readonly Tramo[], nodos: readonly Nodo[]): readonly Nodo[] {
+  const amplios = new Set(
+    tramos.flatMap((tramo) =>
+      tieneDosFilas(tramo) || tramo.prioridad || tramo.cebras ? [tramo.desde, tramo.hasta] : [],
+    ),
+  );
+  if (amplios.size === 0) return nodos;
+  const centros = [...amplios].flatMap((i) => nodos[i] ?? []);
+  return nodos.map((nodo) =>
+    centros.some((centro) => distancia(centro, nodo) < ALIMENTAN)
+      ? { ...nodo, amplio: true }
+      : nodo,
+  );
+}
+
+/** Metros entre los centros de quien espera y de quien le pasa al lado. */
+const AL_LADO_DE_QUIEN_ESPERA = 2.7;
+/** Lo más atrás que se le pide esperar, en metros del centro del cruce, y cada cuánto se mide. */
+const ESPERA_MAXIMA = 14;
+const CADA_MEDIDA = 0.5;
+
+/** Donde una calle sale casi pegada a otra que llega, quien espera para antes: si no, los que salen lo rozan. */
+function apartarParadas(tramos: readonly Tramo[], nodos: readonly Nodo[]): readonly Tramo[] {
+  return tramos.map((tramo) => {
+    const nodo = nodos[tramo.hasta];
+    if (!nodo?.cruce || !nodo.amplio) return tramo;
+    const salen = nodo.salidas.flatMap((i) => tramos[i] ?? []);
+    const estorba = (metros: number) =>
+      [tramo.carril, tramo.alAdelantar].some((suyo) => {
+        // Quien llega queda a esos metros del centro, y quien sale se mide sobre la línea de su carril.
+        const x = -tramo.rumbo.x * metros - tramo.rumbo.z * suyo;
+        const z = -tramo.rumbo.z * metros + tramo.rumbo.x * suyo;
+        return salen.some(({ rumbo, carril, alAdelantar }) => {
+          if (x * rumbo.x + z * rumbo.z <= 0) return false;
+          const lado = z * rumbo.x - x * rumbo.z;
+          return [carril, alAdelantar].some(
+            (otro) => Math.abs(lado - otro) < AL_LADO_DE_QUIEN_ESPERA,
+          );
+        });
+      });
+    const deAntes = tramo.alto ?? ANTES_DEL_CRUCE;
+    let alto = deAntes;
+    while (alto < ESPERA_MAXIMA && estorba(alto)) alto += CADA_MEDIDA;
+    return alto === deAntes ? tramo : { ...tramo, alto };
+  });
+}
+
+/** Medio carro ancho y lo que se le deja a quien pasa a pie: lo que pisa una fila a cada lado de su línea. */
+const MEDIA_FILA = 2;
+/** Metros de la cebra a la trompa de quien la deja pasar. */
+const ANTES_DE_LA_CEBRA = 1;
+
+function ponerCebras(
+  tramos: readonly Tramo[],
+  nodos: readonly Nodo[],
+  cebras: readonly { readonly a: Punto; readonly b: Punto; readonly ancho: number }[],
+): readonly Tramo[] {
+  if (cebras.length === 0) return tramos;
+  return tramos.map((tramo) => {
+    const { desde, rumbo, largo, carril, alAdelantar } = tramo;
+    const inicio = nodos[desde] ?? { x: 0, z: 0 };
+    const suyas = cebras
+      .flatMap(({ a, b, ancho }, cual): CebraEnTramo[] => {
+        const mide = distancia(a, b);
+        const [ux, uz] = [(b.x - a.x) / mide, (b.z - a.z) / mide];
+        const deTraves = rumbo.x * uz - rumbo.z * ux;
+        // Casi paralela a la calle, va por el andén.
+        if (Math.abs(deTraves) < 0.5) return [];
+        const [dx, dz] = [a.x - inicio.x, a.z - inicio.z];
+        const avance = (dx * uz - dz * ux) / deTraves;
+        const enLaCebra = (dx * rumbo.z - dz * rumbo.x) / deTraves;
+        if (avance < 0 || avance > largo || enLaCebra < 0 || enLaCebra > mide) return [];
+        const filas = [carril, alAdelantar].map((fila) => enLaCebra + fila * Math.sign(deTraves));
+        const medio = ancho / 2 / Math.abs(deTraves);
+        return [
+          {
+            cual,
+            largo: mide,
+            desde: Math.max(0, Math.min(...filas) - MEDIA_FILA),
+            hasta: Math.min(mide, Math.max(...filas) + MEDIA_FILA),
+            empieza: avance - medio - ANTES_DE_LA_CEBRA,
+            termina: avance + medio,
+          },
+        ];
+      })
+      .toSorted((una, otra) => una.empieza - otra.empieza);
+    if (suyas.length === 0) return tramo;
+    const ultima = largo - (suyas.at(-1)?.empieza ?? 0);
+    return {
+      ...tramo,
+      cebras: suyas,
+      ...(ultima < ENTRE_CRUCES && { alto: Math.max(ultima, ANTES_DEL_CRUCE) }),
+    };
   });
 }
 
@@ -329,7 +476,7 @@ function enSuSentido(
 ): Suelto[] {
   const { transito, nombre = '', ancho } = via;
   if (!transito) return [];
-  const { sentido, velocidad } = transito;
+  const { sentido, velocidad, filas } = transito;
   const tramo = (desde: number, hasta: number): Suelto[] => {
     const [de, a] = [puntos[desde], puntos[hasta]];
     if (!de || !a) return [];
@@ -340,7 +487,9 @@ function enSuSentido(
         ? { carril: ancho / 4, alAdelantar: ancho / 4 }
         : ancho < ANCHO_PARA_ADELANTAR || esGlorieta(via)
           ? { carril: 0, alAdelantar: 0 }
-          : { carril: EN_FILA, alAdelantar: ADELANTANDO };
+          : filas === 2
+            ? { carril: ancho / 4, alAdelantar: -ancho / 4 }
+            : { carril: EN_FILA, alAdelantar: ADELANTANDO };
     const suyas = bocas
       .map(({ x, z }): Boca => {
         const [dx, dz] = [x - de.x, z - de.z];
@@ -348,7 +497,11 @@ function enSuSentido(
       })
       .filter(({ avance, lado }) => avance > 0 && avance < largo && Math.abs(lado) < CASI_JUNTOS)
       .sort((una, otra) => una.avance - otra.avance);
-    return [{ nombre, desde, hasta, largo, rumbo, ...carriles, bocas: suyas, velocidad }];
+    const clase = {
+      ...(filas === 2 && sentido !== 'ambos' && { dosFilas: true as const }),
+      ...(transito.prioridad && { prioridad: true as const }),
+    };
+    return [{ nombre, desde, hasta, largo, rumbo, ...carriles, ...clase, bocas: suyas, velocidad }];
   };
   return [...(sentido === 'vuelta' ? [] : tramo(a, b)), ...(sentido === 'ida' ? [] : tramo(b, a))];
 }

@@ -17,7 +17,7 @@ const HOJAS = [0x4c5838, 0x5b6642, 0x6b754d, 0x414c30] as const;
 const ADENTRO = 0x39432b;
 const TRONCO = 0x6d6252;
 
-interface Copa {
+export interface Copa {
   readonly alto: number;
   /** Las bolas de follaje: su centro y su radio, en partes del alto. */
   readonly bolas: readonly (readonly [x: number, y: number, z: number, radio: number])[];
@@ -95,7 +95,7 @@ const follaje = ({ alto, bolas }: Copa, porBola: number, tamano: number): Pieza[
     });
   });
 
-const arbol = (copa: Copa, conTronco = true): Modelo => {
+export const arbol = (copa: Copa, conTronco = true): Modelo => {
   const armar = (lados: number, hojas: number, tamano: number) => [
     ...(conTronco ? [tronco(copa.alto, lados)] : []),
     ...relleno(copa, lados + 1),

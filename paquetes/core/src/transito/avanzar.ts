@@ -1,5 +1,6 @@
 // Acelerar, frenar y acercarse a un sitio sin pasarse se adaptan de Bogotown (MIT). Ver CREDITOS.md.
-import type { Trafico } from '../ciudad/contrato.ts';
+import { estaOcupada } from '../ciudad/cebras.ts';
+import type { Cebra, Trafico } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Calles } from './calles.ts';
 import { type Carro, dondeVa, largoDe, pasosEntre, quedaLejos, type Vehiculos } from './carro.ts';
@@ -40,6 +41,8 @@ export interface Circulacion extends Trafico {
 export interface Estorbo extends Punto {
   /** Los puntos del borde, si es un carro. */
   readonly borde?: readonly Punto[];
+  /** Metros por segundo, si alguien lo maneja. Si va por una calle con prioridad, se le cede el paso. */
+  readonly marcha?: number;
 }
 
 /** Lo que rodea a los carros en un paso. */
@@ -71,6 +74,8 @@ const DOBLANDO_DE_AFAN = 5;
 /** Metros por segundo. Por debajo está quieto, y hasta el otro apenas arranca. */
 const DETENIDO = 0.1;
 const ARRANCANDO = 1;
+/** Metros. Quien se pasó por menos sigue parado ante la cebra. */
+const EN_LA_RAYA = 0.3;
 /** Coseno del giro que ya pide frenar. */
 const CURVA_SUAVE = 0.9;
 
@@ -113,7 +118,7 @@ export function avanzarTrafico(
   dt: number,
 ): Circulacion {
   const { semilla, densidad } = antes;
-  const { red, vehiculos, semaforos = [] } = calles;
+  const { red, vehiculos, semaforos = [], cebras = [] } = calles;
   const reloj = quietos ? antes.reloj : antes.reloj + dt;
   const nuevo = { semilla, densidad, foco: { x: foco.x, z: foco.z }, reloj };
   if (haySalto(antes.foco, foco)) {
@@ -128,14 +133,21 @@ export function avanzarTrafico(
     const vehiculo = vehiculos[carro.vehiculo];
     if (!vehiculo || carro.espera > 0) return [];
     const { largo, adelanta = false } = vehiculo;
-    return [{ carro, largo, cruces: crucesDe(red, carro, largo, adelanta) }];
+    return [{ carro, largo, adelanta, cruces: crucesDe(red, carro, largo, adelanta) }];
   });
   const cerrado = (tramo: number) => {
     const semaforo = semaforos[red.tramos[tramo]?.semaforo ?? -1];
     return semaforo !== undefined && colorDe(semaforo, reloj) !== 'verde';
   };
   const vigentes = soltarTurnos(antes.cruces, carros);
-  const turnos = repartirTurnos(red, enLaCalle, cuerpos, vigentes, cerrado);
+  const turnos = repartirTurnos(
+    red,
+    enLaCalle,
+    cuerpos,
+    vigentes,
+    cerrado,
+    estorbos.filter(({ marcha = 0 }) => marcha > ARRANCANDO),
+  );
   const desvios = new Map(
     enLaCalle.flatMap((uno) => {
       const ruta = buscarDesvio(red, semilla, uno, cuerpos, turnos);
@@ -154,6 +166,7 @@ export function avanzarTrafico(
     const tope = Math.min(
       topeDe(red, carro, vehiculo, adelante, paradas.get(id)),
       aproximacion(libre - FRENTE_AL_ESTORBO),
+      aproximacion(hastaLaCebra(red, carro, vehiculo.largo, cebras, reloj, adelante)),
     );
     const nueva = Math.min(
       marcha + vehiculo.aceleracion * dt,
@@ -206,6 +219,37 @@ function topeDe(
     adelante ? alSeguir(adelante.trasera - HUECO - trompa, marcha, adelante.marcha) : velocidad,
     parada === undefined ? Number.POSITIVE_INFINITY : aproximacion(parada - avance),
   );
+}
+
+/** Metros por segundo al cuadrado: quien tendría que frenar más duro sigue de largo. */
+const FRENADO_EN_LA_CEBRA = 5;
+
+/** Metros hasta la cebra ante la que debe parar: alguien cruza, o quedaría encima porque adelante no hay campo. */
+function hastaLaCebra(
+  red: Red,
+  { ruta, avance, marcha }: Carro,
+  largo: number,
+  cebras: readonly Cebra[],
+  reloj: number,
+  adelante: DeAdelante | undefined,
+): number {
+  if (cebras.length === 0) return Number.POSITIVE_INFINITY;
+  const trompa = avance + largo / 2;
+  for (const { tramo, inicio } of pasosEntre(red, ruta, avance, avance + VISTA)) {
+    for (const pedazo of red.tramos[tramo]?.cebras ?? []) {
+      const falta = inicio + pedazo.empieza - trompa;
+      if (falta < -EN_LA_RAYA || falta < marcha ** 2 / (2 * FRENADO_EN_LA_CEBRA) - EN_LA_RAYA) {
+        continue;
+      }
+      const cebra = cebras[pedazo.cual];
+      const sinCampo =
+        adelante !== undefined &&
+        adelante.trasera > inicio + pedazo.empieza &&
+        adelante.trasera - HUECO - largo < inicio + pedazo.termina;
+      if (sinCampo || (cebra && estaOcupada(cebra, pedazo, reloj))) return Math.max(0, falta);
+    }
+  }
+  return Number.POSITIVE_INFINITY;
 }
 
 /**
