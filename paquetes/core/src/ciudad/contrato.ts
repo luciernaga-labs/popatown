@@ -1445,6 +1445,10 @@ export type NotaPuesta = readonly [casilla: number, nota: number];
 export interface Credito {
   readonly texto: string;
   readonly enlace: string;
+  /** El texto completo que pide la licencia. Si falta, basta `texto`. */
+  readonly aviso?: string;
+  /** La licencia pide que se vea sin tocar nada, también en una pantalla pequeña. */
+  readonly siempreALaVista?: boolean;
 }
 
 /** Por dónde se puede caminar. */

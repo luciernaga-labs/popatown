@@ -281,6 +281,8 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
         'loma-pelada',
         'loma-con-arboles',
         'piedra-de-rio',
+        'libros',
+        'artesanias',
       ].includes(modelo),
   );
   expect(new Set(solidos.map(({ de }) => de)).size).toBe(conCuerpo.length);
@@ -336,4 +338,17 @@ describe('triángulos', () => {
       expect(peor).toBeLessThanOrEqual(tope);
     },
   );
+});
+
+test('de noche los puestos de la plaza de la biblioteca quedan sin mercancía', () => {
+  const sonDeVenta = (modelo: string) => ['libros', 'artesanias', 'puesto-rojo'].includes(modelo);
+  const deVenta = objetosDeLaPlaza.filter(({ modelo }) => sonDeVenta(modelo));
+  expect(deVenta).toHaveLength(12);
+  for (const { id, negocio = '' } of deVenta) {
+    const { abre, cierra } = popayan.negocios?.[negocio] ?? { abre: 0, cierra: 24 };
+    expect(
+      [10, 22].map((hora) => hora >= abre && hora < cierra),
+      id,
+    ).toEqual([true, false]);
+  }
 });

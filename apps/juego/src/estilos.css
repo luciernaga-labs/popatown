@@ -105,6 +105,12 @@ body {
   margin: 0 0 16px;
 }
 
+#avisos {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
 #acerca a {
   color: #8c3f26;
 }
@@ -288,7 +294,7 @@ kbd {
     display: inline;
   }
 
-  /* Arriba la tapan los créditos, que en vertical ocupan tres renglones. */
+  /* Arriba están el sonido y los créditos. */
   #ayuda {
     max-width: min(640px, calc(100vw - 16px));
     top: auto;
@@ -333,9 +339,14 @@ kbd {
   }
 
   /* Se ve pequeño, pero se puede tocar en 44 puntos de alto. */
+  /* Lo demás está en «Acerca de». */
+  #creditos .si-cabe {
+    display: none;
+  }
+
   #creditos a,
   #creditos button {
-    padding: 14px 12px;
+    padding: 14px 8px;
     background: rgb(255 255 255 / 80%) content-box;
     pointer-events: auto;
   }

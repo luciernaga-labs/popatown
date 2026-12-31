@@ -299,29 +299,24 @@ const libros = (cuantos: number, filas: readonly number[], largo: number): Pieza
     }),
   );
 };
-const toldo = (cuantos: number, filas: readonly number[]): Pieza[] => [
+const toldo: readonly Pieza[] = [
   ...patas(LADO_DEL_TOLDO - 0.1, LADO_DEL_TOLDO - 0.1, 2.1, TUBO),
   lona(LADO_DEL_TOLDO, 2.1, 3),
   mesaConMantel(0, 0.95, 3.1, 0.8),
   mesaConMantel(0, -1.2, 3.1, 0.55),
-  ...libros(cuantos, filas, 2.95),
 ];
 
 export const FRENTE_DE_CASETA = 2.5;
 const FONDO_DE_CASETA = 2.3;
 const SOMBRA = 0x3a3633;
 const TEJIDOS = [0x6b4a44, 0x8f7c5a, 0x596668, 0xa89f8c, 0x5c5059, 0x5c5e4f, 0x7a6252, 0xbdb8ab];
-/** Oscura por dentro, de dos aguas, con la mercancía colgada al fondo y a los lados. */
-const caseta = (cuelgan: number): Pieza[] => {
-  const [medio, atras, adelante] = [
-    FRENTE_DE_CASETA / 2,
-    -FONDO_DE_CASETA / 2,
-    FONDO_DE_CASETA / 2,
-  ];
-  const azar = crearAzar(1, 'artesanias', '');
+const ATRAS = -FONDO_DE_CASETA / 2;
+/** Oscura por dentro y de dos aguas. */
+const armarCaseta = (): Pieza[] => {
+  const [medio, adelante] = [FRENTE_DE_CASETA / 2, FONDO_DE_CASETA / 2];
   const agua = (lado: 1 | -1, baja: number, color: number): Pieza => ({
     forma: 'lamina',
-    filas: [atras - 0.1, adelante + 0.35].map((z): Medida[] => [
+    filas: [ATRAS - 0.1, adelante + 0.35].map((z): Medida[] => [
       [0, 2.75 - baja, z],
       [lado * (medio + 0.02), 2.2 - baja, z],
     ]),
@@ -334,7 +329,7 @@ const caseta = (cuelgan: number): Pieza[] => {
     agua(1, 0.03, SOMBRA),
     agua(-1, 0.03, SOMBRA),
     caja(
-      [0, 1.1 - BAJO_EL_PISO / 2, atras],
+      [0, 1.1 - BAJO_EL_PISO / 2, ATRAS],
       [FRENTE_DE_CASETA - 0.1, 2.2 + BAJO_EL_PISO, 0.03],
       SOMBRA,
     ),
@@ -346,11 +341,17 @@ const caseta = (cuelgan: number): Pieza[] => {
       ),
     ),
     caja([0, 0.39 - BAJO_EL_PISO / 2, 0.65], [2.1, 0.78 + BAJO_EL_PISO, 0.6], 0xdedbd2),
+  ];
+};
+/** Colgadas al fondo y puestas sobre la mesa. */
+const artesanias = (cuelgan: number): Pieza[] => {
+  const azar = crearAzar(1, 'artesanias', '');
+  return [
     ...Array.from({ length: cuelgan }, (_, i) => {
       const columna = i % 8;
       const alto = 0.2 + azar() * 0.22;
       return caja(
-        [(columna - 3.5) * 0.29, 1.98 - Math.floor(i / 8) * 0.46 - alto / 2, atras + 0.08],
+        [(columna - 3.5) * 0.29, 1.98 - Math.floor(i / 8) * 0.46 - alto / 2, ATRAS + 0.08],
         [0.14 + azar() * 0.12, alto, 0.06],
         TEJIDOS[Math.floor(azar() * TEJIDOS.length)] ?? LONA,
       );
@@ -631,23 +632,29 @@ export const modelosDeLaPlaza: Readonly<Record<string, Modelo>> = {
     lejos: [{ desde: 30, piezas: casetaRedonda(8) }],
     solidos: [{ en: [0, 0], radio: 1.05 }],
   },
-  'toldo-de-libros': {
-    piezas: toldo(22, [1.18, 0.9, 0.68, -1.2]),
+  libros: {
+    piezas: libros(22, [1.18, 0.9, 0.68, -1.2], 2.95),
     lejos: [
-      { desde: 16, piezas: toldo(9, [1.1, -1.2]) },
-      { desde: 50, piezas: toldo(3, [0.95]) },
+      { desde: 16, piezas: libros(9, [1.1, -1.2], 2.95) },
+      { desde: 50, piezas: libros(3, [0.95], 2.95) },
     ],
+  },
+  'toldo-de-libros': {
+    piezas: toldo,
     solidos: [-1.3, -0.65, 0, 0.65, 1.3].flatMap((x) => [
       { en: [x, 0.95] as const, radio: 0.45 },
       { en: [x, -1.2] as const, radio: 0.4 },
     ]),
   },
-  'caseta-de-artesanias': {
-    piezas: caseta(24),
+  artesanias: {
+    piezas: artesanias(24),
     lejos: [
-      { desde: 16, piezas: caseta(16) },
-      { desde: 50, piezas: caseta(4) },
+      { desde: 16, piezas: artesanias(16) },
+      { desde: 50, piezas: artesanias(4) },
     ],
+  },
+  'caseta-de-artesanias': {
+    piezas: armarCaseta(),
     solidos: [-0.85, 0, 0.85].flatMap((x) =>
       [0.6, -0.5].map((z) => ({ en: [x, z] as const, radio: 0.5 })),
     ),
@@ -720,19 +727,28 @@ const CASETAS = REJA_DEL_PATIO.flatMap(
       [1.7, 4.3, 6.9, 9.5],
     ][i]?.map((avance) => alFrente(en, avance, -DE_LA_REJA, va - 90)) ?? [],
 );
+const TODAS_LAS_CASETAS = [...CASETAS, alFrente(juntoALaBiblioteca, 2.2, 5.6, A_LA_PLAZA)];
 /** De frente a la plaza, junto al jardín del norte. */
 const AL_SUR = 196;
 
+const NEGOCIO = 'libros-y-artesanias';
+/** Los puestos están todo el año, según contó Alejandro (30-12-2026). El horario es estimado. */
+export const horariosDeLaPlaza = { [NEGOCIO]: { abre: 9, cierra: 19 } } as const;
+const mientrasAbre = (objetos: readonly Objeto[]): Objeto[] =>
+  objetos.map((objeto) => ({ ...objeto, negocio: NEGOCIO }));
+
 export const objetosDeLaPlaza: readonly Objeto[] = [
   ...poner('toldo-de-libros', TOLDOS),
-  ...poner('caseta-de-artesanias', [
-    ...CASETAS,
-    alFrente(juntoALaBiblioteca, 2.2, 5.6, A_LA_PLAZA),
+  ...poner('caseta-de-artesanias', TODAS_LAS_CASETAS),
+  // De noche quedan los toldos y las casetas vacíos. Que no los desarmen es estimado.
+  ...mientrasAbre([
+    ...poner('libros', TOLDOS),
+    ...poner('artesanias', TODAS_LAS_CASETAS),
+    ...poner('puesto-rojo', [[125.2, -209.6, 205]]),
   ]),
   ...poner('pedestal-vacio', [[112.8, -203, 19]]),
   ...poner('estatua-del-patio', [[137.5, -189.5, 295]]),
   ...poner('caseta-redonda', [[125.6, -215.2]]),
-  ...poner('puesto-rojo', [[125.2, -209.6, 205]]),
   ...poner('farol-de-volutas', [[108.3, -204.7]]),
   ...poner('banca-roja', [
     [111.9, -208.1, AL_SUR],
@@ -794,9 +810,6 @@ export const objetosDeLaPlaza: readonly Objeto[] = [
 
 // --- Quienes venden y quienes miran ---
 
-/** Los puestos están todo el año, según contó Alejandro (30-12-2026). Las horas son supuestas. */
-export const horariosDeLaPlaza = { 'libros-y-artesanias': { abre: 9, cierra: 19 } } as const;
-
 const VENDEN = ['vendedor', 'vendedora'] as const;
 const MIRAN = ['estudiante', 'mayor', 'mujer-jean', 'hombre-jean', 'mujer-falda'] as const;
 /** Metros desde el centro del puesto hacia su frente. */
@@ -815,7 +828,7 @@ const enPuesto = (
     personaje,
     en: aCoordenada({ x: x + fx * adelante + fz * lado, z: z + fz * adelante - fx * lado }),
     giro: (giro + mira + 720) % 360,
-    negocio: 'libros-y-artesanias',
+    negocio: NEGOCIO,
   };
 };
 export const genteDeLaPlaza: readonly Puesto[] = [
