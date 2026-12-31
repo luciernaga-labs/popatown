@@ -15,14 +15,14 @@ export const plazoletaDeSanFrancisco: readonly Suelo[] = [
   {
     id: 'san-francisco-antejardin',
     superficie: 'piedra',
-    // Se mete en los arcos del convento.
+    // Se mete en el corredor del convento.
     contorno: lote([
       [0.4, 56.6],
       [4.8, 56.6],
       [4.8, 58.4],
       [7.8, 61.2],
-      [13.6, 61.2],
-      [13.6, 100.2],
+      [14.4, 61.2],
+      [14.4, 100.2],
       [0.4, 100.2],
     ]),
     color: 0x94796a,
@@ -34,7 +34,7 @@ export const plazoletaDeSanFrancisco: readonly Suelo[] = [
   {
     id: 'san-francisco-entrada',
     superficie: 'piedra',
-    contorno: rectangulo([0.4, 13.6], [79.2, 82.2]),
+    contorno: rectangulo([0.4, 13.5], [79.2, 82.2]),
     color: 0xa39d92,
     dibujo: { cual: 'losa', eje: [enSanFrancisco(0, 80.7), enSanFrancisco(11, 80.7)] },
   },

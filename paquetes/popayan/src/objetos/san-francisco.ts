@@ -1,5 +1,6 @@
 import type { Medida, Modelo, Objeto, Pieza } from '@popatown/core';
 import { HIERRO } from '../fachadas/colores.ts';
+import { AZUL_NOCHE } from '../fachadas/convento-planta.ts';
 import { enSanFrancisco } from '../fachadas/san-francisco-planta.ts';
 import { caja, torno, vara } from './formas.ts';
 
@@ -172,15 +173,15 @@ const bombillos: Modelo = {
 
 const BLANCO = 0xe9e4d8;
 const REMATE = 0x6b665c;
-const TRAMO = 4.15;
+const TRAMO = 3.87;
 const ALTO = 2;
 
 /** Los de una reja de hierro, entre dos pilares. */
-export const barrotes = (desde: number, hasta: number, cada: number): Pieza[] => {
+export const barrotes = (desde: number, hasta: number, cada: number, color = HIERRO): Pieza[] => {
   const cuantos = Math.round((hasta - desde) / cada);
   return [
     ...[0.25, ALTO - 0.2].map((y) =>
-      caja([(desde + hasta) / 2, y, 0], [hasta - desde, 0.05, 0.04], HIERRO),
+      caja([(desde + hasta) / 2, y, 0], [hasta - desde, 0.05, 0.04], color),
     ),
     ...Array.from({ length: cuantos }, (_, i) => {
       const x = desde + ((i + 0.5) * (hasta - desde)) / cuantos;
@@ -190,29 +191,30 @@ export const barrotes = (desde: number, hasta: number, cada: number): Pieza[] =>
           [x, ALTO, 0],
         ],
         0.014,
-        HIERRO,
+        color,
         3,
       );
     }),
   ];
 };
-const pilar = torno(
-  [0, 0, 0],
-  [
-    [0.32, 0],
-    [0.32, 0.16],
-    [0.24, 0.2],
-    [0.22, 2.05],
-    [0.3, 2.12],
-    [0.3, 2.22],
-    [0.1, 2.28],
-    [0.2, 2.42],
-    [0.16, 2.58],
-    [0, 2.66],
-  ],
-  8,
-  BLANCO,
-);
+const pilarBajo = (x: number) =>
+  torno(
+    [x, 0, 0],
+    [
+      [0.32, 0],
+      [0.32, 0.16],
+      [0.24, 0.2],
+      [0.22, 2.05],
+      [0.3, 2.12],
+      [0.3, 2.22],
+      [0.1, 2.28],
+      [0.2, 2.42],
+      [0.16, 2.58],
+      [0, 2.66],
+    ],
+    8,
+    BLANCO,
+  );
 export const enFila = (desde: number, hasta: number) => {
   const tramos = Math.round((hasta - desde) / 0.55);
   return Array.from({ length: tramos + 1 }, (_, i) => ({
@@ -222,13 +224,14 @@ export const enFila = (desde: number, hasta: number) => {
 };
 
 const reja: Modelo = {
-  piezas: [pilar, ...barrotes(0.2, TRAMO, 0.17)],
-  lejos: [{ desde: 25, piezas: [pilar, ...barrotes(0.2, TRAMO, 0.4)] }],
+  piezas: [pilarBajo(0), ...barrotes(0.2, TRAMO, 0.17, AZUL_NOCHE)],
+  lejos: [{ desde: 25, piezas: [pilarBajo(0), ...barrotes(0.2, TRAMO, 0.4, AZUL_NOCHE)] }],
   solidos: enFila(0, TRAMO),
 };
 
 /** Metros del centro a cada par de pilares grandes. */
-const [ADENTRO, AFUERA] = [3, 7];
+const [ADENTRO, AFUERA] = [1.9, 4.1];
+const PEGADO = 0.56;
 const pilarGrande = (x: number): Pieza[] => [
   caja([x, 1.5, 0], [0.72, 3, 0.72], BLANCO),
   caja([x, 0.2, 0], [0.86, 0.4, 0.86], BLANCO),
@@ -248,15 +251,20 @@ const pilarGrande = (x: number): Pieza[] => [
 ];
 const porton = (cada: number): Pieza[] => [
   ...[-AFUERA, -ADENTRO, ADENTRO, AFUERA].flatMap(pilarGrande),
-  ...barrotes(-AFUERA + 0.36, -ADENTRO - 0.36, cada),
-  ...barrotes(ADENTRO + 0.36, AFUERA - 0.36, cada),
+  // Cada pilar grande lleva pegados uno o dos de los bajos.
+  ...[ADENTRO + PEGADO, AFUERA - PEGADO, AFUERA + PEGADO].flatMap((x) => [
+    pilarBajo(-x),
+    pilarBajo(x),
+  ]),
+  ...barrotes(-AFUERA + PEGADO, -ADENTRO - PEGADO, cada, AZUL_NOCHE),
+  ...barrotes(ADENTRO + PEGADO, AFUERA - PEGADO, cada, AZUL_NOCHE),
   // Las dos hojas, abiertas hacia adentro.
   ...[-1, 1].flatMap((lado): Pieza[] => [
     ...[0.15, 1.4, 2.7].map((y) =>
-      caja([lado * (ADENTRO - 0.45), y, -1.4], [0.05, 0.06, 2.1], HIERRO),
+      caja([lado * (ADENTRO - 0.45), y, -1.4], [0.05, 0.06, 2.1], AZUL_NOCHE),
     ),
     ...Array.from({ length: Math.round(2 / cada) }, (_, i) =>
-      caja([lado * (ADENTRO - 0.45), 1.4, -0.4 - i * cada], [0.03, 2.6, 0.03], HIERRO),
+      caja([lado * (ADENTRO - 0.45), 1.4, -0.4 - i * cada], [0.03, 2.6, 0.03], AZUL_NOCHE),
     ),
   ]),
   // El arco de hierro, con sus rollos.
@@ -271,10 +279,10 @@ const porton = (cada: number): Pieza[] => [
       [ADENTRO - 0.3, 2.95, 0],
     ],
     0.04,
-    HIERRO,
+    AZUL_NOCHE,
     4,
   ),
-  caja([0, 2.8, 0], [ADENTRO * 2 - 0.6, 0.07, 0.05], HIERRO),
+  caja([0, 2.8, 0], [ADENTRO * 2 - 0.6, 0.07, 0.05], AZUL_NOCHE),
   ...[-1.9, -1.2, -0.5, 0.5, 1.2, 1.9].map((x) =>
     vara(
       [
@@ -285,7 +293,7 @@ const porton = (cada: number): Pieza[] => [
         [x + 0.24, 2.82, 0],
       ],
       0.022,
-      HIERRO,
+      AZUL_NOCHE,
       3,
     ),
   ),
@@ -358,7 +366,7 @@ export const objetosDeSanFrancisco: readonly Objeto[] = [
     giro: SUR,
   },
   // De cada pilar sale un tramo hacia la puerta.
-  ...[0, 1, 2, 3].map(
+  ...[0, 1, 2, 3, 4].map(
     (i): Objeto => ({
       id: `reja-del-convento-oriente-${i + 1}`,
       modelo: 'reja-del-convento',
@@ -366,7 +374,7 @@ export const objetosDeSanFrancisco: readonly Objeto[] = [
       giro: NORTE,
     }),
   ),
-  ...[0, 1, 2].map(
+  ...[0, 1, 2, 3].map(
     (i): Objeto => ({
       id: `reja-del-convento-occidente-${i + 1}`,
       modelo: 'reja-del-convento',
