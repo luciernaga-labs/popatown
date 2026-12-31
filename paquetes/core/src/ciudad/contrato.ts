@@ -540,6 +540,8 @@ export interface ModeloDeVehiculo {
 
 export interface PiezasDeVehiculo {
   readonly fijas: readonly Pieza[];
+  /** Reflejan el cielo. Si faltan, no hay. */
+  readonly vidrios?: readonly Pieza[];
   /** Su color se multiplica por el de la pintura: en blanco, sale tal cual. */
   readonly pintadas: readonly Pieza[];
   /** Brillan de noche con su propio color. */

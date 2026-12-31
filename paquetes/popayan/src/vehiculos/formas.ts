@@ -6,7 +6,12 @@ export const LLANTA = 0x1f2022;
 export const RIN = 0xa9adb0;
 export const VIDRIO = 0x2b3842;
 export const LUZ = 0xfff3d6;
-export const FRENO = 0xc4161c;
+/** Como el policarbonato de una farola apagada. */
+export const FAROLA = 0xdde3e6;
+export const FRENO = 0xb5141b;
+export const CROMADO = 0xb9bdc0;
+/** El de los bajos, menos oscuro que la llanta para que no se confundan. */
+export const PLASTICO = 0x2e3033;
 /** Lo pintado va en blanco: así toma tal cual el color de cada carro. */
 export const PINTADO = 0xffffff;
 /** En Colombia es amarilla la placa particular y blanca la de servicio público. */
@@ -68,20 +73,6 @@ export const redondel = (
     color,
   );
 };
-
-/** Un redondel de seis lados y de canto, para lo que se ve de lejos. */
-export const hexagono = ([x, y, z]: Medida, radio: number, color: number): Pieza =>
-  pegado(
-    [
-      [-0.87, 0.5],
-      [0, 1],
-      [0.87, 0.5],
-    ].map(([alto = 0, medio = 0]): Medida[] => [
-      [x, y + alto * radio, z - medio * radio],
-      [x, y + alto * radio, z + medio * radio],
-    ]),
-    color,
-  );
 
 /** Una cinta en redondo, de canto: el borde de un rin. */
 export const aro = (

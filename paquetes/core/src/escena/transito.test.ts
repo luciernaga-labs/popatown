@@ -112,3 +112,24 @@ test('la luz sobre el piso solo se dibuja con el alumbrado prendido', () => {
   transito.alumbrar(0.4);
   expect(charcos?.visible).toBe(true);
 });
+
+test('los vidrios no suman copias, y sin ellos también se arma', () => {
+  const copias = (vidrios?: readonly Pieza[]) => {
+    const partes = { ...version, ...(vidrios ? { vidrios } : {}) };
+    const { carro } = ciudad.vehiculos ?? {};
+    if (!carro) throw new Error('Falta el carro');
+    const modelo = { ...carro.modelo, cerca: partes, lejos: partes };
+    const [malla] = crearTransito(
+      { ...ciudad, vehiculos: { carro: { ...carro, modelo } } },
+      calles,
+      enLoma,
+    ).grupo.children;
+    if (!(malla instanceof BatchedMesh)) throw new Error('Falta la malla');
+    const brillan = malla.geometry.getAttribute('brillo').array.filter((uno) => uno === 1);
+    return { copias: malla.instanceCount, brillan: brillan.length };
+  };
+  const sin = copias();
+  const con = copias([caja]);
+  expect(con.copias).toBe(sin.copias);
+  expect(con.brillan).toBeGreaterThan(sin.brillan);
+});

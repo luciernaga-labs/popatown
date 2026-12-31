@@ -30,7 +30,7 @@ export const vehiculos: Readonly<Record<string, Vehiculo>> = {
     largo: 3.7,
     ancho: 1.6,
     peso: 7,
-    ventana: { derecha: 0.74, alto: 0.98, adelante: 0.2 },
+    ventana: { derecha: 0.74, alto: 0.96, adelante: 0.2 },
     modelo: modelosDeCarro.compacto,
   },
   sedan: {
@@ -38,7 +38,7 @@ export const vehiculos: Readonly<Record<string, Vehiculo>> = {
     largo: 4.3,
     ancho: 1.7,
     peso: 5,
-    ventana: { derecha: 0.77, alto: 0.96, adelante: 0.24 },
+    ventana: { derecha: 0.77, alto: 0.97, adelante: 0.24 },
     modelo: modelosDeCarro.sedan,
   },
   camioneta: {
@@ -46,7 +46,7 @@ export const vehiculos: Readonly<Record<string, Vehiculo>> = {
     largo: 4.2,
     ancho: 1.8,
     peso: 5,
-    ventana: { derecha: 0.82, alto: 1.11, adelante: 0.3 },
+    ventana: { derecha: 0.83, alto: 1.09, adelante: 0.3 },
     modelo: modelosDeCarro.camioneta,
   },
   taxi: { ...CARRO, largo: 3.7, ancho: 1.6, peso: 9, modelo: modelosDeCarro.taxi },

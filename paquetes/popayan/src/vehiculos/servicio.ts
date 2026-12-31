@@ -1,38 +1,39 @@
 import type { Medida, ModeloDeVehiculo, Pieza, PiezasDeVehiculo } from '@popatown/core';
 import { caja, vara } from '../objetos/formas.ts';
 import {
-  alFrente,
-  type Cabina,
-  type Carroceria,
-  casa,
-  cuerpo,
-  deFrente,
-  ejeDeLejos,
-  enElCostado,
-  enLaEsquina,
-  faldon,
-  junta,
-  rueda,
-  ruedas,
-  vidrios,
-} from './carroceria.ts';
-import {
   aLosLados,
+  FAROLA,
   FRENO,
-  LUZ,
   NEGRO,
   PINTADO,
   PLACA_DE_SERVICIO,
+  PLASTICO,
   pegado,
   RIN,
   VIDRIO,
 } from './formas.ts';
+import {
+  type Calcomania,
+  crearPiel,
+  cuerpo,
+  enLaPunta,
+  enLasEsquinas,
+  type Forma,
+  franja,
+  junta,
+  type Par,
+  type Piel,
+  panel,
+} from './piel.ts';
+import { ejeDeLejos, rueda, ruedas } from './ruedas.ts';
 
 const BLANCO = 0xefeeea;
 const LAMINA = 0xc3c7c9;
+const UNION = 0x4a4d50;
+const RIN_DE_ACERO = { brazos: 6, color: 0x9a9ea1 };
 
-/** Un rectángulo de frente. */
-const tapa = ([x, y, z]: Medida, [ancho, alto]: readonly [number, number], color: number): Pieza =>
+/** Un rectángulo plano, de frente. */
+const tapa = ([x, y, z]: Medida, [ancho, alto]: Par, color: number): Pieza =>
   pegado(
     [y - alto / 2, y + alto / 2].map((sube): Medida[] => [
       [x - ancho / 2, sube, z],
@@ -41,156 +42,201 @@ const tapa = ([x, y, z]: Medida, [ancho, alto]: readonly [number, number], color
     color,
   );
 
-/** Los bordes de las ventanas de un costado, de atrás hacia adelante. */
-const VENTANAS = [-Infinity, -2.2, -1.2, -0.2, 0.8, 1.9, Infinity]
-  .slice(1)
-  .map((hasta, i, todas) => [(todas[i - 1] ?? -Infinity) + 0.035, hasta - 0.035] as const);
+/** Un rectángulo en la trompa o en la cola, de `s[0]` a `s[1]` metros del centro. */
+const recta = (
+  punta: 1 | -1,
+  s: Par,
+  [abajo, arriba]: Par,
+  color: number,
+  capa = 1,
+): Calcomania => ({
+  punta,
+  abajo: s.map((x) => [x, abajo] as const),
+  arriba: s.map((x) => [x, arriba] as const),
+  color,
+  capa,
+});
+const centrada = (piel: Piel, punta: 1 | -1, medio: number, alto: Par, color: number, capa = 1) =>
+  enLaPunta(piel, recta(punta, [-medio, medio], alto, color, capa));
 
-/** La buseta urbana de unas 20 sillas, con la puerta detrás de la llanta de adelante. */
-const buseta: Carroceria = {
-  cortes: [
-    { z: -3.46, medio: 0.92, abajo: 0.46, arriba: 1.24 },
-    { z: -3.3, medio: 1.02, abajo: 0.4, arriba: 1.26 },
-    { z: -1, medio: 1.04, abajo: 0.36, arriba: 1.26 },
-    { z: 3.1, medio: 1.04, abajo: 0.36, arriba: 1.26 },
-    { z: 3.32, medio: 1.0, abajo: 0.36, arriba: 1.24 },
-    { z: 3.46, medio: 0.86, abajo: 0.4, arriba: 1.2 },
-  ],
-  cabina: {
-    niveles: [
-      { y: 1.2, medio: 1.035, atras: -3.44, adelante: 3.42 },
-      { y: 2.24, medio: 0.99, atras: -3.36, adelante: 3.16 },
-      { y: 2.6, medio: 0.96, atras: -3.3, adelante: 2.98 },
-      { y: 2.76, medio: 0.8, atras: -3.1, adelante: 2.7 },
-    ],
-    chaflan: { ancho: 0.11, fondo: 0.16 },
-    ventanas: VENTANAS,
-  },
-  ejes: [-1.85, 2.3],
-  llanta: 0.4,
-};
-/** A la derecha de quien maneja: con el frente hacia +z queda en -x. */
-const PUERTA = { desde: 1.02, hasta: 1.72, abajo: 0.42, arriba: 2.2 };
-
-/** La trompa y la cola, con lo que mide cada una del centro al borde. */
-const PUNTAS = [
-  [1, 0.85],
-  [-1, 0.91],
-] as const;
-
-/** De lejos va sin huecos: la chapa y la franja son dos cajas de esquinas cortadas. */
-const DE_LEJOS: { readonly chapa: Cabina; readonly franja: Cabina } = {
-  chapa: {
-    ...buseta.cabina,
-    niveles: [
-      { y: 0.42, medio: 1.0, atras: -3.4, adelante: 3.4 },
-      buseta.cabina.niveles[0],
-      ...buseta.cabina.niveles.slice(1),
-    ],
-  },
-  franja: {
-    ...buseta.cabina,
-    niveles: [
-      { y: 0.38, medio: 1.03, atras: -3.44, adelante: 3.44 },
-      { y: 0.66, medio: 1.045, atras: -3.46, adelante: 3.46 },
-    ],
-  },
-};
+const placa = (piel: Piel, punta: 1 | -1, y: number) =>
+  centrada(piel, punta, 0.17, [y, y + 0.12], PLACA_DE_SERVICIO, 3);
 
 const espejo = ([x, y, z]: Medida, [ancho, alto, fondo]: Medida, fino: boolean): Pieza =>
   fino ? caja([x, y, z], [ancho, alto, fondo], NEGRO) : tapa([x, y, z], [ancho, alto], NEGRO);
 
+/** La buseta urbana de unas 20 sillas, con la puerta detrás de la llanta de adelante. */
+const BUSETA: Forma = {
+  medio: 1.03,
+  arriba: [
+    [-3.44, 2.58],
+    [-3, 2.68],
+    [0, 2.7],
+    [2.9, 2.68],
+    [3.44, 2.56],
+  ],
+  abajo: [
+    [-3.44, 0.46],
+    [-2.6, 0.38],
+    [0, 0.36],
+    [2.9, 0.36],
+    [3.44, 0.4],
+  ],
+  corte: {
+    fino: [
+      [0.96, 0],
+      [1, 0.07],
+      [1, 0.36],
+      [0.985, 0.6],
+      [0.955, 0.84],
+      [0.9, 0.93],
+      [0.76, 1],
+      [0, 1.0001],
+    ],
+    simple: [
+      [0.98, 0],
+      [1, 0.36],
+      [0.955, 0.86],
+      [0.78, 1],
+    ],
+  },
+  lomo: 0.07,
+  trompa: {
+    cierra: 0.17,
+    fondo: 0.42,
+    perfil: [
+      [0.4, 0.05],
+      [0.62, 0],
+      [1.15, 0.02],
+      [2.2, 0.24],
+      [2.7, 0.46],
+    ],
+  },
+  cola: {
+    cierra: 0.12,
+    fondo: 0.34,
+    perfil: [
+      [0.46, 0.05],
+      [0.7, 0],
+      [1.2, 0.01],
+      [2.7, 0.16],
+    ],
+  },
+  ejes: [-1.85, 2.3],
+  llanta: 0.4,
+};
+const VENTANAS: readonly Par[] = [
+  [-3.02, -2.24],
+  [-2.2, -1.3],
+  [-1.26, -0.36],
+  [-0.32, 0.58],
+  [0.62, 1.52],
+  [1.56, 2.68],
+];
+const ALTO_DE_VENTANA: Par = [1.28, 2.12];
+/** A la derecha de quien maneja: con el frente hacia +z queda en -x. */
+const PUERTA = { desde: 1.02, hasta: 1.72, abajo: 0.42, arriba: 2.2 };
+
+/** De lo que va a los dos lados, solo el de la puerta. */
+const aLaDerecha = (piezas: readonly Pieza[]) => piezas.slice(0, 1);
+
 interface Librea {
   /** La máscara de adelante y la culata, si son de otro color. */
   readonly mascara?: number;
-  /** La franja de abajo. */
+  /** La franja de abajo y la raya que va bajo las ventanas. */
   readonly faldon: number;
+  readonly raya: number;
   readonly aviso: number;
 }
 
 /** Los colores de cada empresa, sin su nombre ni su logo. */
 const versionDeBuseta = (
-  { mascara, faldon: franja, aviso }: Librea,
+  { mascara, faldon, raya, aviso }: Librea,
   fino: boolean,
-): Pick<PiezasDeVehiculo, 'fijas' | 'luces'> => {
-  const { cortes, cabina } = buseta;
-  const x = -1.062;
+): PiezasDeVehiculo => {
+  const piel = crearPiel(BUSETA, fino);
+  const vuelta: Par = [-1.12, 1.12];
+  const { desde, hasta, abajo, arriba } = PUERTA;
   return {
+    vidrios: [
+      ...VENTANAS.flatMap((tramo) => panel(piel, tramo, ALTO_DE_VENTANA, VIDRIO, 2)),
+      centrada(piel, 1, 0.98, [1.24, 2.1], VIDRIO, 2),
+      centrada(piel, -1, 0.8, [1.34, 2.05], VIDRIO, 2),
+      ...(fino ? hojasDeLaPuerta(piel) : []),
+    ],
     fijas: [
-      ...(fino
-        ? [
-            cuerpo(buseta, fino, BLANCO),
-            casa(cabina, BLANCO),
-            ...ruedas(buseta, fino, 6),
-            ...faldon(buseta, 0.26, franja),
-          ]
-        : [
-            casa(DE_LEJOS.chapa, BLANCO),
-            casa(DE_LEJOS.franja, franja),
-            ...buseta.ejes.flatMap((z) => ejeDeLejos(1.06, z, buseta.llanta)),
-          ]),
-      ...vidrios(cabina, fino, VIDRIO),
-      ...PUNTAS.flatMap(([cual, medio]) => [
+      ...ruedas(piel, RIN_DE_ACERO),
+      ...franja(piel, [-3.2, 3.2], 0.72, faldon),
+      ...panel(piel, [-3.1, 0, 3.05], [1.06, 1.15], raya, 1.3),
+      ...([1, -1] as const).flatMap((punta) => [
+        enLaPunta(piel, recta(punta, vuelta, [0.47, 0.72], faldon, 1.3)),
         ...(mascara === undefined
           ? []
-          : [
-              alFrente(cortes, cual, [0.66, 1.2], [medio, medio], mascara, 0.8),
-              ...enLaEsquina(cortes, cual, [0.66, 1.25], 0.95, mascara, { fino }),
-            ]),
-        ...(fino
-          ? [
-              alFrente(cortes, cual, [0.41, 0.67], [medio, medio], franja, 0.8),
-              ...enLaEsquina(cortes, cual, [0.41, 0.67], 0.95, franja),
-            ]
-          : []),
+          : [enLaPunta(piel, recta(punta, vuelta, [0.72, 1.15], mascara, 1.3))]),
       ]),
-      alFrente(cortes, 1, [0.84, 1.0], [0.4, 0.46], NEGRO),
-      alFrente(cortes, 1, [0.47, 0.59], [0.17, 0.17], PLACA_DE_SERVICIO, 2),
-      alFrente(cortes, -1, [0.78, 0.9], [0.17, 0.17], PLACA_DE_SERVICIO, 2),
-      pegado(
-        [PUERTA.abajo, PUERTA.arriba].map((y): Medida[] => [
-          [x, y, PUERTA.desde],
-          [x, y, PUERTA.hasta],
-        ]),
-        VIDRIO,
-      ),
+      centrada(piel, 1, 0.42, [0.84, 0.98], NEGRO, 2),
+      placa(piel, 1, 0.5),
+      placa(piel, -1, 0.8),
+      ...aLaDerecha(panel(piel, [desde, hasta], [abajo, arriba], NEGRO, 2.5)),
       // Los espejos grandes, colgados de la esquina de arriba.
-      ...aLosLados(1.13, (lado) => espejo([lado, 1.78, 3.3], [0.16, 0.36, 0.07], fino)),
-      ...(fino ? detallesDeBuseta : []),
+      ...aLosLados(1.14, (lado) => espejo([lado, 1.78, 3.28], [0.15, 0.36, 0.08], fino)),
+      ...(fino ? detallesDeBuseta(piel) : []),
     ],
+    pintadas: cuerpo(piel, PINTADO),
     luces: [
-      ...enLaEsquina(cortes, 1, [0.76, 0.98], 0.62, LUZ, { capa: 1.6, fino }),
-      ...enLaEsquina(cortes, -1, [0.72, 1.06], 0.84, FRENO, { capa: 1.6, fino }),
-      ...deFrente(cabina, 1, [0.12, 0.86], fino, aviso, { medio: 0.86, piso: 1 }),
+      ...enLasEsquinas(piel, recta(1, [0.56, 0.98], [0.78, 0.98], FAROLA, 2.6)),
+      ...enLasEsquinas(piel, recta(-1, [0.76, 0.98], [0.76, 1.12], FRENO, 2.6)),
+      centrada(piel, 1, 0.7, [2.2, 2.44], aviso, 2.6),
     ],
   };
 };
 
-const detallesDeBuseta: readonly Pieza[] = [
-  ...[PUERTA.desde, (PUERTA.desde + PUERTA.hasta) / 2, PUERTA.hasta].map((z) =>
-    caja([-1.066, 1.31, z], [0.02, PUERTA.arriba - PUERTA.abajo, 0.035], LAMINA),
+const hojasDeLaPuerta = (piel: Piel): Pieza[] => {
+  const alto: Par = [PUERTA.abajo + 0.1, PUERTA.arriba - 0.08];
+  const medio = (PUERTA.desde + PUERTA.hasta) / 2;
+  return [
+    ...aLaDerecha(panel(piel, [PUERTA.desde + 0.05, medio - 0.025], alto, VIDRIO, 3.6)),
+    ...aLaDerecha(panel(piel, [medio + 0.025, PUERTA.hasta - 0.05], alto, VIDRIO, 3.6)),
+  ];
+};
+
+const detallesDeBuseta = (piel: Piel): Pieza[] => [
+  // El caucho de los vidrios, y donde se corre cada ventana.
+  centrada(piel, 1, 1.02, [1.2, 2.14], NEGRO, 1.4),
+  centrada(piel, -1, 0.84, [1.3, 2.09], NEGRO, 1.4),
+  ...panel(
+    piel,
+    [-3.06, 0, 2.72],
+    [ALTO_DE_VENTANA[0] - 0.035, ALTO_DE_VENTANA[1] + 0.035],
+    NEGRO,
+    1.2,
   ),
-  // Donde se corre el vidrio de cada ventana.
-  ...[-2.7, -1.7, -0.7, 0.3, 1.35, 2.4].flatMap((z) =>
-    enElCostado(buseta.cabina, [z - 0.015, z + 0.015], [0.08, 0.92], true, NEGRO, 2),
+  ...VENTANAS.flatMap(([a, b]) =>
+    panel(piel, [(a + b) / 2 - 0.012, (a + b) / 2 + 0.012], ALTO_DE_VENTANA, 0x1b1c1e, 2.8),
   ),
+  ...enLasEsquinas(piel, recta(1, [0.54, 1.0], [0.76, 1.0], NEGRO, 2)),
+  // La raya de cada parachoques.
+  ...([1, -1] as const).map((punta) =>
+    enLaPunta(piel, recta(punta, [-1, 1], [0.715, 0.727], UNION, 2)),
+  ),
+  ...[0.88, 0.94].map((y) => centrada(piel, 1, 0.4, [y - 0.006, y + 0.006], 0x5a5e61, 2.8)),
   ...aLosLados(1.08, (x) =>
     vara(
       [
-        [x * 0.93, 2.2, 3.05],
-        [x * 1.05, 2.1, 3.28],
-        [x * 1.05, 1.94, 3.3],
+        [x * 0.86, 2.26, 3.02],
+        [x * 1.05, 2.14, 3.24],
+        [x * 1.05, 1.94, 3.28],
       ],
       0.018,
       NEGRO,
-      3,
+      4,
     ),
   ),
-  ...[-0.5, 0.1].map((x) =>
+  ...[-0.55, 0.12].map((x) =>
     vara(
       [
-        [x, 1.26, 3.44],
-        [x + 0.42, 1.72, 3.33],
+        [x, 1.24, 3.45],
+        [x + 0.46, 1.62, 3.37],
       ],
       0.012,
       NEGRO,
@@ -198,42 +244,66 @@ const detallesDeBuseta: readonly Pieza[] = [
     ),
   ),
   // La escotilla del techo.
-  caja([0, 2.79, -0.6], [0.7, 0.07, 0.7], LAMINA),
+  caja([0, 2.79, -0.6], [0.7, 0.08, 0.7], LAMINA),
+  vara(
+    [
+      [0.5, 0.4, -3.2],
+      [0.5, 0.4, -3.46],
+    ],
+    0.04,
+    0x6f7376,
+    6,
+  ),
 ];
 
-const armarBuseta = (librea: Librea, pinturas: readonly number[]): ModeloDeVehiculo => {
-  const version = (fino: boolean): PiezasDeVehiculo => ({
-    ...versionDeBuseta(librea, fino),
-    // La raya que separa las ventanas de lo demás.
-    pintadas: aLosLados(1.052, (x) =>
-      pegado(
-        [1.06, 1.17].map((y): Medida[] => [
-          [x, y, -3.2],
-          [x, y, 3.1],
-        ]),
-        PINTADO,
-      ),
-    ),
-  });
-  return { cerca: version(true), lejos: version(false), pinturas };
-};
+const armarBuseta = (librea: Librea): ModeloDeVehiculo => ({
+  cerca: versionDeBuseta(librea, true),
+  lejos: versionDeBuseta(librea, false),
+  pinturas: [BLANCO, BLANCO, 0xe4e2dc],
+});
 
 /** La cabina de un camión pequeño: sin trompa, con el motor debajo de las sillas. */
-const cabeza: Carroceria = {
-  cortes: [
-    { z: 0.98, medio: 0.9, abajo: 0.5, arriba: 1.3 },
-    { z: 2.3, medio: 0.92, abajo: 0.46, arriba: 1.3 },
-    { z: 2.46, medio: 0.9, abajo: 0.44, arriba: 1.27 },
-    { z: 2.56, medio: 0.78, abajo: 0.44, arriba: 1.22 },
+const CABEZA: Forma = {
+  medio: 0.92,
+  arriba: [
+    [1.0, 2.0],
+    [1.5, 2.04],
+    [2.1, 2.02],
+    [2.56, 1.95],
   ],
-  cabina: {
-    niveles: [
-      { y: 1.24, medio: 0.91, atras: 0.99, adelante: 2.52 },
-      { y: 1.92, medio: 0.83, atras: 1.02, adelante: 2.22 },
-      { y: 2.05, medio: 0.68, atras: 1.12, adelante: 2.0 },
+  abajo: [
+    [1.0, 0.5],
+    [2.56, 0.44],
+  ],
+  corte: {
+    fino: [
+      [0.95, 0],
+      [1, 0.1],
+      [1, 0.46],
+      [0.97, 0.62],
+      [0.9, 0.88],
+      [0.82, 0.96],
+      [0.66, 1],
+      [0, 1.0001],
     ],
-    chaflan: { ancho: 0.1, fondo: 0.12 },
-    ventanas: [[1.36, Infinity]],
+    simple: [
+      [0.97, 0],
+      [1, 0.46],
+      [0.9, 0.9],
+      [0.7, 1],
+    ],
+  },
+  lomo: 0.05,
+  trompa: {
+    cierra: 0.14,
+    fondo: 0.36,
+    perfil: [
+      [0.44, 0.04],
+      [0.6, 0],
+      [1.15, 0.03],
+      [1.9, 0.34],
+      [2.05, 0.48],
+    ],
   },
   ejes: [1.78],
   llanta: 0.37,
@@ -244,8 +314,14 @@ const versionDeFurgon = (fino: boolean): PiezasDeVehiculo => {
   const { medio, abajo, arriba, atras, adelante } = FURGON;
   const [alto, largo] = [arriba - abajo, adelante - atras];
   const [y, z] = [(arriba + abajo) / 2, (adelante + atras) / 2];
-  const { cortes, cabina } = cabeza;
+  const piel = crearPiel(CABEZA, fino);
+  const deVidrio: Par = [1.3, 1.82];
   return {
+    vidrios: [
+      // De lejos la cabina tiene menos cortes y el vidrio la cruzaría.
+      centrada(piel, 1, fino ? 0.8 : 0.74, deVidrio, VIDRIO, fino ? 4 : 5),
+      ...panel(piel, [1.3, 2.1], deVidrio, VIDRIO, 2),
+    ],
     fijas: [
       caja([0, y, z], [medio * 2, alto, largo], BLANCO),
       // Los perfiles de aluminio de las esquinas y del piso.
@@ -255,66 +331,29 @@ const versionDeFurgon = (fino: boolean): PiezasDeVehiculo => {
             ...aLosLados(medio, (x) =>
               caja([x, arriba - 0.03, z], [0.05, 0.08, largo + 0.02], LAMINA),
             ),
-            ...aLosLados(medio - 0.02, (x) => caja([x, y, atras], [0.07, alto, 0.05], LAMINA)),
+            ...[atras, adelante].flatMap((punta) =>
+              aLosLados(medio - 0.02, (x) => caja([x, y, punta], [0.07, alto, 0.05], LAMINA)),
+            ),
           ]
         : [tapa([0, y, atras - 0.016], [medio * 2 - 0.08, alto - 0.1], LAMINA)]),
       // El chasís.
       caja([0, 0.66, -0.75], [0.8, 0.22, 3.7], NEGRO),
-      ...vidrios(cabina, fino, VIDRIO),
-      ...ruedas(cabeza, fino, 6),
+      ...ruedas(piel, RIN_DE_ACERO),
       ...(fino
-        ? [-1, 1].flatMap((lado) => rueda(lado * 0.93, -1.6, 0.37, 0.4, 6))
+        ? [-1, 1].flatMap((lado) => rueda(lado * 0.93, -1.6, 0.37, 0.4, RIN_DE_ACERO))
         : ejeDeLejos(0.93, -1.6, 0.37)),
-      alFrente(cortes, 1, [0.45, 0.66], [0.76, 0.77], 0x2e3033),
-      alFrente(cortes, 1, [0.92, 1.04], [0.42, 0.5], NEGRO),
-      alFrente(cortes, 1, [0.5, 0.62], [0.17, 0.17], PLACA_DE_SERVICIO, 2),
+      centrada(piel, 1, 0.98, [0.47, 0.68], PLASTICO, 1.4),
+      centrada(piel, 1, 0.44, [0.94, 1.06], NEGRO, 1.4),
+      placa(piel, 1, 0.52),
       caja([0, 0.56, atras + 0.04], [1.7, 0.12, 0.06], NEGRO),
       tapa([0, 0.7, atras - 0.016], [0.34, 0.12], PLACA_DE_SERVICIO),
       tapa([0, y, atras - 0.032], [0.03, alto - 0.1], NEGRO),
-      ...aLosLados(1.05, (x) => espejo([x, 1.58, 2.3], [0.13, 0.32, 0.06], fino)),
-      ...(fino
-        ? [
-            ...junta(cabeza, 1.12, [0.95, 1.27]),
-            ...junta(cabeza, 2.3, [0.6, 1.27]),
-            ...aLosLados(0.925, (x) => caja([x, 1.1, 1.3], [0.025, 0.03, 0.15], NEGRO)),
-            // Las varillas y las bisagras de las puertas de atrás.
-            ...aLosLados(0.22, (x) => caja([x, y, atras - 0.02], [0.03, alto - 0.16, 0.03], RIN)),
-            ...[0.3, 0.7].flatMap((parte) =>
-              aLosLados(0.86, (x) =>
-                caja([x, abajo + alto * parte, atras - 0.01], [0.18, 0.05, 0.03], RIN),
-              ),
-            ),
-            // El tanque y los guardabarros de caucho.
-            caja([0.72, 0.62, -0.25], [0.34, 0.32, 0.7], 0x55585b),
-            ...aLosLados(0.75, (x) => caja([x, 0.45, -2.08], [0.42, 0.42, 0.02], NEGRO)),
-            ...aLosLados(1.0, (x) =>
-              vara(
-                [
-                  [x * 0.9, 1.72, 2.2],
-                  [x * 1.05, 1.74, 2.3],
-                ],
-                0.014,
-                NEGRO,
-                3,
-              ),
-            ),
-            ...[-0.4, 0.05].map((x) =>
-              vara(
-                [
-                  [x, 1.27, 2.53],
-                  [x + 0.36, 1.33, 2.5],
-                ],
-                0.01,
-                NEGRO,
-                3,
-              ),
-            ),
-          ]
-        : []),
+      ...aLosLados(1.06, (x) => espejo([x, 1.56, 2.3], [0.13, 0.32, 0.07], fino)),
+      ...(fino ? detallesDeFurgon(piel, deVidrio) : []),
     ],
-    pintadas: [cuerpo(cabeza, fino, PINTADO), casa(cabina, PINTADO)],
+    pintadas: cuerpo(piel, PINTADO),
     luces: [
-      ...enLaEsquina(cortes, 1, [0.72, 0.9], 0.58, LUZ, { fino }),
+      ...enLasEsquinas(piel, recta(1, [0.52, 0.92], [0.74, 0.92], FAROLA, 2.4)),
       ...aLosLados(0.78, (x) =>
         fino
           ? caja([x, 0.7, atras], [0.22, 0.12, 0.05], FRENO)
@@ -324,13 +363,61 @@ const versionDeFurgon = (fino: boolean): PiezasDeVehiculo => {
   };
 };
 
+const detallesDeFurgon = (piel: Piel, [abajo, arriba]: Par): Pieza[] => {
+  const { abajo: piso, arriba: techo, atras } = FURGON;
+  const [alto, y] = [techo - piso, (techo + piso) / 2];
+  return [
+    centrada(piel, 1, 0.84, [abajo - 0.035, arriba + 0.035], NEGRO, 1.2),
+    ...panel(piel, [1.26, 2.14], [abajo - 0.035, arriba + 0.035], NEGRO, 1.2),
+    ...enLasEsquinas(piel, recta(1, [0.5, 0.94], [0.72, 0.94], NEGRO, 1.6)),
+    ...junta(piel, 1.14, [0.95, 1.86], UNION),
+    ...junta(piel, 2.2, [0.92, 1.24], UNION),
+    ...aLosLados(0.935, (x) => caja([x, 1.14, 1.3], [0.025, 0.03, 0.15], NEGRO)),
+    // Las varillas y las bisagras de las puertas de atrás.
+    ...aLosLados(0.22, (x) => caja([x, y, atras - 0.02], [0.03, alto - 0.16, 0.03], RIN)),
+    ...[0.3, 0.7].flatMap((parte) =>
+      aLosLados(0.86, (x) => caja([x, piso + alto * parte, atras - 0.01], [0.18, 0.05, 0.03], RIN)),
+    ),
+    // El tanque y los guardabarros de caucho.
+    caja([0.72, 0.62, -0.25], [0.34, 0.32, 0.7], 0x55585b),
+    ...aLosLados(0.75, (x) => caja([x, 0.45, -2.08], [0.42, 0.42, 0.02], NEGRO)),
+    ...aLosLados(1.0, (x) =>
+      vara(
+        [
+          [x * 0.88, 1.72, 2.16],
+          [x * 1.06, 1.74, 2.3],
+        ],
+        0.014,
+        NEGRO,
+        4,
+      ),
+    ),
+    ...[-0.42, 0.06].map((x) =>
+      vara(
+        [
+          [x, 1.3, 2.54],
+          [x + 0.38, 1.38, 2.5],
+        ],
+        0.01,
+        NEGRO,
+        3,
+      ),
+    ),
+  ];
+};
+
 export const modelosDeServicio = {
   /** Blanca con máscara azul y franja amarilla: la que más se ve en las fotos de prensa. */
-  busetaAzul: armarBuseta({ mascara: 0x1f4b9c, faldon: 0xe9ae22, aviso: 0xf3d873 }, [0x1f4b9c]),
+  busetaAzul: armarBuseta({
+    mascara: 0x1f4b9c,
+    faldon: 0xe9ae22,
+    raya: 0x1f4b9c,
+    aviso: 0xf3d873,
+  }),
   /** Blanca con la franja roja. */
-  busetaRoja: armarBuseta({ faldon: 0xb3262b, aviso: 0xf0ede2 }, [BLANCO, 0xb3262b]),
+  busetaRoja: armarBuseta({ faldon: 0xb3262b, raya: 0xb3262b, aviso: 0xf0ede2 }),
   /** Blanca con verde. */
-  busetaVerde: armarBuseta({ faldon: 0x2f8f5b, aviso: 0xf0ede2 }, [BLANCO, 0x2f8f5b]),
+  busetaVerde: armarBuseta({ faldon: 0x2f8f5b, raya: 0x2f8f5b, aviso: 0xf0ede2 }),
   furgon: {
     cerca: versionDeFurgon(true),
     lejos: versionDeFurgon(false),
