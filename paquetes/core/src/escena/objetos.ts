@@ -7,11 +7,19 @@ import { escogerNivel, versionesDe } from '../objetos/niveles.ts';
 import { giroDe } from '../objetos/solidos.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
+import { agregar } from './programa.ts';
 
 /** Cuánto puede aclararse u oscurecerse una copia, para que no parezcan calcadas. */
 const VARIACION = 0.04;
 /** La sombra siempre sale de esta versión: así no depende de la cámara. */
 const NIVEL_DE_SOMBRA = 1;
+/** El tamaño de cada copia ya viene en su matriz: no hay que mandar otro dato por vértice. */
+const NEBLINA = {
+  fog_vertex: `
+    #if defined(USE_FOG) && defined(USE_BATCHING)
+      vFogDepth /= length(batchingMatrix[0].xyz);
+    #endif`,
+};
 
 export interface ObjetosEnEscena {
   readonly malla: BatchedMesh;
@@ -40,7 +48,11 @@ export function crearObjetos(
   if (guardados.length === 0) return undefined;
   const todas = guardados.flatMap(({ versiones }) => versiones);
   const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
-  const grupo = new BatchedMesh(objetos.length, vertices, 0, crearMaterial());
+  const material = crearMaterial();
+  material.onBeforeCompile = (programa) => {
+    programa.vertexShader = agregar(programa.vertexShader, NEBLINA);
+  };
+  const grupo = new BatchedMesh(objetos.length, vertices, 0, material);
   const porClave = new Map(
     guardados.map(({ clave, modelo, versiones }) => [
       clave,
@@ -50,21 +62,25 @@ export function crearObjetos(
   for (const una of todas) una.dispose();
 
   const matriz = new Matrix4();
+  const tamano = new Vector3();
   const tono = new Vector4();
-  const copias = objetos.flatMap(({ id, modelo: clave, en, giro, enPuente, negocio }) => {
-    const guardado = porClave.get(clave);
-    if (!guardado) return [];
-    const { modelo, geometrias } = guardado;
-    const punto = proyeccion.aMetros(en);
-    const sitio = new Vector3(punto.x, relieve.alturaEn(punto, enPuente), punto.z);
-    const copia = grupo.addInstance(geometrias[0] ?? 0);
-    grupo.setMatrixAt(copia, matriz.makeRotationY(giroDe(giro)).setPosition(sitio));
-    tono.setScalar(1 + (crearAzar(0, 'tono', id)() * 2 - 1) * VARIACION);
-    // En un material opaco la transparencia no se usa: lo que le falte para 1 es el brillo de noche.
-    tono.w = 1 - (modelo.brillo ?? 0);
-    grupo.setColorAt(copia, tono);
-    return [{ copia, modelo, geometrias, sitio, negocio }];
-  });
+  const copias = objetos.flatMap(
+    ({ id, modelo: clave, en, giro, escala = 1, enPuente, negocio }) => {
+      const guardado = porClave.get(clave);
+      if (!guardado) return [];
+      const { modelo, geometrias } = guardado;
+      const punto = proyeccion.aMetros(en);
+      const sitio = new Vector3(punto.x, relieve.alturaEn(punto, enPuente), punto.z);
+      const copia = grupo.addInstance(geometrias[0] ?? 0);
+      matriz.makeRotationY(giroDe(giro)).scale(tamano.setScalar(escala)).setPosition(sitio);
+      grupo.setMatrixAt(copia, matriz);
+      tono.setScalar(1 + (crearAzar(0, 'tono', id)() * 2 - 1) * VARIACION);
+      // En un material opaco la transparencia no se usa: lo que le falte para 1 es el brillo de noche.
+      tono.w = 1 - (modelo.brillo ?? 0);
+      grupo.setColorAt(copia, tono);
+      return [{ copia, modelo, geometrias, sitio, escala, negocio }];
+    },
+  );
 
   const usarNivel = (nivelDe: (copia: (typeof copias)[number]) => number) => {
     for (const una of copias) {
@@ -77,7 +93,9 @@ export function crearObjetos(
   const ojo = new Vector3();
   grupo.onBeforeRender = (...datos) => {
     ojo.setFromMatrixPosition(datos[2].matrixWorld);
-    usarNivel(({ modelo, sitio }) => escogerNivel(modelo, ojo.distanceTo(sitio), tactil));
+    usarNivel(({ modelo, sitio, escala }) =>
+      escogerNivel(modelo, ojo.distanceTo(sitio) / escala, tactil),
+    );
     alPintar(...datos);
   };
   grupo.onBeforeShadow = (...datos) => {

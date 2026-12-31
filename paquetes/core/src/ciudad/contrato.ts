@@ -651,6 +651,11 @@ export interface Objeto {
   readonly en: Coordenada;
   /** Hacia dónde mira el frente, en grados: 0 es el norte y 90 el oriente. Si falta, es 0. */
   readonly giro?: number;
+  /**
+   * Cuántas veces más grande que su modelo. La neblina lo tapa como si estuviera esa misma cantidad de veces
+   * más cerca: así un cerro que se aleja y crece por igual se ve idéntico desde el origen. Si falta, es 1.
+   */
+  readonly escala?: number;
   /** Se para en el puente que tenga encima, y no debajo. */
   readonly enPuente?: boolean;
   /** Clave en `Ciudad.negocios`: solo está mientras abre. Si falta, está siempre. */

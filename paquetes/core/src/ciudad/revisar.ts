@@ -240,7 +240,7 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   for (const [clave, modelo] of Object.entries(ciudad.modelos ?? {})) {
     revisarModelo(clave, modelo, problemas);
   }
-  for (const { id, modelo, en, giro = 0, negocio } of ciudad.objetos ?? []) {
+  for (const { id, modelo, en, giro = 0, escala, negocio } of ciudad.objetos ?? []) {
     revisarId(id);
     revisarSuNegocio(id, negocio);
     if (negocio !== undefined && ciudad.modelos?.[modelo]?.foco) {
@@ -251,6 +251,17 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       problemas.push(`${id}: el modelo ${modelo} no existe.`);
     }
     if (!Number.isFinite(giro)) problemas.push(`${id}: el giro debe ser un número.`);
+    if (escala !== undefined) {
+      if (!(Number.isFinite(escala) && escala > 0)) {
+        problemas.push(`${id}: la escala debe ser mayor que cero.`);
+      }
+      const { solidos, foco } = ciudad.modelos?.[modelo] ?? {};
+      if (solidos || foco) {
+        problemas.push(
+          `${id}: con escala no puede llevar sólidos ni foco: quedarían de otro tamaño.`,
+        );
+      }
+    }
   }
   if (ciudad.luz) revisarLuz(ciudad.luz, problemas);
   for (const { id, en } of ciudad.luz?.alumbrado?.focos ?? []) {
