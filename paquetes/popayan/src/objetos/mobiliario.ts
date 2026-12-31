@@ -306,12 +306,14 @@ const farol = (globo: Perfil, centroDelGlobo: number): Modelo => {
       },
     ],
     solidos: [{ en: [0, 0], radio: 0.24 }],
-    foco: {
-      grupo: 'parque',
-      radio: 22,
-      fuerza: 0.8,
-      lampara: { altura: centroDelGlobo, radio: 0.22 },
-    },
+    focos: [
+      {
+        grupo: 'parque',
+        radio: 22,
+        fuerza: 0.8,
+        lampara: { altura: centroDelGlobo, radio: 0.22 },
+      },
+    ],
   };
 };
 
@@ -461,13 +463,15 @@ export const mobiliario = {
     ],
     solidos: [{ en: [0, 0], radio: 0.15 }],
     // La fuerza y el alcance son estimados.
-    foco: {
-      grupo: 'calle',
-      en: [0, BRAZO],
-      radio: 26,
-      fuerza: 0.85,
-      lampara: { altura: 8.52, radio: 0.16 },
-    },
+    focos: [
+      {
+        grupo: 'calle',
+        en: [0, BRAZO],
+        radio: 26,
+        fuerza: 0.85,
+        lampara: { altura: 8.52, radio: 0.16 },
+      },
+    ],
   },
   caneca: {
     piezas: [

@@ -390,6 +390,14 @@ const vidrio: Modelo = {
     ),
   ],
   brillo: 0.9,
+  focos: [
+    {
+      grupo: 'parque',
+      radio: 9,
+      fuerza: 0.7,
+      lampara: { altura: (VIDRIO[0] + VIDRIO[1]) / 2, radio: 0.17 },
+    },
+  ],
 };
 
 export const modelosDelHotel: Readonly<Record<string, Modelo>> = {

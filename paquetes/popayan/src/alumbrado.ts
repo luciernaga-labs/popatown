@@ -1,9 +1,5 @@
-import type { Acabado, Alumbrado, Coordenada, Detalle, FocoSuelto } from '@popatown/core';
+import type { Acabado, Alumbrado, Coordenada, Detalle, Edificio, FocoSuelto } from '@popatown/core';
 import { faroles } from './fachadas/adornos.ts';
-import type { Receta } from './fachadas/receta.ts';
-import { lamparasDelHumilladero } from './objetos/humilladero.ts';
-
-type Recetas = Readonly<Record<string, Receta>>;
 
 /** Reparte focos iguales en una línea, con uno en cada punta. */
 function enFila(
@@ -27,6 +23,7 @@ function enFila(
 export const alumbrado: Alumbrado = {
   grupos: {
     // Los globos del parque. Alejandro confirmó el 29-dic-2026 que dan luz amarilla.
+    // Usan el mismo tono el Humilladero, los puentes, la terraza y los hoteles: ahí es estimado.
     parque: {
       color: 0xffb25e,
       intensidad: 2.2,
@@ -57,7 +54,6 @@ export const alumbrado: Alumbrado = {
     },
   },
   focos: [
-    ...lamparasDelHumilladero,
     // Reflectores al pie de la fachada, a 1,2 m del muro.
     ...enFila(
       'reflector-catedral',
@@ -106,6 +102,21 @@ export const alumbrado: Alumbrado = {
       'conjunto-9900472', // Gobernación
       'conjunto-9900473', // Secretaría
       'edificio-556832996', // Lotería
+      'conjunto-19746648', // Palacio de Justicia
+      'conjunto-9900463', // Museo Valencia
+      // Unas casas de cada calle, para que ninguna quede a oscuras.
+      'conjunto-9900469', // calle 3
+      'conjunto-9900481',
+      'conjunto-10302743',
+      'conjunto-9900464', // calle 4
+      'conjunto-10302744',
+      'estimada-calle-4-norte-k3-1',
+      'edificio-558077068', // calle 5
+      'conjunto-9900486',
+      'edificio-746033736',
+      'conjunto-9900483', // carrera 9
+      'edificio-712154964',
+      'edificio-750591170',
     ],
   },
 };
@@ -114,22 +125,17 @@ export const alumbrado: Alumbrado = {
 const vidrioDe = (detalle: Detalle) => (detalle.tipo === 'adorno' ? detalle.piezas[1] : undefined);
 const VIDRIO = vidrioDe(faroles([0], 0))?.color;
 
-/** Prende los faroles de pared. Se reconocen por su vidrio para no tocar cada receta. */
-export function conFocos(recetas: Recetas): Recetas {
-  return Object.fromEntries(
-    Object.entries(recetas).map(([id, receta]) => {
-      const { fachada } = receta;
-      const cuerpos = fachada.cuerpos?.map(conFrentesPrendidos);
-      return [
-        id,
-        {
-          ...receta,
-          fachada: { ...conFrentesPrendidos(fachada), ...(cuerpos ? { cuerpos } : {}) },
-        },
-      ];
-    }),
-  );
-}
+/** Prende los faroles de pared de toda la ciudad. Se reconocen por su vidrio para no tocar cada receta. */
+export const conFocos = (edificios: readonly Edificio[]): Edificio[] =>
+  edificios.map((edificio) => {
+    const { fachada } = edificio;
+    if (!fachada) return edificio;
+    const cuerpos = fachada.cuerpos?.map(conFrentesPrendidos);
+    return {
+      ...edificio,
+      fachada: { ...conFrentesPrendidos(fachada), ...(cuerpos ? { cuerpos } : {}) },
+    };
+  });
 
 const conFrentesPrendidos = <T extends Acabado>(acabado: T): T => ({
   ...acabado,
@@ -140,6 +146,9 @@ const conFrentesPrendidos = <T extends Acabado>(acabado: T): T => ({
 });
 
 function prender(detalle: Detalle): Detalle {
+  if (detalle.tipo === 'vano' && detalle.dentro) {
+    return { ...detalle, dentro: detalle.dentro.map(prender) };
+  }
   const vidrio = vidrioDe(detalle);
   if (detalle.tipo !== 'adorno' || vidrio?.forma !== 'torno' || vidrio.color !== VIDRIO) {
     return detalle;
@@ -148,6 +157,6 @@ function prender(detalle: Detalle): Detalle {
   const [abajo, arriba] = [Math.min(...alturas), Math.max(...alturas)];
   const lampara = { altura: (abajo + arriba) / 2, radio: (arriba - abajo) / 2 };
   // El mapa de luz es visto desde arriba: uno alto, como el de la Torre, alumbraría el andén.
-  const fuerza = detalle.base < 8 ? 0.7 : 0;
-  return { ...detalle, foco: { grupo: 'calle', radio: 6, fuerza, lampara } };
+  const fuerza = detalle.base < 8 ? 0.62 : 0;
+  return { ...detalle, foco: { grupo: 'calle', radio: 9, fuerza, lampara } };
 }

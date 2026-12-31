@@ -1,8 +1,10 @@
 import {
-  AdditiveBlending,
   Color,
+  CustomBlending,
   DataTexture,
+  DataUtils,
   Group,
+  HalfFloatType,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LinearFilter,
@@ -11,13 +13,16 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   type Object3D,
+  OneFactor,
+  OneMinusSrcColorFactor,
   PlaneGeometry,
+  RedFormat,
   ShaderMaterial,
   Vector4,
 } from 'three';
 import { type FocoPuesto, reunirFocos } from '../alumbrado/focos.ts';
 import { encendido } from '../alumbrado/horario.ts';
-import { crearMapa, METROS, PUNTOS } from '../alumbrado/mapa.ts';
+import { type Cuadricula, crearMapa, medirCuadricula, medirPisos } from '../alumbrado/mapa.ts';
 import { crearVentanas } from '../alumbrado/ventanas.ts';
 import type { Alumbrado, Ciudad } from '../ciudad/contrato.ts';
 import { MAXIMO_DE_GRUPOS as CANALES } from '../ciudad/limites.ts';
@@ -33,6 +38,11 @@ import { agregar } from './programa.ts';
  * para que cada bombilla caliente poco a poco sin subir el mapa en cada cuadro.
  */
 const VECES_POR_HORA = 600;
+
+/** Metros por punto del mapa de luz. El charco de un farol de pared tiene unos 4 de lado a lado. */
+const PUNTO_DE_LUZ = 1;
+/** Lo mismo para la altura del piso, que cambia despacio. */
+const PUNTO_DE_PISO = 4;
 
 export interface LucesDeNoche {
   /** Los halos de los faroles y las ventanas encendidas. */
@@ -57,12 +67,15 @@ export function crearLucesDeNoche(
   const claves = Object.keys(alumbrado.grupos);
   const focos = reunirFocos(ciudad, relieve, proyeccion, apoyos);
   const niveles = focos.map(() => 0);
-  const mapa = crearMapa();
-  const textura = new DataTexture(mapa.datos, PUNTOS, PUNTOS);
+  const cuadricula = medirCuadricula(focos, PUNTO_DE_LUZ);
+  const mapa = crearMapa(cuadricula);
+  const textura = new DataTexture(mapa.datos, cuadricula.ancho, cuadricula.alto);
   textura.magFilter = textura.minFilter = LinearFilter;
   textura.needsUpdate = true;
   const uniformes = {
     mapaDeLuz: { value: textura },
+    sitioDeLuz: { value: sitioDe(cuadricula) },
+    ...uniformesDelPiso(focos, relieve),
     /** Qué parte de los focos está prendida. */
     nivelDeLuz: { value: 0 },
     ...uniformesDe(alumbrado),
@@ -138,6 +151,22 @@ export function materialesConLuz(cosas: readonly Object3D[]): Set<MeshLambertMat
   return materiales;
 }
 
+/** Lo que lleva de metros a un sitio del mapa: la esquina y cuánto mide cada metro. */
+const sitioDe = ({ ancho, alto, paso, esquina }: Cuadricula) =>
+  new Vector4(esquina.x, esquina.z, 1 / (ancho * paso), 1 / (alto * paso));
+
+/** Va en flotantes de 16 bits: los de 32 no se pueden suavizar en todos los celulares. */
+function uniformesDelPiso(focos: readonly FocoPuesto[], { terrenoEn }: Pick<Relieve, 'terrenoEn'>) {
+  const cuadricula = medirCuadricula(focos, PUNTO_DE_PISO);
+  const { ancho, alto } = cuadricula;
+  const pisos = medirPisos(focos, cuadricula, terrenoEn);
+  const datos = Uint16Array.from(pisos, DataUtils.toHalfFloat);
+  const textura = new DataTexture(datos, ancho, alto, RedFormat, HalfFloatType);
+  textura.magFilter = textura.minFilter = LinearFilter;
+  textura.needsUpdate = true;
+  return { pisosDeLuz: { value: textura }, sitioDePisos: { value: sitioDe(cuadricula) } };
+}
+
 /** Cada grupo en su canal. Los que falten quedan en negro. */
 function uniformesDe({ grupos }: Alumbrado) {
   const todos = Object.values(grupos);
@@ -158,7 +187,11 @@ function uniformesDe({ grupos }: Alumbrado) {
 }
 
 const VERTICES = {
-  common: 'varying vec4 vLuz;',
+  common: `
+    varying vec4 vLuz;
+    uniform float nivelDeLuz;
+    uniform sampler2D pisosDeLuz;
+    uniform vec4 sitioDePisos;`,
   // Un muro lee el mapa 1,2 m hacia afuera: así solo alumbra la cara que mira al farol. Lo que está
   // más alto que un farol y mira al cielo recibe muy poco, y lo que mira al piso, la mitad.
   project_vertex: `
@@ -171,10 +204,15 @@ const VERTICES = {
     #endif
     enMundo = modelMatrix * enMundo;
     vec3 cara = transformDirectionByInverseViewMatrix(transformedNormal, viewMatrix);
+    vec2 dondeLee = enMundo.xz + cara.xz * 1.2;
+    // De día nadie lo usa, y así no se lee la textura.
+    float sobreElPiso = nivelDeLuz > 0.0
+      ? enMundo.y - texture2D(pisosDeLuz, (dondeLee - sitioDePisos.xy) * sitioDePisos.zw).r
+      : 0.0;
     float recibe = cara.y > 0.0
-      ? mix(1.0, 0.15, smoothstep(0.3, 0.8, cara.y) * step(3.0, enMundo.y))
+      ? mix(1.0, 0.15, smoothstep(0.3, 0.8, cara.y) * step(3.0, sobreElPiso))
       : mix(1.0, 0.5, smoothstep(0.3, 0.8, -cara.y));
-    vLuz = vec4((enMundo.xz + cara.xz * 1.2) / ${METROS.toFixed(1)} + 0.5, enMundo.y, recibe);`,
+    vLuz = vec4(dondeLee, sobreElPiso, recibe);`,
 };
 
 const PIXELES = {
@@ -183,12 +221,16 @@ const PIXELES = {
     #define CON_ALUMBRADO
     varying vec4 vLuz;
     uniform sampler2D mapaDeLuz;
+    uniform vec4 sitioDeLuz;
     uniform float nivelDeLuz;
     uniform vec3 coloresDeLuz[${CANALES}];
-    uniform vec4 desdeLuz, llenoLuz, bajaLuz, hastaLuz;`,
+    uniform vec4 desdeLuz, llenoLuz, bajaLuz, hastaLuz;
+    vec4 leerLuz(vec2 metros) {
+      return texture2D(mapaDeLuz, (metros - sitioDeLuz.xy) * sitioDeLuz.zw);
+    }`,
   emissivemap_fragment: `
     if (nivelDeLuz > 0.0) {
-      vec4 luz = texture2D(mapaDeLuz, vLuz.xy);
+      vec4 luz = leerLuz(vLuz.xy);
       vec4 altura = vec4(vLuz.z);
       luz *= luz * smoothstep(desdeLuz, llenoLuz, altura) * (1.0 - smoothstep(bajaLuz, hastaLuz, altura));
       totalEmissiveRadiance += diffuseColor.rgb * vLuz.w
@@ -223,7 +265,10 @@ function crearHalos(focos: readonly FocoPuesto[], { grupos }: Alumbrado) {
     fragmentShader: PIXELES_DEL_HALO,
     transparent: true,
     depthWrite: false,
-    blending: AdditiveBlending,
+    // Se suma hasta llegar a blanco y no más: sobre un muro claro, la suma simple lo quemaba.
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneMinusSrcColorFactor,
   });
   const malla = new Mesh(geometria, material);
   malla.frustumCulled = false;

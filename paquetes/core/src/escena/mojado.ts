@@ -1,5 +1,4 @@
 import type { Color, MeshLambertMaterial } from 'three';
-import { METROS } from '../alumbrado/mapa.ts';
 import { agregar } from './programa.ts';
 import { pedirManchas } from './ruido.ts';
 import { LEER_CUBIERTO, type Techos } from './techos.ts';
@@ -98,7 +97,7 @@ const PIXELES = {
         if (nivelDeLuz > 0.0) {
           // El mapa guarda la luz del piso y no el farol: se lee más allá, hacia donde va el reflejo.
           vec2 sigue = normalize(deAqui.xz) * (1.5 + 2.5 * deLado);
-          vec4 farol = texture2D(mapaDeLuz, (vDonde.xz + sigue) / ${METROS.toFixed(1)} + 0.5);
+          vec4 farol = leerLuz(vDonde.xz + sigue);
           farol *= farol * farol;
           totalEmissiveRadiance += (coloresDeLuz[0] * farol.r + coloresDeLuz[1] * farol.g
             + coloresDeLuz[2] * farol.b + coloresDeLuz[3] * farol.a)

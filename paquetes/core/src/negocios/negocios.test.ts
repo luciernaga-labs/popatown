@@ -165,7 +165,7 @@ test('revisa las horas, las claves y que nada alumbre cerrado', () => {
   const [carro] = ciudad.objetos ?? [];
   const lampara: Modelo = {
     piezas: [caja],
-    foco: { grupo: 'calle', radio: 3, fuerza: 1 },
+    focos: [{ grupo: 'calle', radio: 3, fuerza: 1 }],
   };
   if (!carro) throw new Error('Falta el carro');
   const problemas = revisarCiudad({

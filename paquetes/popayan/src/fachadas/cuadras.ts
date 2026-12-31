@@ -60,8 +60,7 @@ import { colegioUlloa } from './ulloa.ts';
 
 /**
  * Todas las cuadras con fachada. Una nueva se agrega aquí y en ningún otro sitio. Un edificio va en una sola:
- * si da a dos calles, la otra solo presta sus piezas. Los faroles que no son del parque van apagados: parte de
- * esas calles queda fuera del mapa de luz.
+ * si da a dos calles, la otra solo presta sus piezas.
  */
 export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   parqueCaldas,

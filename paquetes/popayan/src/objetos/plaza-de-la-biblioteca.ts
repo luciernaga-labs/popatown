@@ -624,6 +624,14 @@ export const modelosDeLaPlaza: Readonly<Record<string, Modelo>> = {
       { desde: 45, piezas: farol(4, 3, 0) },
     ],
     solidos: [{ en: [0, 0], radio: 0.3 }],
+    focos: [
+      {
+        grupo: 'calle',
+        radio: 16,
+        fuerza: 0.8,
+        lampara: { altura: PIE_DE_LA_CAJA + 0.32, radio: 0.2 },
+      },
+    ],
   },
   'pedestal-vacio': { piezas: pedestal, solidos: [{ en: [0, 0], radio: 0.62 }] },
   'estatua-del-patio': { piezas: estatua, solidos: [{ en: [0, 0], radio: 0.55 }] },
@@ -669,6 +677,8 @@ export const modelosDeLaPlaza: Readonly<Record<string, Modelo>> = {
     piezas: rejaDelPatio(0.17, 6),
     lejos: [{ desde: 25, piezas: rejaDelPatio(0.4, 4) }],
     solidos: enFila(0, TRAMO_DE_REJA),
+    // Que prendan los de los pilares es supuesto: falta una foto de noche.
+    focos: [{ grupo: 'calle', radio: 11, fuerza: 0.4, lampara: { altura: 2.92, radio: 0.13 } }],
   },
   'reja-negra': {
     piezas: rejaNegra(16),

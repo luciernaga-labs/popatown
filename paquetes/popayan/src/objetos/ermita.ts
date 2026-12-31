@@ -41,8 +41,7 @@ const volutas = (y: number, alto: number, abierto: number): readonly Pieza[] =>
   });
 
 /**
- * El farol negro de poste que está junto a las gradas de la Ermita. Va apagado, como los de las calles
- * 4 y 5: queda fuera del mapa de luz.
+ * El farol negro de poste que está junto a las gradas de la Ermita.
  */
 export const modelosDeLaErmita: Readonly<Record<string, Modelo>> = {
   'farol-de-poste': {
@@ -88,6 +87,14 @@ export const modelosDeLaErmita: Readonly<Record<string, Modelo>> = {
         color: NEGRO,
       },
       ...caja,
+    ],
+    focos: [
+      {
+        grupo: 'calle',
+        radio: 8,
+        fuerza: 0.7,
+        lampara: { altura: POSTE + CAJA * 0.37, radio: CAJA * 0.29 },
+      },
     ],
   },
   // Medidas a ojo, contra las gradas.

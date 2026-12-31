@@ -49,7 +49,7 @@ test('la lámpara de un brazo queda hacia donde mira el objeto', () => {
     edificios: [],
     vias: [],
     modelos: {
-      farola: { piezas: [], foco: { grupo: 'calle', en: [0, 2], radio: 10 } },
+      farola: { piezas: [], focos: [{ grupo: 'calle', en: [0, 2], radio: 10 }] },
     },
     objetos: [
       { ...farola, id: 'al-norte' },

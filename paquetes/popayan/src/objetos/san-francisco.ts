@@ -151,7 +151,7 @@ const farol: Modelo = {
   ],
   solidos: [{ en: [0, 0], radio: 0.22 }],
 };
-/** Va aparte porque es lo único que brilla de noche. No alumbra el piso: la plazoleta queda fuera del mapa de luz. */
+/** Va aparte porque es lo único que brilla de noche. */
 const bombillos: Modelo = {
   piezas: [-1, 1].map((lado) =>
     torno(
@@ -167,6 +167,13 @@ const bombillos: Modelo = {
     ),
   ),
   brillo: 0.9,
+  focos: [-1, 1].map((lado) => ({
+    grupo: 'calle',
+    en: [lado * BRAZO, 0] as const,
+    radio: 12,
+    fuerza: 0.45,
+    lampara: { altura: CAMPANA - 0.03, radio: 0.13 },
+  })),
 };
 
 // --- La reja ---

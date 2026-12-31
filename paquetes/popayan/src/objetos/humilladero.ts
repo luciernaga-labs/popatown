@@ -1,8 +1,6 @@
 import {
   crearAzar,
   crearProyeccion,
-  crearTerreno,
-  type FocoSuelto,
   type Medida,
   type Modelo,
   type Objeto,
@@ -21,14 +19,12 @@ import {
   medirEje,
   RIO,
 } from '../suelo/humilladero.ts';
-import { terreno } from '../terreno.ts';
 
 // Los faroles del Puente del Humilladero y las piedras y matas de alrededor. Los muros son de `suelo/ladrillo.ts`.
 
 const HIERRO = 0x1d1d1f;
 const proyeccion = crearProyeccion(ORIGEN);
 const { aCoordenada, aMetros } = proyeccion;
-const { terrenoEn } = crearTerreno(terreno, proyeccion);
 
 const FAROL = 0.62;
 /** La misma caja de los faroles de pared, parada sobre la baranda. */
@@ -111,20 +107,6 @@ const ALTO_DEL_VIDRIO =
         Math.max(...vidrio.perfil.map(([, y]) => y))) /
         2
     : 0;
-/** Lo que se ve encendido en cada farol. Va suelto porque un foco de objeto se cuenta desde debajo del puente. */
-export const lamparasDelHumilladero = enCadaFarol((s, lado, i, { en }): FocoSuelto => {
-  const { x, z, altura } = en(s, lado * DEL_EJE);
-  return {
-    id: `lampara-del-humilladero-${i + 1}`,
-    grupo: 'parque',
-    en: aCoordenada({ x, z }),
-    radio: 6,
-    // Queda fuera del mapa de luz: tiene halo, pero no alumbra el piso.
-    fuerza: 0,
-    lampara: { altura: altura + ALTO_DEL_VIDRIO - terrenoEn({ x, z }), radio: 0.15 },
-  };
-});
-
 export const farolesDelHumilladero = enCadaFarol((s, lado, i, { en }): Objeto[] => {
   const { x, z } = en(s);
   return ['farol', 'vidrio'].map((cual) => ({
@@ -392,9 +374,19 @@ export const modelosDelHumilladero: Readonly<Record<string, Modelo>> = {
     piezas: farolDelPuente(6),
     lejos: [{ desde: 40, piezas: farolDelPuente(3) }],
   },
-  // Aparte, porque es lo único que brilla de noche: el puente queda fuera del mapa de luz. Su halo está en
-  // `lamparasDelHumilladero`.
-  'vidrio-del-humilladero': { piezas: vidrio ? [vidrio] : [], brillo: 0.9 },
+  // Aparte, porque es lo único que brilla de noche.
+  'vidrio-del-humilladero': {
+    piezas: vidrio ? [vidrio] : [],
+    brillo: 0.9,
+    focos: [
+      {
+        grupo: 'parque',
+        en: [DEL_EJE, 0],
+        radio: 10,
+        lampara: { altura: ALTO_DEL_VIDRIO, radio: 0.15 },
+      },
+    ],
+  },
   enredadera: {
     piezas: enredadera(150, 0.2),
     lejos: [{ desde: 45, piezas: enredadera(50, 0.3) }],
@@ -403,14 +395,15 @@ export const modelosDelHumilladero: Readonly<Record<string, Modelo>> = {
     piezas: posteDeLuz(6),
     lejos: [{ desde: 30, piezas: posteDeLuz(3) }],
     solidos: [{ en: [0, 0], radio: 0.12 }],
-    // Fuera del mapa de luz: se ve encendido, pero no alumbra el piso.
-    foco: {
-      grupo: 'calle',
-      en: [0, 1.15],
-      radio: 6,
-      fuerza: 0,
-      lampara: { altura: 6.12, radio: 0.12 },
-    },
+    focos: [
+      {
+        grupo: 'calle',
+        en: [0, 1.15],
+        radio: 18,
+        fuerza: 0.8,
+        lampara: { altura: 6.12, radio: 0.12 },
+      },
+    ],
   },
   'poste-de-reflectores': { piezas: posteAlto, solidos: [{ en: [0, 0], radio: 0.2 }] },
   'piedra-amarilla': {

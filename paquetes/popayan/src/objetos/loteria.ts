@@ -205,11 +205,20 @@ const globo: Modelo = {
     ),
   ],
   brillo: 0.9,
+  focos: [
+    {
+      grupo: 'calle',
+      radio: 14,
+      fuerza: 0.8,
+      lampara: { altura: ALTO_DEL_GLOBO + 0.27, radio: 0.25 },
+    },
+  ],
 };
 /** Una de las lámparas cuadradas que van bajo la viga de la entrada. Es alta porque el piso baja unos centímetros. */
 const lampara: Modelo = {
   piezas: [caja([0, 3.4, 0], [0.42, 0.36, 0.42], 0xe6e2d6)],
   brillo: 0.9,
+  focos: [{ grupo: 'calle', radio: 8, fuerza: 0.7 }],
 };
 const poste: Modelo = {
   piezas: [

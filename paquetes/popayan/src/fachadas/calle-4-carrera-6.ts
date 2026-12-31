@@ -30,7 +30,6 @@ import type { Receta } from './receta.ts';
 // Calle 4, de la carrera 6 a la 5, costado norte. Son cuatro casas. Los puestos salen de una serie de fotos
 // de Mapillary de augusto_ibarra (06-08-2016) y de una de kaxtillo (08-08-2015), ajustadas al largo de
 // OpenStreetMap: ±1 m. Alturas, vuelos y fondos son estimados. El frente de la Alcaldía va en `alcaldia.ts`.
-// Los faroles van apagados: casi todos quedan fuera del mapa de luz.
 // Los contornos no se corrigen aquí: `abrirCalles` los recorta al ancho de la calle.
 
 const MURO = 0xf5f3ee;
