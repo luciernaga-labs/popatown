@@ -235,6 +235,11 @@ export interface Fachada extends Acabado {
   readonly cuerpos?: readonly Cuerpo[];
   /** Cuánto se nota aquí el desgaste del estilo, de 0 a 2. Si falta, 1. */
   readonly desgaste?: number;
+  /**
+   * De qué colores son sus vidrios, en todo el edificio: reflejan el cielo. Todo lo suyo que tenga ese color es vidrio.
+   * Solo se nota si el estilo tiene `desgaste`, porque comparten el dato de cada vértice.
+   */
+  readonly vidrios?: readonly number[];
   /** Los lados que de verdad no tienen puertas ni ventanas: ahí no se estima nada. */
   readonly ciegos?: readonly Rumbo[];
 }

@@ -4,6 +4,7 @@ import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { type Apoyos, subir } from './apoyo.ts';
 import { type Gasto, medirGasto } from './desgaste.ts';
 import { ponerEdificio } from './edificio.ts';
+import { marcarVidrios } from './vidrios.ts';
 
 /** La malla de un cuadro de la ciudad, que se llena de a un edificio. */
 export interface Cuadro {
@@ -35,6 +36,7 @@ export function empezarCuadro(
       // Sobre una zona de altura fija, el piso es ella y no el terreno que tapa.
       const pisoEn = apoyo.pie === apoyo.base ? () => apoyo.base : terrenoEn;
       medirGasto(gasto, malla, edificio.fachada?.desgaste ?? 1, pisoEn);
+      marcarVidrios(gasto.parte, malla, edificio.fachada?.vidrios ?? [], desde / 3);
     },
   };
 }

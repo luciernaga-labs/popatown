@@ -1,6 +1,7 @@
 import { BufferAttribute, type BufferGeometry, Color, type MeshLambertMaterial } from 'three';
 import type { Desgaste } from '../ciudad/contrato.ts';
 import type { Gasto } from '../edificio/desgaste.ts';
+import { DE_EDIFICIO, reflejar } from './brillo.ts';
 import { agregar } from './programa.ts';
 import { pedirManchas } from './ruido.ts';
 
@@ -18,7 +19,8 @@ export function ponerGasto(geometria: BufferGeometry, { largo, alto, parte }: Ga
 
 /**
  * Envejece los muros sin sumar triángulos ni llamadas: una textura pequeña y dos lecturas por píxel.
- * Las geometrías que lo usen deben pasar por `ponerGasto`.
+ * Las geometrías que lo usen deben pasar por `ponerGasto`. Lo que trae la parte en negativo es vidrio: no se gasta y
+ * refleja el cielo.
  */
 export function envejecer(material: MeshLambertMaterial, { color, alto, fuerza }: Desgaste): void {
   const uniformes = {
@@ -49,7 +51,8 @@ export function envejecer(material: MeshLambertMaterial, { color, alto, fuerza }
         float mojado = 1.0 - smoothstep(0.0, altoHumedad * (0.33 + 0.67 * cal), vMuro.y);
         vec3 gastado = mix(vec3(1.0), humedad, mojado * (0.05 + grano));
         gastado *= 1.0 + 0.16 * (cal - 0.5) + 0.1 * (grano - 0.5);
-        diffuseColor.rgb *= max(vec3(0.0), mix(vec3(1.0), gastado, vMuro.z * fuerza));`,
+        diffuseColor.rgb *= max(vec3(0.0), mix(vec3(1.0), gastado, max(vMuro.z, 0.0) * fuerza));`,
+      emissivemap_fragment: reflejar('-vMuro.z', DE_EDIFICIO),
     });
   };
 }
