@@ -230,9 +230,9 @@ export function pintada(
 }
 
 /** El canal que bordea el alero. Casi siempre es oscuro. */
-export const canal = (largo: number, altura: number, color = HIERRO): Detalle => ({
+export const canal = (largo: number, altura: number, color = HIERRO, en = 0): Detalle => ({
   tipo: 'adorno',
-  en: [0],
+  en: [en],
   // El borde de la teja baja 0,38 m respecto al muro y sale 0,9 m.
   base: altura - 0.46,
   piezas: [{ forma: 'caja', centro: [0, 0.07, 0.93], medidas: [largo, 0.14, 0.12], color }],
