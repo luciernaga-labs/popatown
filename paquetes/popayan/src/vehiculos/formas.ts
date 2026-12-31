@@ -2,9 +2,13 @@ import type { Medida, Pieza } from '@popatown/core';
 import { vara } from '../objetos/formas.ts';
 
 export const NEGRO = 0x1b1c1e;
-export const LLANTA = 0x1f2022;
-export const RIN = 0xa9adb0;
-export const VIDRIO = 0x2b3842;
+export const LLANTA = 0x2a2b2d;
+/** El hueco de la llanta: más oscuro que el caucho, o no se distinguen. */
+export const HUECO = 0x0b0c0d;
+export const RIN = 0x94999c;
+/** Casi negros, como se ven de día. Arriba entra luz por el otro lado del carro y se aclaran un poco. */
+export const VIDRIO = 0x07090b;
+export const VIDRIO_ARRIBA = 0x2a343b;
 export const LUZ = 0xfff3d6;
 /** Como el policarbonato de una farola apagada. */
 export const FAROLA = 0xdde3e6;
@@ -29,6 +33,14 @@ export const pegado = (filas: readonly (readonly Medida[])[], color: number): Pi
   forma: 'lamina',
   filas,
   color,
+});
+
+/** Lo mismo, sobre la lata de un carro: solo se dibuja por fuera. */
+export const calco = (filas: readonly (readonly Medida[])[], color: number): Pieza => ({
+  forma: 'lamina',
+  filas,
+  color,
+  desde: [0, 0.6, 0],
 });
 
 const enCirculo = ([x, y, z]: Medida, radio: number, vuelta: number): Medida => {

@@ -1,5 +1,5 @@
 import type { Medida, Pieza } from '@popatown/core';
-import { casco, pegado } from './formas.ts';
+import { calco, casco } from './formas.ts';
 import { leer, type Par } from './piel.ts';
 
 /** Una planta de la cabina, a cierta altura. */
@@ -74,13 +74,13 @@ function nivelEn(cabina: Cabina, fino: boolean, parte: number): Nivel {
   return { y, medio: de('medio'), atras: de('atras'), adelante: de('adelante') };
 }
 
+/** En qué parte del alto de los vidrios se quiebra la cabina. */
+export const quiebreDe = ({ niveles: [base, medio, techo] }: Cabina) =>
+  (medio.y - base.y) / (techo.y - base.y);
+
 /** Las filas de un vidrio: sus dos bordes, y el quiebre de la cabina si queda entre ellos. */
-const filasDe = (
-  { niveles: [base, medio, techo] }: Cabina,
-  [abajo, arriba]: Par,
-  fino: boolean,
-) => {
-  const quiebre = (medio.y - base.y) / (techo.y - base.y);
+const filasDe = (cabina: Cabina, [abajo, arriba]: Par, fino: boolean) => {
+  const quiebre = quiebreDe(cabina);
   return fino && quiebre > abajo && quiebre < arriba ? [abajo, quiebre, arriba] : [abajo, arriba];
 };
 
@@ -102,7 +102,7 @@ export const parabrisas = (
       .reverse(),
     ...mitad,
   ];
-  return pegado(
+  return calco(
     filasDe(cabina, alto, fino).map((parte) => {
       const nivel = nivelEn(cabina, fino, parte);
       const orilla = planta(nivel, cabina, fino)
@@ -119,39 +119,148 @@ export const parabrisas = (
   );
 };
 
+/** Una figura de cuatro puntas sobre el parabrisas (`1`) o el vidrio de atrás (`-1`), a los dos lados. */
+export const siluetasAlFrente = (
+  cabina: Cabina,
+  hacia: 1 | -1,
+  { centro, medio, alto: [abajo, arriba], color, capa }: Silueta,
+): Pieza[] =>
+  [-1, 1].map((lado) => {
+    const en = (parte: number, x: number): Medida => {
+      const nivel = nivelEn(cabina, true, parte);
+      const orilla = planta(nivel, cabina, true)
+        .filter(([, , z]) => (z - (nivel.atras + nivel.adelante) / 2) * hacia > 0)
+        .map(([suya, , z]): Par => [suya, z])
+        .toSorted((a, b) => a[0] - b[0]);
+      const salida = SALIDA.fino * capa;
+      return [lado * x, nivel.y + salida * 0.6, leer(orilla, x) + hacia * salida];
+    };
+    return calco(
+      [
+        [en(abajo, centro - medio), en(abajo, centro + medio)],
+        [en(arriba, centro - medio * 0.8), en(arriba, centro + medio * 0.8)],
+      ],
+      color,
+    );
+  });
+
+/** Lo mismo sobre las ventanas. `centro` es su `z`. */
+export const siluetasAlLado = (
+  cabina: Cabina,
+  margen: Par,
+  { centro, medio, alto: [abajo, arriba], color, capa }: Silueta,
+): Pieza[] =>
+  [-1, 1].map((lado) => {
+    const en = (querido: number, z: number): Medida => {
+      // Ninguna sube más que el vidrio.
+      const vidrio = Math.min(
+        leer(paralDe(cabina, 'atras', margen[0]), z),
+        leer(paralDe(cabina, 'adelante', -margen[1]), z),
+      );
+      const parte = Math.max(abajo, Math.min(querido, vidrio - 0.06));
+      const nivel = nivelEn(cabina, true, parte);
+      const orilla = planta(nivel, cabina, true).map(([x, , suya]): Par => [suya, x]);
+      return [lado * (leer(orilla, z) + SALIDA.fino * capa), nivel.y, z];
+    };
+    // Echadas hacia atrás, como un espaldar.
+    return calco(
+      [
+        [en(abajo, centro - medio), en(abajo, centro + medio)],
+        [en(arriba, centro - medio - 0.05), en(arriba, centro + medio * 0.5 - 0.05)],
+      ],
+      color,
+    );
+  });
+
+export interface Silueta {
+  /** Metros: a cada lado del centro si va al frente, o su `z` si va en una ventana. */
+  readonly centro: number;
+  readonly medio: number;
+  /** En partes del alto de los vidrios. */
+  readonly alto: Par;
+  readonly color: number;
+  readonly capa: number;
+}
+
 /** De qué `z` a qué `z` va una ventana. Infinito es hasta el paral de la punta, con su inclinación. */
 export type Tramo = Par;
 
-/** Una ventana a los dos lados. `margen` es la lámina que queda hasta la esquina de la cabina. */
+/** Cuánto se redondean las esquinas de arriba, en partes del alto. */
+const ESQUINA = 0.28;
+const menorSuave = (a: number, b: number) =>
+  Math.min(a, b) - Math.max(ESQUINA - Math.abs(a - b), 0) ** 2 / (4 * ESQUINA);
+
+/** El paral de una punta de la cabina, como pares de `z` y parte del alto, por el borde del vidrio. */
+function paralDe(cabina: Cabina, campo: 'atras' | 'adelante', margen: number): Par[] {
+  const [base, , techo] = cabina.niveles;
+  const puntos = cabina.niveles
+    .slice(0, 3)
+    .map((nivel): Par => [nivel[campo] + margen, (nivel.y - base.y) / (techo.y - base.y)]);
+  const [, medio = [0, 0], arriba = [0, 0]] = puntos;
+  // Sigue derecho por encima del techo: así la esquina se redondea parejo por los dos lados.
+  puntos.push([arriba[0] * 2 - medio[0], arriba[1] * 2 - medio[1]]);
+  return puntos.toSorted((a, b) => a[0] - b[0]);
+}
+
+/**
+ * Una ventana a los dos lados. `margen` es la lámina que queda hasta el paral de cada punta, y `tope`
+ * hasta dónde sube la ventana entera, si esto es solo una tajada: de ahí salen las esquinas redondas.
+ */
 export const ventana = (
   cabina: Cabina,
   [desde, hasta]: Tramo,
-  alto: Par,
+  [abajo, arriba]: Par,
   margen: Par,
   fino: boolean,
   color: number,
   capa = 1,
+  tope = arriba,
 ): Pieza[] => {
-  // Las esquinas de arriba van recortadas donde la ventana llega a la punta de la cabina.
-  const columnas = fino ? [0, 0.16, 0.84, 1] : [0, 1];
-  const filas = filasDe(cabina, alto, fino);
-  return [-1, 1].map((lado) =>
-    pegado(
-      filas.map((parte, j) =>
-        columnas.map((columna, i): Medida => {
-          const enPunta =
-            (i === 0 && desde === -Infinity) || (i === columnas.length - 1 && hasta === Infinity);
-          const recorte = fino && enPunta && j === filas.length - 1 ? 0.12 : 0;
-          const nivel = nivelEn(cabina, fino, parte - recorte);
-          const [atras, adelante] = [
-            Math.max(desde, nivel.atras + margen[0]),
-            Math.min(hasta, nivel.adelante - margen[1]),
-          ];
-          const z = entre(atras, adelante, columna);
-          const orilla = planta(nivel, cabina, fino).map(([x, , suya]): Par => [suya, x]);
-          return [lado * (leer(orilla, z) + SALIDA[cual(fino)] * capa), nivel.y, z];
-        }),
+  const parales = [
+    paralDe(cabina, 'atras', margen[0]),
+    paralDe(cabina, 'adelante', -margen[1]),
+  ] as const;
+  const zetaDe = (i: 0 | 1, parte: number) =>
+    leer(
+      parales[i].map(([z, suya]): Par => [suya, z]).toSorted((a, b) => a[0] - b[0]),
+      parte,
+    );
+  const [atras, adelante] = [Math.max(desde, zetaDe(0, abajo)), Math.min(hasta, zetaDe(1, abajo))];
+  const altoEn = (z: number) =>
+    Math.max(
+      abajo,
+      Math.min(
+        arriba,
+        menorSuave(leer(parales[0], z), Math.min(tope, menorSuave(leer(parales[1], z), tope))),
       ),
+    );
+  const esquinas = ([0, 1] as const).flatMap((i) => {
+    const [quiebre, punta] = [zetaDe(i, arriba), zetaDe(i, tope)];
+    const lejos = Math.abs(zetaDe(i, tope + ESQUINA / 2) - punta) * 2;
+    return arriba < tope ? [quiebre] : [-1, -0.5, 0, 0.5, 1].map((parte) => punta + parte * lejos);
+  });
+  const zetas = [atras, ...(fino ? esquinas : []), adelante]
+    .filter((z) => z >= atras && z <= adelante)
+    .toSorted((a, b) => a - b)
+    .filter((z, i, todas) => i === 0 || z - (todas[i - 1] ?? z) > 0.004);
+  const enLaCabina = (lado: number, z: number, parte: number): Medida => {
+    const nivel = nivelEn(cabina, fino, parte);
+    const orilla = planta(nivel, cabina, fino).map(([x, , suya]): Par => [suya, x]);
+    return [lado * (leer(orilla, z) + SALIDA[cual(fino)] * capa), nivel.y, z];
+  };
+  // De lejos basta un cuadro, con la inclinación de cada paral.
+  const deLejos = (parte: number) => [
+    Math.max(desde, zetaDe(0, parte)),
+    Math.min(hasta, zetaDe(1, parte)),
+  ];
+  return [-1, 1].map((lado) =>
+    calco(
+      fino
+        ? [
+            zetas.map((z) => enLaCabina(lado, z, abajo)),
+            zetas.map((z) => enLaCabina(lado, z, altoEn(z))),
+          ]
+        : [abajo, arriba].map((parte) => deLejos(parte).map((z) => enLaCabina(lado, z, parte))),
       color,
     ),
   );

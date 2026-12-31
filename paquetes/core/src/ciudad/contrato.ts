@@ -539,7 +539,7 @@ export interface Vehiculo {
 
 /** Cómo se ve un vehículo, con el pie en el piso, el centro en el origen y el frente hacia +z. */
 export interface ModeloDeVehiculo {
-  readonly cerca: PiezasDeVehiculo;
+  readonly cerca: PiezasDeCerca;
   readonly lejos: PiezasDeVehiculo;
   /** Colores sRGB. Cada carro toma uno al azar. */
   readonly pinturas: readonly number[];
@@ -553,6 +553,31 @@ export interface PiezasDeVehiculo {
   readonly pintadas: readonly Pieza[];
   /** Brillan de noche con su propio color. */
   readonly luces: readonly Pieza[];
+}
+
+/** Lo que se mueve o se prende, que de lejos no se nota. */
+export interface PiezasDeCerca extends PiezasDeVehiculo {
+  /** Las luces que se avivan al frenar. */
+  readonly stops?: readonly Pieza[];
+  /** Si faltan, las llantas van entre las fijas y no giran. */
+  readonly rodaje?: Rodaje;
+}
+
+export interface Rodaje {
+  /** Metros, a la banda de caucho. */
+  readonly radio: number;
+  /** Cuántas veces se repite el dibujo del rin en una vuelta. */
+  readonly brazos: number;
+  /** Hasta cuatro. Las que comparten `piezas` se guardan una sola vez. */
+  readonly ruedas: readonly Rueda[];
+}
+
+export interface Rueda {
+  readonly centro: Medida;
+  /** Voltea con el timón. */
+  readonly dobla?: boolean;
+  /** Con el eje en el origen, a lo ancho, y la cara de afuera hacia +x. En el otro lado se da la vuelta. */
+  readonly piezas: readonly Pieza[];
 }
 
 /** Cuántos vehículos andan por las calles, alrededor de quien juega. */
@@ -663,6 +688,8 @@ export type Pieza =
       readonly filas: readonly (readonly Medida[])[];
       /** Cosida por el primer punto de cada fila; lo demás lo mueve el viento. Solo en un adorno de fachada. */
       readonly alViento?: boolean;
+      /** Un punto que le queda por detrás. Con él solo se dibuja la cara de afuera: para lo que va pegado. */
+      readonly desde?: Medida;
       readonly color: number;
       readonly tonos?: Tonos;
     }

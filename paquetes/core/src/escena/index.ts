@@ -382,7 +382,7 @@ export async function crearEscena(
       const { antes, ahora, parte } = circulacion;
       transito.alumbrar(lucesDeNoche?.nivel() ?? 0);
       transito.mover(antes, ahora, parte, dondeMirar());
-      transito.parquear(paseo.parqueados, dondeMirar(), paseo.carro);
+      transito.parquear(paseo.parqueados, dondeMirar(), paseo.carro, quietos ? 0 : avance);
     }
     const hayCarros = transito?.seVe(camara) ?? false;
     const sopla = brisa.soplar(avance, paseo.hora, quietos);

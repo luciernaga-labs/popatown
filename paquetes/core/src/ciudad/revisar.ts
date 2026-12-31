@@ -768,7 +768,18 @@ function revisarVehiculo(clave: string, modelo: ModeloDeVehiculo, problemas: str
   if (pinturas.some(colorMalo)) {
     problemas.push(`${clave}: una pintura no está entre 0 y 0xffffff.`);
   }
-  for (const [version, partes] of Object.entries({ cerca, lejos })) {
+  const { rodaje, ...quietas } = cerca;
+  const { radio = 1, brazos = 1, ruedas = [] } = rodaje ?? {};
+  crearRevisor(problemas)(clave, 'radio de una rueda', radio);
+  if (!(Number.isInteger(brazos) && brazos > 0)) {
+    problemas.push(`${clave}: el rin necesita al menos un brazo.`);
+  }
+  if (rodaje && !(ruedas.length > 0 && ruedas.length <= 4)) {
+    problemas.push(`${clave}: lleva de una a cuatro ruedas.`);
+  }
+  const deRueda = ruedas.map(({ piezas }, i) => [`rueda ${i + 1}`, piezas] as const);
+  const deCerca = { ...quietas, ...Object.fromEntries(deRueda) };
+  for (const [version, partes] of Object.entries({ cerca: deCerca, lejos })) {
     for (const [parte, piezas] of Object.entries<readonly Pieza[]>({ ...partes })) {
       const nombre = `${clave}, ${parte} de ${version}`;
       if (piezas.length === 0) problemas.push(`${nombre}: no tiene piezas.`);

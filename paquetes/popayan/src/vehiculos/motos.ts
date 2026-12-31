@@ -1,4 +1,11 @@
-import type { Medida, ModeloDeVehiculo, Pieza, PiezasDeVehiculo } from '@popatown/core';
+import type {
+  Medida,
+  ModeloDeVehiculo,
+  Pieza,
+  PiezasDeCerca,
+  PiezasDeVehiculo,
+  Rodaje,
+} from '@popatown/core';
 import { caja, vara } from '../objetos/formas.ts';
 import {
   aLosLados,
@@ -41,26 +48,36 @@ interface Rueda {
   readonly brazos: number;
 }
 
-/** De cerca se ve al otro lado, así que la llanta es un aro. De lejos basta un disco. */
-const ruedaDeMoto = (z: number, { radio, grueso, brazos }: Rueda, fino: boolean): Pieza[] => {
-  const centro: Medida = [0, radio, z];
+/** De cerca se ve al otro lado, así que la llanta es un aro. Va en el origen, para que gire. */
+const ruedaDeMoto = ({ radio, grueso, brazos }: Rueda): Pieza[] => {
+  const centro: Medida = [0, 0, 0];
   const alambre = brazos > 6;
   const rin = radio - grueso * 2;
-  if (!fino) {
-    return [
-      cilindro(centro, radio, grueso * 1.6, 12, LLANTA),
-      ...aLosLados(grueso * 0.8 + 0.008, (x) =>
-        redondel([x, radio, z], rin * 0.85, alambre ? 0x8b8f93 : 0x4a4e52),
-      ),
-    ];
-  }
   return [
     caucho(centro, radio, grueso, 18, 5),
     aro(centro, [rin - 0.018, rin + 0.02], 18, alambre ? CROMO : 0x3a3d40),
     ...radios(centro, rin, alambre ? 0.005 : 0.024, brazos, alambre ? CROMO : 0x3a3d40),
     cilindro(centro, 0.045, 0.13, 6, MOTOR),
-    redondel([0.06, radio, z], radio * 0.36, 0x7d8184),
+    redondel([0.06, 0, 0], radio * 0.36, 0x7d8184),
   ];
+};
+
+/** De lejos basta un disco, que no gira. */
+const ruedaDeLejos = (z: number, { radio, grueso, brazos }: Rueda): Pieza[] => [
+  cilindro([0, radio, z], radio, grueso * 1.6, 12, LLANTA),
+  ...aLosLados(grueso * 0.8 + 0.008, (x) =>
+    redondel([x, radio, z], (radio - grueso * 2) * 0.85, brazos > 6 ? 0x8b8f93 : 0x4a4e52),
+  ),
+];
+
+/** La de adelante no voltea: tendría que voltear también la horquilla. La curva se ve en la inclinación. */
+const rodajeDeMoto = (ejes: readonly number[], una: Rueda): Rodaje => {
+  const piezas = ruedaDeMoto(una);
+  return {
+    radio: una.radio,
+    brazos: una.brazos,
+    ruedas: ejes.map((z) => ({ centro: [0, una.radio, z], piezas })),
+  };
 };
 
 /** Una lámina curva sobre la llanta. Los ángulos van en vueltas: 0 es adelante y 0,25 arriba. */
@@ -214,6 +231,7 @@ interface DeCalle {
   readonly fijas: (fino: boolean) => Pieza[];
   readonly pintadas: (fino: boolean) => Pieza[];
   readonly luces: readonly Pieza[];
+  readonly stop: Pieza;
 }
 
 const EJES = [-0.64, 0.67] as const;
@@ -402,10 +420,8 @@ const deTrabajo: DeCalle = {
         ]
       : []),
   ],
-  luces: [
-    redondel([0, 0.93, 0.575], 0.088, LUZ, true),
-    caja([0, 0.79, -0.97], [0.15, 0.08, 0.05], FRENO),
-  ],
+  luces: [redondel([0, 0.93, 0.575], 0.088, LUZ, true)],
+  stop: caja([0, 0.79, -0.97], [0.15, 0.08, 0.05], FRENO),
 };
 
 /** Tanque ancho con aletas, cola levantada, llantas gordas y farol de pico. */
@@ -545,8 +561,8 @@ const deportiva: DeCalle = {
       ],
       LUZ,
     ),
-    caja([0, 0.92, -0.95], [0.12, 0.05, 0.04], FRENO),
   ],
+  stop: caja([0, 0.92, -0.95], [0.12, 0.05, 0.04], FRENO),
 };
 
 function deCalle(clase: DeCalle, { ropa, pareja, caja: baul, pinturas }: Moto): ModeloDeVehiculo {
@@ -558,7 +574,7 @@ function deCalle(clase: DeCalle, { ropa, pareja, caja: baul, pinturas }: Moto): 
     detalle: Detalle = fino ? deCerca : 'lejos',
   ): PiezasDeVehiculo => ({
     fijas: [
-      ...EJES.flatMap((eje) => ruedaDeMoto(eje, clase.rueda, fino)),
+      ...(fino ? [] : EJES.flatMap((eje) => ruedaDeLejos(eje, clase.rueda))),
       ...clase.fijas(fino),
       ...manubrio(y, z, medio, fino),
       ...sentado(ropa, clase.postura, detalle),
@@ -567,18 +583,24 @@ function deCalle(clase: DeCalle, { ropa, pareja, caja: baul, pinturas }: Moto): 
       ...(fino ? [...espejos(y, z), ...cola(0.76, -1.0, clase.cola)] : []),
     ],
     pintadas: clase.pintadas(fino),
-    luces: clase.luces,
+    luces: fino ? clase.luces : [...clase.luces, clase.stop],
   });
-  return { cerca: version(true), lejos: version(false), pinturas };
+  const cerca: PiezasDeCerca = {
+    ...version(true),
+    stops: [clase.stop],
+    rodaje: rodajeDeMoto(EJES, clase.rueda),
+  };
+  return { cerca, lejos: version(false), pinturas };
 }
 
 /** Llantas chiquitas, escudo adelante, plataforma para los pies y todo el motor tapado. */
 function automatica({ ropa, pinturas }: Moto): ModeloDeVehiculo {
   const llanta: Rueda = { radio: 0.24, grueso: 0.058, brazos: 5 };
   const [atras, adelante] = [-0.62, 0.66];
+  const stop = caja([0, 0.79, -0.98], [0.16, 0.07, 0.04], FRENO);
   const version = (fino: boolean): PiezasDeVehiculo => ({
     fijas: [
-      ...[atras, adelante].flatMap((z) => ruedaDeMoto(z, llanta, fino)),
+      ...(fino ? [] : [atras, adelante].flatMap((z) => ruedaDeLejos(z, llanta))),
       // El asiento, con un escalón para quien va atrás.
       panzudo(
         [
@@ -712,10 +734,15 @@ function automatica({ ropa, pinturas }: Moto): ModeloDeVehiculo {
           LUZ,
         ),
       ),
-      caja([0, 0.79, -0.98], [0.16, 0.07, 0.04], FRENO),
+      ...(fino ? [] : [stop]),
     ],
   });
-  return { cerca: version(true), lejos: version(false), pinturas };
+  const cerca: PiezasDeCerca = {
+    ...version(true),
+    stops: [stop],
+    rodaje: rodajeDeMoto([atras, adelante], llanta),
+  };
+  return { cerca, lejos: version(false), pinturas };
 }
 
 const PIEL = 0xa9764f;
