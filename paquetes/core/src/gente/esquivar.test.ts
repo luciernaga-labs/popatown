@@ -59,3 +59,16 @@ test('en un andén angosto se aparta hasta donde cabe, por el lado con más camp
   expect(apartarse(0.3)).toBe(-0.4);
   expect(apartarse(-0.3)).toBe(0.5);
 });
+
+test('le da la vuelta a un carro atravesado en su camino', () => {
+  // Atravesado de lado a lado y un poco corrido, con la trompa al norte.
+  const carro = { x: 15, z: -1, otraPunta: { x: 15, z: 1.6 }, radio: 0.85 };
+  let apartado = 0;
+  for (let t = 0; t < 25; t += 1 / 60) {
+    const persona = { x: t * 1.3, z: 0 };
+    apartado = esquivar(ruta, persona, carro, apartado, 1 / 60);
+    const alEje = Math.hypot(persona.x - 15, Math.max(-1 - apartado, apartado - 1.6, 0));
+    expect(alEje).toBeGreaterThan(carro.radio);
+  }
+  expect(apartado).toBeCloseTo(0);
+});

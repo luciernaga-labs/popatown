@@ -18,7 +18,7 @@ export interface Visible extends Pose {
 }
 
 /** Metros en que un carro crece al entrar a lo que se dibuja, y encoge al salir del mapa. */
-const BORDE = 20;
+export const BORDE = 20;
 
 /**
  * Los carros que se dibujan, del más cerca al más lejos. `parte` dice cuánto va del estado anterior al

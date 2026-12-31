@@ -6,7 +6,7 @@ Una representación digital de Popayán, la Ciudad Blanca de Colombia, hecha con
 
 [![Representación digital de la Catedral de Popayán y el Parque Caldas, en Popatown](apps/juego/public/compartir.jpg)](https://popatown.com)
 
-Está en construcción. Hoy lo más detallado es el Parque Caldas, con sus fachadas, árboles, puestos, aves y la gente que lo llena; varias cuadras de las calles 4 y 5 hasta la Ermita, y el teatro, la biblioteca y dos museos. Por las calles pasan carros y motos. El día pasa: se entra a las 9 de la mañana y en 18 minutos vuelven a ser las 9; de noche alumbran los faroles, la Catedral y algunas ventanas.
+Está en construcción. Hoy lo más detallado es el Parque Caldas, con sus fachadas, árboles, puestos, aves y la gente que lo llena; varias cuadras de las calles 4 y 5 hasta la Ermita, y el teatro, la biblioteca y dos museos. Por las calles pasan carros y motos, y los que están parqueados se pueden manejar. El día pasa: se entra a las 9 de la mañana y en 18 minutos vuelven a ser las 9; de noche alumbran los faroles, la Catedral y algunas ventanas.
 
 ## Correrlo
 
@@ -26,6 +26,7 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Pulgar en la mitad izquierda | Caminar; empujado hasta el borde, correr |
 | Pulgar en la mitad derecha | Mirar |
 | Botón de abajo | Subirse al monopatín o bajarse; ahí la palanca de lado dobla |
+| Botón con un carro | Aparece junto a un carro parqueado: manejarlo o bajarse. El pulgar izquierdo acelera, frena y dobla |
 
 | Con teclado y ratón | Qué hace |
 |---|---|
@@ -34,6 +35,7 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Clic en la ciudad y mover el ratón | Mirar |
 | `Shift` | Correr |
 | `E` | Subirse al monopatín o bajarse; ahí `A` y `D` doblan, `S` frena y `Shift` acelera más |
+| `E` junto a un carro parqueado | Manejarlo o bajarse, con las mismas teclas. Si hay un carro al alcance, la `E` es para él y no para el monopatín |
 | `Esc` | Soltar el ratón |
 
 ## Ver una hora

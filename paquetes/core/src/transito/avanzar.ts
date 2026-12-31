@@ -36,11 +36,17 @@ export interface Circulacion extends Trafico {
   readonly reloj: number;
 }
 
+/** Alguien a pie, o un carro que no va en la fila. */
+export interface Estorbo extends Punto {
+  /** Los puntos del borde, si es un carro. */
+  readonly borde?: readonly Punto[];
+}
+
 /** Lo que rodea a los carros en un paso. */
 export interface Alrededor {
   readonly foco: Foco;
-  /** Los puntos ante los que se frena, como el jugador. */
-  readonly estorbos?: readonly Punto[];
+  /** Ante quienes se frena, como el jugador. */
+  readonly estorbos?: readonly Estorbo[];
   /** Nadie se mueve, pero al que se aleja se le busca otro sitio. */
   readonly quietos?: boolean;
 }
@@ -50,6 +56,9 @@ export interface Alrededor {
 const VISTA_DE_ESTORBO = 24;
 /** A cada lado del carro, cuánto se respeta a quien está a pie. */
 const RESPETO = 0.65;
+/** Lo mismo ante otro carro, y cuánto puede medir del centro a una punta. */
+const RESPETO_A_UN_CARRO = 0.1;
+const MEDIO_CARRO = 4;
 /** Del estorbo a la trompa. */
 const FRENTE_AL_ESTORBO = 1.4;
 /** Del estorbo a la trompa, lo más cerca que llega aunque no alcance a frenar. */
@@ -108,10 +117,10 @@ export function avanzarTrafico(
   const reloj = quietos ? antes.reloj : antes.reloj + dt;
   const nuevo = { semilla, densidad, foco: { x: foco.x, z: foco.z }, reloj };
   if (haySalto(antes.foco, foco)) {
-    const carros = sembrar(calles, semilla, densidad, foco, antes.carros);
+    const carros = sembrar(calles, semilla, densidad, foco, antes.carros, estorbos);
     return { ...nuevo, carros, cruces: {} };
   }
-  const carros = reubicar(antes.carros, calles, semilla, densidad, foco, dt);
+  const carros = reubicar(antes.carros, calles, semilla, densidad, foco, dt, estorbos);
   if (quietos) return { ...nuevo, carros, cruces: soltarTurnos(antes.cruces, carros) };
 
   const cuerpos = ubicarCuerpos(red, vehiculos, carros);
@@ -199,31 +208,40 @@ function topeDe(
   );
 }
 
-/** Metros de la trompa a quien esté a pie en su camino. Es negativo si ya lo tiene al lado. */
+/**
+ * Metros de la trompa a quien esté en su camino. Es negativo si es alguien a pie que ya tiene al lado: ahí
+ * sigue. Ante un carro nunca lo es, porque de la trompa hacia atrás no hay por dónde seguir.
+ */
 function alEstorbo(
   red: Red,
   { ruta, avance }: Carro,
   { largo, ancho, adelanta }: Medidas,
-  estorbos: readonly Punto[],
+  estorbos: readonly Estorbo[],
 ): number {
-  if (estorbos.every((punto) => quedaLejos(red, ruta, avance, punto, VISTA_DE_ESTORBO))) {
+  const alcance = VISTA_DE_ESTORBO + MEDIO_CARRO;
+  if (estorbos.every((punto) => quedaLejos(red, ruta, avance, punto, alcance))) {
     return Number.POSITIVE_INFINITY;
   }
   const aqui = dondeVa(red, ruta, avance, adelanta);
-  const cerca = estorbos.filter(
-    ({ x, z }) => Math.hypot(x - aqui.x, z - aqui.z) < VISTA_DE_ESTORBO,
-  );
+  const cerca = estorbos
+    .flatMap(({ borde, ...centro }) =>
+      borde
+        ? borde.map((punto) => ({ ...punto, respeto: RESPETO_A_UN_CARRO, desde: 0 }))
+        : [{ ...centro, respeto: RESPETO, desde: -largo / 2 }],
+    )
+    .filter(({ x, z }) => Math.hypot(x - aqui.x, z - aqui.z) < VISTA_DE_ESTORBO);
   if (cerca.length === 0) return Number.POSITIVE_INFINITY;
   const PASO = 0.5;
   for (let metros = -largo / 2; metros < VISTA_DE_ESTORBO; metros += PASO) {
     const { x, z, rumbo } = dondeVa(red, ruta, avance + metros, adelanta);
     const [sen, cos] = [Math.sin(rumbo), Math.cos(rumbo)];
-    const enElCamino = cerca.some((estorbo) => {
+    const enElCamino = cerca.find((estorbo) => {
+      if (metros < estorbo.desde) return false;
       const [dx, dz] = [estorbo.x - x, estorbo.z - z];
       const lado = Math.abs(dx * cos + dz * sen);
-      return Math.abs(dx * sen - dz * cos) <= PASO && lado < ancho / 2 + RESPETO;
+      return Math.abs(dx * sen - dz * cos) <= PASO && lado < ancho / 2 + estorbo.respeto;
     });
-    if (enElCamino) return metros - PASO - largo / 2;
+    if (enElCamino) return Math.max(metros - PASO - largo / 2, enElCamino.desde);
   }
   return Number.POSITIVE_INFINITY;
 }

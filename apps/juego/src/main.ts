@@ -1,4 +1,4 @@
-import { crearEscena, type Palanca } from '@popatown/core/escena';
+import { type CarroALaMano, crearEscena, type Palanca } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
 import { horaLocal, leerHora } from './hora.ts';
 import { medir } from './medir.ts';
@@ -17,6 +17,9 @@ const palanca = buscar('#palanca');
 const pomo = buscar('#palanca span');
 const ayuda = buscar('#ayuda');
 const monopatin = buscar<HTMLButtonElement>('#monopatin');
+const carro = buscar<HTMLButtonElement>('#carro');
+const textoDelCarro = buscar('#carro span');
+const avisoDelCarro = buscar('#aviso-carro');
 const portada = buscar('#portada');
 const barra = buscar<HTMLProgressElement>('#portada progress');
 
@@ -54,12 +57,14 @@ const escena = await crearEscena(lienzo, ciudad, {
   alMontar: (montado) => {
     monopatin.ariaPressed = String(montado);
   },
+  alCambiarCarro: mostrarCarro,
 }).catch((error: unknown) => {
   barra.replaceWith('No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.');
   throw error;
 });
 monopatin.addEventListener('click', escena.montar);
 monopatin.hidden = mide;
+carro.addEventListener('click', escena.usarCarro);
 if (hora !== undefined && !mide) {
   escena.fijarHora(hora);
   mostrar();
@@ -69,6 +74,17 @@ if (mide) medir(escena, popayan, lienzo, { evaluado, aparecio }, [llegadaAlPuent
 function mostrar(): void {
   portada.remove();
   ayuda.hidden = mide;
+}
+
+/** Al manejar, el monopatín va guardado: su botón le deja el sitio al de bajarse. */
+function mostrarCarro(cual: CarroALaMano): void {
+  if (mide) return;
+  carro.hidden = cual === 'lejos';
+  textoDelCarro.textContent = cual === 'manejando' ? 'Bajarse' : 'Manejar';
+  monopatin.hidden = cual === 'manejando';
+  avisoDelCarro.hidden = cual === 'lejos';
+  if (cual === 'manejando') ayuda.hidden = true;
+  avisoDelCarro.dataset['carro'] = cual;
 }
 
 function dibujarPalanca(donde: Palanca | undefined): void {

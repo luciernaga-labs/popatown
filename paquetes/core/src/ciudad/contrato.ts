@@ -512,6 +512,15 @@ export interface Trafico {
   /** Por kilómetro de calle. Hay un tope: ver `transito/reparto.ts`. */
   readonly densidad: number;
   readonly semilla: number;
+  /** Los que están quietos junto al andén, donde la calle da el ancho. Si falta, no hay. */
+  readonly parqueados?: Parqueadero;
+}
+
+export interface Parqueadero {
+  /** De 0 a 1: qué parte de los sitios donde cabe uno está ocupada. */
+  readonly ocupacion: number;
+  /** Claves en `Ciudad.vehiculos`. A todos se puede subir quien juega. */
+  readonly vehiculos: readonly string[];
 }
 
 /** El semáforo de una calle. Los que comparten un cruce se turnan porque sus verdes no se juntan. */

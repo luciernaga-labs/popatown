@@ -1,6 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import { type EstadoDeAves, entreAves } from '../animales/aves.ts';
 import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
+import { crearDetras, type Detras, seguirAlCarro } from '../camara/detras.ts';
 import { crearOjos } from '../camara/ojos.ts';
 import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
@@ -8,6 +9,7 @@ import { doblarManubrio, girarHacia } from '../mundo/monopatin.ts';
 import {
   avanzar,
   type Condiciones,
+  carrosDelJugador,
   crearMundo,
   type Entorno,
   frenar,
@@ -18,13 +20,19 @@ import {
   repartirTiempo,
   seMueve,
 } from '../mundo/mundo.ts';
+import { bajarse, carroAlAlcance, subirse } from '../mundo/subirse.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
+import type { Pose } from '../transito/carro.ts';
+import type { Bulto } from '../transito/esquivar.ts';
+import type { Parqueado } from '../transito/parqueados.ts';
 import type { Foco } from '../transito/reparto.ts';
 import type { Entrada } from './entrada.ts';
 
 /** Metros. Así ni la esquina de la imagen alcanza el muro en el que uno se recuesta. */
 export const CERCA_A_PIE = 0.1;
+/** Metros. Más lejos, nadie se fija en que la gente atraviese un carro que el jugador dejó. */
+const CARROS_DE_LA_GENTE = 60;
 /** Metros. Lo que levanta la tabla del monopatín. */
 const ALTO_DE_LA_TABLA = 0.15;
 
@@ -46,14 +54,35 @@ export interface Paseo {
   /** Segundos de juego. */
   readonly segundos: number;
   /** Pasa el tiempo y dice si quien camina o su mirada siguen moviéndose. Sin `ritmo`, la hora no cambia. */
-  seguir(segundos: number, quietos: boolean, ritmo?: readonly Ritmo[]): boolean;
+  seguir(
+    segundos: number,
+    quietos: boolean,
+    ritmo?: readonly Ritmo[],
+    gente?: readonly Punto[],
+  ): boolean;
   /** Pasa el tiempo sin que nadie camine ni cambie la hora, como cuando la cámara la lleva una toma. */
   esperar(segundos: number, quietos: boolean, foco: Foco): void;
   ponerCamara(camara: PerspectiveCamera): void;
   /** Cómo se dibuja el monopatín en este cuadro. Falta si va a pie. */
   readonly monopatin: Montura | undefined;
+  /** El carro que maneja, como se dibuja en este cuadro. */
+  readonly carro: CarroEnMano | undefined;
+  readonly parqueados: readonly Parqueado[];
+  /** Lo que ocupan el carro que maneja y los que ha dejado cerca. */
+  readonly bultos: readonly Bulto[];
+  /** Si hay un carro parqueado al que se pueda subir desde ahí. */
+  readonly carroCerca: boolean;
+  /** Se sube al carro que tenga al alcance. Dice si se subió. */
+  subirse(): boolean;
+  /** Se baja a un lado del carro. Dice si había por dónde. */
+  bajarse(): boolean;
   /** Lo detiene en seco. */
   frenar(): void;
+}
+
+export interface CarroEnMano extends Pose, Pick<Parqueado, 'id' | 'vehiculo' | 'tono'> {
+  /** Metros por segundo, siempre positiva. */
+  readonly rapidez: number;
 }
 
 export interface Montura {
@@ -92,6 +121,35 @@ export function crearPaseo(
   const ojos = crearOjos(alturaEn(en), conVaiven);
   let altura = ojos.mover(alturaEn(en), 0, 0);
 
+  /** Solo al manejar. */
+  let detras: Detras | undefined;
+  let ojo: (Punto & { readonly y: number }) | undefined;
+  let rumboDelCarro = 0;
+  let alcanza = { jugador: mundo.jugador, parqueados: mundo.parqueados, hay: false };
+
+  /** Al subirse o bajarse no viaja de un sitio al otro: aparece. */
+  const cambiar = (nuevo: typeof mundo): boolean => {
+    if (nuevo === mundo) return false;
+    mundo = nuevo;
+    antes = { ...antes, jugador: mundo.jugador, parqueados: mundo.parqueados };
+    en = mundo.jugador;
+    rumboDelCarro = mundo.jugador.rumbo;
+    detras = mundo.jugador.carro && crearDetras(entorno.choques, alturaEn);
+    ojo = undefined;
+    return true;
+  };
+  /** La cámara sigue al carro. Dice si todavía se mueve. */
+  const seguirDetras = (rumbo: number, segundos: number): boolean => {
+    if (!detras) return false;
+    const mirada = { rumbo: entrada.orden().rumbo, inclinacion: entrada.inclinacion() };
+    const giro = girarHacia(rumboDelCarro, rumbo);
+    rumboDelCarro = rumbo;
+    const nueva = seguirAlCarro(mirada, giro, rumbo, entrada.sinMirar(), segundos);
+    entrada.ponerMirada(nueva);
+    ojo = detras.mover(en, nueva, segundos);
+    return !nueva.llego || !detras.quieta();
+  };
+
   const pasar = (segundos: number, orden: Orden, condiciones: Condiciones) => {
     const reparto = repartirTiempo(guardado, segundos);
     guardado = reparto.guardado;
@@ -123,6 +181,32 @@ export function crearPaseo(
         rapidez: Math.abs(monopatin.velocidad),
       };
     },
+    get carro() {
+      const { carro, rumbo: ahora } = mundo.jugador;
+      if (!carro) return undefined;
+      const { id, vehiculo, tono, velocidad } = carro;
+      const { rumbo } = antes.jugador;
+      return {
+        ...{ id, vehiculo, tono, x: en.x, z: en.z },
+        rumbo: rumbo + girarHacia(rumbo, ahora) * (guardado / PASO),
+        rapidez: Math.abs(velocidad),
+      };
+    },
+    get bultos() {
+      return carrosDelJugador(mundo, entorno.calles, CARROS_DE_LA_GENTE);
+    },
+    get parqueados() {
+      return mundo.parqueados;
+    },
+    get carroCerca() {
+      const { jugador, parqueados } = mundo;
+      if (alcanza.jugador !== jugador || alcanza.parqueados !== parqueados) {
+        alcanza = { jugador, parqueados, hay: carroAlAlcance(mundo, entorno) !== undefined };
+      }
+      return alcanza.hay;
+    },
+    subirse: () => cambiar(subirse(mundo, entorno)),
+    bajarse: () => cambiar(bajarse(mundo, entorno)),
     frenar() {
       mundo = frenar(mundo);
       antes = { ...antes, jugador: mundo.jugador };
@@ -151,10 +235,10 @@ export function crearPaseo(
     esperar(segundos, quietos, foco) {
       pasar(segundos, QUIETO, { quietos, foco });
     },
-    seguir(segundos, quietos, ritmo) {
+    seguir(segundos, quietos, ritmo, gente) {
       const gira = entrada.girar(segundos);
       const orden = entrada.orden();
-      pasar(segundos, orden, { quietos, ritmo });
+      pasar(segundos, orden, { quietos, ritmo, gente });
       const parado = !seMueve(mundo.jugador, orden);
       // Al parar se dibuja donde quedó de verdad: entre dos pasos se vería un temblor al volver a arrancar.
       if (parado) antes = { ...antes, jugador: mundo.jugador };
@@ -167,13 +251,17 @@ export function crearPaseo(
         alArrancar?.();
       }
       en = nueva;
-      const rueda = mundo.jugador.monopatin !== undefined;
-      const piso = alturaEn(en, mundo.jugador.arriba) + (rueda ? ALTO_DE_LA_TABLA : 0);
+      const rueda = mundo.jugador.monopatin !== undefined || detras !== undefined;
+      const piso =
+        alturaEn(en, mundo.jugador.arriba) + (mundo.jugador.monopatin ? ALTO_DE_LA_TABLA : 0);
       altura = ojos.mover(piso, rueda ? 0 : andado, segundos);
-      return gira || !parado || !ojos.quietos();
+      const rumbo = a.rumbo + girarHacia(a.rumbo, b.rumbo) * parte;
+      const sigue = seguirDetras(rumbo, segundos);
+      return gira || sigue || !parado || !ojos.quietos();
     },
     ponerCamara(camara) {
-      camara.position.set(en.x, altura, en.z);
+      if (ojo) camara.position.set(ojo.x, ojo.y, ojo.z);
+      else camara.position.set(en.x, altura, en.z);
       camara.rotation.set(entrada.inclinacion(), -entrada.orden().rumbo, 0, 'YXZ');
     },
   };

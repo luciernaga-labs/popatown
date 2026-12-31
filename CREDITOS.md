@@ -72,7 +72,7 @@ Los letreros se miraron en fotos propias del proyecto (29-12-2026), en fotos de 
 
 ## Código adaptado
 
-- [Bogotown](https://github.com/juliannunezbarrero/bogotown), © 2026 Julián Núñez y colaboradores, con [licencia MIT](apps/juego/public/licencias/bogotown.txt). De ahí se adapta el andar de la gente, y se toman los valores de velocidad, ratón y vaivén al caminar en primera persona. También se adapta parte del tránsito: cómo se arma la red de calles, los giros permitidos, las curvas suaves en las esquinas y la forma de acelerar y frenar.
+- [Bogotown](https://github.com/juliannunezbarrero/bogotown), © 2026 Julián Núñez y colaboradores, con [licencia MIT](apps/juego/public/licencias/bogotown.txt). De ahí se adapta el andar de la gente, y se toman los valores de velocidad, ratón y vaivén al caminar en primera persona. También se adapta parte del tránsito: cómo se arma la red de calles, los giros permitidos, las curvas suaves en las esquinas y la forma de acelerar y frenar. Del manejo de carros se toman ideas, no código: el límite de la curva por el agarre y cómo la cámara se arrima ante un muro y vuelve.
 
 ## Inspiración
 

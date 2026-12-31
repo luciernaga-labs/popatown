@@ -11,10 +11,17 @@ import type { Ciudad, Ritmo } from '../ciudad/contrato.ts';
 import { pasarHora } from '../luz/dia.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { abrirNegocios, type NegocioPuesto, postesAbiertos } from '../negocios/negocios.ts';
-import { avanzarTrafico, type Circulacion, crearCirculacion } from '../transito/avanzar.ts';
+import {
+  avanzarTrafico,
+  type Circulacion,
+  crearCirculacion,
+  type Estorbo,
+} from '../transito/avanzar.ts';
 import type { Calles } from '../transito/calles.ts';
-import { type Bulto, bultosCerca, rodear } from '../transito/esquivar.ts';
+import { type Bulto, bordeDe, bultosCerca, rodear } from '../transito/esquivar.ts';
+import { type Parqueado, parqueadosCerca } from '../transito/parqueados.ts';
 import type { Foco } from '../transito/reparto.ts';
+import { type Marcha, manejar } from './manejo.ts';
 import { girarHacia, rodar, trasElGolpe } from './monopatin.ts';
 
 /** Lo que se le pide al jugador en un paso, venga de teclas, de dedos o de una prueba. */
@@ -37,7 +44,11 @@ export interface Jugador extends Punto {
   readonly arriba?: true;
   /** Falta si va a pie. La velocidad es en metros por segundo, negativa si va para atrás. */
   readonly monopatin?: { readonly velocidad: number };
+  /** El carro que maneja. Falta si no va en uno. Ahí `x`, `z` y `rumbo` son los del carro. */
+  readonly carro?: CarroPropio;
 }
+
+export interface CarroPropio extends Pick<Parqueado, 'id' | 'vehiculo' | 'tono'>, Marcha {}
 
 /** Todo lo que cambia mientras se juega. Son solo datos: se puede guardar y seguir después. */
 export interface Mundo {
@@ -51,6 +62,8 @@ export interface Mundo {
   readonly abiertos: readonly string[];
   /** Los carros en la calle. Falta si la ciudad no tiene tránsito. */
   readonly circulacion?: Circulacion;
+  /** Los carros quietos. El que maneja el jugador no está: vuelve a la lista donde lo deje. */
+  readonly parqueados: readonly Parqueado[];
 }
 
 /** Lo que rodea al jugador. No cambia al jugar: lo que cambia está en `Mundo`. */
@@ -62,6 +75,15 @@ export interface Entorno {
   readonly aves?: Aves;
   readonly negocios?: readonly NegocioPuesto[];
   readonly calles?: Calles | undefined;
+  /** Falta si no hay a qué carro subirse. */
+  readonly manejo?: Manejo | undefined;
+}
+
+export interface Manejo {
+  /** Los de un carro: no se sale de la calzada. */
+  readonly choques: Choques;
+  /** Cómo están los carros parqueados al empezar. */
+  readonly inicio: readonly Parqueado[];
 }
 
 /** Lo que puede cambiar de un cuadro a otro sin ser parte del mundo. */
@@ -72,6 +94,8 @@ export interface Condiciones {
   readonly quietos?: boolean;
   /** Alrededor de dónde andan los carros. Si falta, alrededor del jugador. */
   readonly foco?: Foco | undefined;
+  /** Dónde va quien camina cerca. Solo hace falta al manejar. */
+  readonly gente?: readonly Punto[] | undefined;
 }
 
 /** Segundos de cada paso. Es fijo para que en un equipo lento y en uno rápido se llegue al mismo sitio. */
@@ -97,6 +121,7 @@ export function crearMundo(
     aves = SIN_AVES,
     negocios = [],
     calles,
+    manejo,
   }: Omit<Entorno, 'choques'> = {},
 ): Mundo {
   const punto = crearProyeccion(origen).aMetros(paseo?.desde ?? origen);
@@ -108,6 +133,7 @@ export function crearMundo(
     animales: animales.inicio,
     aves: aves.inicio,
     abiertos: abrirNegocios(negocios, [], hora, { ...punto, radio: RADIO_JUGADOR }),
+    parqueados: manejo?.inicio ?? [],
     ...(calles && trafico ? { circulacion: crearCirculacion(calles, trafico, punto) } : {}),
   };
 }
@@ -126,9 +152,11 @@ export function ponerHora(
 export function avanzar(
   mundo: Mundo,
   orden: Orden,
-  { choques, arriba, animales = SIN_ANIMALES, aves = SIN_AVES, negocios = [], calles }: Entorno,
-  { ritmo, quietos = false, foco }: Condiciones = {},
+  entorno: Entorno,
+  { ritmo, quietos = false, foco, gente = [] }: Condiciones = {},
 ): Mundo {
+  const { choques, arriba, animales = SIN_ANIMALES, aves = SIN_AVES } = entorno;
+  const { negocios = [], calles, manejo } = entorno;
   const paso = mundo.paso + 1;
   const hora = ritmo ? pasarHora(mundo.hora, PASO, ritmo) : mundo.hora;
   // Abren antes de que el jugador se mueva: así choca con ellos desde este mismo paso.
@@ -136,23 +164,28 @@ export function avanzar(
   const puestos = postesAbiertos(negocios, abiertos);
   const { circulacion } = mundo;
   const tocaMoverlos = paso % PASOS_POR_CARRO === 0;
+  const medidas = calles?.vehiculos[mundo.jugador.carro?.vehiculo ?? ''];
   const enLaCalle =
-    calles && circulacion && !mundo.jugador.arriba && seMueve(mundo.jugador, orden)
-      ? bultosCerca(circulacion, calles, mundo.jugador, CARROS_CERCA)
+    calles && !mundo.jugador.arriba && seMueve(mundo.jugador, orden)
+      ? carrosCerca(mundo, calles, CARROS_CERCA + (medidas?.largo ?? 0) / 2)
       : [];
-  const movido =
-    arriba && mundo.jugador.arriba
-      ? moverJugador(mundo.jugador, orden, arriba.choques, [], enLaCalle)
-      : moverJugador(
-          mundo.jugador,
-          orden,
-          choques,
-          [...estorbosDeAnimales(animales, mundo.animales), ...puestos],
-          enLaCalle,
-        );
-  const jugador = arriba ? ubicar(movido, arriba) : movido;
+  const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos];
+  const mover = (): Jugador => {
+    const { carro } = mundo.jugador;
+    if (carro && medidas && manejo) {
+      const via = { choques: manejo.choques, estorbos, carros: enLaCalle, gente };
+      return moverCarro(mundo.jugador, carro, orden, medidas, via);
+    }
+    const movido =
+      arriba && mundo.jugador.arriba
+        ? moverJugador(mundo.jugador, orden, arriba.choques, [], enLaCalle)
+        : moverJugador(mundo.jugador, orden, choques, estorbos, enLaCalle);
+    return arriba ? ubicar(movido, arriba) : movido;
+  };
+  const jugador = mover();
   // Animales y carros van después: así miran dónde quedó de verdad quien camina, y nunca se le meten encima.
-  const visita = { ahora: jugador, radio: RADIO_JUGADOR, segundos: PASO, quietos, hora };
+  const radio = medidas ? medidas.largo / 2 : RADIO_JUGADOR;
+  const visita = { ahora: jugador, radio, segundos: PASO, quietos, hora };
   return {
     ...mundo,
     paso,
@@ -167,12 +200,44 @@ export function avanzar(
         circulacion: avanzarTrafico(
           circulacion,
           calles,
-          { foco: foco ?? jugador, estorbos: jugador.arriba ? [] : [jugador], quietos },
+          { foco: foco ?? jugador, estorbos: anteQuienFrenan(mundo, jugador, calles), quietos },
           PASO * PASOS_POR_CARRO,
         ),
       }),
   };
 }
+
+/** Lo que ocupan los carros que andan y los parqueados, alrededor del jugador. */
+export function carrosCerca(mundo: Mundo, calles: Calles, metros: number): Bulto[] {
+  const { circulacion, parqueados, jugador } = mundo;
+  return [
+    ...(circulacion ? bultosCerca(circulacion, calles, jugador, metros) : []),
+    ...parqueadosCerca(parqueados, calles.vehiculos, jugador, metros),
+  ];
+}
+
+/** El carro que maneja el jugador y los que ha dejado a menos de esos metros. */
+export function carrosDelJugador(
+  { parqueados, jugador }: Mundo,
+  calles: Calles | undefined,
+  metros: number,
+): Bulto[] {
+  const { carro } = jugador;
+  const suyos = [
+    ...(carro ? [{ ...carro, ...jugador }] : []),
+    ...parqueados.filter(({ movido }) => movido),
+  ];
+  return calles ? parqueadosCerca(suyos, calles.vehiculos, jugador, metros) : [];
+}
+
+/** El jugador, con su carro si lo lleva, y los que ha dejado por ahí. Los demás parqueados no estorban. */
+const anteQuienFrenan = (mundo: Mundo, jugador: Jugador, calles: Calles): readonly Estorbo[] => [
+  ...(jugador.arriba || jugador.carro ? [] : [jugador]),
+  ...carrosDelJugador({ ...mundo, jugador }, calles, Number.POSITIVE_INFINITY).map((bulto) => ({
+    ...{ x: bulto.x, z: bulto.z },
+    borde: bordeDe(bulto),
+  })),
+];
 
 /** Anota si quedó por encima de un puente o por el suelo. */
 function ubicar({ arriba: iba, ...jugador }: Jugador, arriba: Arriba): Jugador {
@@ -180,24 +245,48 @@ function ubicar({ arriba: iba, ...jugador }: Jugador, arriba: Arriba): Jugador {
 }
 
 /** Si en este paso puede cambiar de sitio o de rumbo. */
-export function seMueve({ rumbo, monopatin }: Jugador, orden: Orden): boolean {
+export function seMueve({ rumbo, monopatin, carro }: Jugador, orden: Orden): boolean {
+  if (carro) return orden.adelante !== 0 || carro.velocidad !== 0 || carro.timon !== 0;
   // Bajarse también cuenta, aunque no se mueva de ahí.
   if (!orden.monopatin) return orden.adelante !== 0 || orden.lado !== 0 || monopatin !== undefined;
   const quieto = monopatin?.velocidad === 0 && girarHacia(rumbo, orden.rumbo) === 0;
   return orden.adelante !== 0 || !quieto;
 }
 
-/** Detiene el monopatín en seco, como al salir de la página. */
-export const frenar = (mundo: Mundo): Mundo =>
-  mundo.jugador.monopatin
-    ? { ...mundo, jugador: { ...mundo.jugador, monopatin: { velocidad: 0 } } }
+/** Detiene el monopatín o el carro en seco, como al salir de la página. */
+export function frenar(mundo: Mundo): Mundo {
+  const { jugador } = mundo;
+  if (jugador.carro) {
+    return { ...mundo, jugador: { ...jugador, carro: { ...jugador.carro, velocidad: 0 } } };
+  }
+  return jugador.monopatin
+    ? { ...mundo, jugador: { ...jugador, monopatin: { velocidad: 0 } } }
     : mundo;
+}
 
 type Obstaculos = readonly [
   choques: Choques,
   estorbos: Parameters<Choques['mover']>[3],
   carros: readonly Bulto[],
 ];
+
+function moverCarro(
+  jugador: Jugador,
+  { velocidad, timon, ...cual }: CarroPropio,
+  orden: Orden,
+  medidas: Pick<Bulto, 'largo' | 'ancho'>,
+  via: Parameters<typeof manejar>[3],
+): Jugador {
+  const { x, z, rumbo } = jugador;
+  const { pose, ...marcha } = manejar(
+    { pose: { x, z, rumbo }, velocidad, timon },
+    orden,
+    medidas,
+    via,
+    PASO,
+  );
+  return { ...pose, carro: { ...cual, ...marcha } };
+}
 
 function moverJugador(jugador: Jugador, orden: Orden, ...obstaculos: Obstaculos): Jugador {
   if (orden.monopatin) return moverEnMonopatin(jugador, orden, obstaculos);

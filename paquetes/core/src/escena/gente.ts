@@ -21,7 +21,7 @@ import { crearAndenes } from '../gente/andenes.ts';
 import { type Aspecto, type Carga, vestir } from '../gente/aspecto.ts';
 import { bailar } from '../gente/bailar.ts';
 import { crearCercanos } from '../gente/cercanos.ts';
-import { esquivar } from '../gente/esquivar.ts';
+import { type Encuentro, esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
 import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
 import { quedarse } from '../gente/quedarse.ts';
@@ -31,6 +31,7 @@ import type { Vector } from '../malla/malla.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
 import type { Relieve } from '../suelo/relieve.ts';
+import { type Bulto, lejosDelBulto } from '../transito/esquivar.ts';
 import { abrirFalda, crearPartes, type Parte } from './cuerpo.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas } from './manchas.ts';
@@ -50,6 +51,12 @@ const ZAPATO = 0x2a2725;
 const SOMBRA_DE_CARRITO = { adelante: 0.92, veces: 2 };
 /** Metros. Más cerca, la cámara vería a la persona por dentro. */
 const EN_LA_CARA = 0.5;
+/** Metros de alguien a un carro: más cerca, saldría por entre las latas. */
+const CONTRA_EL_CARRO = 0.1;
+/** Metros a los que alguien empieza a fijarse en un carro. */
+const VE_EL_CARRO = 16;
+/** Metros. La calzada queda más abajo que el resto del piso: así se sabe quién está cruzando. */
+const BAJO_EL_ANDEN = 0.05;
 /** Desde esos metros, alguien se mueve en uno de cada tantos cuadros: de lejos no se nota. */
 const TURNOS = [
   { desde: 55, cada: 3 },
@@ -66,6 +73,8 @@ export interface Mirada {
   readonly jugador?: Punto;
   /** Metros por segundo del jugador si va en monopatín: se le quitan desde más lejos. */
   readonly rapidez?: number | undefined;
+  /** El carro del jugador y los que ha dejado cerca: se apartan de ellos antes que de él. */
+  readonly carros?: readonly Bulto[];
 }
 
 export interface GenteEnEscena {
@@ -76,6 +85,8 @@ export interface GenteEnEscena {
   acercar(camara: PerspectiveCamera): boolean;
   /** Pone a cada quien donde va en ese segundo. Quietos, no se mueven de ahí. */
   mover(segundos: number, quietos: boolean, mirada?: Mirada): void;
+  /** Dónde van los que cruzan la calzada a menos de esos metros. */
+  enLaCalzada(cerca: Punto, metros: number): Punto[];
   /** Si la cámara alcanza a ver a alguien. No sabe si un edificio lo tapa. */
   seVe(camara: PerspectiveCamera): boolean;
 }
@@ -198,7 +209,14 @@ export function crearGente(
   tactil: boolean,
 ): GenteEnEscena {
   const grupo = new Group();
-  const vacio = { grupo, abrir() {}, acercar: () => false, mover() {}, seVe: () => false };
+  const vacio = {
+    grupo,
+    abrir() {},
+    acercar: () => false,
+    mover() {},
+    enLaCalzada: () => [],
+    seVe: () => false,
+  };
   if (!ciudad.gente) return vacio;
   const { semilla } = ciudad.gente;
   const { partes: suelo, terrenoEn } = relieve;
@@ -256,6 +274,8 @@ export function crearGente(
       carritoPuesto: { matrices: new Float32Array(16), color: BLANCO, formas: undefined },
       /** Metros que va apartado de su ruta. */
       apartado: 0,
+      /** Lo mismo, en el mapa. */
+      corrido: SIN_CORRERSE,
       /** El segundo de la última vez que se calculó. */
       puesto: undefined as number | undefined,
       seDibuja: true,
@@ -315,8 +335,7 @@ export function crearGente(
     segundos: number,
     quietos: boolean,
     lejos: number,
-    jugador?: Punto,
-    rapidez?: number,
+    { jugador, rapidez, carros }: Mirada,
   ) => {
     const { persona, aspecto, esfera } = alguien;
     const postura = posar(persona, aspecto, segundos, quietos);
@@ -324,8 +343,11 @@ export function crearGente(
     alguien.puesto = segundos;
     const [x, y, z] = postura.tronco.origen;
     const { frente } = postura.tronco;
-    const apartado = jugador ? correrse(alguien, jugador, pasaron, frente, rapidez) : SIN_CORRERSE;
+    const apartado = jugador
+      ? correrse(alguien, jugador, pasaron, frente, rapidez, carros)
+      : SIN_CORRERSE;
     if (!jugador) alguien.apartado = 0;
+    alguien.corrido = apartado ?? SIN_CORRERSE;
     alguien.seDibuja = apartado !== undefined;
     if (!apartado) return;
     const piso = pisoDe(persona, { x: x + apartado.x, z: z + apartado.z });
@@ -379,9 +401,9 @@ export function crearGente(
       abiertos = cuales;
     },
     acercar: ({ position: { x, z } }) => acercarA({ x, z }),
-    mover(segundos, quietos, { camara: desde, jugador, rapidez } = {}) {
+    mover(segundos, quietos, mirada = {}) {
       // Quietos, nadie vuelve a calcularlos cuando la cámara gira: hay que ponerlos a todos.
-      const camara = quietos ? undefined : desde;
+      const camara = quietos ? undefined : mirada.camara;
       cuadro++;
       const cambio = quietos !== quietosAntes;
       quietosAntes = quietos;
@@ -402,7 +424,7 @@ export function crearGente(
         const lejos = camara ? esfera.center.distanceTo(camara.position) : 0;
         const cada = TURNOS.find(({ desde }) => lejos > desde)?.cada ?? 1;
         const leToca = alguien.puesto === undefined || cambio || (cuadro + i) % cada === 0;
-        if (leToca) poner(alguien, segundos, quietos, lejos, jugador, rapidez);
+        if (leToca) poner(alguien, segundos, quietos, lejos, mirada);
         return alguien.seDibuja;
       });
       const mismos =
@@ -420,6 +442,15 @@ export function crearGente(
       }
       manchas.instanceMatrix.needsUpdate = true;
     },
+    enLaCalzada: (cerca, metros) =>
+      gente.flatMap((alguien) => {
+        const { x, z } = alguien.esfera.center;
+        if (Math.hypot(x - cerca.x, z - cerca.z) > metros || falta(alguien)) return [];
+        // A quien ya quedó contra un carro no se le espera: se quedarían los dos ahí.
+        if (alguien.puesto !== undefined && !alguien.seDibuja) return [];
+        const en = { x: x + alguien.corrido.x, z: z + alguien.corrido.z };
+        return relieve.alturaEn(en) < terrenoEn(en) - BAJO_EL_ANDEN ? [en] : [];
+      }),
     seVe(camara) {
       enfocar(camara);
       return gente.some((alguien) => !falta(alguien) && estaEnVista(alguien, camara));
@@ -514,19 +545,29 @@ function correrse(
   pasaron: number,
   [fx, , fz]: Vector,
   rapidez?: number,
+  carros: readonly Bulto[] = [],
 ): Punto | undefined {
   const { recorrido } = alguien.persona;
   const { x, z } = alguien.esfera.center;
   let corrido = SIN_CORRERSE;
   if (recorrido.tipo === 'ruta') {
     const { desde, hasta, largo } = recorrido;
-    const metros = esquivar(recorrido, { x, z }, jugador, alguien.apartado, pasaron, rapidez);
+    const metros = esquivar(
+      recorrido,
+      { x, z },
+      carroCercano({ x, z }, carros) ?? jugador,
+      alguien.apartado,
+      pasaron,
+      rapidez,
+    );
     alguien.apartado = metros;
     corrido = {
       x: ((desde.z - hasta.z) / largo) * metros,
       z: ((hasta.x - desde.x) / largo) * metros,
     };
   }
+  const queda = { x: x + corrido.x, z: z + corrido.z };
+  if (carros.some((carro) => lejosDelBulto(queda, carro) < CONTRA_EL_CARRO)) return undefined;
   const lejos = Math.hypot(x + corrido.x - jugador.x, z + corrido.z - jugador.z);
   const { adelante } = SOMBRA_DE_CARRITO;
   const alCarrito = llevaCarrito(alguien.persona)
@@ -536,6 +577,20 @@ function correrse(
       )
     : lejos;
   return Math.min(lejos, alCarrito) < EN_LA_CARA ? undefined : corrido;
+}
+
+/** El carro que alguien tiene más cerca, de punta a punta. */
+function carroCercano(persona: Punto, carros: readonly Bulto[]): Encuentro | undefined {
+  let cercano: { readonly carro: Bulto; readonly lejos: number } | undefined;
+  for (const carro of carros) {
+    const lejos = lejosDelBulto(persona, carro);
+    if (lejos < (cercano?.lejos ?? VE_EL_CARRO)) cercano = { carro, lejos };
+  }
+  if (!cercano) return undefined;
+  const { x, z, rumbo, largo, ancho } = cercano.carro;
+  const recto = (largo - ancho) / 2;
+  const [dx, dz] = [Math.sin(rumbo) * recto, -Math.cos(rumbo) * recto];
+  return { x: x + dx, z: z + dz, otraPunta: { x: x - dx, z: z - dz }, radio: ancho / 2 };
 }
 
 /** De pie cuelga del tronco; sentada sigue las piernas. */

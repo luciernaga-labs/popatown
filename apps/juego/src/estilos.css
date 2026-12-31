@@ -186,16 +186,55 @@ kbd {
 }
 
 /* Solo con dedos: en un teclado es la E. */
-#monopatin {
+#monopatin,
+#carro {
   display: none;
 }
 
+#aviso-carro {
+  position: fixed;
+  bottom: 64px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 8px 16px;
+  translate: -50% 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 85%);
+  color: #222;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+#aviso-carro[data-carro="cerca"] .manejando,
+#aviso-carro[data-carro="manejando"] .cerca {
+  display: none;
+}
+
+/* Al manejar solo hace falta leerlo una vez. */
+#aviso-carro[data-carro="manejando"] {
+  animation: irse 1s 7s forwards;
+}
+
+@keyframes irse {
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
 #palanca[hidden],
+#aviso-carro[hidden],
 #ayuda[hidden] {
   display: none;
 }
 
 @media (pointer: coarse) {
+  #aviso-carro {
+    display: none;
+  }
+
   #ayuda .con-teclas {
     display: none;
   }
@@ -211,7 +250,8 @@ kbd {
   }
 
   /* En el medio alcanzan los dos pulgares, y ninguno descansa ahí. */
-  #monopatin:not([hidden]) {
+  #monopatin:not([hidden]),
+  #carro:not([hidden]) {
     position: fixed;
     bottom: calc(env(safe-area-inset-bottom) + 16px);
     left: 50%;
@@ -233,6 +273,25 @@ kbd {
     background: #8c3f26;
   }
 
+  /* Queda encima del monopatín, y en su sitio cuando él no está. */
+  #carro:not([hidden]) {
+    bottom: calc(env(safe-area-inset-bottom) + 100px);
+    padding: 6px 4px;
+    background: #8c3f26;
+    font: inherit;
+    font-weight: 600;
+  }
+
+  #monopatin[hidden] ~ #carro:not([hidden]) {
+    bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+
+  #carro svg {
+    width: 38px;
+    margin: 0 auto;
+  }
+
+  #carro svg,
   #monopatin svg {
     display: block;
     fill: none;

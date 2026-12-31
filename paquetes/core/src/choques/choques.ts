@@ -8,6 +8,10 @@ export interface Choques {
    * `otros` son los estorbos que cambian de sitio.
    */
   mover(desde: Punto, hacia: Punto, radio: number, otros?: readonly Poste[]): Punto;
+  /** Si un círculo cabe ahí sin tocar nada. */
+  cabe(en: Punto, radio: number, otros?: readonly Poste[]): boolean;
+  /** Metros que se puede ir derecho de un punto a otro sin acercarse a un muro. No mira los postes. */
+  alcance(desde: Punto, hacia: Punto, radio: number): number;
 }
 
 /** Metros. Lado de cada cuadro en que se reparten los estorbos, para mirar solo los cercanos. */
@@ -20,6 +24,8 @@ const AVANCE = 0.15;
 const PASADAS = 3;
 /** Metros. Lo que puede quedar metido después de las pasadas. */
 const TOLERANCIA = 0.005;
+/** Metros entre un punto y otro al mirar si un muro se atraviesa. */
+const PASO_AL_MIRAR = 0.25;
 
 interface Cuadro {
   readonly muros: Lado[];
@@ -81,8 +87,48 @@ export function crearChoques({ muros, postes }: Estorbos): Choques {
       }
       return en;
     },
+    cabe(en, radio, otros = []) {
+      const { muros, postes } = cuadros.get(`${indice(en.x)},${indice(en.z)}`) ?? NADA;
+      const libre = (punto: Punto, minimo: number) =>
+        Math.hypot(en.x - punto.x, en.z - punto.z) >= minimo - TOLERANCIA;
+      const lejosDe = (poste: Poste) => libre(poste.centro, radio + poste.radio);
+      return (
+        muros.every((muro) => libre(masCerca(en, muro), radio)) &&
+        postes.every(lejosDe) &&
+        otros.every(lejosDe)
+      );
+    },
+    alcance(desde, hacia, radio) {
+      const [dx, dz] = [hacia.x - desde.x, hacia.z - desde.z];
+      const largo = Math.hypot(dx, dz);
+      for (let metros = PASO_AL_MIRAR; metros < largo + PASO_AL_MIRAR; metros += PASO_AL_MIRAR) {
+        const parte = Math.min(metros / largo, 1);
+        const en = { x: desde.x + dx * parte, z: desde.z + dz * parte };
+        const { muros } = cuadros.get(`${indice(en.x)},${indice(en.z)}`) ?? NADA;
+        const toca = muros.some((muro) => {
+          const { x, z } = masCerca(en, muro);
+          return Math.hypot(en.x - x, en.z - z) < radio;
+        });
+        if (toca) return metros - PASO_AL_MIRAR;
+      }
+      return largo;
+    },
   };
 }
+
+/** Lo que estorba en uno o en el otro. */
+export const juntarChoques = (uno: Choques, otro: Choques): Choques => ({
+  mover(desde, hacia, radio, otros) {
+    const llega = uno.mover(desde, hacia, radio, otros);
+    const queda = otro.mover(desde, llega, radio, otros);
+    const cerca = Math.hypot(queda.x - llega.x, queda.z - llega.z) < TOLERANCIA;
+    // El segundo pudo desviarlo hacia lo del primero.
+    return cerca || uno.cabe(queda, radio, otros) ? queda : desde;
+  },
+  cabe: (en, radio, otros) => uno.cabe(en, radio, otros) && otro.cabe(en, radio),
+  alcance: (desde, hacia, radio) =>
+    Math.min(uno.alcance(desde, hacia, radio), otro.alcance(desde, hacia, radio)),
+});
 
 const indice = (metros: number) => Math.floor(metros / CUADRO);
 

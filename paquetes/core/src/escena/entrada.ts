@@ -1,3 +1,4 @@
+import type { Mirada } from '../camara/detras.ts';
 import { crearDedos, type Palanca } from '../mandos/dedos.ts';
 import { crearGirador } from '../mandos/giro.ts';
 import type { Orden } from '../mundo/mundo.ts';
@@ -9,7 +10,7 @@ const SENSIBILIDAD_DEDO = 0.006;
 /** Radianes. Un poco antes de la vertical, para que la vista no se voltee. */
 const MIRAR_ARRIBA = 1.45;
 const MIRAR_ABAJO = -1.28;
-/** Por el sitio en el teclado, como las demás: sube y baja del monopatín. */
+/** Por el sitio en el teclado, como las demás: sube y baja del carro que esté al alcance o, si no hay, del monopatín. */
 const MONTAR = 'KeyE';
 
 type Tecla =
@@ -45,26 +46,37 @@ export interface Entrada {
   orden(): Orden;
   /** Radianes hacia arriba. */
   inclinacion(): number;
-  /** Se sube al monopatín, o se baja. */
+  /** Se sube al monopatín, o se baja. En carro no hace nada. */
   montar(): void;
+  /** Se sube al carro que tenga al alcance, o se baja. Dice si se pudo. */
+  usarCarro(): boolean;
+  /** Cambia hacia dónde mira, como cuando la cámara sigue al carro. */
+  ponerMirada(mirada: Mirada): void;
+  /** Segundos desde que la persona movió la mirada. */
+  sinMirar(): number;
 }
 
 interface AvisosDeEntrada {
   readonly alCambiar: () => void;
   readonly alMoverPalanca?: ((palanca: Palanca | undefined) => void) | undefined;
   readonly alMontar?: ((montado: boolean) => void) | undefined;
+  /** Sube a la persona al carro que tenga al alcance, y dice si se subió. */
+  readonly subirse: () => boolean;
+  /** La baja del carro, y dice si se bajó. */
+  readonly bajarse: () => boolean;
 }
 
 /** Vuelve teclas, ratón y dedos una `Orden`. Avisa cuando algo cambia. */
 export function crearEntrada(
   lienzo: HTMLCanvasElement,
   rumboInicial: number,
-  { alCambiar, alMoverPalanca, alMontar }: AvisosDeEntrada,
+  { alCambiar, alMoverPalanca, alMontar, subirse, bajarse }: AvisosDeEntrada,
 ): Entrada {
   let rumbo = rumboInicial;
   let inclinacion = 0;
   let arrastra = false;
-  let montado = false;
+  let modo: 'pie' | 'monopatin' | 'carro' = 'pie';
+  let sinMirar = 0;
   const abajo = new Set<string>();
   const { ownerDocument: pagina } = lienzo;
 
@@ -73,6 +85,7 @@ export function crearEntrada(
 
   /** En radianes, a la derecha y hacia arriba. */
   const mirar = (derecha: number, arriba: number) => {
+    if (derecha !== 0 || arriba !== 0) sinMirar = 0;
     rumbo += derecha;
     inclinacion = Math.min(Math.max(inclinacion + arriba, MIRAR_ABAJO), MIRAR_ARRIBA);
   };
@@ -81,9 +94,21 @@ export function crearEntrada(
     alCambiar();
   };
   const montar = () => {
-    montado = !montado;
-    alMontar?.(montado);
+    if (modo === 'carro') return;
+    modo = modo === 'monopatin' ? 'pie' : 'monopatin';
+    alMontar?.(modo === 'monopatin');
     alCambiar();
+  };
+  const usarCarro = () => {
+    const enCarro = modo === 'carro';
+    if (!(enCarro ? bajarse() : subirse())) return false;
+    // El monopatín se guarda: al bajarse queda a pie.
+    if (modo === 'monopatin') alMontar?.(false);
+    modo = enCarro ? 'pie' : 'carro';
+    sinMirar = Number.POSITIVE_INFINITY;
+    girador.parar();
+    alCambiar();
+    return true;
   };
   const soltarTodo = () => {
     abajo.clear();
@@ -103,7 +128,7 @@ export function crearEntrada(
     addEventListener('keydown', (evento) => {
       const { code, metaKey, ctrlKey, altKey, repeat } = evento;
       if (metaKey || ctrlKey || altKey) return;
-      if (code === MONTAR && !repeat) montar();
+      if (code === MONTAR && !repeat && !usarCarro()) montar();
       if (!(code in TECLAS)) return;
       evento.preventDefault();
       if (abajo.has(code)) return;
@@ -162,16 +187,22 @@ export function crearEntrada(
 
   const oprimida = (cual: Tecla) => [...abajo].some((code) => TECLAS[code] === cual);
   const eje = (mas: Tecla, menos: Tecla) => Number(oprimida(mas)) - Number(oprimida(menos));
+  const haciaElLado = (pulgar: number) => {
+    if (modo === 'monopatin') return 0;
+    return eje('derecha', 'izquierda') + pulgar * (modo === 'carro' ? TIMON_DEL_PULGAR : 1);
+  };
   return {
     escuchar,
     girar(segundos) {
       // En monopatín, ir de lado es doblar: la mirada gira y él la sigue.
-      const dobla = montado ? eje('derecha', 'izquierda') + suavizar(dedos.empuje().lado) : 0;
+      const dobla =
+        modo === 'monopatin' ? eje('derecha', 'izquierda') + suavizar(dedos.empuje().lado) : 0;
       const pide = {
         x: Math.min(Math.max(eje('mirarDerecha', 'mirarIzquierda') + dobla, -1), 1),
         y: eje('mirarArriba', 'mirarAbajo'),
       };
       const { x, y } = girador.avanzar(pide, segundos);
+      sinMirar += segundos;
       mirar(x, y);
       return pide.x !== 0 || pide.y !== 0 || !girador.quieto();
     },
@@ -179,16 +210,24 @@ export function crearEntrada(
       const empuje = dedos.empuje();
       return {
         adelante: eje('adelante', 'atras') + empuje.adelante,
-        lado: montado ? 0 : eje('derecha', 'izquierda') + empuje.lado,
+        lado: haciaElLado(empuje.lado),
         rumbo,
         correr: oprimida('correr') || empuje.correr,
-        monopatin: montado,
+        monopatin: modo === 'monopatin',
       };
     },
     inclinacion: () => inclinacion,
     montar,
+    usarCarro,
+    ponerMirada(mirada) {
+      ({ rumbo, inclinacion } = mirada);
+    },
+    sinMirar: () => sinMirar,
   };
 }
+
+/** Para torcer del todo no hay que llegar al borde: ahí el pulgar ya no empujaría hacia adelante. */
+const TIMON_DEL_PULGAR = 1.6;
 
 /** Un pulgar nunca empuja derecho del todo: cerca del centro casi no dobla. */
 const suavizar = (lado: number) => lado * Math.abs(lado);
