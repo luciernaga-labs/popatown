@@ -1,0 +1,20 @@
+/** Lo que la persona eligió y se respeta en la próxima visita. */
+type Eleccion = 'sin-sirio' | 'en-silencio';
+
+/** En una ventana privada el navegador puede negar el almacenamiento: ahí la elección dura la visita. */
+export function eligio(cual: Eleccion): boolean {
+  try {
+    return localStorage.getItem(cual) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function recordar(cual: Eleccion, si: boolean): void {
+  try {
+    if (si) localStorage.setItem(cual, 'si');
+    else localStorage.removeItem(cual);
+  } catch {
+    // Sin almacenamiento no hay dónde recordarlo.
+  }
+}

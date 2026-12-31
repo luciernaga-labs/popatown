@@ -15,6 +15,7 @@ import type { Palanca } from '../mandos/dedos.ts';
 import { ALCANCE_DE_LA_VISTA, crearMirada } from '../mapa/mirada.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearMundo, partesDe } from '../mundo/mundo.ts';
+import type { Oido, Tapado } from '../sonido/oido.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { crearCalles } from '../transito/calles.ts';
 import { parquear } from '../transito/parqueados.ts';
@@ -36,6 +37,7 @@ import { crearLivianas, type LivianasEnEscena } from './livianas.ts';
 import { iluminar } from './luz.ts';
 import { crearMonopatin } from './monopatin.ts';
 import { crearObjetos } from './objetos.ts';
+import { crearOido } from './oido.ts';
 import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
 import { crearPausas, SEGUIDO_A_LA_VISTA } from './pausas.ts';
 import { pesarMallas } from './peso.ts';
@@ -155,6 +157,9 @@ export interface Escena {
   /** Trae a `Ciudad.companero`, o lo manda a casa. Si la ciudad no tiene, no pasa nada. */
   acompanar(va: boolean): void;
   contar(): Contadores;
+  /** Lo que se oye desde donde está quien juega. No dibuja ni cambia nada. */
+  oir(): Oido;
+  readonly tapado: Tapado;
   /** Lleva la ciudad a esa hora del mismo día y la deja ahí. Sin hora, la detiene donde va. La gente y los carros se van acomodando. */
   fijarHora(hora?: number): void;
 }
@@ -455,6 +460,7 @@ export async function crearEscena(
   );
   if (avisos.sinCompanero) paseo.acompanar(false);
 
+  const oir = crearOido({ paseo, relieve, aves, animales: fauna, calles }, () => segundos);
   let ultimaToma = 0;
   const ajustarLente = () => {
     const { clientWidth, clientHeight } = lienzo;
@@ -561,6 +567,8 @@ export async function crearEscena(
       paseo.acompanar(va);
       bucle.pedir();
     },
+    oir,
+    tapado: (hacia) => calles?.tapa?.(paseo.en, hacia) ?? false,
     contar: () => ({
       llamadas: pintor.info.render.calls,
       triangulos: pintor.info.render.triangles,

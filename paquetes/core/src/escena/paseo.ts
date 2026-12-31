@@ -43,6 +43,10 @@ const ALTO_DE_LA_TABLA = 0.15;
 export interface Paseo {
   /** Dónde se dibuja al jugador en este cuadro. */
   readonly en: Punto;
+  /** Si va por encima de un puente. */
+  readonly arriba: boolean;
+  /** Hacia dónde mira, en radianes: 0 es el norte y crece hacia el oriente. */
+  readonly mira: number;
   /** Qué hora es en la ciudad. */
   readonly hora: number;
   /** Qué parte de la gente y de los vehículos debe haber ahora. */
@@ -175,6 +179,12 @@ export function crearPaseo(
   return {
     get en() {
       return en;
+    },
+    get arriba() {
+      return mundo.jugador.arriba === true;
+    },
+    get mira() {
+      return entrada.orden().rumbo;
     },
     get hora() {
       return mundo.hora;

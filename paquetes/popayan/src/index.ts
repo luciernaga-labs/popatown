@@ -56,6 +56,7 @@ import { ORIGEN } from './origen.ts';
 import { paseo } from './paseo.ts';
 import { humo, negocios, objetosDePuestos } from './puestos.ts';
 import { modelosDeSemaforo, objetosDeSemaforo, semaforos } from './semaforos.ts';
+import { sonidos } from './sonidos.ts';
 import {
   apartarLaQueBaja,
   cebras,
@@ -276,6 +277,7 @@ export const popayan: Ciudad = {
   companero,
   aves,
   paseo,
+  sonidos,
   creditos: [
     {
       texto: '© Colaboradores de OpenStreetMap',

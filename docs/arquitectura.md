@@ -13,12 +13,13 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, humo, terreno, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, negocios, vehículos y tráfico, gente, animales, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, humo, terreno, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, negocios, vehículos y tráfico, gente, animales, sonidos, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
-El core tiene dos entradas:
+El core tiene tres entradas:
 
 - `@popatown/core`: lógica pura. Corre en Node y se prueba sin navegador. Publica solo lo que se usa afuera, también en las pruebas, y los tipos del contrato.
 - `@popatown/core/escena`: lo que dibuja, con Three.js. Es lo único que puede usarlo.
+- `@popatown/core/audio`: lo que suena, con Web Audio. No conoce a Three.js ni a la escena: solo le pregunta qué hay alrededor.
 
 Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está en `herramientas/fronteras.test.ts`.
 
@@ -165,6 +166,19 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **El viento no mueve las sombras.** La de un árbol o una bandera es la de su forma quieta, porque moverla pediría rehacer el mapa en cada cuadro.
 - **El humo es un dato de la ciudad.** `Ciudad.humo` es una lista de fuentes con su sitio, altura y radio. Si una dice su `negocio`, solo echa humo mientras esté abierto: crece y se va en unos segundos, aunque el puesto aparezca de una. `core/src/escena/humo.ts` las dibuja todas en una sola llamada, y en ninguna si no hay humo. Son cuadros suaves que miran a la cámara; la tarjeta gráfica los sube, los abre y los corre con el viento. Se deshacen a unos 3 m del piso, y reciben el sol y los faroles como cualquier otro material.
 
+### Sonido
+
+- **Todo suena con código.** No hay grabaciones: `core/src/sonido` fabrica cada onda (motores, agua, pasos, campanas, cantos) con ruido, filtros y senos, y siempre sale igual. Se hacen a 22.050 muestras por segundo, que alcanzan para una calle, en un hilo aparte (`core/src/audio/taller.ts`) que se cierra al terminar: fabricar no le quita cuadros al juego. Los bucles se filtran en redondo, así que no tienen costura.
+- **Decidir qué se oye no toca el navegador.** `core/src/sonido/mezcla.ts` recibe un `Oido`, que es una foto de lo que hay alrededor, y responde con las voces y los golpes que suenan, cada uno con su fuerza, su lado y su brillo. Por eso se prueba en Node. `core/src/audio` solo pone eso en Web Audio.
+- **El sonido pregunta, la escena no avisa.** Diez veces por segundo, con su propio reloj, el audio llama a `escena.oir()`. Entre una pregunta y otra el navegador lleva cada volumen con suavidad. Así el bucle de dibujo no sabe que hay sonido, y todo lo que se calla se calla sin chasquido.
+- **Hay tope de voces.** Suenan 6 motores a la vez en computador y 4 en celular: los que más fuerte llegan. Quien ya sonaba conserva el puesto si el otro no es claramente más fuerte. Una casa en el camino baja el volumen y quita los agudos.
+- **El volumen se decide en un solo sitio.** Las ondas salen parejas de la fábrica y la tabla `VOLUMEN` de `mezcla.ts` las equilibra. Al final hay un compresor, que solo actúa si se juntan muchas cosas fuertes.
+- **Una moto son tres bucles y un estado.** `core/src/sonido/motos.ts` fabrica una moto quieta, una con gas y una con el acelerador suelto, explosión por explosión: cada una sale distinta, pasa por el tubo y el silenciador, y lleva encima las válvulas y la admisión. `andarMoto` recuerda en qué cambio va y cuántas vueltas lleva; al subir de cambio suelta el gas y las vueltas caen. Los carros y busetas son más simples: dos bucles en `motores.ts`.
+- **El murmullo sale de la afluencia.** Un fondo con `segun` suena según la gente que hay a esa hora y ese día, así que de madrugada se calla solo.
+- **Las campanas siguen el reloj de la ciudad.** Suenan si la hora pasa por la suya andando; si alguien mueve el reloj, no.
+- **La música va con quienes bailan.** El ritmo es propio y lleva el `pulso` del baile. No se detiene al dejar de mirarlos, pero ellos sí: al volver, la música empieza donde van.
+- **La página decide cuándo.** `apps/juego/src/sonido.ts` arranca con el primer gesto, descarga el audio cuando la ciudad ya se ve, recuerda si se dejó en silencio y calla al ocultar la pestaña. En un iPhone pide mezclarse con la música que ya sonaba. Con `?medir` no suena ni se descarga.
+
 ### Pintar y medir
 
 - **El viento arrastra cosas por el piso.** `Ciudad.livianas` dice qué son y dónde se riegan, y `core/src/livianas` las mueve con el mismo viento de las hojas. Ruedan por rachas, resbalan por los muros y no suben andenes, así que se juntan contra ellos. Se riegan después del primer cuadro, para no demorar la entrada, y solo se mueven las que ve la cámara de cerca. Al alejarse vuelven a su sitio: si no, todas acabarían en la misma esquina.
@@ -172,7 +186,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - **La nitidez se adapta.** Si la imagen va a saltos, `core/src/escena/calidad.ts` dibuja menos puntos y los recupera cuando sobra tiempo. Con tope de 30 no se sabe cuánto sobra: prueba a subir y, si no aguanta, espera cada vez más. Los aparatos táctiles empiezan con una sombra y una densidad menores.
 - **Lo nuevo se dibuja desde el primer cuadro.** Three.js arma el programa de un material la primera vez que lo pinta, y eso se siente como un tirón a mitad del paseo. Por eso la malla de banderas se pinta siempre, aunque no se vea.
 - **Lo que solo se ve a ciertas horas se dibuja una vez al cargar.** Los halos, las ventanas y el humo pasan por el primer cuadro sin pintar color (`core/src/escena/estreno.ts`): así la tarjeta arma sus programas ahí y no a mitad del paseo.
-- **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `mover`, `soltar`, `contar` y `fijarHora`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` recorre la ciudad desde el aire, desde el arranque y desde la llegada al Puente del Humilladero, que es la vista más pesada, en casi tres minutos y con la hora fija, y al final deja correr el día para ver cuánto cuesta rehacer las sombras. Muestra un resumen para copiar, con el primer dibujo repartido en sus partes: bajar, leer el código, generar, armar los programas de la tarjeta y pintar. Al medir, la carga espera a la tarjeta en cada cuadro. Nada se envía.
+- **El core mueve y cuenta; el juego mide.** `crearEscena` entrega un control pequeño: `mover`, `soltar`, `contar`, `oir` y `fijarHora`. Al abrir la página con `?medir`, `apps/juego/src/medir.ts` recorre la ciudad desde el aire, desde el arranque y desde la llegada al Puente del Humilladero, que es la vista más pesada, en casi tres minutos y con la hora fija, y al final deja correr el día para ver cuánto cuesta rehacer las sombras. Muestra un resumen para copiar, con el primer dibujo repartido en sus partes: bajar, leer el código, generar, armar los programas de la tarjeta y pintar. Al medir, la carga espera a la tarjeta en cada cuadro. Nada se envía.
 - **La ciudad se arma por partes.** De corrido congelaría la página. `crearEscena` hace pausas (`core/src/escena/pausas.ts`) entre un paso y otro, entre los dibujos del piso y entre los cuadros de edificios, pero solo si ya trabajó 12 ms seguidos. Primero pone el piso y los edificios que caben en la vista al entrar o están a menos de 130 m, los pinta y avisa (`alPintar`): ahí se quita la portada. Después, con la imagen quieta, pone lo que queda de espaldas. El piso va en dos mallas y no en cuadros, para sumar una sola llamada; en el corte no queda ningún borde, porque cada costado se decide mirando el piso completo (`core/src/suelo/suelo.ts`). Se cumple cuando está toda: antes no oye teclas ni dedos, así nadie puede girar y ver un hueco. La portada es de la página. Solo `escena` hace pausas; la lógica pura corre de corrido, y así podría pasar a un hilo aparte.
 
 ## Límites de hoy
@@ -197,6 +211,9 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - El monumento no tiene letras, fechas ni firma, y sus relieves están simplificados.
 - La luz de los faroles atraviesa los muros, no da sombra y llega hasta 110 m del origen del mapa.
 - No hay luna ni estrellas.
+- Los sonidos están hechos sin grabaciones del centro: el tono de cada motor y de la campana y los cantos son estimados. Que la Catedral toque, y a las 6, 12 y 18, está sin confirmar. La Torre del Reloj no suena, porque lo único que se encontró decía que su reloj no funcionaba.
+- Nadie habla ni pregona. El murmullo son sílabas al azar, sin palabras.
+- Los sonidos no rebotan: no hay eco bajo los puentes ni en los portales.
 - El brillo de las luces de piso es estimado: una foto nocturna sin fecha muestra una sola prendida. Se aclaran, pero no alumbran el piso.
 - Los puestos de las 16 farolas de calle son estimados: los del costado occidental coinciden con fotos de diciembre de 2026, y los otros tres costados no se han revisado.
 - Las ventanas encendidas son estimadas y salen solo en fachadas con detalles, no en las que se describen por pisos. Que los faroles del parque dan luz amarilla y que la cúpula es morada está confirmado, pero los tonos son estimados. El color de la Catedral y el de las farolas de calle están por confirmar.
