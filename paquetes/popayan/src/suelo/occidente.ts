@@ -86,9 +86,9 @@ const LARGO_DEL_PAÑO = 8;
  * Por paños a nivel, como se hace un muro en una calle que baja. Es de ladrillo pintado de blanco: va liso porque
  * un dibujo en los costados de un suelo pone los ladrillos parados.
  */
-function muroDelLote(): Suelo[] {
-  return FRENTE_DEL_LOTE.slice(1).flatMap((b, lado) => {
-    const a = FRENTE_DEL_LOTE[lado] ?? b;
+function muro(id: string, eje: readonly Metros[], color: number): Suelo[] {
+  return eje.slice(1).flatMap((b, lado) => {
+    const a = eje[lado] ?? b;
     const cuantos = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / LARGO_DEL_PAÑO);
     const en = (parte: number): Punto => ({
       x: a[0] + (b[0] - a[0]) * parte,
@@ -99,10 +99,10 @@ function muroDelLote(): Suelo[] {
       const cota = Math.max(...puntas.map(terrenoEn)) + ALTO_DEL_MURO;
       return engrosar([puntas], GRUESO_DEL_MURO, 'rectas').map((anillo) =>
         zona(
-          `muro-del-lote-${lado + 1}-${i + 1}`,
+          `${id}-${lado + 1}-${i + 1}`,
           'piedra',
           anillo.map(({ x, z }): Metros => [x, z]),
-          { cota: Math.round(cota * 100) / 100, color: 0xebe6db },
+          { cota: Math.round(cota * 100) / 100, color },
         ),
       );
     }).flat();
@@ -122,6 +122,46 @@ const ADOQUIN_DE_LA_MONEDA: readonly Metros[] = [
   [-407, -186],
 ];
 
+/**
+ * El parqueadero de la Casa de la Moneda. El contorno, la entrada y la salida son de OpenStreetMap; el muro blanco, la
+ * portería y el andén ancho de adoquín se ven en fotos de Mapillary de 2017. El sitio exacto de la portería, las
+ * alturas y los tonos son estimados.
+ */
+const PARQUEADERO: readonly Metros[] = [
+  [-320.8, -296.8],
+  [-345.8, -305.2],
+  [-349.1, -306.5],
+  [-352.5, -307.8],
+  [-343.9, -331.5],
+  [-341.2, -339.5],
+  [-330.1, -370.9],
+  [-296.3, -358.1],
+  [-308.2, -328.5],
+];
+/** Empieza después de la salida de carros. */
+const FRENTE_DEL_PARQUEADERO: readonly Metros[] = [
+  [-336.9, -351.7],
+  [-330.1, -370.9],
+  [-319.5, -366.9],
+];
+const PORTERIA: readonly Metros[] = [
+  [-338.3, -347.8],
+  [-335.9, -347],
+  [-334.4, -351.2],
+  [-336.8, -352],
+];
+/** Como el de la cuadra de atrás: pasa hasta la mitad de la calle, que se abre paso. */
+const ADOQUIN_DEL_PARQUEADERO: readonly Metros[] = [
+  [-360.4, -299.3],
+  [-348.2, -333],
+  [-343.9, -331.5],
+  [-341.2, -339.5],
+  [-330.1, -370.9],
+  [-347.2, -371],
+  [-349.4, -365.3],
+  [-373.6, -303.7],
+];
+
 export const suelosDelOccidente: readonly Suelo[] = [
   zona('adoquin-de-la-moneda', 'anden', ADOQUIN_DE_LA_MONEDA, {
     color: 0xa07b6e,
@@ -130,7 +170,21 @@ export const suelosDelOccidente: readonly Suelo[] = [
       eje: [coordenada([-417, -195]), coordenada([-374, -304])],
     },
   }),
-  ...muroDelLote(),
+  ...muro('muro-del-lote', FRENTE_DEL_LOTE, 0xebe6db),
+  zona('adoquin-del-parqueadero', 'anden', ADOQUIN_DEL_PARQUEADERO, {
+    color: 0xa07b6e,
+    dibujo: {
+      cual: 'ladrillito',
+      eje: [coordenada([-373.6, -303.7]), coordenada([-349.4, -365.3])],
+    },
+  }),
+  zona('parqueadero-de-la-moneda', 'piedra', PARQUEADERO, { color: 0x84827d }),
+  ...muro('muro-del-parqueadero', FRENTE_DEL_PARQUEADERO, 0xf1eee6),
+  zona('porteria-del-parqueadero', 'piedra', PORTERIA, {
+    cota:
+      Math.round((Math.max(...PORTERIA.map(([x, z]) => terrenoEn({ x, z }))) + 2.9) * 100) / 100,
+    color: 0xf1eee6,
+  }),
   ...RIO.map(({ eje, cota }, i) =>
     zona(
       `rio-molino-${i + 5}`,
