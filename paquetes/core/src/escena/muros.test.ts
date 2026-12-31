@@ -16,6 +16,9 @@ test('el material de Three.js todavía trae las partes donde entra el desgaste',
     );
   expect(compilar).not.toThrow();
   expect(programa.fragmentShader).toContain('humedad');
+  // El vidrio llega con la parte en negativo: refleja, y no se gasta.
+  expect(programa.fragmentShader).toContain('if (-vMuro.z > 0.0)');
+  expect(programa.fragmentShader).toContain('max(vMuro.z, 0.0) * fuerza');
   expect(() => {
     programa.fragmentShader = '';
     compilar();

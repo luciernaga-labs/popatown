@@ -187,6 +187,8 @@ El motor oscurece y satura los tonos medios: un color copiado de la foto sale ma
 
 Los blancos de casas vecinas cambian muy poco, no más de 4 % de claridad. La piedra, el portón y la carpintería oscura ya están ajustados en `casona.ts`. La teja, el hierro y las flores que más se repiten están en `colores.ts`.
 
+**Los vidrios.** Para que el vidrio refleje el cielo, su edificio y su color van en `fachadas/vidrios.ts`. Todo lo que tenga ese color en ese edificio reflejará, así que las hojas de madera necesitan otro tono.
+
 **El desgaste.** Los muros claros llevan solos manchas de cal y humedad al pie; no se pintan en la receta. Puertas, rejas y piedra oscura quedan limpias. Un edificio más gastado o más cuidado que los demás lleva su número en `fachadas/desgaste.ts`: 1 es lo normal, 0,6 un edificio cuidado y 1,3 uno descuidado. El color y la fuerza de toda la ciudad están en `estilo.desgaste`, en `src/index.ts`.
 
 Sin una captura para comparar, se parte de los colores de una casa vecina y se marcan como estimados.

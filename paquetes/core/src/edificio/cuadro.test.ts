@@ -53,6 +53,18 @@ test('cada edificio sale una sola vez, en orden y a su altura', () => {
   expect(gasto.parte).toHaveLength(malla.posiciones.length / 3);
 });
 
+test('los vidrios de cada edificio son solo suyos', () => {
+  const deVidrio = (id: string, x: number, vidrios: readonly number[]): Edificio => ({
+    ...casa(id, x),
+    fachada: { techo: 'plano', frentes: [], vidrios },
+  });
+  const cuantos = (...edificios: Edificio[]) =>
+    levantar(...edificios).gasto.parte.filter((parte) => parte < 0).length;
+  const solo = cuantos(deVidrio('a', 0, [estilo.colores.muro]));
+  expect(solo).toBeGreaterThan(0);
+  expect(cuantos(deVidrio('a', 0, [estilo.colores.muro]), deVidrio('b', 30, []))).toBe(solo);
+});
+
 test('sin desgaste en la ciudad no se mide', () => {
   const apoyo = { base: 0, pie: 0 };
   const { gasto, poner } = empezarCuadro(

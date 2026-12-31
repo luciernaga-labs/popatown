@@ -22,6 +22,7 @@ import { lotesDeLaCalle6 } from './fachadas/lotes-de-la-calle-6.ts';
 import { lotesDeLaCarrera9 } from './fachadas/lotes-de-la-carrera-9.ts';
 import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
+import { conVidrios } from './fachadas/vidrios.ts';
 import { poblarCalles } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
@@ -167,7 +168,7 @@ export const popayan: Ciudad = {
   luz: { ...luz, alumbrado },
   viento,
   humo,
-  edificios: conCiegos(casas),
+  edificios: conVidrios(conCiegos(casas)),
   fachadasEstimadas,
   livianas: basurita,
   vias: [...viasRectas, ...caminos],

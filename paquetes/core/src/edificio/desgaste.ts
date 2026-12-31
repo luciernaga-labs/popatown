@@ -13,7 +13,7 @@ export interface Gasto {
   readonly largo: number[];
   /** Metros desde el piso donde está el muro: la humedad sube del andén, aunque la calle sea inclinada. */
   readonly alto: number[];
-  /** De 0 a 2. Cero en techos, pisos, puertas, rejas y piedra oscura. */
+  /** De 0 a 2. Cero en techos, pisos, puertas, rejas y piedra oscura. Negativo en los vidrios: ver `vidrios.ts`. */
   readonly parte: number[];
 }
 
