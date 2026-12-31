@@ -362,6 +362,15 @@ describe('revisión de la ciudad', () => {
     ]);
   });
 
+  test('revisa lo que cubre los lotes', () => {
+    const baldios = { superficie: 'agua', color: -1, dibujo: { cual: 'losa' } } as const;
+    expect(revisarCiudad({ ...ciudad, baldios })).toEqual([
+      'baldios: un lote no puede ser de agua.',
+      'baldios: el color debe estar entre 0 y 0xffffff.',
+      'baldios: el dibujo losa no existe.',
+    ]);
+  });
+
   test('revisa los dibujos del piso y quién los usa', () => {
     const cruzada = { cada: 0.1, ancho: 0.2 };
     const dibujos = {

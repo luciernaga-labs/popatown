@@ -8,7 +8,7 @@ import {
 } from '@popatown/core';
 import { ORIGEN } from '../origen.ts';
 import { terreno } from '../terreno.ts';
-import { AGUA, type Metros, orillas, prado, zona } from './humilladero.ts';
+import { AGUA, coordenada, type Metros, orillas, prado, zona } from './humilladero.ts';
 
 // El río Molino entre la carrera 9 y la calle 1, y el lote vacío al sur de la Casa de la Moneda. El curso del río y
 // el contorno del lote salen de OpenStreetMap; las alturas y los anchos son estimados. En metros desde el parque: x
@@ -109,7 +109,27 @@ function muroDelLote(): Suelo[] {
   });
 }
 
+/**
+ * El andén ancho de la carrera 11, de la calle 4 a la 3. En fotos de Mapillary de 2016 es de adoquín rojizo; el tono
+ * es estimado. Se pasa hasta la mitad de la calle, que se abre paso, y por el otro lado llega al muro.
+ */
+const ADOQUIN_DE_LA_MONEDA: readonly Metros[] = [
+  ...FRENTE_DEL_LOTE.slice(2, -1),
+  [-386.9, -233.4],
+  [-364.6, -300.7],
+  [-374, -304],
+  [-417, -195],
+  [-407, -186],
+];
+
 export const suelosDelOccidente: readonly Suelo[] = [
+  zona('adoquin-de-la-moneda', 'anden', ADOQUIN_DE_LA_MONEDA, {
+    color: 0xa07b6e,
+    dibujo: {
+      cual: 'ladrillito',
+      eje: [coordenada([-417, -195]), coordenada([-374, -304])],
+    },
+  }),
   ...muroDelLote(),
   ...RIO.map(({ eje, cota }, i) =>
     zona(

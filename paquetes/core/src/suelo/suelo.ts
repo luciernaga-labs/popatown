@@ -7,7 +7,7 @@ import type { Punto } from '../mapa/proyeccion.ts';
 import type { CotaPuesta } from './cota.ts';
 import { type Tramo, tramosDe } from './eje.ts';
 import type { PuentePuesto } from './puentes.ts';
-import type { ParteDeSuelo } from './repartir.ts';
+import { HORIZONTE, type ParteDeSuelo } from './repartir.ts';
 import { crearTerreno, type Donde, EN_TODAS_PARTES, type TerrenoPuesto } from './terreno.ts';
 
 /** En milímetros, la precisión con que se reparte el suelo. */
@@ -242,14 +242,12 @@ export function empezarSuelo(
 
     // Donde se tocan dos partes puede quedar una rendija de menos de un píxel; esto evita que se vea el cielo.
     // Va plano, por debajo de todo: doblarlo con el terreno costaría miles de triángulos que nadie ve.
-    const base = partes.find(({ superficie }) => superficie === 'base');
-    const [contorno] = base?.anillos ?? [];
-    if (contorno) {
+    if (partes.some(({ superficie }) => superficie === 'base')) {
       const aguas = partes.flatMap(({ superficie, cota }) =>
         superficie === 'agua' && cota ? [cota({ x: 0, z: 0 })] : [],
       );
       const hondo = Math.min(fondo + Math.min(...niveles), ...aguas) - BAJO_EL_SUELO;
-      ponerPlano(malla, [contorno], hondo, color.base);
+      ponerPlano(malla, [HORIZONTE], hondo, color.base);
     }
     anotar();
   };

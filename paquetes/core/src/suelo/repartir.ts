@@ -1,5 +1,5 @@
 import type { Ciudad, DibujoPuesto, Suelo, Superficie } from '../ciudad/contrato.ts';
-import { cajaDe, seTocan } from '../malla/cajas.ts';
+import { type Caja, cajaDe, seTocan } from '../malla/cajas.ts';
 import {
   type Anillo,
   alinear,
@@ -42,7 +42,11 @@ const ANCHO_ANDEN = 1.5;
 /** Una rendija más angosta entre dos calles es un descuadre del mapa, no un separador. */
 const RENDIJA = 0.6;
 /** Si hasta el muro falta menos que esto, el andén llega a él. */
-const HUECO_HASTA_EL_MURO = 2.8;
+const HUECO_HASTA_EL_MURO = 10;
+/** Un espacio sin construir más angosto que esto es un patio o un callejón, no un lote. */
+const LOTE_ANGOSTO = 12;
+/** Para que el lote llegue hasta el fondo de sus rincones. */
+const RINCON_DEL_LOTE = 5;
 /** Para que una calle hundida no deje muros flotando. */
 const LEJOS_DEL_MURO = 0.8;
 /** La calzada se acerca más: si se apartara, su bordillo copiaría cada diente de las casas. */
@@ -61,6 +65,11 @@ const DETALLE_CALZADA = 0.05;
 const DETALLE_ANDEN = 0.12;
 const RADIO_BASE = 1500;
 const LADOS_BASE = 48;
+/** Hasta donde llega el piso. */
+export const HORIZONTE: Anillo = Array.from({ length: LADOS_BASE }, (_, i) => {
+  const angulo = (i / LADOS_BASE) * Math.PI * 2;
+  return { x: Math.cos(angulo) * RADIO_BASE, z: Math.sin(angulo) * RADIO_BASE };
+});
 const HACIA_EL_ORIENTE: readonly Punto[] = [
   { x: 0, z: 0 },
   { x: 1, z: 0 },
@@ -71,11 +80,11 @@ const HACIA_EL_ORIENTE: readonly Punto[] = [
  * menos lo que ya tomaron las anteriores, y la base se queda con el resto.
  */
 export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSuelo[] {
-  const { edificios, vias, suelos = [] } = ciudad;
+  const { edificios, vias, suelos = [], baldios } = ciudad;
   const aAnillo = (puntos: Suelo['contorno']) => puntos.map(proyeccion.aMetros);
   const contornos = edificios.flatMap(({ contorno }) => orientar([aAnillo(contorno)]));
   const cercaDeMuros = desplazar(contornos, LEJOS_DEL_MURO);
-  const zonas = repartirZonas(suelos, aAnillo, cercaDeMuros).map(({ dibujo, cota, ...zona }) => ({
+  const ubicar = ({ dibujo, cota, ...zona }: Zona): ParteDeSuelo => ({
     ...zona,
     ...(cota === undefined ? {} : { cota: ponerCota(cota, proyeccion) }),
     ...(dibujo
@@ -86,7 +95,8 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
           },
         }
       : {}),
-  }));
+  });
+  const zonas = repartirZonas(suelos, aAnillo, cercaDeMuros).map(ubicar);
   /** Une por ancho y luego todo: `engrosar` recibe un solo ancho. */
   const franjas = (superficie: Superficie) => {
     const propias = vias.filter((via) => (via.superficie ?? 'calzada') === superficie);
@@ -155,11 +165,19 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
       alinear(anillo, DETALLE_ANDEN),
     ),
   });
-  const base = Array.from({ length: LADOS_BASE }, (_, i) => {
-    const angulo = (i / LADOS_BASE) * Math.PI * 2;
-    return { x: Math.cos(angulo) * RADIO_BASE, z: Math.sin(angulo) * RADIO_BASE };
-  });
-  partes.push({ superficie: 'base', nivel: 0, anillos: restar([base], ocupado) });
+  if (baldios) {
+    // El pasto que ya está cuenta como espacio: si no, entre él y el lote quedaría una tira pelada.
+    const duras = partes.filter((parte) => !esBlanda(parte)).flatMap(({ anillos }) => anillos);
+    const espacio = restar([HORIZONTE], [...duras, ...contornos]);
+    const anchos = desplazar(
+      desplazar(espacio, -LOTE_ANGOSTO / 2),
+      LOTE_ANGOSTO / 2 + RINCON_DEL_LOTE,
+    );
+    poner(ubicar({ ...baldios, nivel: 0, anillos: cruzar(anchos, espacio) }));
+    // Lo que sobra junto a la calle es muy angosto para ser un lote: ahí también se pisa andén.
+    poner({ superficie: 'anden', nivel: 0, anillos: restar(cercaDeLaCalle, contornos) });
+  }
+  partes.push({ superficie: 'base', nivel: 0, anillos: restar([HORIZONTE], ocupado) });
   return partes;
 }
 
@@ -301,18 +319,26 @@ function repartirZonas(
       });
     }
   }
-  let encima: Anillo[] = [];
+  /** Por montones que no se tocan: juntar cada zona con la ciudad entera tardaba la mitad del reparto. */
+  let montones: { readonly caja: Caja; readonly anillos: Anillo[] }[] = [];
   const deArribaAbajo = [
     ...grupos.filter(tieneAlturaPropia).toReversed(),
     ...grupos.filter((grupo) => !tieneAlturaPropia(grupo)).toReversed(),
   ];
   return deArribaAbajo.map((grupo) => {
-    const { nivel } = grupo;
+    const caja = cajaDe(grupo.anillos.flat());
+    const cercanos = montones.filter((monton) => seTocan(monton.caja, caja));
+    const encima = cercanos.flatMap((monton) => monton.anillos);
     const anillos = restarCercanos(
       grupo.anillos,
-      nivel < 0 ? [...encima, ...cercaDeMuros] : encima,
+      grupo.nivel < 0 ? [...encima, ...cercaDeMuros] : encima,
     );
-    encima = unir([...encima, ...anillos]);
+    if (anillos.length > 0) {
+      // Unidas y no solo en lista: así las vecinas comparten puntas, y de eso depende qué costados se ven.
+      const juntos = unir([...encima, ...anillos]);
+      montones = montones.filter((monton) => !cercanos.includes(monton));
+      montones.push({ caja: cajaDe(juntos.flat()), anillos: juntos });
+    }
     return { ...grupo, anillos };
   });
 }

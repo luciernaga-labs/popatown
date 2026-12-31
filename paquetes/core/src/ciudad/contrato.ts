@@ -1236,6 +1236,8 @@ export interface Ciudad {
    * de un piso duro y encima del pasto y la tierra.
    */
   readonly suelos?: readonly Suelo[];
+  /** Lo que cubre los lotes grandes sin construir y el campo de alrededor. Si falta, quedan pelados. */
+  readonly baldios?: Pick<Suelo, 'superficie' | 'color' | 'dibujo'>;
   readonly puentes?: readonly Puente[];
   readonly revestimientos?: readonly Revestimiento[];
   /** Los dibujos de piso. */
