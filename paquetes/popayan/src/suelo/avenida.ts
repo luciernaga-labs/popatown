@@ -20,7 +20,7 @@ const { aMetros, aCoordenada } = crearProyeccion(ORIGEN);
 
 const HACIA_OCCIDENTE = 'via-238678497';
 const HACIA_ORIENTE = 'via-556832994';
-const GLORIETA = 'via-556832995';
+export const GLORIETA = 'via-556832995';
 const CARRERA_6_NORTE = 'via-238675935';
 const CARRERA_11_SUBE = 'via-1011682605';
 const CARRERA_11_BAJA = 'via-1011682606';
@@ -234,6 +234,22 @@ function dondeCorta({ desde, hasta }: Cebra, { trazado }: Via) {
   });
 }
 
+/** Por donde entran los carros a la gasolinera: la cebra va sobre el andén (video propio, 1-ene-2027). */
+const ENTRADA: readonly Metros[] = [
+  [-20.6, -443.9],
+  [-11.8, -442.9],
+];
+const ENTRADA_DE_LA_GASOLINERA = franja(
+  'cebra-de-la-gasolinera',
+  ENTRADA.map(([x, z]) => ({ x, z })),
+  1.5,
+  {
+    superficie: 'anden',
+    nivel: 0,
+    dibujo: { cual: 'cebra', eje: ENTRADA.map(coordenada) },
+  },
+);
+
 /** Lo que va pintado en la calzada: las rayas entre carriles, las cebras y dónde se para antes de ellas. */
 function pintura(vias: readonly Via[]): Suelo[] {
   const deCarros = vias.filter(({ transito }) => transito);
@@ -270,7 +286,7 @@ function pintura(vias: readonly Via[]): Suelo[] {
       }),
     ),
   );
-  return [...lineas, ...pasos];
+  return [...lineas, ...pasos, ...ENTRADA_DE_LA_GASOLINERA];
 }
 
 /** Metros de cada calzada al pasto. Si se metiera en ella, le quitaría campo al carril: el pasto gana. */

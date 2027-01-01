@@ -78,10 +78,17 @@ test('sabe si la cámara ve alguno, y no guarda carros que ya se fueron', () => 
   expect(transito.seVe(camara)).toBe(false);
 });
 
-test('prende una sola luz del semáforo, y la cambia con el reloj', () => {
+test('prende la luz del semáforo que toca, y el rojo con el ámbar si está por cambiar', () => {
   const en = proyeccion.aCoordenada({ x: 500, z: 5 });
   const luces = { rojo: [0, 3, 0.2], ambar: [0, 2.7, 0.2], verde: [0, 2.4, 0.2] } as const;
-  const semaforo = { id: 's', en, ciclo: 20, verde: { desde: 0, dura: 10 }, ambar: 3 };
+  const semaforo = {
+    id: 's',
+    en,
+    ciclo: 20,
+    verde: { desde: 0, dura: 10 },
+    ambar: 3,
+    rojoConAmbar: 2,
+  };
   const conSemaforo = { ...ciudad, semaforos: [{ ...semaforo, poste: { en, giro: 270, luces } }] };
   const transito = crearTransito(conSemaforo, calles, enLoma);
   expect(transito.grupo.children).toHaveLength(3);
@@ -97,6 +104,8 @@ test('prende una sola luz del semáforo, y la cambia con el reloj', () => {
   expect(prendidas(5)).toEqual([false, false, true]);
   expect(prendidas(11)).toEqual([false, true, false]);
   expect(prendidas(15)).toEqual([true, false, false]);
+  expect(prendidas(19)).toEqual([true, true, false]);
+  expect(prendidas(21)).toEqual([false, false, true]);
   const [rojo = 0] = copias;
   const sitio = new Vector3().setFromMatrixPosition(malla.getMatrixAt(rojo, new Matrix4()));
   // Mira al occidente: la luz sale del poste hacia allá.

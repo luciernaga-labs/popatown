@@ -1,15 +1,10 @@
-import { crearProyeccion, type Modelo, type Objeto, type Pieza, type Via } from '@popatown/core';
-import { ORIGEN } from '../origen.ts';
+import type { Modelo, Objeto, Pieza, Via } from '@popatown/core';
 import { enElSeparador } from '../suelo/avenida.ts';
 import { arbol } from './arboleda.ts';
 import { vara } from './formas.ts';
 
-// Lo que hay en el separador de la calle 1 y en la isla de la glorieta. En fotos de Mapillary de 2016 y 2017
-// (kaxtillo) se ven árboles muy grandes, matas y postes de luz de dos brazos. Cuántos son, dónde queda cada uno y sus
-// medidas es estimado. En el centro de la isla OpenStreetMap pone un monumento, «El Paso» (2018), del que no se halló
-// ninguna foto: no se dibuja y se deja su sitio libre.
-
-const { aCoordenada } = crearProyeccion(ORIGEN);
+// Lo que hay en el separador de la calle 1. En fotos de Mapillary de 2016 y 2017 (kaxtillo) se ven árboles muy
+// grandes, matas y postes de luz de dos brazos. Cuántos son, dónde queda cada uno y sus medidas es estimado.
 
 const TUBO = 0x8f9293;
 const LAMPARA = 0xd9dcda;
@@ -89,16 +84,6 @@ const FAROLAS = [-17, -56, -139, -171, -221, -265];
 /** Hacia dónde mira la avenida, para que cada brazo quede sobre una calzada. */
 const GIRO_DE_LA_AVENIDA = 352;
 
-/** En metros desde el parque. */
-const EN_LA_ISLA: readonly (readonly [modelo: string, x: number, z: number])[] = [
-  ['arbol-del-separador', 42.5, -446],
-  ['arbol-del-separador', 57, -433.5],
-  ['arbol-del-separador', 44, -431.5],
-  ['mata-del-separador', 55, -446.5],
-  ['mata-del-separador', 40, -438],
-  ['mata-del-separador', 50, -430],
-];
-
 const giroDe = (i: number) => (i * 137) % 360;
 
 export const objetosDeLaAvenida = (vias: readonly Via[]): Objeto[] => [
@@ -119,11 +104,5 @@ export const objetosDeLaAvenida = (vias: readonly Via[]): Objeto[] => [
     modelo: 'farola-doble',
     en: enElSeparador(vias, x),
     giro: GIRO_DE_LA_AVENIDA,
-  })),
-  ...EN_LA_ISLA.map(([modelo, x, z], i) => ({
-    id: `isla-de-la-glorieta-${i + 1}`,
-    modelo,
-    en: aCoordenada({ x, z }),
-    giro: giroDe(i),
   })),
 ];

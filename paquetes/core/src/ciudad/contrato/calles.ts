@@ -150,6 +150,8 @@ export interface Semaforo {
   readonly verde: { readonly desde: number; readonly dura: number };
   /** Lo que no es verde ni ámbar es rojo. */
   readonly ambar: number;
+  /** Los últimos segundos del rojo, con el ámbar también prendido. Es solo luz: se sigue esperando el verde. */
+  readonly rojoConAmbar?: number;
   readonly poste: {
     readonly en: Coordenada;
     /** Hacia dónde miran las luces, en grados: 0 es el norte y 90 el oriente. */

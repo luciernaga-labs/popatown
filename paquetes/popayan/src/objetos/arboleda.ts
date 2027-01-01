@@ -54,7 +54,12 @@ export const relleno = ({ alto, bolas }: Copa, lados: number, color = ADENTRO): 
   });
 
 /** Ramilletes en rombo, repartidos sobre las bolas. */
-const follaje = ({ alto, bolas }: Copa, porBola: number, tamano: number): Pieza[] =>
+export const follaje = (
+  { alto, bolas }: Copa,
+  porBola: number,
+  tamano: number,
+  colores: readonly number[] = HOJAS,
+): Pieza[] =>
   bolas.flatMap(([bx, by, bz, radio], bola) => {
     const azar = crearAzar(1, 'arboleda', `${alto}-${bola}`);
     return Array.from({ length: porBola }, (_, i): Pieza => {
@@ -90,7 +95,7 @@ const follaje = ({ alto, bolas }: Copa, porBola: number, tamano: number): Pieza[
           [uno, dos],
           [enfrente(dos), enfrente(uno)],
         ],
-        color: HOJAS[Math.floor(azar() * HOJAS.length)] ?? HOJAS[0],
+        color: colores[Math.floor(azar() * colores.length)] ?? HOJAS[0],
       };
     });
   });

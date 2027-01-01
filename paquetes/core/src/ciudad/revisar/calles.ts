@@ -40,7 +40,7 @@ export function revisarTrafico(
       0,
     );
   }
-  for (const { id, en, ciclo, verde, ambar, poste } of ciudad.semaforos ?? []) {
+  for (const { id, en, ciclo, verde, ambar, rojoConAmbar = 0, poste } of ciudad.semaforos ?? []) {
     revisarId(id);
     revisarPuntos(id, [en, poste.en], 1);
     revisarMedida(id, 'ciclo', ciclo);
@@ -48,6 +48,9 @@ export function revisarTrafico(
     revisarMedida(id, 'ámbar', ambar);
     if (!(verde.desde >= 0 && verde.desde + verde.dura + ambar <= ciclo)) {
       problemas.push(`${id}: el verde y el ámbar no caben en el ciclo.`);
+    }
+    if (!(rojoConAmbar >= 0 && verde.dura + ambar + rojoConAmbar <= ciclo)) {
+      problemas.push(`${id}: el rojo con ámbar no cabe en lo que dura el rojo.`);
     }
   }
   for (const { id, desde, hasta, ancho, turno, gente } of ciudad.cebras ?? []) {

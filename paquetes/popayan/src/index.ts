@@ -31,6 +31,7 @@ import { modelosDeLaCarrera11, objetosDeLaCarrera11 } from './objetos/carrera-11
 import { modelosDeLaCasaMosquera, objetosDeLaCasaMosquera } from './objetos/casa-mosquera.ts';
 import { modelosDelNegret, objetosDelNegret } from './objetos/edificio-negret.ts';
 import { modelosDeLaErmita, objetosDeLaErmita } from './objetos/ermita.ts';
+import { modelosDeLaGlorieta, objetosDeLaGlorieta } from './objetos/glorieta.ts';
 import { modelosDeLaHerreria, objetosDeLaHerreria } from './objetos/herreria.ts';
 import { modelosDelHotel, objetosDelHotel } from './objetos/hotel-dann.ts';
 import { modelosDelHumilladero, objetosDelHumilladero } from './objetos/humilladero.ts';
@@ -191,6 +192,7 @@ export const popayan: Ciudad = {
     ...modelosDeSemaforo,
     ...modelosDeLaAvenida,
     ...modelosDeLaLoteria,
+    ...modelosDeLaGlorieta,
     ...modelosDeLaCarrera11,
     ...modelosDeLaCasaMosquera,
     ...modelosDeLaHerreria,
@@ -217,6 +219,7 @@ export const popayan: Ciudad = {
     ...objetosDeSemaforo,
     ...objetosDeLaAvenida(viasRectas),
     ...objetosDeLaLoteria,
+    ...objetosDeLaGlorieta(viasRectas),
     ...objetosDeLaCarrera11(viasRectas),
     ...objetosDelParqueadero,
   ],

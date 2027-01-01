@@ -7,7 +7,8 @@ import { arbol } from './arboleda.ts';
 import { caja, torno } from './formas.ts';
 
 // La reja, las palmas y lo demás del lote de la Lotería del Cauca, vistos en las fotos de Mapillary que se citan en
-// `fachadas/loteria.ts` (2016 y 2017). Los puestos se sacaron de esas fotos (±2 m) y las medidas son estimadas.
+// `fachadas/loteria.ts` (2016 y 2017). Los puestos se sacaron de esas fotos (±2 m) y las medidas son estimadas. Las
+// palmas del frente, de un video propio desde la glorieta (1-ene-2027).
 
 /** El muro mira al occidente, corrido hacia el norte. */
 const HACIA_LA_GLORIETA = 293.3;
@@ -94,42 +95,64 @@ const corona = (hojas: number, alto: number, ancho: number, largo = 1.9) =>
     );
   });
 
-const ALTO_DE_LA_PALMA = 11;
-/** Muy alta, con la falda de hojas secas pegada al tronco. */
-const palmaDeFalda = (hojas: number, lados: number, ancho: number): Pieza[] => [
+/** Las dos del frente pasan por encima del edificio: tronco delgado, copa pequeña y poca hoja seca. */
+const ALTO_DE_LA_PALMA = 17;
+const palmaAlta = (hojas: number, lados: number, ancho: number): Pieza[] => [
   torno(
     [0, -0.3, 0],
     [
-      [0.42, 0],
-      [0.27, 0.8],
-      [0.22, 6.6],
+      [0.38, 0],
+      [0.24, 1],
+      [0.16, ALTO_DE_LA_PALMA - 1.2],
     ],
     lados,
     TRONCO,
   ),
   torno(
-    [0, 5.6, 0],
+    [0, ALTO_DE_LA_PALMA - 2.4, 0],
     [
-      [0.3, 0],
-      [0.62, 0.35],
-      [0.74, 2.4],
-      [0.64, 4.2],
-      [0.3, ALTO_DE_LA_PALMA - 5.6],
+      [0.2, 0],
+      [0.55, 0.9],
+      [0.35, 2.3],
     ],
     lados,
     SECA,
   ),
-  ...corona(hojas, ALTO_DE_LA_PALMA, ancho, 2.5),
+  ...corona(hojas, ALTO_DE_LA_PALMA, ancho, 2.1),
 ];
-/** La mata de palmas bajas contra el muro sur. */
-const palmasDelMuro = (hojas: number): Pieza[] =>
-  (
+/** Baja y gruesa, con la falda de hojas secas casi hasta el piso. */
+const ALTO_CON_FALDA = 6;
+const palmaDeFalda = (hojas: number, lados: number, ancho: number): Pieza[] => [
+  torno(
+    [0, -0.3, 0],
     [
-      [0, 0, 2.5],
-      [0.9, 0.3, 2],
-      [-0.8, 0.4, 1.7],
-    ] as const
-  ).flatMap(([x, z, alto]): Pieza[] => [
+      [0.45, 0],
+      [0.3, 0.8],
+      [0.28, 3.8],
+    ],
+    lados,
+    TRONCO,
+  ),
+  torno(
+    [0, 2.9, 0],
+    [
+      [0.5, 0],
+      [0.78, 0.5],
+      [0.72, 1.9],
+      [0.35, ALTO_CON_FALDA - 2.9],
+    ],
+    lados,
+    SECA,
+  ),
+  ...corona(hojas, ALTO_CON_FALDA, ancho, 2.7),
+];
+/** Varias palmas delgadas que salen de una misma mata. */
+export const manojoDePalmas = (
+  tallos: readonly (readonly [x: number, z: number, alto: number])[],
+  hojas: number,
+  ancho: number,
+): Pieza[] =>
+  tallos.flatMap(([x, z, alto]): Pieza[] => [
     torno(
       [x, 0, z],
       [
@@ -139,7 +162,7 @@ const palmasDelMuro = (hojas: number): Pieza[] =>
       4,
       0x8b8a55,
     ),
-    ...corona(hojas, alto, 0.42).map(
+    ...corona(hojas, alto, ancho).map(
       (pieza): Pieza =>
         pieza.forma === 'lamina'
           ? {
@@ -149,6 +172,17 @@ const palmasDelMuro = (hojas: number): Pieza[] =>
           : pieza,
     ),
   ]);
+/** La mata de palmas bajas contra el muro sur. */
+const palmasDelMuro = (hojas: number): Pieza[] =>
+  manojoDePalmas(
+    [
+      [0, 0, 2.5],
+      [0.9, 0.3, 2],
+      [-0.8, 0.4, 1.7],
+    ],
+    hojas,
+    0.42,
+  );
 
 // --- Lo demás ---
 
@@ -243,13 +277,21 @@ const bordillo: Modelo = {
 export const modelosDeLaLoteria: Readonly<Record<string, Modelo>> = {
   'reja-de-la-loteria': tramoDeReja,
   'porton-de-la-loteria': hojaDelPorton,
-  'palma-de-falda': {
-    piezas: palmaDeFalda(30, 8, 0.95),
+  'palma-alta': {
+    piezas: palmaAlta(30, 8, 0.85),
     lejos: [
-      { desde: 45, piezas: palmaDeFalda(16, 5, 1.3) },
-      { desde: 110, piezas: palmaDeFalda(9, 4, 1.7) },
+      { desde: 60, piezas: palmaAlta(16, 5, 1.1) },
+      { desde: 130, piezas: palmaAlta(9, 4, 1.5) },
     ],
     solidos: [{ en: [0, 0], radio: 0.4 }],
+  },
+  'palma-de-falda': {
+    piezas: palmaDeFalda(30, 8, 1.1),
+    lejos: [
+      { desde: 45, piezas: palmaDeFalda(16, 5, 1.5) },
+      { desde: 110, piezas: palmaDeFalda(9, 4, 1.9) },
+    ],
+    solidos: [{ en: [0, 0], radio: 0.5 }],
   },
   'palmas-del-muro': {
     piezas: palmasDelMuro(16),
@@ -304,11 +346,12 @@ export const objetosDeLaLoteria: readonly Objeto[] = [
     [PORTON.desde, enLaReja(PORTON.desde) + TRAMO / 2, 90],
     [PORTON.hasta, enLaReja(PORTON.hasta) + TRAMO / 2, 90],
   ]),
-  ...poner('palma-de-falda', [
-    [52, -10.4],
-    [48, -11, 100],
-    [56.5, -6, 220],
+  // De norte a sur, las dos altas y la baja: así pasan por la ventana del carro en el video.
+  ...poner('palma-alta', [
+    [42.5, -11.6],
+    [33.5, -12, 100],
   ]),
+  ...poner('palma-de-falda', [[30.5, -12.8]]),
   ...poner('palmas-del-muro', [
     [3, -2.6],
     [6.2, -2.8, 130],

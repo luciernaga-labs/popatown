@@ -291,7 +291,7 @@ const torre: Cuerpo = {
     ]),
     // Quien mira el norte tiene el oriente a la izquierda.
     frente('norte', [
-      plano(desdeLaIzquierda(LARGO, [1.2]), BASE, 0.03, tabla(0.5, TORRE - BASE), HUECO),
+      plano(desdeLaIzquierda(LARGO, [1.2]), BASE, 0.03, tabla(0.5, TORRE - BASE), DINTEL),
       rejilla({ desde: primera(LARGO, 3.2), cuantas: 2, filas: ALTAS }),
       rejilla({ desde: primera(LARGO, 8.4), cuantas: 19, filas: ALTAS }),
     ]),
@@ -329,6 +329,11 @@ const caja: Cuerpo = {
           antena(1.2, -1.5, 2.4),
           antena(2.6, -1, 1.8),
           antena(3.4, -2, 1.9),
+          // Las de atrás se ven desde la glorieta en un video propio (1-ene-2027).
+          antena(1.8, -10, 8),
+          antena(3.4, -11, 3.2),
+          antena(0.4, -10.6, 3.6),
+          antena(-1, -11, 4.6),
         ],
       },
     ]),

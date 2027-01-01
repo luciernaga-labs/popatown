@@ -129,7 +129,12 @@ const ramitas = ({ alto, bolas }: Copa, porBola: number, mide: number): Pieza[] 
   });
 
 /** Pocas flores, asomadas entre las hojas. */
-const flores = ({ alto, bolas }: Copa, cuantas: number, color: number, lado: number): Pieza[] => {
+export const flores = (
+  { alto, bolas }: Copa,
+  cuantas: number,
+  color: number,
+  lado: number,
+): Pieza[] => {
   const azar = crearAzar(1, 'flor-de-azalea', String(color));
   return Array.from({ length: cuantas }, (_, i): Pieza => {
     const [bx, by, bz, radio] = bolas[i % bolas.length] ?? [0, 0.5, 0, 0.4];
