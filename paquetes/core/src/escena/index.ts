@@ -59,6 +59,7 @@ import { crearVista } from './vista.ts';
 
 /** Metros que hay que andar para volver a mirar en qué lugar se está. */
 const OTRO_SITIO = 1;
+const ORIGEN: Punto = { x: 0, z: 0 };
 /** Segundos. Tras una pausa la gente sigue donde iba, sin dar un salto. */
 const AVANCE_MAXIMO = 0.1;
 /** Metros. Una toma suele ser desde el aire, y un valor grande evita que lo lejano parpadee. */
@@ -143,6 +144,8 @@ export interface Avisos {
   readonly cronometrar?: boolean;
   /** Lo de `adelantarEscena`, con el mismo lienzo. Si falta, todo se hace ahora. */
   readonly adelanto?: Adelanto;
+  /** A prueba: las sombras siguen a quien mira. Sin esto, solo las hay alrededor del origen de la ciudad. */
+  readonly sombraQueAcompana?: boolean;
   /** Empieza sin `Ciudad.companero`. Con `Escena.acompanar` se trae después. */
   readonly sinCompanero?: boolean;
   /**
@@ -270,7 +273,8 @@ export async function crearEscena(
   };
   const lucesDeNoche = crearLucesDeNoche(alumbrada, relieve, proyeccion, apoyos);
   const { ladoSombra, paradasDelSol } = calidad;
-  const ponerLuz = iluminar(ciudad, { mundo, pintor, ladoSombra, paradasDelSol });
+  const { terrenoEn } = relieve;
+  const ponerLuz = iluminar(ciudad, { mundo, pintor, ladoSombra, paradasDelSol, terrenoEn });
   const alumbrar = (cosas: readonly Object3D[]) => {
     for (const material of materialesConLuz(cosas)) lucesDeNoche?.alumbrar(material);
   };
@@ -481,7 +485,9 @@ export async function crearEscena(
     vista.enfocar();
     const { partes, quienes } = paseo;
     const llegaron = gente.ajustar(partes, segundos, reloj, vista.ve, quienes) || otros;
-    ponerLuz(paseo.hora, tiempo, paseo.fecha);
+    const { hora, fecha } = paseo;
+    const donde = avisos.sombraQueAcompana ? dondeMirar() : ORIGEN;
+    const correLaSombra = ponerLuz({ hora, tiempo, fecha, donde, avance });
     animales.mover(paseo, quietos ? 0 : paseo.segundos);
     const vistos = animales.seVe(camara);
     lucesDeNoche?.poner(paseo.hora);
@@ -516,7 +522,7 @@ export async function crearEscena(
     if (ruedan || (sopla && alVientoCerca(camara)) || (hayHumo && humo?.seVe(camara))) {
       return calidad.cuadrosAlViento;
     }
-    return ritmo || cambiaElTiempo ? calidad.cuadrosDelCielo : 0;
+    return ritmo || cambiaElTiempo || correLaSombra ? calidad.cuadrosDelCielo : 0;
   };
   const pintar = (pasaron?: number): number => {
     const cuadros = acomodar(pasaron);
