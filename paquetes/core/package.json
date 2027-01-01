@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./escena": "./src/escena/index.ts",
+    "./inventario": "./src/escena/inventario.ts",
     "./audio": "./src/audio/index.ts"
   },
   "scripts": {

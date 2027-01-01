@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { defineConfig, type Plugin } from 'vite';
+import { cuidarDescarga } from './herramientas/descarga.ts';
 import { ARCHIVOS, ponerSitio } from './sitio/sitio.ts';
 
 /** Pone la dirección pública en la página y en los archivos que leen los buscadores. */
@@ -17,8 +18,18 @@ const sitio: Plugin = {
   },
 };
 
+/**
+ * Kilobytes comprimidos que puede bajar el juego. Pesaba 638 el 31 de diciembre de 2026. Los 22 de margen alcanzan para
+ * un módulo mediano, no para otra librería ni otro archivo de datos grande: eso se decide antes.
+ */
+const TOPE_DE_DESCARGA = 660;
+
 export default defineConfig({
-  plugins: [sitio, cloudflare({ viteEnvironment: { name: 'servidor' } })],
+  plugins: [
+    sitio,
+    cuidarDescarga(TOPE_DE_DESCARGA),
+    cloudflare({ viteEnvironment: { name: 'servidor' } }),
+  ],
   build: {
     rolldownOptions: {
       output: {

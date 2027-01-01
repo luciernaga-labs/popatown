@@ -71,22 +71,29 @@ const calzada = suelo
   .filter(({ superficie }) => superficie === 'calzada')
   .flatMap(({ anillos }) => anillos.map(medir));
 const casas = popayan.edificios.map(({ contorno }) => medir(contorno.map(proyeccion.aMetros)));
-/** Las casas cuya caja toca el cuadro de 20 m donde queda el punto. */
-const casasEn = (() => {
-  const cuadros = new Map<string, Contorno[]>();
-  for (const casa of casas) {
-    for (let i = Math.floor(casa.x[0] / 20); i <= Math.floor(casa.x[1] / 20); i++) {
-      for (let j = Math.floor(casa.z[0] / 20); j <= Math.floor(casa.z[1] / 20); j++) {
+/** Por cuadros de 20 m, los que tocan con su caja el cuadro donde queda el punto: los demás no pueden tenerlo. */
+function porCuadros<Algo extends Pick<Contorno, 'x' | 'z'>>(unos: readonly Algo[]) {
+  const cuadros = new Map<string, Algo[]>();
+  for (const uno of unos) {
+    for (let i = Math.floor(uno.x[0] / 20); i <= Math.floor(uno.x[1] / 20); i++) {
+      for (let j = Math.floor(uno.z[0] / 20); j <= Math.floor(uno.z[1] / 20); j++) {
         const cuadro = cuadros.get(`${i},${j}`);
-        if (cuadro) cuadro.push(casa);
-        else cuadros.set(`${i},${j}`, [casa]);
+        if (cuadro) cuadro.push(uno);
+        else cuadros.set(`${i},${j}`, [uno]);
       }
     }
   }
-  return ({ x, z }: Punto) => cuadros.get(`${Math.floor(x / 20)},${Math.floor(z / 20)}`) ?? [];
-})();
+  return ({ x, z }: Punto): readonly Algo[] =>
+    cuadros.get(`${Math.floor(x / 20)},${Math.floor(z / 20)}`) ?? [];
+}
+const casasEn = porCuadros(casas);
+const calzadaEn = porCuadros(calzada);
 // Parte por parte: en el borde de dos partes caben décimas de milímetro que cuentan dos veces.
-const niveles = suelo.map(({ nivel, anillos }) => ({ nivel, anillos: anillos.map(medir) }));
+const anillosEn = porCuadros(
+  suelo.flatMap(({ nivel, anillos }, parte) =>
+    anillos.map((anillo) => ({ ...medir(anillo), nivel, parte })),
+  ),
+);
 
 /** Escrito aparte del core, para no revisar la cuenta con la misma cuenta. */
 function adentro({ x, z }: Punto, contornos: readonly Contorno[]): boolean {
@@ -100,7 +107,16 @@ function adentro({ x, z }: Punto, contornos: readonly Contorno[]): boolean {
   return cruces % 2 === 1;
 }
 
-const pisoEn = (punto: Punto) => niveles.find(({ anillos }) => adentro(punto, anillos))?.nivel;
+/** El de la primera parte del suelo que lo tenga. */
+function pisoEn(punto: Punto): number | undefined {
+  const cerca = anillosEn(punto);
+  return cerca.find(({ parte }) =>
+    adentro(
+      punto,
+      cerca.filter((otro) => otro.parte === parte),
+    ),
+  )?.nivel;
+}
 
 /** Por cuadros de `lado` metros. Responde quiénes pueden estar a menos de esa distancia de un punto. */
 function repartir<Algo extends Punto>(unos: readonly Algo[], lado: number) {
@@ -462,7 +478,7 @@ describe.each([1, 2, 3])('con la semilla %d, durante diez minutos', (semilla) =>
   });
 
   test('nadie pisa la calzada', () => {
-    const malos = lugares.filter((lugar) => alrededor(lugar).some((p) => adentro(p, calzada)));
+    const malos = lugares.filter((lugar) => alrededor(lugar).some((p) => adentro(p, calzadaEn(p))));
     expect(malos).toEqual([]);
   });
 
