@@ -94,7 +94,7 @@ describe.each([
     }
     expect(sirioDe(mundo).sentado).toBe(1);
     expect(lejos(sirioDe(mundo), mundo.jugador)).toBeLessThan(4.5);
-  }, 60_000);
+  });
 
   test('cruza el Puente del Humilladero por encima, detrás del jugador', () => {
     const camino = HUMILLADERO.map(([x, z]) => ({ x, z }));
@@ -172,7 +172,7 @@ test('con Sirio al lado los carros siguen andando', () => {
   }
   const quietos = mundo.circulacion?.carros.map((carro) => carro.quieto) ?? [];
   expect(Math.max(...quietos)).toBeLessThan(60);
-}, 60_000);
+});
 
 describe('en carro', () => {
   const calles = crearCalles(popayan, proyeccion);
@@ -259,7 +259,7 @@ describe('en carro', () => {
     expect(bajadas).toBeGreaterThan(30);
     expect(tarde).toBeLessThan(bajadas * 0.1);
     expect(lejano).toBeLessThan(5);
-  }, 120_000);
+  });
 
   test('en moto no se sube: corre detrás y al parar vuelve a estar al lado', () => {
     let paseos = 0;
@@ -292,7 +292,7 @@ describe('en carro', () => {
     }
     expect(paseos).toBeGreaterThan(3);
     expect(andado / paseos).toBeGreaterThan(40);
-  }, 120_000);
+  });
 
   test('a pie rodea los carros parqueados y no se queda atascado', () => {
     let metido = 0;
@@ -340,5 +340,5 @@ describe('en carro', () => {
     expect(metido).toBe(0);
     // En toda la ciudad es el 0,2 %, y casi todo junto a dos carros: los dos caen en esta muestra.
     expect(perdido / pasos).toBeLessThan(0.012);
-  }, 120_000);
+  });
 });

@@ -163,5 +163,5 @@ describe('en monopatín, a toda', () => {
     for (let paso = 0; paso < 60 * 90; paso++) mundo = avanzar(mundo, quieto, entorno);
     const quietos = mundo.circulacion?.carros.map((carro) => carro.quieto) ?? [];
     expect(Math.max(...quietos)).toBeLessThan(30);
-  }, 60_000);
+  });
 });
