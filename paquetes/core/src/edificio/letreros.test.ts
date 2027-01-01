@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import type { Detalle, Edificio, Estilo, Rumbo } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { SIN_COLOR } from '../pruebas/ciudad.ts';
 import { ponerEdificio } from './edificio.ts';
 import { acomodar, armarLetreros, letrerosDe, MAYUSCULA } from './letreros.ts';
 
@@ -9,16 +10,7 @@ const proyeccion = crearProyeccion([0, 0]);
 const estilo: Estilo = {
   pisosPorDefecto: 2,
   alturaPiso: 4,
-  colores: {
-    cielo: 0,
-    suelo: 0,
-    via: 0,
-    muro: 0,
-    techo: 0,
-    carpinteria: 0,
-    hierro: 0,
-    piedra: 0,
-  },
+  colores: SIN_COLOR,
 };
 const letrero = {
   tipo: 'letrero',

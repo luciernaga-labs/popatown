@@ -2,61 +2,15 @@ import { describe, expect, test } from 'vitest';
 import { aFecha } from '../calendario/fecha.ts';
 import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
-import type { Ciudad, Coordenada, Dia, Modelo, Negocio } from '../ciudad/contrato.ts';
+import type { Dia, Modelo, Negocio } from '../ciudad/contrato.ts';
 import { revisarCiudad } from '../ciudad/revisar.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { avanzar, crearMundo, type Mundo, ponerHora, RADIO_JUGADOR } from '../mundo/mundo.ts';
+import { CON_CENA, proyeccion } from '../pruebas/ciudad.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { abrirNegocios, enHorario } from './negocios.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
-const colores = {
-  cielo: 0,
-  suelo: 0,
-  via: 0,
-  muro: 0,
-  techo: 0,
-  carpinteria: 0,
-  hierro: 0,
-  piedra: 0,
-};
-const caja = { forma: 'caja', centro: [0, 0.4, 0], medidas: [1, 0.8, 1], color: 0 } as const;
-/** El jugador empieza en el origen. El puesto está a 6 m, al norte: un carro, una silla y quien vende. */
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
-  estilo: { pisosPorDefecto: 2, alturaPiso: 3, colores },
-  edificios: [{ id: 'casa', contorno: [en(50, 50), en(60, 50), en(60, 60)] }],
-  vias: [],
-  modelos: {
-    carro: { piezas: [caja], solidos: [{ en: [0, 0], radio: 0.5 }] },
-    silla: { piezas: [caja], solidos: [{ en: [0, 0], radio: 0.3 }], asientos: [[0, 0.45, 0]] },
-  },
-  negocios: { cena: { abre: 17, cierra: 21 } },
-  objetos: [
-    { id: 'carro', modelo: 'carro', en: en(0, -6), negocio: 'cena' },
-    { id: 'silla', modelo: 'silla', en: en(2, -6), negocio: 'cena' },
-    { id: 'fijo', modelo: 'carro', en: en(20, 0) },
-  ],
-  gente: {
-    personajes: {
-      ana: { altura: 1.6, colores: { piel: [1], pelo: [2], arriba: [3], abajo: [4] }, peso: 1 },
-    },
-    densidad: 1,
-    ocupacion: 1,
-    alcance: 100,
-    semilla: 3,
-    puestos: [
-      { id: 'vende', en: en(-2, -6), giro: 180, personaje: 'ana', negocio: 'cena' },
-      { id: 'espera', en: en(20, 3), giro: 180, personaje: 'ana' },
-    ],
-  },
-  creditos: [{ texto: 'Prueba', enlace: 'https://example.com' }],
-};
-const relieve = crearRelieve(ciudad, proyeccion);
-const estorbos = reunirEstorbos(ciudad, relieve, proyeccion);
+const relieve = crearRelieve(CON_CENA, proyeccion);
+const estorbos = reunirEstorbos(CON_CENA, relieve, proyeccion);
 const { negocios } = estorbos;
 const entorno = { choques: crearChoques(estorbos), negocios };
 const alNorte = { adelante: 1, lado: 0, rumbo: 0, correr: false };
@@ -67,7 +21,7 @@ const andar = (mundo: Mundo, pasos: number, orden = alNorte) => {
   }
   return ultimo;
 };
-const inicio = crearMundo(ciudad, entorno);
+const inicio = crearMundo(CON_CENA, entorno);
 const con = (x: number, z: number): Mundo => ({ ...inicio, jugador: { x, z, rumbo: 0 } });
 
 describe('horario', () => {
@@ -180,16 +134,16 @@ describe('abrir y cerrar', () => {
 });
 
 test('revisa las horas, las claves y que nada alumbre cerrado', () => {
-  expect(revisarCiudad(ciudad)).toEqual([]);
-  const [carro] = ciudad.objetos ?? [];
+  expect(revisarCiudad(CON_CENA)).toEqual([]);
+  const [carro] = CON_CENA.objetos ?? [];
   const lampara: Modelo = {
-    piezas: [caja],
+    piezas: [{ forma: 'caja', centro: [0, 0.4, 0], medidas: [1, 0.8, 1], color: 0 }],
     focos: [{ grupo: 'calle', radio: 3, fuerza: 1 }],
   };
   if (!carro) throw new Error('Falta el carro');
   const problemas = revisarCiudad({
-    ...ciudad,
-    modelos: { ...ciudad.modelos, lampara },
+    ...CON_CENA,
+    modelos: { ...CON_CENA.modelos, lampara },
     negocios: {
       cena: { abre: 17, cierra: 24 },
       siesta: { abre: 14, cierra: 14 },
@@ -235,7 +189,7 @@ describe('con más o menos gente', () => {
     },
   } as const;
   /** Se entra un domingo. */
-  const deHoras = { ...ciudad, afluencia, fecha: aFecha(2027, 1, 3) };
+  const deHoras = { ...CON_CENA, afluencia, fecha: aFecha(2027, 1, 3) };
   const suyos = reunirEstorbos(deHoras, relieve, proyeccion);
   const con = { choques: crearChoques(suyos), negocios: suyos.negocios, personas: suyos.personas };
   const alOriente = { ...alNorte, rumbo: Math.PI / 2 };

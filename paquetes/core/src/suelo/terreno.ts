@@ -2,6 +2,7 @@ import type { Terreno } from '../ciudad/contrato.ts';
 import { type Caja, cabe, cajaDe, seTocan } from '../malla/cajas.ts';
 import type { Lado } from '../malla/planos.ts';
 import { type Anillo, giro, recortar, redondear, restar } from '../malla/poligonos.ts';
+import { entrePuntos } from '../mapa/medir.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 
 /** El terreno en metros, y cómo cortar el piso para que se doble con él. */
@@ -193,7 +194,6 @@ export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): Terren
     cortar: (anillos) => empezarCorte(anillos)(),
     empezarCorte,
     cortarLado([a, b]) {
-      const entre = (t: number): Punto => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
       const enCuadros = ({ x, z }: Punto) => {
         const [u, v] = [(x - oeste) / paso, (z - norte) / paso];
         // Las dos líneas de la cuadrícula y la diagonal de las celdas.
@@ -215,11 +215,13 @@ export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): Terren
       for (const [k, t] of orden.entries()) {
         const sigue = orden[k + 1];
         if (sigue === undefined) break;
-        const [previa, propia, otra] = [antes, t, sigue].map((uno) => terrenoEn(entre(uno)));
+        const [previa, propia, otra] = [antes, t, sigue].map((uno) =>
+          terrenoEn(entrePuntos(a, b, uno)),
+        );
         const derecho =
           (previa ?? 0) + (((otra ?? 0) - (previa ?? 0)) * (t - antes)) / (sigue - antes || 1);
         if (Math.abs((propia ?? 0) - derecho) < DOBLEZ) continue;
-        puntas.push(entre(t));
+        puntas.push(entrePuntos(a, b, t));
         antes = t;
       }
       puntas.push(b);

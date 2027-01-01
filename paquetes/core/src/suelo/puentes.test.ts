@@ -2,45 +2,26 @@ import { describe, expect, test } from 'vitest';
 import { crearArriba } from '../choques/arriba.ts';
 import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
-import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
+import type { Ciudad } from '../ciudad/contrato.ts';
 import { revisarCiudad } from '../ciudad/revisar.ts';
 import { trazarRutas } from '../gente/rutas.ts';
 import { Malla } from '../malla/malla.ts';
 import { rodea } from '../malla/poligonos.ts';
-import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
+import type { Punto } from '../mapa/proyeccion.ts';
 import { avanzar, crearMundo, type Entorno, type Mundo } from '../mundo/mundo.ts';
+import { crearCiudad, cuadrado, en, proyeccion, SIN_COLOR } from '../pruebas/ciudad.ts';
 import { crearRelieve } from './relieve.ts';
 import { ponerSuelo } from './suelo.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
-const cuadro = (x0: number, z0: number, x1: number, z1: number) => [
-  en(x0, z0),
-  en(x1, z0),
-  en(x1, z1),
-  en(x0, z1),
-];
 const PUENTE = 0x112233;
 const AGUA = 0x445566;
 
 /** Una hondonada de 4 m con un río en la mitad. Un puente con un quiebre la cruza de norte a sur. */
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
+const ciudad = crearCiudad({
   estilo: {
     pisosPorDefecto: 1,
     alturaPiso: 3,
-    colores: {
-      cielo: 0,
-      suelo: 1,
-      via: 2,
-      muro: 0,
-      techo: 0,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 3,
-    },
+    colores: { ...SIN_COLOR, suelo: 1, via: 2, piedra: 3 },
   },
   terreno: {
     esquina: en(-60, -60),
@@ -55,10 +36,10 @@ const ciudad: Ciudad = {
       [0, 0, 0, 0, 0, 0, 0],
     ],
   },
-  edificios: [{ id: 'casa', contorno: cuadro(200, 200, 210, 210) }],
+  edificios: [{ id: 'casa', contorno: cuadrado(200, 200, 210, 210) }],
   vias: [{ id: 'sendero', trazado: [en(-50, 10), en(50, 10)], ancho: 4, superficie: 'piedra' }],
   suelos: [
-    { id: 'rio', superficie: 'agua', contorno: cuadro(-35, -5, 35, 3), cota: -5, color: AGUA },
+    { id: 'rio', superficie: 'agua', contorno: cuadrado(-35, -5, 35, 3), cota: -5, color: AGUA },
   ],
   puentes: [
     {
@@ -69,12 +50,11 @@ const ciudad: Ciudad = {
         { en: en(5, -41), altura: 0 },
       ],
       ancho: 3,
-      apoyos: [cuadro(-2, 18, 2, 39), cuadro(1, -39, 7, -18)],
+      apoyos: [cuadrado(-2, 18, 2, 39), cuadrado(1, -39, 7, -18)],
       color: PUENTE,
     },
   ],
-  creditos: [{ texto: 'Prueba', enlace: 'https://example.com' }],
-};
+});
 
 const relieve = crearRelieve(ciudad, proyeccion);
 const entorno: Entorno = {

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearCiudad, en, proyeccion } from '../pruebas/ciudad.ts';
 import {
   type Alrededor,
   abrirVenta,
@@ -17,18 +16,6 @@ import { type Caminante, dondeEsta } from './persona.ts';
 import { crearRelevo } from './relevo.ts';
 import type { Ocupante } from './sitio.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
-const colores = {
-  cielo: 0,
-  suelo: 0,
-  via: 0,
-  muro: 0,
-  techo: 0,
-  carpinteria: 0,
-  hierro: 0,
-  piedra: 0,
-};
 const empuja: Caminante = {
   id: 'carrito',
   personaje: 'ana',
@@ -45,13 +32,7 @@ const empuja: Caminante = {
 };
 /** La ventana está en el origen y quien vende, al norte. La fila viene del sur. */
 const crear = (vende = 'vende', clientes = 5): EnVenta => {
-  const ciudad: Ciudad = {
-    id: 'prueba',
-    nombre: 'Prueba',
-    origen: [0, 0],
-    estilo: { pisosPorDefecto: 2, alturaPiso: 3, colores },
-    edificios: [],
-    vias: [],
+  const ciudad = crearCiudad({
     gente: {
       personajes: {},
       densidad: 1,
@@ -75,8 +56,7 @@ const crear = (vende = 'vende', clientes = 5): EnVenta => {
         },
       ],
     },
-    creditos: [],
-  };
+  });
   const [puesta] = ponerVentas(ciudad, [], proyeccion, [empuja]);
   if (!puesta) throw new Error('Falta la venta');
   return abrirVenta(puesta);

@@ -1,5 +1,6 @@
 // Limitar la curva por el agarre y soltar el volante más rápido de lo que se tuerce son ideas de Bogotown.
 import type { Choques } from '../choques/choques.ts';
+import { rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Pose } from '../transito/carro.ts';
 import { type Bulto, rodear } from '../transito/esquivar.ts';
@@ -187,7 +188,7 @@ function resbalar(desde: Pose, hacia: Pose, largo: number, ancho: number, via: V
   return {
     x: (trompa.x + cola.x) / 2,
     z: (trompa.z + cola.z) / 2,
-    rumbo: Math.atan2(trompa.x - cola.x, cola.z - trompa.z),
+    rumbo: rumboA(cola, trompa),
   };
 }
 

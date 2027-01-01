@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { Ave, Coordenada, CruzaElCielo } from '../ciudad/contrato.ts';
-import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
+import type { Ave, CruzaElCielo } from '../ciudad/contrato.ts';
+import type { Punto } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
+import { en, proyeccion } from '../pruebas/ciudad.ts';
 import { entreAves, moverAves, reunirAves } from './aves.ts';
 import { duracionDelCruce, posarCruce } from './cruce.ts';
 import { INVENTADA } from './inventada.ts';
@@ -9,8 +10,6 @@ import { articulaciones, emplumar } from './plumaje.ts';
 import { duracionDelSalto, hayAlguien, posarAve } from './posarse.ts';
 
 const PASO = 1 / 30;
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
 const enPlano = { alturaEn: () => 0 };
 const cruza = (id: string, cambio: Partial<CruzaElCielo>, velocidad: number): Ave => ({
   ...INVENTADA,

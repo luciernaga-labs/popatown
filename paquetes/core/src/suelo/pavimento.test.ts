@@ -2,13 +2,11 @@ import { expect, test } from 'vitest';
 import type { Ciudad, Coordenada, Estilo, Transito, Via } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { type Anillo, giro } from '../malla/poligonos.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { en, proyeccion } from '../pruebas/ciudad.ts';
 import { franjasDeCalzada, POR_SEMILLA, repartirEnFranjas, SIN_RUMBO } from './pavimento.ts';
 import { repartirSuelo } from './repartir.ts';
 import { type CalzadaPuesta, empezarSuelo, ponerSuelo } from './suelo.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
 const transito: Transito = { sentido: 'ida', velocidad: 5 };
 const via = (id: string, puntos: readonly Coordenada[], resto: Partial<Via> = {}): Via => ({
   id,

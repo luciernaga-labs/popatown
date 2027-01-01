@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Ciudad, Coordenada, Gente, Personaje } from '../ciudad/contrato.ts';
 import { revisarCiudad } from '../ciudad/revisar.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearCiudad, cuadrado, en, proyeccion } from '../pruebas/ciudad.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
 import { GIRO_DE_CARRITO, sacarAmbulantes } from './ambulantes.ts';
 import { crearAndenes } from './andenes.ts';
@@ -9,14 +9,6 @@ import { crearCercanos } from './cercanos.ts';
 import { type Caminante, dondeEsta, poblar, poblarAndenes } from './persona.ts';
 import { partirAndenes, type Ruta, trazarRutas } from './rutas.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
-const cuadrado = (x0: number, z0: number, x1: number, z1: number) => [
-  en(x0, z0),
-  en(x1, z0),
-  en(x1, z1),
-  en(x0, z1),
-];
 const personaje: Personaje = {
   altura: 1.7,
   colores: { piel: [1], pelo: [2], arriba: [3], abajo: [4] },
@@ -29,29 +21,11 @@ const gente: Gente = {
   semilla: 3,
 };
 /** Un sendero de 80 m, de occidente a oriente, sin nada que estorbe. */
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
-  estilo: {
-    pisosPorDefecto: 2,
-    alturaPiso: 3,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0,
-      techo: 0,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 0,
-    },
-  },
+const ciudad = crearCiudad({
   edificios: [{ id: 'casa', contorno: cuadrado(-10, 60, 10, 80) }],
   vias: [{ id: 'sendero', trazado: [en(-40, 0), en(40, 0)], ancho: 3, superficie: 'piedra' }],
   gente,
-  creditos: [{ texto: 'Prueba', enlace: 'https://example.com' }],
-};
+});
 const trazar = (cambios: Partial<Ciudad> = {}) => {
   const otra = { ...ciudad, ...cambios };
   return trazarRutas(otra, repartirSuelo(otra, proyeccion), proyeccion);

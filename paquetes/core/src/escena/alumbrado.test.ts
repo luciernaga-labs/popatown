@@ -7,47 +7,15 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { expect, test } from 'vitest';
-import type { Ciudad } from '../ciudad/contrato.ts';
 import { SIN_DESNIVEL } from '../edificio/apoyo.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearCiudad, SIN_LUZ } from '../pruebas/ciudad.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 
 const horario = { prende: 18, apaga: 6, demora: 0 };
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
-  estilo: {
-    pisosPorDefecto: 1,
-    alturaPiso: 3,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0,
-      techo: 0,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 0,
-    },
-  },
+const ciudad = crearCiudad({
   luz: {
-    utc: 0,
-    diaDelAno: 1,
-    entrada: 9,
-    ritmo: [{ desde: 0, segundosPorHora: 60 }],
-    nubes: { vueltas: [0, 0], inicio: [0, 0] },
-    ambientes: [
-      {
-        hora: 0,
-        sol: { color: 0, intensidad: 0 },
-        relleno: { cielo: 0, piso: 0, intensidad: 0 },
-        cielo: { alto: 0, medio: 0, horizonte: 0 },
-        nubes: { borde: 0, centro: 0, cantidad: 0 },
-        niebla: { color: 0, densidad: 0 },
-        exposicion: 1,
-      },
-    ],
+    ...SIN_LUZ,
     alumbrado: {
       grupos: { calle: { color: 0xffffff, intensidad: 1, horario, alturas: [-1, 0, 4, 8] } },
       focos: [
@@ -55,10 +23,7 @@ const ciudad: Ciudad = {
       ],
     },
   },
-  edificios: [],
-  vias: [],
-  creditos: [],
-};
+});
 const enPlano = { alturaEn: () => 0, terrenoEn: () => 0 };
 const crear = () => {
   const proyeccion = crearProyeccion(ciudad.origen);

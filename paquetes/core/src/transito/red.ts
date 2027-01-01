@@ -1,6 +1,7 @@
 // Los giros permitidos y el orden en que se arma la red se adaptan de Bogotown (MIT). Ver CREDITOS.md.
 import type { PedazoDeCebra } from '../ciudad/cebras.ts';
 import type { Ciudad, Via } from '../ciudad/contrato.ts';
+import { metrosEntre } from '../mapa/medir.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { tieneDosFilas } from './filas.ts';
 
@@ -122,14 +123,15 @@ export function crearRed(
   const lineas = ciudad.vias.map((via) => ({ via, puntos: via.trazado.map(proyeccion.aMetros) }));
   const puntos: Punto[] = [];
   const nodoEn = (punto: Punto) => {
-    const conocido = puntos.findIndex((otro) => distancia(punto, otro) < CASI_JUNTOS);
+    const conocido = puntos.findIndex((otro) => metrosEntre(punto, otro) < CASI_JUNTOS);
     return conocido === -1 ? puntos.push(punto) - 1 : conocido;
   };
   const deCarros = lineas.filter(({ via }) => via.transito);
   /** Por donde pasan dos calles hay una esquina, aunque la siguiente quede a pocos metros. */
   const seCruzan = (punto: Punto, propia: readonly Punto[]) =>
     deCarros.some(
-      ({ puntos: otra }) => otra !== propia && otra.some((p) => distancia(p, punto) < MISMO_PUNTO),
+      ({ puntos: otra }) =>
+        otra !== propia && otra.some((p) => metrosEntre(p, punto) < MISMO_PUNTO),
     );
   const conCarros = deCarros.map(({ via, puntos: linea }) => {
     const bocas = linea.filter((punto, i) => esBoca(linea, i) && !seCruzan(punto, linea));
@@ -153,7 +155,7 @@ export function crearRed(
   // punta llega otra, aunque sea peatonal, la ciudad sigue y por ahí tampoco se entra ni se sale.
   const sola = puntos.map(
     (punto) =>
-      lineas.filter(({ puntos: linea }) => linea.some((p) => distancia(p, punto) < CASI_JUNTOS))
+      lineas.filter(({ puntos: linea }) => linea.some((p) => metrosEntre(p, punto) < CASI_JUNTOS))
         .length === 1,
   );
   const siguientes = sueltos.map((tramo) =>
@@ -273,7 +275,7 @@ function ponerSemaforos(
       const { x, z } = nodos[desde] ?? { x: 0, z: 0 };
       const avance = (en.x - x) * rumbo.x + (en.z - z) * rumbo.z;
       const enLaCalle = Math.min(Math.max(avance, 0), largo);
-      return distancia(en, { x: x + rumbo.x * enLaCalle, z: z + rumbo.z * enLaCalle });
+      return metrosEntre(en, { x: x + rumbo.x * enLaCalle, z: z + rumbo.z * enLaCalle });
     };
     const lejos = tramos.map(lejosDe);
     let actual = lejos.indexOf(Math.min(...lejos));
@@ -301,7 +303,7 @@ function marcarAmplios(tramos: readonly Tramo[], nodos: readonly Nodo[]): readon
   if (amplios.size === 0) return nodos;
   const centros = [...amplios].flatMap((i) => nodos[i] ?? []);
   return nodos.map((nodo) =>
-    centros.some((centro) => distancia(centro, nodo) < ALIMENTAN)
+    centros.some((centro) => metrosEntre(centro, nodo) < ALIMENTAN)
       ? { ...nodo, amplio: true }
       : nodo,
   );
@@ -355,7 +357,7 @@ function ponerCebras(
     const inicio = nodos[desde] ?? { x: 0, z: 0 };
     const suyas = cebras
       .flatMap(({ a, b, ancho }, cual): CebraEnTramo[] => {
-        const mide = distancia(a, b);
+        const mide = metrosEntre(a, b);
         const [ux, uz] = [(b.x - a.x) / mide, (b.z - a.z) / mide];
         const deTraves = rumbo.x * uz - rumbo.z * ux;
         // Casi paralela a la calle, va por el andén.
@@ -435,7 +437,6 @@ function emparejarCarriles(tramos: readonly Tramo[], nodos: readonly Nodo[]): re
   });
 }
 
-const distancia = (a: Punto, b: Punto) => Math.hypot(b.x - a.x, b.z - a.z);
 const coseno = (a: Suelto, b: Suelto) => a.rumbo.x * b.rumbo.x + a.rumbo.z * b.rumbo.z;
 
 /** Le suma a una calle las esquinas de otras que quedan sobre ella sin ser uno de sus puntos. */
@@ -444,7 +445,7 @@ function conEsquinas(nodos: readonly number[], puntos: readonly Punto[]): number
     const hasta = nodos[i + 1];
     const [a, b] = [puntos[desde], puntos[hasta ?? desde]];
     if (hasta === undefined || !a || !b) return [desde];
-    const largo = distancia(a, b);
+    const largo = metrosEntre(a, b);
     const enMedio = puntos
       .map((punto, nodo) => {
         const [dx, dz] = [punto.x - a.x, punto.z - a.z];
@@ -465,7 +466,7 @@ function conEsquinas(nodos: readonly number[], puntos: readonly Punto[]): number
 const esBoca = (linea: readonly Punto[], i: number) => {
   const [antes, punto, despues] = [linea[i - 1], linea[i], linea[i + 1]];
   if (!antes || !punto || !despues) return false;
-  const [llega, sale] = [distancia(antes, punto), distancia(punto, despues)];
+  const [llega, sale] = [metrosEntre(antes, punto), metrosEntre(punto, despues)];
   return Math.min(llega, sale) < EN_LA_BOCA && Math.max(llega, sale) > EN_LA_BOCA;
 };
 
@@ -485,7 +486,7 @@ function enSuSentido(
   const tramo = (desde: number, hasta: number): Suelto[] => {
     const [de, a] = [puntos[desde], puntos[hasta]];
     if (!de || !a) return [];
-    const largo = distancia(de, a);
+    const largo = metrosEntre(de, a);
     const rumbo = { x: (a.x - de.x) / largo, z: (a.z - de.z) / largo };
     const porSuLado = Math.min(ancho / 4, JUNTO_AL_EJE);
     const carriles =

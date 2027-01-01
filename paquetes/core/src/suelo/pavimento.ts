@@ -1,6 +1,7 @@
 import type { Via } from '../ciudad/contrato.ts';
 import { type Caja, cajaDe, seTocan } from '../malla/cajas.ts';
 import { type Anillo, cruzar, orientar, restar } from '../malla/poligonos.ts';
+import { metrosEntre } from '../mapa/medir.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 
 /** Metros. Al centrar una calle entre sus muros, su punta deja de tocar la de la otra. */
@@ -45,8 +46,6 @@ interface Linea {
   readonly deCarros: boolean;
 }
 
-const distancia = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
-
 /**
  * Parte las calzadas en cuadras, de cruce a cruce, y cada una en pedazos derechos. Es cruce donde se juntan tres
  * salidas; donde solo sigue la misma calle, la cuenta de los metros también sigue. Una vía sin tránsito, como la
@@ -58,7 +57,7 @@ export function franjasDeCalzada(vias: readonly Via[], proyeccion: Proyeccion): 
     .flatMap(({ trazado, ancho, pavimento, transito }): Linea[] => {
       const puntos = trazado
         .map(proyeccion.aMetros)
-        .filter((punto, i, todos) => i === 0 || distancia(punto, todos[i - 1] ?? punto) > 0.01);
+        .filter((punto, i, todos) => i === 0 || metrosEntre(punto, todos[i - 1] ?? punto) > 0.01);
       if (puntos.length < 2) return [];
       const lado = { ancho, concreto: pavimento === 'concreto' };
       return [{ puntos, lados: puntos.slice(1).map(() => lado), deCarros: Boolean(transito) }];
@@ -101,7 +100,7 @@ function encadenar(lineas: readonly Linea[]): Linea[] {
     const [unica] = tocan;
     const vecina = lineas[unica ?? -1];
     if (tocan.length !== 1 || !vecina) return undefined;
-    return puntasDe(vecina).some((otra) => distancia(otra, punta) < CASI_JUNTOS)
+    return puntasDe(vecina).some((otra) => metrosEntre(otra, punta) < CASI_JUNTOS)
       ? unica
       : undefined;
   };
@@ -117,11 +116,11 @@ function encadenar(lineas: readonly Linea[]): Linea[] {
       // Tiene que ser de los dos lados: si no, la otra llega a un cruce.
       const [ini, ultima] = puntasDe(otra);
       if (!ini || !ultima) return linea;
-      const alReves = distancia(ultima, fin) < distancia(ini, fin);
+      const alReves = metrosEntre(ultima, fin) < metrosEntre(ini, fin);
       if (siguienteDe(j, alReves ? ultima : ini) !== actual) return linea;
       puestas.add(j);
       const derecha = alReves ? voltear(otra) : otra;
-      const pegadas = distancia(derecha.puntos[0] ?? fin, fin) < 0.05;
+      const pegadas = metrosEntre(derecha.puntos[0] ?? fin, fin) < 0.05;
       const empalme = derecha.lados[0];
       linea = {
         ...linea,
@@ -152,7 +151,7 @@ function acercar(puntos: readonly Punto[], { x, z }: Punto) {
   for (const [i, b] of puntos.entries()) {
     const a = puntos[i - 1];
     if (!a) continue;
-    const largo = distancia(a, b);
+    const largo = metrosEntre(a, b);
     const [ux, uz] = [(b.x - a.x) / largo, (b.z - a.z) / largo];
     const t = Math.min(Math.max((x - a.x) * ux + (z - a.z) * uz, 0), largo);
     const lejos = Math.hypot(a.x + ux * t - x, a.z + uz * t - z);
@@ -163,7 +162,7 @@ function acercar(puntos: readonly Punto[], { x, z }: Punto) {
 }
 
 const largoDe = (puntos: readonly Punto[]) =>
-  puntos.reduce((suma, b, i) => suma + distancia(puntos[i - 1] ?? b, b), 0);
+  puntos.reduce((suma, b, i) => suma + metrosEntre(puntos[i - 1] ?? b, b), 0);
 
 /** Metros del comienzo a cada cruce, en orden. */
 function cortesDe(linea: Linea, todas: readonly Linea[]): number[] {
@@ -219,7 +218,7 @@ function partirEnCuadras({ puntos, lados }: Linea, cortes: readonly number[], cu
   const largo = largoDe(puntos);
   const rumbos = puntos.slice(1).map((b, i): Punto => {
     const a = puntos[i] ?? b;
-    const mide = distancia(a, b);
+    const mide = metrosEntre(a, b);
     return { x: (b.x - a.x) / mide, z: (b.z - a.z) / mide };
   });
   let recorrido = 0;
@@ -227,7 +226,7 @@ function partirEnCuadras({ puntos, lados }: Linea, cortes: readonly number[], cu
     const [a, b, hacia] = [puntos[i], puntos[i + 1], rumbos[i]];
     if (!a || !b || !hacia) return [];
     const desde = recorrido;
-    const mide = distancia(a, b);
+    const mide = metrosEntre(a, b);
     const hasta = desde + mide;
     recorrido = hasta;
     const medio = ancho / 2 + HASTA_LA_ESQUINA;

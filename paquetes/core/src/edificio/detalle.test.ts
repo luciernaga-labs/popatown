@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Detalle, Estilo, Rumbo } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { type Anillo, orientar } from '../malla/poligonos.ts';
+import { SIN_COLOR } from '../pruebas/ciudad.ts';
 import { ponerDetalles } from './detalle.ts';
 import { buscarTramos, elMasLargo } from './tramo.ts';
 
@@ -12,16 +13,7 @@ const PIEDRA = 4;
 const estilo: Estilo = {
   pisosPorDefecto: 2,
   alturaPiso: 4,
-  colores: {
-    cielo: 0,
-    suelo: 0,
-    via: 0,
-    muro: MURO,
-    techo: 0,
-    carpinteria: VANO,
-    hierro: HIERRO,
-    piedra: PIEDRA,
-  },
+  colores: { ...SIN_COLOR, muro: MURO, carpinteria: VANO, hierro: HIERRO, piedra: PIEDRA },
 };
 
 /** Un cuadrado de 10 m con el centro en el origen. */

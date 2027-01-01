@@ -8,9 +8,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { expect, test } from 'vitest';
-import type { Ciudad } from '../ciudad/contrato.ts';
 import { SIN_DESNIVEL } from '../edificio/apoyo.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearCiudad, SIN_COLOR } from '../pruebas/ciudad.ts';
 import { crearArboles } from './arboles.ts';
 import { crearTelas } from './telas.ts';
 import { crearBrisa, crearCercania } from './viento.ts';
@@ -24,23 +24,11 @@ const viento = {
 } as const;
 
 const { aCoordenada } = crearProyeccion([0, 0]);
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
+const ciudad = crearCiudad({
   estilo: {
     pisosPorDefecto: 1,
     alturaPiso: 3,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0,
-      techo: 0,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 0,
-    },
+    colores: SIN_COLOR,
   },
   edificios: [
     {
@@ -86,7 +74,6 @@ const ciudad: Ciudad = {
       },
     },
   ],
-  vias: [],
   especies: { pino: { porte: 'columnar', colores: { tronco: 0, hojas: [0, 0] } } },
   arboles: [
     {
@@ -99,8 +86,7 @@ const ciudad: Ciudad = {
       radioTronco: 0.2,
     },
   ],
-  creditos: [],
-};
+});
 
 test('sopla hacia donde dice la ciudad y con «reducir movimiento» no empuja', () => {
   const brisa = crearBrisa(viento);

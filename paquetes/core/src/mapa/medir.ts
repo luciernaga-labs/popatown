@@ -1,4 +1,4 @@
-import type { Punto } from '../mapa/proyeccion.ts';
+import type { Punto } from './proyeccion.ts';
 
 export type Linea = readonly Punto[];
 
@@ -18,7 +18,18 @@ export const entrePuntos = (a: Punto, b: Punto, parte: number): Punto => ({
   z: a.z + (b.z - a.z) * parte,
 });
 
+/** El punto del pedazo que queda más cerca de otro. */
+export const masCerca = (punto: Punto, pedazo: readonly [Punto, Punto]): Punto =>
+  entrePuntos(pedazo[0], pedazo[1], parteDe(punto, pedazo));
+
 export const metrosEntre = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Hacia dónde queda un punto visto desde otro, en radianes: 0 es el norte y crece hacia el oriente. */
+export const rumboA = (desde: Punto, hasta: Punto) =>
+  Math.atan2(hasta.x - desde.x, desde.z - hasta.z);
+
+/** El mismo ángulo, entre -π y π: por el lado más corto. */
+export const giroCorto = (angulo: number) => Math.atan2(Math.sin(angulo), Math.cos(angulo));
 
 /** Metros de un punto a una línea abierta. */
 export function metrosALinea(punto: Punto, linea: Linea): number {
@@ -26,8 +37,7 @@ export function metrosALinea(punto: Punto, linea: Linea): number {
   for (let i = 1; i < linea.length; i++) {
     const [a, b] = [linea[i - 1], linea[i]];
     if (!a || !b) continue;
-    const parte = parteDe(punto, [a, b]);
-    menor = Math.min(menor, metrosEntre(punto, entrePuntos(a, b, parte)));
+    menor = Math.min(menor, metrosEntre(punto, masCerca(punto, [a, b])));
   }
   return menor;
 }

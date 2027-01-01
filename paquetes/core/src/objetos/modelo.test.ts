@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { Ciudad, Coordenada, Medida, Modelo, Pieza } from '../ciudad/contrato.ts';
+import type { Medida, Modelo, Pieza } from '../ciudad/contrato.ts';
 import { revisarCiudad } from '../ciudad/revisar.ts';
 import { rodea } from '../malla/poligonos.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearCiudad, en, proyeccion } from '../pruebas/ciudad.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import { armar } from './modelo.ts';
 import { escogerNivel, triangulosPorNivel } from './niveles.ts';
@@ -135,9 +135,6 @@ describe('versiones', () => {
   });
 });
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
-
 describe('sitio', () => {
   test.each([
     [undefined, 10, -2],
@@ -176,30 +173,11 @@ describe('sitio', () => {
 
 describe('revisarCiudad', () => {
   const revisar = (modelo: Modelo, usado = 'banca') => {
-    const ciudad: Ciudad = {
-      id: 'prueba',
-      nombre: 'Prueba',
-      origen: [0, 0],
-      estilo: {
-        pisosPorDefecto: 2,
-        alturaPiso: 3,
-        colores: {
-          cielo: 0,
-          suelo: 0,
-          via: 0,
-          muro: 0,
-          techo: 0,
-          carpinteria: 0,
-          hierro: 0,
-          piedra: 0,
-        },
-      },
+    const ciudad = crearCiudad({
       edificios: [{ id: 'casa', contorno: [en(0, 60), en(9, 60), en(9, 80), en(0, 80)] }],
-      vias: [],
       modelos: { banca: modelo },
       objetos: [{ id: 'uno', modelo: usado, en: en(0, 0) }],
-      creditos: [{ texto: 'Prueba', enlace: 'https://example.com' }],
-    };
+    });
     return revisarCiudad(ciudad);
   };
 

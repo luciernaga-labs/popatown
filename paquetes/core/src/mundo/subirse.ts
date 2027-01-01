@@ -1,3 +1,4 @@
+import { rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { lejosDelBulto, rodear } from '../transito/esquivar.ts';
 import type { Parqueado } from '../transito/parqueados.ts';
@@ -34,10 +35,10 @@ export function alAlcance(
 /** De los que tiene a la mano, el que mira. Así, recién bajado de uno, puede tomar otro que esté al lado. */
 export function elQueMira(
   aLaMano: readonly Parqueado[],
-  { x, z }: Punto,
+  quien: Punto,
   mira: number,
 ): Parqueado | undefined {
-  const desvio = (uno: Parqueado) => Math.abs(girarHacia(mira, Math.atan2(uno.x - x, z - uno.z)));
+  const desvio = (uno: Parqueado) => Math.abs(girarHacia(mira, rumboA(quien, uno)));
   return aLaMano.toSorted((a, b) => desvio(a) - desvio(b))[0];
 }
 

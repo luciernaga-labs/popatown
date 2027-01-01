@@ -11,7 +11,7 @@ import type {
 import { apoyarCasas } from '../edificio/apoyo.ts';
 import { estaDisenada, frentesDe, type Parte, partir, tramoDe } from '../edificio/partes.ts';
 import { CAIDA_ALERO } from '../edificio/techo.ts';
-import { type Rango, type Tramo, ubicar } from '../edificio/tramo.ts';
+import { enPlanta, type Rango, type Tramo } from '../edificio/tramo.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { PIE } from '../objetos/portes.ts';
 import { solidosDe } from '../objetos/solidos.ts';
@@ -260,9 +260,4 @@ function buscarEstorbos(ciudad: Ciudad, proyeccion: Proyeccion) {
     return (centro: number, ancho: number) =>
       alFrente.some(({ en, radio }) => Math.abs(en - centro) < ancho / 2 + radio);
   };
-}
-
-function enPlanta(tramo: Tramo, largo: number, fuera: number): Punto {
-  const [x, , z] = ubicar(tramo, largo, 0, fuera);
-  return { x, z };
 }

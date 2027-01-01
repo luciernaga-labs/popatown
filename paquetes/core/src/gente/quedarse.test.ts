@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { Ciudad, Coordenada, Paso, Personaje, Puesto } from '../ciudad/contrato.ts';
+import type { Ciudad, Paso, Personaje, Puesto } from '../ciudad/contrato.ts';
 import { revisarCiudad } from '../ciudad/revisar.ts';
 import type { Vector } from '../malla/malla.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearCiudad, en, proyeccion } from '../pruebas/ciudad.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
 import { CUERPO, type Cuerpo, type Postura } from './andar.ts';
 import { gestoDe } from './gesto.ts';
@@ -11,8 +11,6 @@ import { ASIENTO_COMODO, manoDe, quedarse } from './quedarse.ts';
 import { trazarRutas } from './rutas.ts';
 import { type Ocupante, ocupar } from './sitio.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
 const personaje: Personaje = {
   altura: 1.7,
   colores: { piel: [1], pelo: [2], arriba: [3], abajo: [4] },
@@ -39,55 +37,38 @@ const banca = {
   asientos: [-0.5, 0.5].map((x) => [x, 0.45, 0.1] as const),
 };
 /** Un sendero de 80 m, de occidente a oriente. */
-const crearCiudad = (puestos: readonly Puesto[], ocupacion = 0): Ciudad => ({
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
-  estilo: {
-    pisosPorDefecto: 2,
-    alturaPiso: 3,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0,
-      techo: 0,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 0,
+const conPuestos = (puestos: readonly Puesto[], ocupacion = 0) =>
+  crearCiudad({
+    edificios: [{ id: 'casa', contorno: [en(-10, 60), en(10, 60), en(10, 80), en(-10, 80)] }],
+    vias: [{ id: 'sendero', trazado: [en(-40, 0), en(40, 0)], ancho: 3, superficie: 'piedra' }],
+    suelos: [
+      {
+        id: 'grada',
+        superficie: 'piedra',
+        nivel: 0.3,
+        contorno: [en(-40, 10), en(40, 10), en(40, 20), en(-40, 20)],
+      },
+    ],
+    modelos: { banca },
+    objetos: Array.from({ length: 40 }, (_, i) => ({
+      id: `banca-${i}`,
+      modelo: 'banca',
+      en: en(i * 1.9 - 38, 15),
+      giro: 180,
+    })),
+    gente: {
+      personajes: { ana: personaje, fijo: { ...personaje, peso: 0 } },
+      densidad: 20,
+      alcance: 200,
+      semilla: 3,
+      puestos,
+      ocupacion,
     },
-  },
-  edificios: [{ id: 'casa', contorno: [en(-10, 60), en(10, 60), en(10, 80), en(-10, 80)] }],
-  vias: [{ id: 'sendero', trazado: [en(-40, 0), en(40, 0)], ancho: 3, superficie: 'piedra' }],
-  suelos: [
-    {
-      id: 'grada',
-      superficie: 'piedra',
-      nivel: 0.3,
-      contorno: [en(-40, 10), en(40, 10), en(40, 20), en(-40, 20)],
-    },
-  ],
-  modelos: { banca },
-  objetos: Array.from({ length: 40 }, (_, i) => ({
-    id: `banca-${i}`,
-    modelo: 'banca',
-    en: en(i * 1.9 - 38, 15),
-    giro: 180,
-  })),
-  gente: {
-    personajes: { ana: personaje, fijo: { ...personaje, peso: 0 } },
-    densidad: 20,
-    alcance: 200,
-    semilla: 3,
-    puestos,
-    ocupacion,
-  },
-  creditos: [{ texto: 'Prueba', enlace: 'https://example.com' }],
-});
+  });
 const ocuparla = (ciudad: Ciudad, semilla = 3) =>
   ocupar(ciudad, repartirSuelo(ciudad, proyeccion), proyeccion, semilla);
 const uno = (resto: Partial<Puesto> = {}): Ocupante => {
-  const [quien] = ocuparla(crearCiudad([puesto('uno', 2, 15, resto)]));
+  const [quien] = ocuparla(conPuestos([puesto('uno', 2, 15, resto)]));
   if (!quien) throw new Error('Falta la persona del puesto');
   return quien;
 };
@@ -98,7 +79,7 @@ const posar = (quien: Ocupante, altura: number, t: number, resto: Partial<Cuerpo
 describe('ocupar', () => {
   test('un puesto, una persona: en su sitio, a la altura del piso y con su giro', () => {
     const [ana, luis, ...sobran] = ocuparla(
-      crearCiudad([puesto('ana', 2, 15), puesto('luis', -4, 0, { giro: 0, asiento: 0.4 })]),
+      conPuestos([puesto('ana', 2, 15), puesto('luis', -4, 0, { giro: 0, asiento: 0.4 })]),
     );
     expect(sobran).toEqual([]);
     expect(ana).toMatchObject({ id: 'ana', personaje: 'fijo', recorrido: { nivel: 0.3 } });
@@ -111,26 +92,26 @@ describe('ocupar', () => {
   });
 
   test('agregar un puesto no mueve ni cambia a los demás', () => {
-    const antes = ocuparla(crearCiudad([puesto('ana', 2, 5)], 0.3));
-    const despues = ocuparla(crearCiudad([puesto('eva', 30, 5), puesto('ana', 2, 5)], 0.3));
+    const antes = ocuparla(conPuestos([puesto('ana', 2, 5)], 0.3));
+    const despues = ocuparla(conPuestos([puesto('eva', 30, 5), puesto('ana', 2, 5)], 0.3));
     expect(antes.length).toBeGreaterThan(5);
     expect(despues.filter(({ id }) => id !== 'eva')).toEqual(antes);
   });
 
   test('la ocupación decide cuántos asientos se llenan, y quien no tiene peso no sale ahí', () => {
-    expect(ocuparla(crearCiudad([]))).toEqual([]);
-    expect(ocuparla(crearCiudad([], 1))).toHaveLength(80);
-    const semillas = Array.from({ length: 60 }, (_, i) => ocuparla(crearCiudad([], 0.2), i));
+    expect(ocuparla(conPuestos([]))).toEqual([]);
+    expect(ocuparla(conPuestos([], 1))).toHaveLength(80);
+    const semillas = Array.from({ length: 60 }, (_, i) => ocuparla(conPuestos([], 0.2), i));
     const promedio = semillas.flat().length / semillas.length / 80;
     expect(promedio).toBeCloseTo(0.2, 1);
     expect(new Set(semillas.flat().map(({ personaje: quien }) => quien))).toEqual(new Set(['ana']));
   });
 
   test('nadie se sienta donde ya hay un puesto', () => {
-    const [primera] = ocuparla(crearCiudad([], 1));
+    const [primera] = ocuparla(conPuestos([], 1));
     if (!primera) throw new Error('Falta quien se sienta');
     const { x, z } = primera.recorrido;
-    const juntos = ocuparla(crearCiudad([puesto('ana', x, z, { asiento: 0.45 })], 1));
+    const juntos = ocuparla(conPuestos([puesto('ana', x, z, { asiento: 0.45 })], 1));
     expect(juntos).toHaveLength(80);
     expect(juntos.some(({ id }) => id === primera.id)).toBe(false);
   });
@@ -138,7 +119,7 @@ describe('ocupar', () => {
 
 test('las rutas rodean un puesto', () => {
   const trazar = (puestos: readonly Puesto[]) => {
-    const ciudad = crearCiudad(puestos);
+    const ciudad = conPuestos(puestos);
     return trazarRutas(ciudad, repartirSuelo(ciudad, proyeccion), proyeccion);
   };
   const aire = (rutas: ReturnType<typeof trazar>) =>
@@ -154,7 +135,7 @@ test('las rutas rodean un puesto', () => {
 });
 
 test('limitar deja las que caben, siempre las mismas y en su orden', () => {
-  const ciudad = crearCiudad([]);
+  const ciudad = conPuestos([]);
   const rutas = trazarRutas(ciudad, repartirSuelo(ciudad, proyeccion), proyeccion);
   const todas: readonly Persona[] = poblar(ciudad, rutas, 3);
   expect(todas.length).toBeGreaterThan(8);
@@ -169,7 +150,7 @@ describe('conversar', () => {
   const grupo = [puesto('ana', 0, 5), puesto('luis', 0, 6.2), puesto('eva', 1, 5.6)].map(
     (cada) => ({ ...cada, grupo: 'charla' }),
   );
-  const personas = ocuparla(crearCiudad([...grupo, puesto('solo', 5, 5, { grupo: 'nadie' })]));
+  const personas = ocuparla(conPuestos([...grupo, puesto('solo', 5, 5, { grupo: 'nadie' })]));
   const juntas = personas.filter(({ charla }) => charla);
 
   test('hablan uno a la vez y a todos les toca', () => {
@@ -187,7 +168,7 @@ describe('conversar', () => {
   test('miran a quien habla', () => {
     const cara = puesto('ana', 0, 5, { giro: 180, grupo: 'dos' });
     const [ana, luis] = ocuparla(
-      crearCiudad([cara, puesto('luis', 1, 6, { giro: 0, grupo: 'dos' })]),
+      conPuestos([cara, puesto('luis', 1, 6, { giro: 0, grupo: 'dos' })]),
     );
     if (!ana || !luis) throw new Error('Faltan los dos que conversan');
     let vistos = 0;
@@ -312,7 +293,7 @@ test('la revisión avisa si los puestos traen datos malos', () => {
     puesto('ana', 1, 0, { giro: Number.NaN, rutina: [] }),
     puesto('luis', 2, 0, { rutina: [paso('girar', 0)] }),
   ];
-  const problemas = revisarCiudad(crearCiudad(malos, 2));
+  const problemas = revisarCiudad(conPuestos(malos, 2));
   expect(problemas).toContain('gente: la ocupación debe estar entre 0 y 1.');
   expect(problemas).toContain('ana: el personaje nadie no existe.');
   expect(problemas).toContain('ana: asiento debe ser mayor que cero.');
@@ -320,5 +301,5 @@ test('la revisión avisa si los puestos traen datos malos', () => {
   expect(problemas).toContain('ana: la rutina no tiene pasos.');
   expect(problemas).toContain('luis: el tiempo de girar debe ser mayor que cero.');
   expect(problemas).toHaveLength(7);
-  expect(revisarCiudad(crearCiudad([puesto('ana', 0, 0)], 0.5))).toEqual([]);
+  expect(revisarCiudad(conPuestos([puesto('ana', 0, 0)], 0.5))).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Ciudad, Coordenada, Estilo } from '../ciudad/contrato.ts';
+import type { Estilo } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import {
   type Anillo,
@@ -11,19 +11,11 @@ import {
   triangular,
   unir,
 } from '../malla/poligonos.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearCiudad, cuadrado, en, proyeccion } from '../pruebas/ciudad.ts';
 import { NIVEL_CALZADA, type ParteDeSuelo, repartirSuelo } from './repartir.ts';
 import { empezarSuelo, ponerSuelo } from './suelo.ts';
 import { crearTerreno } from './terreno.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
-const cuadrado = (x0: number, z0: number, x1: number, z1: number) => [
-  en(x0, z0),
-  en(x1, z0),
-  en(x1, z1),
-  en(x0, z1),
-];
 const BORDILLO = 0x000009;
 const estilo: Estilo = {
   pisosPorDefecto: 2,
@@ -42,10 +34,7 @@ const estilo: Estilo = {
   },
 };
 /** Una calle que choca con un edificio y con un parque, y un sendero que cruza el parque. */
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
+const ciudad = crearCiudad({
   estilo,
   edificios: [{ id: 'casa', contorno: cuadrado(-30, 2, -10, 20) }],
   vias: [
@@ -57,8 +46,7 @@ const ciudad: Ciudad = {
     { id: 'plaza', superficie: 'piedra', nivel: -0.15, contorno: cuadrado(58, -10, 80, 10) },
     { id: 'grada', superficie: 'piedra', nivel: 0.3, contorno: cuadrado(90, 0, 95, 5) },
   ],
-  creditos: [],
-};
+});
 const partes = repartirSuelo(ciudad, proyeccion);
 const area = (anillos: readonly Anillo[]) =>
   anillos.reduce((suma, anillo) => suma + giro(anillo) / 2, 0);

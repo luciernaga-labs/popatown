@@ -1,10 +1,11 @@
 import { type Azar, crearAzar } from '../azar/azar.ts';
 import type { Ciudad, Motor, Superficie } from '../ciudad/contrato.ts';
 import { type CampanaPuesta, toquesEntre, ubicarCampanas } from '../mapa/campanas.ts';
+import { metrosEntre } from '../mapa/medir.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { LLUVIA_FUERTE } from '../tiempo/tiempo.ts';
 import { fuerzaDelViento } from '../viento/viento.ts';
-import { distancia, fuerzaA, type Llega, llegar, masCercano, repartirVoces } from './espacio.ts';
+import { fuerzaA, type Llega, llegar, masCercano, repartirVoces } from './espacio.ts';
 import { largoDelRitmo, PISADAS, type PisoSonoro } from './golpes.ts';
 import { girar } from './motores.ts';
 import { type Andar, andarMoto, MOTOS, mezclarMoto } from './motos.ts';
@@ -136,12 +137,13 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
   const ambientar = (oido: Oido): Voz[] => {
     const { en, hora, carros, tiempo } = oido;
     const lluvia = tiempo?.lluvia ?? 0;
-    const verde = 1 - Math.exp(-copas.reduce((s, copa) => s + sobra(distancia(copa, en)), 0) / 1.6);
+    const verde =
+      1 - Math.exp(-copas.reduce((s, copa) => s + sobra(metrosEntre(copa, en)), 0) / 1.6);
     const sopla = viento ? fuerzaDelViento(viento, hora, tiempo?.viento) : 0;
     const parejo = (fuerza: number): Llega => ({ fuerza, lado: 0, brillo: 11_000 });
     const pasan = carros.reduce(
       (suma, { rapidez, ...carro }) =>
-        suma + Math.min(rapidez / 8, 1) / (1 + (distancia(carro, en) / 45) ** 2),
+        suma + Math.min(rapidez / 8, 1) / (1 + (metrosEntre(carro, en) / 45) ** 2),
       0,
     );
     const deSitio = (cual: 'murmullo' | 'agua'): Llega => {
@@ -199,7 +201,7 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
     sonaban = new Set(suenan.map(({ clave }) => clave));
     const ahora: typeof carrosAntes = new Map();
     const voces = suenan.flatMap(({ clave, carro, motor, ...llega }) => {
-      const metros = distancia(carro, oido.en);
+      const metros = metrosEntre(carro, oido.en);
       const antes = carrosAntes.get(clave);
       const seAcerca = antes && segundos > 0 ? (antes.metros - metros) / segundos : 0;
       const { va, voces } = sonarMotor(clave, motor, antes, carro.rapidez, segundos);
@@ -409,7 +411,7 @@ function crearPasos(azar: Azar) {
   let falta = 0;
   let cual = 0;
   return ({ en, va, piso }: Oido, segundos: number): Golpe[] => {
-    const medida = antes && segundos > 0 ? distancia(antes, en) / segundos : 0;
+    const medida = antes && segundos > 0 ? metrosEntre(antes, en) / segundos : 0;
     antes = en;
     if (va !== 'pie' || medida < QUIETO || medida > MUY_RAPIDO) {
       rapidez = 0;

@@ -1,6 +1,7 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ave, CruzaElCielo, Rango } from '../ciudad/contrato.ts';
 import { suavizar } from '../gente/persona.ts';
+import { giroCorto, rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { aletear, COLA_QUIETA, type PosturaDeAve } from './ave.ts';
 
@@ -91,16 +92,15 @@ export function posarCruce(
       };
     };
     const [antes, ahora, despues] = [en(reloj - TROZO), en(reloj), en(reloj + TROZO)];
-    const rumboDe = (a: typeof ahora, b: typeof ahora) => Math.atan2(b.x - a.x, a.z - b.z);
-    const giro = rumboDe(ahora, despues) - rumboDe(antes, ahora);
-    const porSegundo = Math.atan2(Math.sin(giro), Math.cos(giro)) / TROZO;
+    const giro = rumboA(ahora, despues) - rumboA(antes, ahora);
+    const porSegundo = giroCorto(giro) / TROZO;
     const ladeo = Math.atan((porSegundo * velocidad) / PESO);
     const plano = Math.hypot(despues.x - antes.x, despues.z - antes.z);
     const andado = reloj * velocidad - atras;
     const asoma = Math.min(andado, largo - andado) / ASOMO;
     return {
       ...ahora,
-      rumbo: rumboDe(antes, despues),
+      rumbo: rumboA(antes, despues),
       cabeceo: -Math.atan2(despues.y - antes.y, plano),
       ladeo: Math.min(Math.max(ladeo, -LADEO_MAXIMO), LADEO_MAXIMO),
       alas: 1,

@@ -6,13 +6,11 @@ import { apoyarCasas, subir } from '../edificio/apoyo.ts';
 import { ponerEdificio } from '../edificio/edificio.ts';
 import { ocupar, pararEnSuPiso } from '../gente/sitio.ts';
 import { Malla } from '../malla/malla.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { en, proyeccion } from '../pruebas/ciudad.ts';
 import { crearRelieve, pieDeArbol } from '../suelo/relieve.ts';
 import { NIVEL_CALZADA } from '../suelo/repartir.ts';
 import { ponerSuelo } from '../suelo/suelo.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
 /** Mira al sur, hacia la calle, y tiene una puerta a cada lado. */
 const casa: Edificio = {
   id: 'casa',

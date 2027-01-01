@@ -1,6 +1,7 @@
 // Preferir seguir derecho y suavizar las esquinas con tres puntos se adaptan de Bogotown (MIT). Ver CREDITOS.md.
 import { crearAzar } from '../azar/azar.ts';
 import type { Vehiculo } from '../ciudad/contrato.ts';
+import { rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { vaPorLaIzquierda } from './filas.ts';
 import type { Red, Tramo } from './red.ts';
@@ -158,7 +159,7 @@ function poseEn(
   const antes = enElEje(red, pasos, avance - CURVA, porLaIzquierda);
   const centro = enElEje(red, pasos, avance, porLaIzquierda);
   const despues = enElEje(red, pasos, avance + CURVA, porLaIzquierda);
-  const rumbo = Math.atan2(despues.x - antes.x, antes.z - despues.z);
+  const rumbo = rumboA(antes, despues);
   const carril = (antes.carril + 2 * centro.carril + despues.carril) / 4;
   return {
     x: (antes.x + 2 * centro.x + despues.x) / 4 + carril * Math.cos(rumbo),

@@ -58,6 +58,12 @@ export function ubicar({ origen, u, n }: Tramo, largo: number, y: number, fuera:
   return [origen.x + u.x * largo + n.x * fuera, y, origen.z + u.z * largo + n.z * fuera];
 }
 
+/** El mismo sitio visto desde arriba. */
+export function enPlanta(tramo: Tramo, largo: number, fuera: number): Punto {
+  const [x, , z] = ubicar(tramo, largo, 0, fuera);
+  return { x, z };
+}
+
 export type Rango = readonly [desde: number, hasta: number];
 
 export function ponerCaja(

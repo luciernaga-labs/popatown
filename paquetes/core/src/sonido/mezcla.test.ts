@@ -1,27 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import type { Ciudad } from '../ciudad/contrato.ts';
+import { crearCiudad } from '../pruebas/ciudad.ts';
 import { crearMezclador, type Mezcla } from './mezcla.ts';
 import type { Oido } from './oido.ts';
 import { crearRecetas } from './recetas.ts';
 
-const colores = {
-  cielo: 0,
-  suelo: 0,
-  via: 0,
-  muro: 0,
-  techo: 0,
-  carpinteria: 0,
-  hierro: 0,
-  piedra: 0,
-};
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
-  estilo: { pisosPorDefecto: 2, alturaPiso: 3, colores },
-  edificios: [],
-  vias: [],
-  creditos: [],
+const ciudad = crearCiudad({
   gente: {
     ...{ personajes: {}, densidad: 0, alcance: 0, semilla: 1 },
     bailes: [
@@ -51,7 +34,7 @@ const ciudad: Ciudad = {
       baile: { bombo: ['x...............'], palmas: [], semillas: [], bajo: [], marimba: [] },
     },
   },
-};
+});
 const quieto: Oido = {
   ...{ en: { x: 0, z: 0 }, mira: 0, hora: 10, piso: 'piedra', va: 'pie', rapidez: 0 },
   partes: { gente: 1, quietos: 1, andenes: 1, vehiculos: 1, parqueados: 1 },

@@ -1,7 +1,7 @@
 import type { Arriba } from '../choques/arriba.ts';
 import type { Choques } from '../choques/choques.ts';
 import type { Ciudad, Companero, Vehiculo } from '../ciudad/contrato.ts';
-import { giroCorto } from '../gente/persona.ts';
+import { giroCorto, metrosEntre, rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { Relieve } from '../suelo/relieve.ts';
@@ -129,13 +129,11 @@ const CADA_INTENTO = 30;
 /** Metros por segundo con que sube y baja un andén. */
 const ESCALAR = 1.8;
 
-const entre = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
 const hacia = ({ x, z }: Punto, rumbo: number, adelante: number, lado = 0): Punto => ({
   x: x + Math.sin(rumbo) * adelante + Math.cos(rumbo) * lado,
   z: z - Math.cos(rumbo) * adelante + Math.sin(rumbo) * lado,
 });
 const girar = (de: number, a: number) => giroCorto(a - de);
-const rumboA = (de: Punto, a: Punto) => Math.atan2(a.x - de.x, de.z - a.z);
 const acercar = (de: number, a: number, cuanto: number) =>
   de + Math.min(Math.max(a - de, -cuanto), cuanto);
 
@@ -182,15 +180,15 @@ export function moverCompanero(
   const { dueno, mira, segundos, quietos, estorbos, enCarro, calle } = alrededor;
   if (enCarro) return antes.subido ? antes : subir(antes);
   if (antes.subido) return bajar(antes, alrededor, terreno);
-  const lejos = entre(antes, dueno);
+  const lejos = metrosEntre(antes, dueno);
   if (quietos) {
     if (lejos < PUESTO.rapido[0] + 1.5 && lejos > ESPACIO) return antes;
     const { lugar, lado } = buscarPuesto(dueno, antes.lado, 0, terreno, estorbos, calle);
     return aparecer(dueno, lugar, lado, terreno);
   }
   const paso = antes.paso + 1;
-  const corrio = antes.sentado < 1 ? entre(antes.dueno, dueno) : 0;
-  const movido = entre(antes.dueno, dueno);
+  const corrio = antes.sentado < 1 ? metrosEntre(antes.dueno, dueno) : 0;
+  const movido = metrosEntre(antes.dueno, dueno);
   const rapidezDelDueno = corrio / segundos;
   // Sentado guarda dónde quedó el dueño, para no levantarse por cualquier paso.
   if (antes.sentado === 1 && movido < PACIENTE && lejos > ESPACIO) return { ...antes, paso };
@@ -200,7 +198,7 @@ export function moverCompanero(
     const atras = terreno
       .choquesDe(dueno.arriba === true)
       .mover(dueno, hacia(dueno, mira, -PUESTO.caminando[0]), RADIO, estorbos);
-    if (entre(atras, dueno) > ESPACIO && (calle?.libre(atras, AL_CARRO) ?? true)) {
+    if (metrosEntre(atras, dueno) > ESPACIO && (calle?.libre(atras, AL_CARRO) ?? true)) {
       return {
         ...aparecer(dueno, atras, antes.lado, terreno, { ...antes, paso }),
         sentado: 0,
@@ -227,15 +225,15 @@ export function moverCompanero(
     const llega =
       lejos < ALCANCE &&
       (antes.arriba === true) === (dueno.arriba === true) &&
-      entre(choques.mover(antes, dueno, RADIO, estorbos), dueno) < 0.5 &&
+      metrosEntre(choques.mover(antes, dueno, RADIO, estorbos), dueno) < 0.5 &&
       sinCarros(antes, dueno, calle);
     huella = llega ? [] : seguirHuella(huella, dueno);
   }
   const [primera] = huella;
-  if (primera && entre(antes, primera) < ENTRE_HUELLAS) huella = huella.slice(1);
+  if (primera && metrosEntre(antes, primera) < ENTRE_HUELLAS) huella = huella.slice(1);
   const meta = huella[0] ?? (antes.atascado > 0.6 ? dueno : puesto);
 
-  const falta = entre(antes, meta);
+  const falta = metrosEntre(antes, meta);
   const conforme =
     huella.length === 0 &&
     !seMueve &&
@@ -271,8 +269,8 @@ export function moverCompanero(
   );
   const cabe = sacarPuntas(libre, rumbo, choques);
   // Un muro o el dueño pueden empujarlo hacia un carro: entre los dos se queda donde estaba.
-  const en = calle && entre(cabe, rodeando) > 1e-6 ? calle.rodear(antes, cabe, RADIO) : cabe;
-  const anduvo = entre(antes, en);
+  const en = calle && metrosEntre(cabe, rodeando) > 1e-6 ? calle.rodear(antes, cabe, RADIO) : cabe;
+  const anduvo = metrosEntre(antes, en);
   const real = anduvo / segundos;
   const arriba = terreno.quedaArriba(en, antes.arriba === true);
   const piso = anduvo > 0 ? terreno.alturaEn(en, arriba) : antes.altura;
@@ -328,8 +326,8 @@ function bajar(
   ).toSorted((a, b) => a.peso - b.peso);
   const libre = sitios.find(({ en }) => {
     if (calle?.libre(en, AL_CARRO) === false) return false;
-    if (entre(choques.mover(dueno, en, RADIO, estorbos), en) > 0.01) return false;
-    if (entre(sacarPuntas(en, rumboA(en, dueno), choques), en) > 0.01) return false;
+    if (metrosEntre(choques.mover(dueno, en, RADIO, estorbos), en) > 0.01) return false;
+    if (metrosEntre(sacarPuntas(en, rumboA(en, dueno), choques), en) > 0.01) return false;
     return (calle?.alCarril(en) ?? 1) > RADIO;
   });
   if (!libre) return { ...antes, paso, espera: 1 };
@@ -339,7 +337,7 @@ function bajar(
 /** Si entre los dos no se atraviesa un carro. */
 function sinCarros(desde: Punto, hasta: Punto, calle: Calle | undefined): boolean {
   if (!calle) return true;
-  const partes = Math.ceil(entre(desde, hasta) / ENTRE_MIRADAS);
+  const partes = Math.ceil(metrosEntre(desde, hasta) / ENTRE_MIRADAS);
   return Array.from({ length: partes }, (_, i) => (i + 1) / (partes + 1)).every((parte) =>
     calle.libre(
       { x: desde.x + (hasta.x - desde.x) * parte, z: desde.z + (hasta.z - desde.z) * parte },
@@ -379,7 +377,7 @@ function buscarPuesto(
     const [frente, costado] = opcion.en;
     const deseo = hacia(dueno, dueno.rumbo, frente, costado);
     const lugar = choques.mover(dueno, deseo, RADIO, estorbos);
-    if (entre(lugar, deseo) > 0.3 || calle?.libre(lugar, RADIO) === false) continue;
+    if (metrosEntre(lugar, deseo) > 0.3 || calle?.libre(lugar, RADIO) === false) continue;
     if (dueno.arriba || nivelEn(lugar) >= nivel) return { lugar, lado: opcion.lado };
     sirve ??= { lugar, lado: opcion.lado };
   }
@@ -389,7 +387,7 @@ function buscarPuesto(
 
 function seguirHuella(huella: readonly Punto[], { x, z }: Punto): readonly Punto[] {
   const ultima = huella.at(-1);
-  return ultima && entre(ultima, { x, z }) < ENTRE_HUELLAS ? huella : [...huella, { x, z }];
+  return ultima && metrosEntre(ultima, { x, z }) < ENTRE_HUELLAS ? huella : [...huella, { x, z }];
 }
 
 /** Metros por segundo para alcanzar su puesto, que también se mueve. */
@@ -400,8 +398,9 @@ function cuantoCorrer(
   rapidezDelDueno: number,
   porLaHuella: boolean,
 ): number {
-  if (porLaHuella) return Math.min(Math.max(rapidezDelDueno * 1.3, entre(perro, dueno), 2), MAXIMA);
-  const falta = entre(perro, meta);
+  if (porLaHuella)
+    return Math.min(Math.max(rapidezDelDueno * 1.3, metrosEntre(perro, dueno), 2), MAXIMA);
+  const falta = metrosEntre(perro, meta);
   const alineado = falta > 0 ? Math.cos(girar(dueno.rumbo, rumboA(perro, meta))) : 0;
   return Math.min(Math.max(rapidezDelDueno * alineado + falta * 2.2, 0), MAXIMA);
 }
@@ -415,7 +414,7 @@ function apartar(
   choques: Choques,
   estorbos: Estorbos,
 ): Punto {
-  const lejos = entre(en, dueno);
+  const lejos = metrosEntre(en, dueno);
   if (lejos >= ESPACIO) return en;
   const corre = Math.min(ESPACIO - lejos, AL_QUITARSE) / 2;
   const afuera = lejos > 0.01 ? rumboA(dueno, en) : mira;
@@ -429,7 +428,7 @@ function sacarPuntas(en: Punto, rumbo: number, choques: Choques): Punto {
     const punta = hacia(queda, rumbo, adelante);
     // Desde el centro: por el lado de allá de un muro no hay nada que lo devuelva.
     const cabe = choques.mover(queda, punta, PUNTA);
-    if (entre(cabe, punta) < 0.01) continue;
+    if (metrosEntre(cabe, punta) < 0.01) continue;
     queda = choques.mover(
       queda,
       { x: queda.x + cabe.x - punta.x, z: queda.z + cabe.z - punta.z },
@@ -445,7 +444,7 @@ export function entreCompanero(
   b: EstadoDeCompanero,
   parte: number,
 ): EstadoDeCompanero {
-  if (a === b || a.subido || b.subido || entre(a, b) > 1) return b;
+  if (a === b || a.subido || b.subido || metrosEntre(a, b) > 1) return b;
   const mezclar = (x: number, y: number) => x + (y - x) * parte;
   return {
     ...b,

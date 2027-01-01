@@ -1,4 +1,5 @@
 import { crearAzar } from '../azar/azar.ts';
+import { giroCorto } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Circulacion } from './avanzar.ts';
 import type { Calles } from './calles.ts';
@@ -79,7 +80,7 @@ export function timonDe(
   const [antes = 0, despues = 0] = [-PARA_LA_CURVA, PARA_LA_CURVA].map(
     (metros) => dondeVa(red, ruta, avance + metros, vehiculos[vehiculo]?.adelanta).rumbo,
   );
-  const gira = Math.atan2(Math.sin(despues - antes), Math.cos(despues - antes));
+  const gira = giroCorto(despues - antes);
   return Math.atan((entreEjes * gira) / (2 * PARA_LA_CURVA));
 }
 

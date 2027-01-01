@@ -1,5 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
-import { giroCorto, suavizar } from '../gente/persona.ts';
+import { suavizar } from '../gente/persona.ts';
+import { giroCorto, rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { type Andanza, andar } from './andanza.ts';
 import type { EstadoAnimal } from './manada.ts';
@@ -102,7 +103,7 @@ export function posarPaloma(
 
   // Los giros se suman a partir del mismo rumbo: así nunca escogen el otro lado a mitad de camino.
   const afuera = Math.atan2(aparta.x, -aparta.z);
-  const recto = Math.atan2(percha.x - abajo.x, abajo.z - percha.z);
+  const recto = rumboA(abajo, percha);
   const alViaje = giroCorto(recto - afuera);
   const enViaje = suavizar(Math.min(Math.max((va - 0.15) / GIRAR, 0), 1));
   // Al devolverse da media vuelta: una parte mientras frena y la otra al arrancar.

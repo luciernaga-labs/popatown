@@ -1,5 +1,6 @@
+import { entrePuntos, giroCorto, metrosEntre, rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { giroCorto, type Lugar, suavizar } from './persona.ts';
+import { type Lugar, suavizar } from './persona.ts';
 
 /** Una línea por la que se camina, con las esquinas redondeadas. */
 export interface Trayecto {
@@ -34,12 +35,6 @@ const SIGUE_GIRANDO = 0.5;
 /** Metros a cada lado con los que se sabe hacia dónde va la línea. */
 const MIRA = 0.2;
 
-const distancia = (a: Punto, b: Punto) => Math.hypot(b.x - a.x, b.z - a.z);
-const entre = (a: Punto, b: Punto, parte: number): Punto => ({
-  x: a.x + (b.x - a.x) * parte,
-  z: a.z + (b.z - a.z) * parte,
-});
-
 export function crearTrayecto(linea: readonly Punto[]): Trayecto {
   let puntos = linea;
   for (let i = 0; i < CORTES && puntos.length > 2; i++) {
@@ -47,12 +42,12 @@ export function crearTrayecto(linea: readonly Punto[]): Trayecto {
     puntos = puntos.flatMap((punto, j) => {
       const [antes, despues] = [puntos[j - 1], puntos[j + 1]];
       if (!antes || !despues || j === 0 || j === ultimo) return [punto];
-      return [entre(antes, punto, 0.75), entre(punto, despues, 0.25)];
+      return [entrePuntos(antes, punto, 0.75), entrePuntos(punto, despues, 0.25)];
     });
   }
   let largo = 0;
   const metros = puntos.map((punto, i) => {
-    largo += distancia(puntos[i - 1] ?? punto, punto);
+    largo += metrosEntre(puntos[i - 1] ?? punto, punto);
     return largo;
   });
   return { puntos, metros, largo };
@@ -68,20 +63,20 @@ export function enTrayecto({ puntos, metros, largo }: Trayecto, recorridos: numb
   const [a, b] = [puntos[i - 1], puntos[i]];
   if (!a || !b) return puntos[0] ?? { x: 0, z: 0 };
   const [desde = 0, hasta = 0] = [metros[i - 1], metros[i]];
-  return entre(a, b, hasta > desde ? (s - desde) / (hasta - desde) : 0);
+  return entrePuntos(a, b, hasta > desde ? (s - desde) / (hasta - desde) : 0);
 }
 
 export function rumboEn(trayecto: Trayecto, recorridos: number): number {
   const s = Math.min(Math.max(recorridos, 0), trayecto.largo);
   const [a, b] = [enTrayecto(trayecto, s - MIRA), enTrayecto(trayecto, s + MIRA)];
-  return Math.atan2(b.x - a.x, a.z - b.z);
+  return rumboA(a, b);
 }
 
 /** El pedazo de una línea entre dos distancias, con sus esquinas. */
 export function pedazoDe(linea: readonly Punto[], desde: number, hasta: number): Punto[] {
   let largo = 0;
   const metros = linea.map((punto, i) => {
-    largo += distancia(linea[i - 1] ?? punto, punto);
+    largo += metrosEntre(linea[i - 1] ?? punto, punto);
     return largo;
   });
   const recta = { puntos: linea, metros, largo };

@@ -2,15 +2,13 @@ import { Matrix4, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import type { Ciudad, Rumbo } from '../ciudad/contrato.ts';
 import { reunirManecillas } from '../edificio/manecillas.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { en, proyeccion } from '../pruebas/ciudad.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { crearObjetos } from './objetos.ts';
 
 const colores = {
   ...{ cielo: 0, suelo: 0, via: 0, muro: 0, techo: 0, carpinteria: 0, hierro: 0, piedra: 0 },
 };
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number) => proyeccion.aCoordenada({ x, z });
 const PISO = 2;
 
 /** Una casa de 10 m con un reloj de un metro de radio. */

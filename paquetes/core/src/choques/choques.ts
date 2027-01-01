@@ -1,5 +1,6 @@
 import type { Estorbos, Poste } from '../edificio/estorbos.ts';
 import type { Lado } from '../malla/planos.ts';
+import { masCerca } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 
 export interface Choques {
@@ -131,10 +132,3 @@ export const juntarChoques = (uno: Choques, otro: Choques): Choques => ({
 });
 
 const indice = (metros: number) => Math.floor(metros / CUADRO);
-
-function masCerca({ x, z }: Punto, [a, b]: Lado): Punto {
-  const [dx, dz] = [b.x - a.x, b.z - a.z];
-  const parte = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
-  const t = Math.min(Math.max(parte, 0), 1);
-  return { x: a.x + dx * t, z: a.z + dz * t };
-}

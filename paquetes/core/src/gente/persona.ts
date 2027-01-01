@@ -1,6 +1,7 @@
 // Adaptado de Bogotown (dist/vida.js), © 2026 Julián Núñez y colaboradores. MIT: apps/juego/public/licencias/bogotown.txt
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad, Gente, Personaje } from '../ciudad/contrato.ts';
+import { rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { LARGO_MINIMO, lejosDe, type Ruta } from './rutas.ts';
 import type { Sitio } from './sitio.ts';
@@ -380,7 +381,7 @@ export function dondeEsta({ recorrido, velocidad, fase }: Caminante, segundos: n
   const parte = avance + (alInicio ? freno : -freno);
 
   const yendo = vuelta < 1;
-  const rumbo = Math.atan2(hasta.x - desde.x, desde.z - hasta.z);
+  const rumbo = rumboA(desde, hasta);
   // Gira mientras frena y arranca: en la punta va por la mitad del giro.
   const llegando = yendo !== alInicio;
   const giro = suavizar(llegando ? (1 - ritmo) / 2 : (1 + ritmo) / 2);
@@ -395,6 +396,3 @@ export function dondeEsta({ recorrido, velocidad, fase }: Caminante, segundos: n
 }
 
 export const suavizar = (t: number) => t * t * (3 - 2 * t);
-
-/** El mismo ángulo, entre -π y π: por el lado más corto. */
-export const giroCorto = (angulo: number) => Math.atan2(Math.sin(angulo), Math.cos(angulo));

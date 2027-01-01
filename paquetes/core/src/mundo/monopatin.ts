@@ -1,3 +1,5 @@
+import { giroCorto } from '../mapa/medir.ts';
+
 /** Lo que se le pide al monopatín en un paso. */
 export interface Manejo {
   /** De -1 a 1. Para atrás frena primero. */
@@ -37,8 +39,7 @@ const DERECHO = 1e-4;
 const DE_FRENTE = 0.5;
 
 /** Radianes de un rumbo a otro por el lado más corto. */
-export const girarHacia = (desde: number, hasta: number) =>
-  Math.atan2(Math.sin(hasta - desde), Math.cos(hasta - desde));
+export const girarHacia = (desde: number, hasta: number) => giroCorto(hasta - desde);
 
 /** Velocidad y rumbo tras unos segundos, sin mirar si algo estorba. */
 export function rodar(

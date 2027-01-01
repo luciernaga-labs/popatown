@@ -1,5 +1,6 @@
 import type { Coordenada, Edificio, Via } from '../ciudad/contrato.ts';
 import { type Caja, cajaDe, seTocan } from '../malla/cajas.ts';
+import { metrosEntre } from '../mapa/medir.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { agrupar } from './agrupar.ts';
 
@@ -170,13 +171,13 @@ export function enderezarCalles(
   const seguir = (punta: Coordenada): Coordenada => {
     const p = aMetros(punta);
     const cerca = antes
-      .map(({ id, eje }) => ({ id, metros: distancia(p, masCercano(eje, p)) }))
+      .map(({ id, eje }) => ({ id, metros: metrosEntre(p, masCercano(eje, p)) }))
       .reduce((a, b) => (b.metros < a.metros ? b : a), { id: '', metros: MISMA_ESQUINA });
     const suyas = nuevas.get(cerca.id) ?? [];
     if (suyas.length === 0) return punta;
     const eje = suyas.flatMap(({ trazado }) => trazado.map(aMetros));
     const nueva = masCercano(eje, p);
-    return distancia(p, nueva) < YA_LLEGA ? punta : aCoordenada(nueva);
+    return metrosEntre(p, nueva) < YA_LLEGA ? punta : aCoordenada(nueva);
   };
   const esEntrada = ({ nombre, superficie = 'calzada' }: Via) =>
     nombre === undefined && superficie === 'calzada';
@@ -197,7 +198,7 @@ function masCercano(linea: readonly Punto[], p: Punto): Punto {
     const t = Math.max(0, Math.min(1, avance / largo));
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
   });
-  return candidatos.reduce((a, b) => (distancia(b, p) < distancia(a, p) ? b : a), {
+  return candidatos.reduce((a, b) => (metrosEntre(b, p) < metrosEntre(a, p) ? b : a), {
     x: Number.POSITIVE_INFINITY,
     z: 0,
   });
@@ -205,7 +206,6 @@ function masCercano(linea: readonly Punto[], p: Punto): Punto {
 
 const CERO: Punto = { x: 0, z: 0 };
 const sumar = (a = CERO, b = CERO): Punto => ({ x: a.x + b.x, z: a.z + b.z });
-const distancia = (a: Punto, b: Punto) => Math.hypot(b.x - a.x, b.z - a.z);
 const punto = (a: Punto, b: Punto) => a.x * b.x + a.z * b.z;
 
 interface Grupo {
@@ -224,7 +224,7 @@ function juntarEsquinas(
 ) {
   const grupos: Grupo[] = [];
   const juntar = (p: Punto) => {
-    const cual = grupos.findIndex((grupo) => distancia(grupo, p) < MISMA_ESQUINA);
+    const cual = grupos.findIndex((grupo) => metrosEntre(grupo, p) < MISMA_ESQUINA);
     return cual === -1
       ? grupos.push({ ...p, cuantos: 0, calles: new Set(), punta: false }) - 1
       : cual;
@@ -249,7 +249,7 @@ function juntarEsquinas(
     return camino.filter((cual, i) => cual !== camino[i - 1]);
   });
   const esquinas = grupos.map(({ x, z }): Esquina => {
-    const quieto = quietos.find((otro) => distancia(otro, { x, z }) < PEGADA);
+    const quieto = quietos.find((otro) => metrosEntre(otro, { x, z }) < PEGADA);
     return { x, z, fija: quieto !== undefined };
   });
   // Una calle que llega a la mitad de otra, donde esa otra no tiene ningún punto.
@@ -280,7 +280,7 @@ function juntarEsquinas(
 }
 
 const situar = (a: Punto, b: Punto, p: Punto) => {
-  const largo = distancia(a, b) || 1;
+  const largo = metrosEntre(a, b) || 1;
   const [ux, uz] = [(b.x - a.x) / largo, (b.z - a.z) / largo];
   const [dx, dz] = [p.x - a.x, p.z - a.z];
   return { largo, avance: dx * ux + dz * uz, lado: dz * ux - dx * uz };
@@ -317,7 +317,7 @@ function quitarQuiebres(
     if (sigue === undefined) return [desde];
     const puntas = [esquinas[desde] ?? CERO, esquinas[camino[sigue] ?? 0] ?? CERO];
     const lejosDelCruce = (cual: number) =>
-      puntas.every((punta) => distancia(punta, esquinas[cual] ?? CERO) > DENTRO_DEL_CRUCE);
+      puntas.every((punta) => metrosEntre(punta, esquinas[cual] ?? CERO) > DENTRO_DEL_CRUCE);
     return [desde, ...simplificar(i, sigue).filter(lejosDelCruce)];
   });
 }
@@ -329,7 +329,7 @@ function medirTramo(
   casas: readonly Casa[],
 ): Tramo {
   const [desde, hasta] = [esquinas[a] ?? CERO, esquinas[b] ?? CERO];
-  const largo = distancia(desde, hasta) || 1;
+  const largo = metrosEntre(desde, hasta) || 1;
   const cuantos = Math.max(1, Math.round(largo / PASO));
   const libres = Array.from({ length: cuantos - 1 }, (_, i): [number, number, number] => [
     ((i + 1) * largo) / cuantos,
@@ -458,9 +458,9 @@ function correrEsquinas(
         { x: medio.x - antes.x, z: medio.z - antes.z },
         { x: despues.x - medio.x, z: despues.z - medio.z },
       ];
-      const [corto, otro] = [distancia(CERO, ida), distancia(CERO, sigue)];
+      const [corto, otro] = [metrosEntre(CERO, ida), metrosEntre(CERO, sigue)];
       if (punto(ida, sigue) / (corto * otro) < CASI_DERECHO) return [];
-      const largo = distancia(antes, despues);
+      const largo = metrosEntre(antes, despues);
       const normal = {
         x: -(despues.z - antes.z) / largo,
         z: (despues.x - antes.x) / largo,
@@ -515,7 +515,7 @@ function correrEsquinas(
         pedidos.pedir(por(normal, mio), falta, peso);
       }
       const nueva = pedidos.resolver();
-      mayor = Math.max(mayor, distancia(corridas[i] ?? CERO, nueva));
+      mayor = Math.max(mayor, metrosEntre(corridas[i] ?? CERO, nueva));
       corridas[i] = nueva;
     }
   }

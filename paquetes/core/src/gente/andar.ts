@@ -1,6 +1,7 @@
 // Adaptado de Bogotown (dist/vida.js), © 2026 Julián Núñez y colaboradores. MIT: apps/juego/public/licencias/bogotown.txt
 
-import { cruz, sumar, type Vector } from '../malla/malla.ts';
+import { cruz, punto, sumar, type Vector } from '../malla/malla.ts';
+import { giroCorto } from '../mapa/medir.ts';
 import { type Atencion, atender } from './notar.ts';
 import { type Caminante, dondeEsta, type Lugar, suavizar } from './persona.ts';
 
@@ -226,13 +227,12 @@ function cabecear(s: number): number {
 function volar(desde: Lugar, hasta: Lugar, parte: number): Pie {
   const avance = suavizar(parte);
   const mezclar = (a: number, b: number) => a + (b - a) * avance;
-  const giro = hasta.rumbo - desde.rumbo;
   return {
     x: mezclar(desde.x, hasta.x),
     y: mezclar(desde.y, hasta.y),
     z: mezclar(desde.z, hasta.z),
     // `rumbo` puede traer vueltas completas de más: se toma el giro corto.
-    rumbo: desde.rumbo + Math.atan2(Math.sin(giro), Math.cos(giro)) * avance,
+    rumbo: desde.rumbo + giroCorto(hasta.rumbo - desde.rumbo) * avance,
     ritmo: mezclar(desde.ritmo, hasta.ritmo),
     alzada: Math.sin(Math.PI * parte),
     cabeceo: mezclar(DESPEGUE, -LLEGADA),
@@ -472,7 +472,6 @@ const ARRIBA: Vector = [0, 1, 0];
 export const mirar = (rumbo: number): Vector => [Math.sin(rumbo), 0, -Math.cos(rumbo)];
 const aLaDerecha = (rumbo: number): Vector => [Math.cos(rumbo), 0, Math.sin(rumbo)];
 const por = ([x, y, z]: Vector, k: number): Vector => [x * k, y * k, z * k];
-const punto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const distancia = (a: Vector, b: Vector) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 const normalizar = (v: Vector): Vector => por(v, 1 / Math.hypot(...v));
 export const unir = (desde: Vector, hasta: Vector): Vector => normalizar(sumar(hasta, desde, -1));
