@@ -74,6 +74,7 @@ const lugar = mide ? undefined : crearLetrero(mostrarLugar);
 const escena = await crearEscena(lienzo, ciudad, {
   adelanto,
   cronometrar: mide,
+  sombraQueAcompana: pedido.has('sombra'),
   sinCompanero: !conSirio,
   tiempo,
   llegada,

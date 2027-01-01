@@ -81,10 +81,11 @@ function pedirProgramas(pintor: WebGLRenderer, muestra: Muestra, conClima: boole
   const proyeccion = crearProyeccion(ciudad.origen);
   const [mundo, camara, brisa] = [new Scene(), new PerspectiveCamera(), crearBrisa(ciudad.viento)];
   const relieve = crearRelieve(ciudad, proyeccion);
-  const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn);
+  const { terrenoEn } = relieve;
+  const apoyos = apoyarCasas(ciudad, proyeccion, terrenoEn);
   const clima = conClima ? crearClima(pintor, mundo, brisa, tactil) : undefined;
   const luces = crearLucesDeNoche(ciudad, relieve, proyeccion, apoyos);
-  iluminar(ciudad, { mundo, pintor, ...elegirCalidad(tactil) });
+  iluminar(ciudad, { mundo, pintor, ...elegirCalidad(tactil), terrenoEn });
   const suelo = crearSuelo(relieve, ciudad, proyeccion);
   clima?.mojar(materialesConLuz([suelo.grupo, suelo.calzada]));
   const conLuz: readonly (Object3D | undefined)[] = [
