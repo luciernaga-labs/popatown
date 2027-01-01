@@ -18,12 +18,14 @@ import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
 import { conCiegos } from './fachadas/ciegos.ts';
 import { cuadras } from './fachadas/cuadras.ts';
 import { fachadasEstimadas } from './fachadas/estimadas.ts';
+import { hojas } from './fachadas/hojas.ts';
 import { lotesDeLaCalle6 } from './fachadas/lotes-de-la-calle-6.ts';
 import { lotesDeLaCarrera9 } from './fachadas/lotes-de-la-carrera-9.ts';
 import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { antesDeLaReja, puntaDelMapa } from './fachadas/portada-del-convento.ts';
 import { conVidrios } from './fachadas/vidrios.ts';
+import { festivos } from './festivos.ts';
 import { poblarCalles } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
 import { luz } from './luz.ts';
@@ -176,6 +178,7 @@ export const popayan: Ciudad = {
     // Beige rosado, medido por Arte al pie de la Torre. La fuerza es la de la foto.
     desgaste: { color: 0xe0d3bf, alto: 1.35, fuerza: 1 },
     pavimento: { concreto: 0x8f8c83 },
+    hojas,
   },
   luz: { ...luz, alumbrado },
   viento,
@@ -296,6 +299,7 @@ export const popayan: Ciudad = {
   negocios: { ...negocios, ...horariosDeBaile, ...horariosDeLaPlaza },
   gente: poblarCalles(viasRectas),
   afluencia,
+  festivos,
   animales,
   companero,
   aves,

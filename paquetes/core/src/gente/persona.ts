@@ -391,3 +391,6 @@ export function dondeEsta({ recorrido, velocidad, fase }: Caminante, segundos: n
 }
 
 export const suavizar = (t: number) => t * t * (3 - 2 * t);
+
+/** El mismo ángulo, entre -π y π: por el lado más corto. */
+export const giroCorto = (angulo: number) => Math.atan2(Math.sin(angulo), Math.cos(angulo));

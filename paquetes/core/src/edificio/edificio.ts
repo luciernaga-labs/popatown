@@ -6,6 +6,7 @@ import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { ponerCupula } from './cupula.ts';
 import { ponerDetalles } from './detalle.ts';
 import { ponerPisos } from './fachada.ts';
+import type { HojaPuesta } from './hojas.ts';
 import { GROSOR_MURO, muradasDe, ponerCuarto, ponerMurosDeCalle } from './pared.ts';
 import {
   contornosDe,
@@ -26,6 +27,8 @@ export function ponerEdificio(
   edificio: Edificio,
   estilo: Estilo,
   proyeccion: Proyeccion,
+  /** Si viene, anota ahí dónde quedó cada hoja con dibujo. */
+  hojas?: HojaPuesta[],
 ): void {
   const partes = partir(edificio, estilo, proyeccion);
   for (const parte of partes) {
@@ -38,7 +41,7 @@ export function ponerEdificio(
     if (acabado?.antepecho) ponerCajaConAntepecho(malla, parte, masAltas, propio);
     else ponerCuerpo(malla, parte, masAltas, propio);
     if (parte.desde > 0) ponerCieloRaso(malla, parte, partes, propio.colores.muro);
-    ponerFrentes(malla, parte, propio);
+    ponerFrentes(malla, parte, propio, hojas);
   }
 
   const { fachada } = edificio;
@@ -141,7 +144,7 @@ function ponerCajaConAntepecho(
   ponerTeja(malla, anillos, alero, techo, estilo, masAltas);
 }
 
-function ponerFrentes(malla: Malla, parte: Parte, estilo: Estilo): void {
+function ponerFrentes(malla: Malla, parte: Parte, estilo: Estilo, hojas?: HojaPuesta[]): void {
   const { altura, acabado } = parte;
   if (!acabado) return;
   const conAlero = acabado.techo === 'teja' && !acabado.antepecho;
@@ -152,6 +155,6 @@ function ponerFrentes(malla: Malla, parte: Parte, estilo: Estilo): void {
     const tramos = frentesDe(parte, frente.mira);
     if (frente.pisos.length > 0) ponerPisos(malla, tramos, frente, { altura, libre }, estilo);
     const tramo = tramoDe(parte, frente);
-    if (tramo) ponerDetalles(malla, tramo, frente.detalles ?? [], miras, estilo);
+    if (tramo) ponerDetalles(malla, tramo, frente.detalles ?? [], miras, estilo, hojas);
   }
 }

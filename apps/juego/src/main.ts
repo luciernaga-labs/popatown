@@ -1,9 +1,9 @@
-import type { Ciudad } from '@popatown/core';
+import { type Ciudad, crearCalendario } from '@popatown/core';
 import { crearEscena, type Palanca, type VehiculoALaMano } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
 import type { Clima } from '../servidor/clima.ts';
 import { CREDITOS_DEL_CLIMA, seguirClima } from './clima.ts';
-import { diaLocal, horaLocal, leerDia, leerHora } from './hora.ts';
+import { fechaLocal, horaLocal, leerFecha, leerHora } from './hora.ts';
 import { medir } from './medir.ts';
 import { llegadaAlPuente } from './puente.ts';
 import { eligio, recordar } from './recuerdo.ts';
@@ -140,13 +140,13 @@ function paraMedir(): Ciudad {
 
 /** Se entra al día y a la hora que son allá, o a los que pida la dirección. */
 function deHoy(ahora: Date): Ciudad {
-  const { luz, afluencia } = popayan;
+  const { luz, festivos } = popayan;
   if (!luz) return popayan;
-  const dia = leerDia(pedido.get('dia')) ?? diaLocal(ahora, luz.utc);
+  const hoy = fechaLocal(ahora, luz.utc);
   return {
     ...popayan,
     luz: { ...luz, entrada: hora ?? horaLocal(ahora, luz.utc) },
-    ...(afluencia && { afluencia: { ...afluencia, entrada: dia } }),
+    fecha: leerFecha(pedido.get('dia'), hoy, crearCalendario(festivos)) ?? hoy,
   };
 }
 

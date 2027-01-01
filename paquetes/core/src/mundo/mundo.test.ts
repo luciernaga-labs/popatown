@@ -141,11 +141,11 @@ describe('el tiempo', () => {
 
   test('llega poco a poco al que viene, y con la lluvia hay menos gente', () => {
     const inicio = crearMundo(ciudad, {}, asentar({ nublado: 0, lluvia: 0, viento: 0 }));
-    expect(partesDe(inicio).gente).toBe(1);
+    expect(partesDe(inicio, {}).gente).toBe(1);
     expect(llover(inicio, 5).tiempo?.lluvia).toBe(0);
     const mojada = llover(inicio, 120);
     expect(mojada.tiempo).toEqual(asentar(lluvia));
-    expect(partesDe(mojada).gente).toBeLessThan(0.6);
+    expect(partesDe(mojada, {}).gente).toBeLessThan(0.6);
   });
 
   test('una ciudad sin clima sigue seca aunque se le pida', () => {

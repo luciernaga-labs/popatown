@@ -14,6 +14,7 @@ import {
   ventanas,
 } from './casona.ts';
 import { FLORES, HIERRO, TEJA } from './colores.ts';
+import { conHoja } from './hojas.ts';
 import { cosechas } from './letreros.ts';
 import { canal, conMarco, relieve, sobreLaCalle, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
@@ -307,7 +308,7 @@ const casaLarga: Receta = {
         // Desde la carrera 8, con ±2 m: series de kaxtillo (24-06-2016) y alejo1595 (12-08-2016) en Mapillary.
         zocalo(AZUL_GRISACEO, 1.2),
         franja(),
-        ...balconesRojos(EN_LA_CALLE_4),
+        ...conHoja('balcon', balconesRojos(EN_LA_CALLE_4)),
         // Matas echadas en unos y materas en otros: todas echadas no caben en el tope.
         matas(
           EN_LA_CALLE_4.filter((_, i) => i % 3 === 1),
@@ -320,8 +321,8 @@ const casaLarga: Receta = {
           FLORES,
           0.3,
         ),
-        ventanas(enLaCalle4([47, 52, 57.2]), 4.6, 2, 1, ROJO),
-        puertas(PUERTAS_DE_LA_CALLE_4, 1.2, ROJO_OSCURO),
+        ...conHoja('contraventana', [ventanas(enLaCalle4([47, 52, 57.2]), 4.6, 2, 1, ROJO)]),
+        ...conHoja('dos-hojas', [puertas(PUERTAS_DE_LA_CALLE_4, 1.2, ROJO_OSCURO)]),
         {
           tipo: 'vano',
           en: ARCOS_DE_LA_CALLE_4,
@@ -331,10 +332,11 @@ const casaLarga: Receta = {
           forma: 'arco',
           fondo: 0.3,
           color: ROJO_OSCURO,
+          hoja: 'dos-hojas',
         },
         peldanos(PUERTAS_DE_LA_CALLE_4, 1.5),
         peldanos(ARCOS_DE_LA_CALLE_4, 1.8),
-        ventanas(REJAS_DE_LA_CALLE_4, 1.75, 2.05, 1.25, ROJO_OSCURO),
+        ...conHoja('contraventana', [ventanas(REJAS_DE_LA_CALLE_4, 1.75, 2.05, 1.25, ROJO_OSCURO)]),
         rejaDeBarriga(REJAS_DE_LA_CALLE_4, 1.7, 2.15, 1.4),
         faroles(enLaCalle4([19, 32.2, 56]), 2.6, 0.7),
         canal(60.3, ALERO),

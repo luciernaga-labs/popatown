@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import { aFecha } from '../calendario/fecha.ts';
 import { crearChoques } from '../choques/choques.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
-import type { Ciudad, Coordenada, Modelo } from '../ciudad/contrato.ts';
+import type { Ciudad, Coordenada, Dia, Modelo, Negocio } from '../ciudad/contrato.ts';
 import { revisarCiudad } from '../ciudad/revisar.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { avanzar, crearMundo, type Mundo, ponerHora, RADIO_JUGADOR } from '../mundo/mundo.ts';
@@ -72,7 +73,7 @@ const con = (x: number, z: number): Mundo => ({ ...inicio, jugador: { x, z, rumb
 describe('horario', () => {
   test('abre en punto y cierra en punto', () => {
     const cena = { abre: 17, cierra: 21 };
-    expect([0, 16.99, 17, 20.99, 21, 23].map((hora) => enHorario(cena, hora))).toEqual([
+    expect([0, 16.99, 17, 20.99, 21, 23].map((hora) => enHorario(cena, { hora }))).toEqual([
       false,
       false,
       true,
@@ -84,15 +85,33 @@ describe('horario', () => {
 
   test('la noche puede cruzar las 24', () => {
     const trasnocha = { abre: 20, cierra: 2 };
-    expect([0, 1.99, 2, 12, 19.99, 20, 23.9].map((hora) => enHorario(trasnocha, hora))).toEqual([
-      true,
+    expect([0, 1.99, 2, 12, 19.99, 20, 23.9].map((hora) => enHorario(trasnocha, { hora }))).toEqual(
+      [true, true, false, false, false, true, true],
+    );
+  });
+});
+
+describe('domingos y festivos', () => {
+  const en = (negocio: Negocio, hora: number, hoy: Dia, ayer: Dia) =>
+    enHorario(negocio, { hora, hoy, ayer });
+
+  test('puede tener otras horas o no abrir', () => {
+    const corto = { abre: 8, cierra: 18, domingos: { abre: 10, cierra: 14 } };
+    expect([9, 12, 15].map((hora) => en(corto, hora, 'domingo', 'sabado'))).toEqual([
+      false,
       true,
       false,
-      false,
-      false,
-      true,
-      true,
     ]);
+    expect(en(corto, 15, 'lunes', 'domingo')).toBe(true);
+    expect(en({ ...corto, domingos: false }, 12, 'domingo', 'sabado')).toBe(false);
+    expect(en({ abre: 8, cierra: 18 }, 12, 'domingo', 'sabado')).toBe(true);
+  });
+
+  test('la madrugada es de la noche anterior', () => {
+    const noche = { abre: 20, cierra: 2, domingos: false } as const;
+    expect(en(noche, 1, 'domingo', 'sabado')).toBe(true);
+    expect(en(noche, 21, 'domingo', 'sabado')).toBe(false);
+    expect(en(noche, 1, 'lunes', 'domingo')).toBe(false);
   });
 });
 
@@ -156,7 +175,7 @@ describe('abrir y cerrar', () => {
     const poste = { centro: { x: 30, z: 0 }, radio: 0.5 };
     const jugador = { x: 30, z: 0, radio: RADIO_JUGADOR };
     const dos = [cena, { ...cena, clave: 'otra', postes: [poste] }];
-    expect(abrirNegocios(dos, [], 18, jugador)).toEqual(['cena']);
+    expect(abrirNegocios(dos, [], { hora: 18 }, jugador)).toEqual(['cena']);
   });
 });
 
@@ -171,7 +190,12 @@ test('revisa las horas, las claves y que nada alumbre cerrado', () => {
   const problemas = revisarCiudad({
     ...ciudad,
     modelos: { ...ciudad.modelos, lampara },
-    negocios: { cena: { abre: 17, cierra: 24 }, siesta: { abre: 14, cierra: 14 } },
+    negocios: {
+      cena: { abre: 17, cierra: 24 },
+      siesta: { abre: 14, cierra: 14 },
+      misa: { abre: 7, cierra: 8, domingos: { abre: 7, cierra: 25 } },
+    },
+    festivos: [{ mes: 13, dia: 1 }, { mes: 2, dia: 30 }, { mes: 2, dia: 29 }, { trasPascua: 1.5 }],
     objetos: [
       { ...carro, negocio: 'almuerzo' },
       { ...carro, id: 'luz', modelo: 'lampara' },
@@ -181,6 +205,10 @@ test('revisa las horas, las claves y que nada alumbre cerrado', () => {
     expect.arrayContaining([
       'cena: abre y cierra deben ser dos horas distintas, entre 0 y 24.',
       'siesta: abre y cierra deben ser dos horas distintas, entre 0 y 24.',
+      'misa: abre y cierra deben ser dos horas distintas, entre 0 y 24.',
+      'festivos: el 1 no existe.',
+      'festivos: el 2 no existe.',
+      'festivos: el 4 no existe.',
       'carro: el negocio almuerzo no existe.',
       'luz: lo que abre y cierra no puede llevar foco: alumbraría cerrado.',
     ]),
@@ -200,14 +228,14 @@ describe('a la vista de quien juega', () => {
 describe('con más o menos gente', () => {
   const llena = [{ desde: 0, gente: 1, andenes: 1, vehiculos: 1, parqueados: 1 }] as const;
   const afluencia = {
-    entrada: 'domingo',
     cambio: 1,
     dias: {
       ...{ lunes: llena, martes: llena, miercoles: llena, jueves: llena, viernes: llena },
       ...{ sabado: llena, domingo: llena },
     },
   } as const;
-  const deHoras = { ...ciudad, afluencia };
+  /** Se entra un domingo. */
+  const deHoras = { ...ciudad, afluencia, fecha: aFecha(2027, 1, 3) };
   const suyos = reunirEstorbos(deHoras, relieve, proyeccion);
   const con = { choques: crearChoques(suyos), negocios: suyos.negocios, personas: suyos.personas };
   const alOriente = { ...alNorte, rumbo: Math.PI / 2 };
@@ -230,11 +258,11 @@ describe('con más o menos gente', () => {
   test('a medianoche sigue el otro día', () => {
     const ritmo = [{ desde: 0, segundosPorHora: 1 }];
     let mundo: Mundo = { ...crearMundo(deHoras, con), hora: 23.9 };
-    expect(mundo.dia).toBe('domingo');
+    expect(mundo.fecha).toBe(aFecha(2027, 1, 3));
     for (let i = 0; i < 30; i++) mundo = avanzar(mundo, alNorte, con, { ritmo });
     expect(mundo.hora).toBeLessThan(1);
-    expect(mundo.dia).toBe('lunes');
-    expect(ponerHora(mundo, 0.1, []).dia).toBe('lunes');
+    expect(mundo.fecha).toBe(aFecha(2027, 1, 4));
+    expect(ponerHora(mundo, 0.1, []).fecha).toBe(mundo.fecha);
   });
 });
 
@@ -249,7 +277,7 @@ test('lo que está al descubierto no abre con lluvia fuerte, y cierra si nadie l
   const tienda = { clave: 'tienda', abre: 17, cierra: 21, postes: [] };
   const jugador = { x: 0, z: 0, radio: 0.3 };
   const abiertos = (lluvia: number) =>
-    abrirNegocios([ensayo, tienda], ['ensayo', 'tienda'], 18, jugador, undefined, lluvia);
+    abrirNegocios([ensayo, tienda], ['ensayo', 'tienda'], { hora: 18 }, jugador, undefined, lluvia);
   expect(abiertos(0.3)).toEqual(['ensayo', 'tienda']);
   expect(abiertos(1)).toEqual(['tienda']);
 });

@@ -49,7 +49,6 @@ const todasLasFilas = (como: (fila: Fila) => Franja): readonly [Franja, ...Franj
 const habil = todasLasFilas(comoEntreSemana);
 
 export const afluencia: Afluencia = {
-  entrada: 'miercoles',
   cambio: 1,
   dias: {
     lunes: habil,

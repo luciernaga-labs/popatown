@@ -9,7 +9,6 @@ import {
   Sphere,
   Vector3,
 } from 'three';
-import { giroCorto } from '../animales/andanza.ts';
 import type { PosturaDeAve } from '../animales/ave.ts';
 import { type Aves, type EstadoDeAves, SIN_AVES } from '../animales/aves.ts';
 import { asomarse, type EstadoDeCompanero } from '../animales/companero.ts';
@@ -22,6 +21,7 @@ import { articulaciones, emplumar, type Plumaje } from '../animales/plumaje.ts';
 import { cuantas, type Posadas, posarAve } from '../animales/posarse.ts';
 import type { Ciudad, Companero, Pelaje, Pieza } from '../ciudad/contrato.ts';
 import type { Hueso } from '../gente/andar.ts';
+import { giroCorto } from '../gente/persona.ts';
 import type { Vector } from '../malla/malla.ts';
 import { armar } from '../objetos/modelo.ts';
 import type { Relieve } from '../suelo/relieve.ts';

@@ -76,6 +76,8 @@ const pausaDe = (posadas: Posadas, numero: number) =>
 
 interface Visita {
   readonly ahora: Punto;
+  /** Metros por segundo de quien juega. */
+  readonly rapidez?: number;
   readonly hora: number;
   readonly segundos: number;
   readonly quietos: boolean;
@@ -120,7 +122,7 @@ function moverCruce(
 function moverPosadas(
   grupo: Posadas,
   estado: EstadoAve,
-  { ahora, hora, segundos, quietos }: Visita,
+  { ahora, rapidez, hora, segundos, quietos }: Visita,
 ): EstadoAve {
   const { id, horario } = grupo;
   const { numero, reloj } = estado;
@@ -139,7 +141,7 @@ function moverPosadas(
     return { ...estado, reloj: Math.min(va, 0) };
   }
   const posada = esperar(id, numero, pausaDe(grupo, numero)) + reloj;
-  const asusta = !deDia || hayAlguien(grupo, numero, ahora);
+  const asusta = !deDia || hayAlguien(grupo, numero, ahora, rapidez);
   return { ...estado, reloj: va >= 0 || (asusta && posada > RESPIRO) ? 0 : va };
 }
 

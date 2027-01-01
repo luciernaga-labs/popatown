@@ -78,6 +78,71 @@ test('dar vueltas: no se sale del círculo, no salta y a ratos se queda', () => 
 });
 
 describe('palomas', () => {
+  /** El vuelo más alto en esos segundos, con quien juega y su perro quietos ahí. */
+  const volar = (
+    ahora: Punto,
+    como: { readonly rapidez?: number; readonly companero?: Punto },
+    segundos = 3,
+    desde = animales.inicio,
+  ) => {
+    let estados = desde;
+    let alto = 0;
+    for (let i = 0; i < segundos / PASO; i++) {
+      const visita = { ahora, radio: 0.35, segundos: PASO, quietos: false, hora: 12, ...como };
+      estados = moverAnimales(animales, estados, visita);
+      alto = Math.max(alto, palomasDe(estados).vuelo);
+    }
+    return { estados, alto };
+  };
+  const a = (metros: number): Punto => ({ x: metros + 1.7, z: 0 });
+
+  test('se van desde más lejos si alguien llega rápido, con un tope', () => {
+    expect(volar(a(2.9), {}).alto).toBeGreaterThan(0);
+    for (const rapidez of [0, 1.7]) expect(volar(a(3.1), { rapidez }).alto).toBe(0);
+    expect(volar(a(5), { rapidez: 5.25 }).alto).toBeGreaterThan(0);
+    expect(volar(a(6.5), { rapidez: 5.25 }).alto).toBe(0);
+    expect(volar(a(6.5), { rapidez: 9 }).alto).toBeGreaterThan(0);
+    expect(volar(a(7.1), { rapidez: 30 }).alto).toBe(0);
+  });
+
+  test('también se van del perro, y vuelven cuando se aleja', () => {
+    const conPerro = volar(LEJOS, { companero: a(2) }, 30);
+    expect(palomasDe(conPerro.estados).vuelo).toBe(ARRIBA);
+    expect(palomasDe(conPerro.estados).desde).toEqual(a(2));
+    expect(volar(LEJOS, { companero: a(4) }).alto).toBe(0);
+    const vuelven = volar(LEJOS, { companero: LEJOS }, 45, conPerro.estados);
+    expect(palomasDe(vuelven.estados).vuelo).toBe(0);
+    // Sin perro, como si lo hubieran mandado a casa.
+    expect(palomasDe(volar(LEJOS, {}, 45, conPerro.estados).estados).vuelo).toBe(0);
+  });
+
+  test('frenar en seco durante el despegue no las devuelve', () => {
+    let { estados } = volar(a(5), { rapidez: 9 }, PASO);
+    for (let i = 0; i < 20 / PASO; i++) {
+      const antes = palomasDe(estados).vuelo;
+      estados = volar(a(5), { rapidez: 0 }, PASO, estados).estados;
+      expect(palomasDe(estados).vuelo).toBeGreaterThanOrEqual(antes);
+    }
+  });
+
+  test('con menos movimiento la prisa no cuenta: no parpadean', () => {
+    const visita = { radio: 0.35, segundos: PASO, quietos: true, hora: 12, rapidez: 9 };
+    const estados = moverAnimales(animales, animales.inicio, { ...visita, ahora: a(3.1) });
+    expect(palomasDe(estados).vuelo).toBe(0);
+  });
+
+  test('si quien corría frena cerca, no bajan y suben sin parar', () => {
+    let { estados } = volar(a(5), { rapidez: 9 }, 1);
+    let despegan = 0;
+    for (let i = 0; i < 90 / PASO; i++) {
+      const antes = palomasDe(estados).vuelo;
+      estados = volar(a(5), { rapidez: 0 }, PASO, estados).estados;
+      if (antes === 0 && palomasDe(estados).vuelo > 0) despegan++;
+    }
+    expect(despegan).toBe(0);
+    expect(palomasDe(estados).vuelo).toBe(ARRIBA);
+  });
+
   test('de noche suben a la cornisa y no bajan hasta que amanece', () => {
     const conHorario = {
       ...animales,

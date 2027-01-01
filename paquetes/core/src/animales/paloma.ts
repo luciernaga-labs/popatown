@@ -1,7 +1,7 @@
 import { crearAzar } from '../azar/azar.ts';
-import { suavizar } from '../gente/persona.ts';
+import { giroCorto, suavizar } from '../gente/persona.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { type Andanza, andar, giroCorto } from './andanza.ts';
+import { type Andanza, andar } from './andanza.ts';
 import type { EstadoAnimal } from './manada.ts';
 
 /** Un puesto en el borde de un edificio. */

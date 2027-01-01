@@ -1,10 +1,10 @@
 import type { Arriba } from '../choques/arriba.ts';
 import type { Choques } from '../choques/choques.ts';
 import type { Ciudad, Companero, Vehiculo } from '../ciudad/contrato.ts';
+import { giroCorto } from '../gente/persona.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { Relieve } from '../suelo/relieve.ts';
-import { giroCorto } from './andanza.ts';
 import { type GestoDePerro, PERRO, zancadaDe } from './perro.ts';
 
 type Estorbos = Parameters<Choques['mover']>[3];

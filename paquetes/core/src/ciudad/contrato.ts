@@ -69,6 +69,8 @@ export type Detalle =
       readonly dentro?: readonly Detalle[];
       /** El de la hoja o el muro del fondo. Si falta, usa el de la carpintería. */
       readonly color?: number;
+      /** Qué dibujo lleva, de `estilo.hojas`. Se estira al tamaño del vano. Si falta, es lisa. */
+      readonly hoja?: string;
     }
   | {
       /** Lo que sale recto del muro: cornisa, zócalo, pilastra, recuadro, escalón. */
@@ -773,10 +775,16 @@ export interface Objeto {
   readonly negocio?: string;
 }
 
-/** Los puestos y objetos que llegan y se van juntos. Las horas van de 0 a 24 y pueden cruzar las 24. */
-export interface Negocio {
+/** Las horas van de 0 a 24 y pueden cruzar las 24. */
+export interface HorasDeNegocio {
   readonly abre: number;
   readonly cierra: number;
+}
+
+/** Los puestos y objetos que llegan y se van juntos. */
+export interface Negocio extends HorasDeNegocio {
+  /** Domingos y festivos. Con `false` no abre. Si falta, es como los demás días. */
+  readonly domingos?: HorasDeNegocio | false;
   /** No hay mientras llueva fuerte. */
   readonly alDescubierto?: true;
 }
@@ -1182,10 +1190,37 @@ export interface Estilo {
   /** Cómo envejecen los muros claros. Si falta, quedan lisos. */
   readonly desgaste?: Desgaste;
   /**
+   * Los dibujos de puertas y ventanas, por nombre. No suman triángulos ni llamadas. Necesitan `desgaste`, porque
+   * comparten el dato de cada vértice.
+   */
+  readonly hojas?: Readonly<Record<string, Hoja>>;
+  /**
    * Cómo se ve la calzada de cerca: su grano, por dónde ruedan las llantas, los parches, las juntas del concreto. El
    * asfalto toma `colores.via`. Si falta, queda lisa.
    */
   readonly pavimento?: { readonly concreto: number };
+}
+
+/** El dibujo de una puerta o una ventana, vista de frente. El color de la madera es el de cada vano. */
+export interface Hoja {
+  /** Metros de la hoja que se dibujó. En un vano de otro tamaño, se estira. */
+  readonly ancho: number;
+  readonly alto: number;
+  /** El segundo color: el de los herrajes, la reja o el vidrio. */
+  readonly otro: number;
+  /** De 0 a 1. Cuánto refleja el cielo lo del segundo color. Si falta, es mate. */
+  readonly refleja?: number;
+  /** Se pintan en orden: lo de después tapa lo de antes. */
+  readonly piezas: readonly PiezaDeHoja[];
+}
+
+export interface PiezaDeHoja {
+  /** `tablero` va hundido, con su chaflán; `ranura` es una línea oscura; `otro` lleva el segundo color. */
+  readonly tipo: 'tablero' | 'ranura' | 'otro';
+  /** Metros desde la esquina de abajo a la izquierda. */
+  readonly en: readonly [x: number, y: number, ancho: number, alto: number];
+  /** Una argolla o un clavo, en vez de un rectángulo. */
+  readonly redonda?: boolean;
 }
 
 export interface Desgaste {
@@ -1485,6 +1520,23 @@ export interface Terreno {
   readonly alturas: readonly (readonly number[])[];
 }
 
+/** Un día del calendario: cuántos van desde el 1 de enero de 1970. */
+export type Fecha = number;
+
+/** Un día en que casi todo descansa. */
+export type Festivo =
+  | {
+      /** De 1 a 12. */
+      readonly mes: number;
+      readonly dia: number;
+      /** Si no cae lunes, se corre al que sigue. */
+      readonly alLunes?: boolean;
+      /** El primer año en que lo hay. */
+      readonly desde?: number;
+    }
+  /** Días después del domingo de Pascua, o antes si es negativo. */
+  | { readonly trasPascua: number };
+
 export type Dia = 'lunes' | 'martes' | 'miercoles' | 'jueves' | 'viernes' | 'sabado' | 'domingo';
 
 /** Qué parte de lo que dicen `Gente` y `Trafico` hay desde una hora, de 0 a 1. */
@@ -1505,11 +1557,9 @@ export interface Franja {
  * que en la calle el cambio toma un poco más.
  */
 export interface Afluencia {
-  /** Día en que se entra. A medianoche sigue el otro. */
-  readonly entrada: Dia;
   /** Horas que toma pasar de una franja a la otra, la mitad antes y la mitad después. Ninguna dura menos. */
   readonly cambio: number;
-  /** En orden de hora. La primera empieza a las 0. */
+  /** En orden de hora. La primera empieza a las 0. Un festivo es como un domingo. */
   readonly dias: Readonly<Record<Dia, readonly [Franja, ...Franja[]]>>;
 }
 
@@ -1557,7 +1607,10 @@ export interface Ciudad {
   readonly cebras?: readonly Cebra[];
   /** Quién camina por las calles peatonales y los senderos. */
   readonly gente?: Gente;
-  /** Si falta, a toda hora hay la misma gente y los mismos vehículos. */
+  /** El día en que se entra. A medianoche sigue el otro. Si falta, todos los días son iguales y no sale la luna. */
+  readonly fecha?: Fecha;
+  readonly festivos?: readonly Festivo[];
+  /** Con `fecha`, dice cuánta gente y cuántos vehículos hay. Si falta, a toda hora hay lo mismo. */
   readonly afluencia?: Afluencia;
   readonly animales?: readonly GrupoDeAnimales[];
   readonly aves?: readonly Ave[];
