@@ -1,5 +1,5 @@
 import type { Calendario } from '../calendario/calendario.ts';
-import type { Afluencia, Fecha, Franja } from '../ciudad/contrato.ts';
+import type { Afluencia, Fecha, Franja, Mezcla } from '../ciudad/contrato.ts';
 
 /** Qué parte de lo lleno hay en un momento, de 0 a 1. */
 export interface Partes extends Omit<Franja, 'desde'> {
@@ -34,6 +34,27 @@ export function afluenciaEn(
     return mezclar(franja, sigue ?? dias[calendario(fecha + 1)][0], (1 - falta / medio) / 2);
   }
   return mezclar(franja, franja, 0);
+}
+
+/** Quiénes salen en un momento. */
+export interface Quienes {
+  readonly mezcla: Mezcla;
+  /** Las que han pasado en la ciudad, contando los días. Solo sirve para comparar dos momentos. */
+  readonly horas: number;
+}
+
+export function quienesEn(
+  { mezcla }: Afluencia,
+  calendario: Calendario,
+  fecha: Fecha,
+  hora: number,
+): Quienes | undefined {
+  const hoy = mezcla?.[calendario(fecha)];
+  if (!hoy) return undefined;
+  return {
+    mezcla: hoy.findLast(({ desde }) => desde <= hora) ?? hoy[0],
+    horas: fecha * 24 + hora,
+  };
 }
 
 function mezclar(a: Franja, b: Franja, parte: number): Partes {

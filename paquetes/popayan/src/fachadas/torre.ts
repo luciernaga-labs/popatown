@@ -186,7 +186,9 @@ export const torre: Receta = {
           vuelo: 0.1,
           color: TABLERO,
         },
-        { tipo: 'reloj', en: [0], base: 13.1, radio: 0.675 },
+        // Una sola aguja, con una media luna en la cola: en siete fotos, de 2005 a 2026, la punta y la cola van
+        // siempre en línea recta. Solo se ve reloj en este lado.
+        { tipo: 'reloj', en: [0], base: 13.1, radio: 0.675, agujas: 1 },
         // Farol sobre el tablero.
         faroles([0], 13.88, 0.45),
         ...REMATE,

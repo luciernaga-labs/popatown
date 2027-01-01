@@ -1,6 +1,7 @@
 import { BatchedMesh, Matrix4, Vector3, Vector4 } from 'three';
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad } from '../ciudad/contrato.ts';
+import { giroDeLaHora, type Manecilla } from '../edificio/manecillas.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
 import { escogerNivel, versionesDe } from '../objetos/niveles.ts';
@@ -25,10 +26,15 @@ export interface ObjetosEnEscena {
   readonly malla: BatchedMesh;
   /** Deja a la vista los objetos de esos negocios y esconde los de los demás. */
   abrir(abiertos: readonly string[]): void;
+  /** Gira las agujas de los relojes. */
+  ponerHora(hora: number): void;
 }
 
+/** Veces por hora de la ciudad que se mueven las agujas. Mover una vuelve a subir el sitio de todos los objetos. */
+const VECES_POR_HORA = 60;
+
 /**
- * Dibuja todos los objetos en una sola llamada. Cada modelo se guarda una vez con sus versiones, y
+ * Dibuja todos los objetos en una sola llamada, con las agujas de los relojes. Cada modelo se guarda una vez con sus versiones, y
  * cada copia escoge la suya según la distancia.
  */
 export function crearObjetos(
@@ -36,6 +42,7 @@ export function crearObjetos(
   relieve: Relieve,
   proyeccion: Proyeccion,
   tactil: boolean,
+  manecillas: readonly Manecilla[] = [],
 ): ObjetosEnEscena | undefined {
   const usados = new Set(objetos.map(({ modelo }) => modelo));
   const guardados = Object.entries(modelos)
@@ -45,20 +52,22 @@ export function crearObjetos(
       modelo,
       versiones: versionesDe(modelo).map((piezas) => aGeometria(armar(piezas))),
     }));
-  if (guardados.length === 0) return undefined;
-  const todas = guardados.flatMap(({ versiones }) => versiones);
+  if (guardados.length === 0 && manecillas.length === 0) return undefined;
+  const agujas = manecillas.map(({ malla }) => aGeometria(malla));
+  const todas = [...guardados.flatMap(({ versiones }) => versiones), ...agujas];
   const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
   const material = crearMaterial();
   material.onBeforeCompile = (programa) => {
     programa.vertexShader = agregar(programa.vertexShader, NEBLINA);
   };
-  const grupo = new BatchedMesh(objetos.length, vertices, 0, material);
+  const grupo = new BatchedMesh(objetos.length + agujas.length, vertices, 0, material);
   const porClave = new Map(
     guardados.map(({ clave, modelo, versiones }) => [
       clave,
       { modelo, geometrias: versiones.map((una) => grupo.addGeometry(una)) },
     ]),
   );
+  const deAguja = agujas.map((una) => grupo.addGeometry(una));
   for (const una of todas) una.dispose();
 
   const matriz = new Matrix4();
@@ -81,6 +90,27 @@ export function crearObjetos(
       return [{ copia, modelo, geometrias, sitio, escala, negocio }];
     },
   );
+
+  tono.setScalar(1);
+  const giran = manecillas.map((manecilla, i) => {
+    const copia = grupo.addInstance(deAguja[i] ?? 0);
+    grupo.setColorAt(copia, tono);
+    const { centro, n } = manecilla;
+    const puesta = new Matrix4().makeRotationY(Math.atan2(n.x, n.z)).setPosition(...centro);
+    return { copia, manecilla, puesta };
+  });
+  const giro = new Matrix4();
+  let minuto: number | undefined;
+  const ponerHora = (hora: number) => {
+    const ahora = Math.floor(hora * VECES_POR_HORA);
+    if (ahora === minuto) return;
+    minuto = ahora;
+    for (const { copia, manecilla, puesta } of giran) {
+      giro.makeRotationZ(-giroDeLaHora(manecilla, ahora / VECES_POR_HORA));
+      grupo.setMatrixAt(copia, matriz.multiplyMatrices(puesta, giro));
+    }
+  };
+  ponerHora(0);
 
   const usarNivel = (nivelDe: (copia: (typeof copias)[number]) => number) => {
     for (const una of copias) {
@@ -108,6 +138,7 @@ export function crearObjetos(
   grupo.receiveShadow = true;
   return {
     malla: grupo,
+    ponerHora,
     abrir(abiertos) {
       for (const { copia, negocio } of copias) {
         if (negocio !== undefined) grupo.setVisibleAt(copia, abiertos.includes(negocio));

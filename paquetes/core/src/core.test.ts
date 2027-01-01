@@ -84,6 +84,33 @@ describe('revisión de la ciudad', () => {
     expect(revisarCiudad(ciudad)).toEqual([]);
   });
 
+  test('encuentra mezclas de gente en desorden, sin personaje o con pesos imposibles', () => {
+    const lleno = { gente: 1, andenes: 1, vehiculos: 1, parqueados: 1 };
+    const todos = <Valor>(valor: Valor) => ({
+      lunes: valor,
+      martes: valor,
+      miercoles: valor,
+      jueves: valor,
+      viernes: valor,
+      sabado: valor,
+      domingo: valor,
+    });
+    const problemas = revisarCiudad({
+      ...ciudad,
+      afluencia: {
+        cambio: 1,
+        dias: todos([{ desde: 0, ...lleno }] as const),
+        mezcla: todos([
+          { desde: 0, pesos: { fantasma: -1 } },
+          { desde: 0, pesos: {} },
+        ] as const),
+      },
+    });
+    expect(problemas).toContain('mezcla: lunes debe empezar a las 0 e ir en orden de hora.');
+    expect(problemas).toContain('mezcla: el personaje fantasma no existe.');
+    expect(problemas).toContain('mezcla: lunes a las 0, el peso de fantasma no es válido.');
+  });
+
   test('exige edificios y un estilo con medidas válidas', () => {
     const vacia = { ...ciudad, edificios: [], estilo: { ...ciudad.estilo, alturaPiso: 0 } };
     expect(revisarCiudad(vacia)).toEqual([

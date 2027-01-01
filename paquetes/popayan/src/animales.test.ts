@@ -16,6 +16,7 @@ import {
   reunirAnimales,
   reunirEstorbos,
   trazarRutas,
+  ubicarCampanas,
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { popayan } from './index.ts';
@@ -163,4 +164,30 @@ test('corriendo diez minutos alrededor del perro, ni se tocan ni se atraviesan',
   expect(cerca).toBeGreaterThan(-0.01);
   // Y no se queda pasmado para siempre.
   expect(anduvo).toBeGreaterThan(3_000);
+});
+
+test.each([
+  [6, 4.5],
+  [12, 11.98],
+  [18, 17.98],
+])('a las %i la campana de la Catedral hace volar a las palomas del maíz', (toque, desde) => {
+  const entorno = {
+    choques: crearChoques({ muros: [], postes: [] }),
+    animales,
+    campanas: ubicarCampanas(popayan.sonidos, proyeccion),
+  };
+  // Lejos del parque, para que nadie más las espante.
+  const paseo = { desde: proyeccion.aCoordenada({ x: 300, z: 0 }), giro: 0 };
+  const quieto = { adelante: 0, lado: 0, rumbo: 0, correr: false };
+  let mundo = crearMundo({ origen: popayan.origen, paseo }, entorno);
+  mundo = { ...mundo, hora: desde };
+  const vuelo = () => mundo.animales['palomas-del-maiz']?.vuelo ?? 0;
+  const ritmo = popayan.luz?.ritmo;
+  let antes = Number.NaN;
+  while (mundo.hora < toque) {
+    antes = vuelo();
+    mundo = avanzar(mundo, quieto, entorno, { ritmo });
+  }
+  expect(antes).toBe(0);
+  expect(vuelo()).toBeGreaterThan(0);
 });

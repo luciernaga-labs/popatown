@@ -4,18 +4,22 @@ import { reunirCompanero } from '../animales/companero.ts';
 import { reunirAnimales } from '../animales/manada.ts';
 import { crearCalendario } from '../calendario/calendario.ts';
 import { aberturaAPie, campoAPie, campoDeToma } from '../camara/lente.ts';
-import { crearArriba } from '../choques/arriba.ts';
+import { type Arriba, crearArriba } from '../choques/arriba.ts';
 import { crearChoquesDeCarro } from '../choques/calzada.ts';
-import { crearChoques } from '../choques/choques.ts';
+import { type Choques, crearChoques } from '../choques/choques.ts';
+import { buscarLlegada, type Llegada } from '../choques/llegar.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
 import type { Ciudad, Coordenada, Vehiculo } from '../ciudad/contrato.ts';
 import { apoyarCasas } from '../edificio/apoyo.ts';
+import { reunirManecillas } from '../edificio/manecillas.ts';
 import { crearEstimador } from '../estimadas/estimar.ts';
+import { crearUbicar, type Donde, type Ubicar } from '../lugares/lugares.ts';
 import { crearALaVista } from '../malla/a-la-vista.ts';
 import type { Palanca, Toque } from '../mandos/dedos.ts';
+import { ubicarCampanas } from '../mapa/campanas.ts';
 import { ALCANCE_DE_LA_VISTA, crearMirada } from '../mapa/mirada.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { crearMundo, partesDe } from '../mundo/mundo.ts';
+import { crearProyeccion, type Proyeccion, type Punto } from '../mapa/proyeccion.ts';
+import { crearMundo, partesDe, quienesDe, RADIO_JUGADOR } from '../mundo/mundo.ts';
 import type { Oido, Tapado } from '../sonido/oido.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { asentar, type EstadoDelTiempo, type Tiempo } from '../tiempo/tiempo.ts';
@@ -51,6 +55,8 @@ import { crearTransito } from './transito.ts';
 import { crearBrisa, crearCercania, esferasDe } from './viento.ts';
 import { crearVista } from './vista.ts';
 
+/** Metros que hay que andar para volver a mirar en qué lugar se está. */
+const OTRO_SITIO = 1;
 /** Segundos. Tras una pausa la gente sigue donde iba, sin dar un salto. */
 const AVANCE_MAXIMO = 0.1;
 /** Metros. Una toma suele ser desde el aire, y un valor grande evita que lo lejano parpadee. */
@@ -132,6 +138,11 @@ export interface Avisos {
    * mojarla y `Escena.ponerTiempo` no hace nada.
    */
   readonly tiempo?: Tiempo | undefined;
+  /**
+   * Por dónde entrar, en lugar de `Ciudad.paseo`. Puede venir de cualquiera: si cae en un muro, encerrado o fuera de
+   * la ciudad, se entra por el sitio libre más cercano.
+   */
+  readonly llegada?: Llegada | undefined;
   /** De 0 a 1 mientras se arma la ciudad. Nunca baja, y llega a 1 justo antes de `alPintar`. */
   readonly alAvanzar?: (parte: number) => void;
   /**
@@ -145,6 +156,8 @@ export interface Avisos {
   readonly alMoverPalanca?: (palanca: Palanca | undefined) => void;
   /** Cada vez que un vehículo queda a la mano o deja de estarlo, y al subirse o bajarse. Sin nada, falta. */
   readonly alCambiarVehiculo?: (vehiculo: VehiculoALaMano | undefined) => void;
+  /** Cada vez que se llega a otro lugar o a otra calle, y al entrar. Falta donde no hay nada con nombre. */
+  readonly alCambiarLugar?: (donde: Donde | undefined) => void;
 }
 
 export interface VehiculoALaMano {
@@ -153,7 +166,7 @@ export interface VehiculoALaMano {
   readonly encima: boolean;
 }
 
-export type { Palanca };
+export type { Donde, Llegada, Palanca };
 
 export interface Escena {
   /** Pone la cámara y pinta en ese momento. Mientras dure, no se camina. */
@@ -162,6 +175,8 @@ export interface Escena {
   soltar(): void;
   /** Trae a `Ciudad.companero`, o lo manda a casa. Si la ciudad no tiene, no pasa nada. */
   acompanar(va: boolean): void;
+  /** Dónde está quien juega y hacia dónde mira. Sirve para `Avisos.llegada`. */
+  dondeEsta(): Llegada & { readonly hora: number };
   contar(): Contadores;
   /** Lo que se oye desde donde está quien juega. No dibuja ni cambia nada. */
   oir(): Oido;
@@ -182,7 +197,7 @@ export interface Escena {
  */
 export async function crearEscena(
   lienzo: HTMLCanvasElement,
-  ciudad: Ciudad,
+  pedida: Ciudad,
   avisos: Avisos = {},
 ): Promise<Escena> {
   const pausas = crearPausas();
@@ -197,21 +212,32 @@ export async function crearEscena(
     avanzar(paso, parte);
     return pausas.ceder();
   };
-  const proyeccion = crearProyeccion(ciudad.origen);
+  const proyeccion = crearProyeccion(pedida.origen);
 
   const tactil = matchMedia('(pointer: coarse)').matches;
   const calidad = elegirCalidad(tactil);
   const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
   const mundo = new Scene();
-  const brisa = crearBrisa(ciudad.viento);
-  const relieve = crearRelieve(ciudad, proyeccion);
+  const brisa = crearBrisa(pedida.viento);
+  const relieve = crearRelieve(pedida, proyeccion);
+  const conClima = avisos.tiempo !== undefined;
+  const medirChoques = () => {
+    const estorbos = reunirEstorbos(pedida, relieve, proyeccion, conClima);
+    return { estorbos, choques: crearChoques(estorbos), arriba: crearArriba(relieve) };
+  };
+  // Antes que todo lo demás: lo primero que se levanta es lo que se ve desde ahí.
+  const medidos = avisos.llegada && medirChoques();
+  const ciudad =
+    avisos.llegada && medidos
+      ? entrarPor(avisos.llegada, pedida, proyeccion, medidos.choques, medidos.arriba)
+      : pedida;
   await ceder('relieve');
   // Solo las piden las mallas y las ventanas encendidas: no traen letreros, telas ni nada con qué chocar.
   const estimar = crearEstimador(ciudad, proyeccion, relieve.terrenoEn);
   const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn, estimar);
   await ceder('apoyos');
   const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos, estimar);
-  const rumbo = ((ciudad.paseo?.giro ?? 0) * Math.PI) / 180;
+  const rumbo = aRadianes(ciudad.paseo?.giro);
   const aspectoAhora = () => lienzo.clientWidth / lienzo.clientHeight || 1;
   const alaVista = (aspecto = aspectoAhora()) =>
     crearALaVista(
@@ -236,17 +262,20 @@ export async function crearEscena(
   const arboles = crearArboles(ciudad, relieve, proyeccion, tactil, brisa);
   await ceder('arboles');
   const humo = crearHumo(ciudad, relieve, proyeccion, brisa);
-  const objetos = crearObjetos(ciudad, relieve, proyeccion, tactil);
+  const manecillas = reunirManecillas(ciudad, proyeccion, apoyos);
+  const objetos = crearObjetos(ciudad, relieve, proyeccion, tactil, manecillas);
   await ceder('objetos');
   let viene = avisos.tiempo;
   const inicial = viene && asentar(viene);
   const calendario = crearCalendario(ciudad.festivos);
-  const alEntrar = partesDe(crearMundo(ciudad, { calendario }, inicial), { ...ciudad, calendario });
-  const conClima = inicial !== undefined;
-  const gente = crearGente(ciudad, relieve, proyeccion, tactil, alEntrar, conClima);
+  const momento = crearMundo(ciudad, { calendario }, inicial);
+  const segun = { ...ciudad, calendario };
+  const [cuanta, quienes] = [partesDe(momento, segun), quienesDe(momento, segun)];
+  const gente = crearGente(ciudad, relieve, proyeccion, tactil, cuanta, conClima, quienes);
   await ceder('gente');
   const fauna = reunirAnimales(ciudad, relieve.partes, proyeccion, tactil);
   const aves = reunirAves(ciudad, proyeccion, relieve);
+  const campanas = ubicarCampanas(ciudad.sonidos, proyeccion);
   const animales = crearAnimales(
     { ...fauna, aves, companero: ciudad.companero, vehiculos: ciudad.vehiculos },
     relieve,
@@ -367,6 +396,19 @@ export async function crearEscena(
     aLaMano = ahora;
     avisos.alCambiarVehiculo?.(ahora);
   };
+  let ubicar: Ubicar | undefined;
+  let miradoEn: Punto | undefined;
+  let lugar: Donde | undefined;
+  const avisarLugar = () => {
+    const { en } = paseo;
+    if (!ubicar || toma) return;
+    if (miradoEn && Math.hypot(en.x - miradoEn.x, en.z - miradoEn.z) < OTRO_SITIO) return;
+    miradoEn = en;
+    const ahora = ubicar(en, lugar);
+    if (ahora === lugar) return;
+    lugar = ahora;
+    avisos.alCambiarLugar?.(ahora);
+  };
   const subirseOBajarse = () => {
     if (paseo.comoVa !== 'pie') return paseo.bajarse();
     return !toma && paseo.subirse(paseo.elQueMira);
@@ -420,6 +462,7 @@ export async function crearEscena(
     ponerCamara();
     ponerMontura();
     avisarVehiculo();
+    avisarLugar();
     const { circulacion } = paseo;
     const reloj = circulacion
       ? circulacion.antes.reloj +
@@ -427,11 +470,13 @@ export async function crearEscena(
       : 0;
     const otros = gente.acercar(camara);
     vista.enfocar();
-    const llegaron = gente.ajustar(paseo.partes, segundos, reloj, vista.ve) || otros;
+    const { partes, quienes } = paseo;
+    const llegaron = gente.ajustar(partes, segundos, reloj, vista.ve, quienes) || otros;
     ponerLuz(paseo.hora, tiempo, paseo.fecha);
     animales.mover(paseo, quietos ? 0 : paseo.segundos);
     const vistos = animales.seVe(camara);
     lucesDeNoche?.poner(paseo.hora);
+    objetos?.ponerHora(paseo.hora);
     if (transito && circulacion) {
       const { antes, ahora, parte } = circulacion;
       transito.alumbrar(lucesDeNoche?.nivel() ?? 0);
@@ -477,9 +522,7 @@ export async function crearEscena(
     densidad.medir(cuadro);
     return pintar(cuadro.pasaron);
   });
-  const estorbos = reunirEstorbos(ciudad, relieve, proyeccion, conClima);
-  const choques = crearChoques(estorbos);
-  const arriba = crearArriba(relieve);
+  const { estorbos, choques, arriba } = medidos ?? medirChoques();
   const companero = reunirCompanero(ciudad, relieve, choques, arriba);
   await ceder('luces');
   const deCarro = crearChoquesDeCarro(relieve, choques);
@@ -492,13 +535,17 @@ export async function crearEscena(
     return { choques: deCarro, inicio, parqueo };
   };
   const manejo = estacionar();
-  const entrada = crearEntrada(lienzo, rumbo, {
-    alCambiar: bucle.pedir,
-    alMoverPalanca: avisos.alMoverPalanca,
-    comoVa: () => paseo.comoVa,
-    subirseOBajarse,
-    tocar,
-  });
+  const entrada = crearEntrada(
+    lienzo,
+    { rumbo, inclinacion: aRadianes(ciudad.paseo?.inclinacion) },
+    {
+      alCambiar: bucle.pedir,
+      alMoverPalanca: avisos.alMoverPalanca,
+      comoVa: () => paseo.comoVa,
+      subirseOBajarse,
+      tocar,
+    },
+  );
   const conVaiven = !menosMovimiento.matches;
   const paseo = crearPaseo(
     ciudad,
@@ -509,6 +556,7 @@ export async function crearEscena(
       companero,
       animales: fauna,
       aves,
+      campanas,
       negocios: estorbos.negocios,
       personas: estorbos.personas,
       afluencia,
@@ -585,6 +633,7 @@ export async function crearEscena(
     mundo.add(livianas.malla);
   }
 
+  if (avisos.alCambiarLugar) ubicar = crearUbicar(ciudad, proyeccion);
   // Después de la última pausa: antes la ciudad no está lista para responder.
   entrada.escuchar();
   menosMovimiento.addEventListener('change', ({ matches }) => {
@@ -634,6 +683,13 @@ export async function crearEscena(
       paseo.acompanar(va);
       bucle.pedir();
     },
+    dondeEsta: () => ({
+      desde: proyeccion.aCoordenada(paseo.en),
+      giro: aGrados(paseo.mira),
+      inclinacion: aGrados(entrada.inclinacion()),
+      ...(paseo.arriba && { arriba: true }),
+      hora: paseo.hora,
+    }),
     oir,
     tapado: (hacia) => calles?.tapa?.(paseo.en, hacia) ?? false,
     contar: () => ({
@@ -648,4 +704,20 @@ export async function crearEscena(
       densidad: pintor.getPixelRatio(),
     }),
   };
+}
+
+const aRadianes = (grados = 0) => (grados * Math.PI) / 180;
+const aGrados = (radianes: number) => (radianes * 180) / Math.PI;
+
+function entrarPor(
+  llegada: Llegada,
+  ciudad: Ciudad,
+  proyeccion: Proyeccion,
+  choques: Choques,
+  arriba: Arriba | undefined,
+): Ciudad {
+  const libre = buscarLlegada(llegada, ciudad, proyeccion, choques, arriba, RADIO_JUGADOR);
+  if (!libre) return ciudad;
+  const { limite } = ciudad.paseo ?? {};
+  return { ...ciudad, paseo: { ...libre, ...(limite && { limite }) } };
 }

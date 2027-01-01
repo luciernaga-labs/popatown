@@ -1,6 +1,6 @@
 // Adaptado de Bogotown (dist/vida.js), © 2026 Julián Núñez y colaboradores. MIT: apps/juego/public/licencias/bogotown.txt
 import { crearAzar } from '../azar/azar.ts';
-import type { Ciudad, Gente } from '../ciudad/contrato.ts';
+import type { Ciudad, Gente, Personaje } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { LARGO_MINIMO, lejosDe, type Ruta } from './rutas.ts';
 import type { Sitio } from './sitio.ts';
@@ -347,7 +347,11 @@ export function limitar<Alguien extends Persona & { readonly grupo?: string }>(
  * Sorteo por peso en el que cada personaje saca su propio número y gana el menor. Así, uno nuevo solo
  * toma a los que le gana: los demás se quedan como estaban.
  */
-export function escoger(personajes: Gente['personajes'], semilla: number, id: string): string {
+export function escoger(
+  personajes: Readonly<Record<string, Pick<Personaje, 'peso'>>>,
+  semilla: number,
+  id: string,
+): string {
   let ganador = '';
   let menor = Number.POSITIVE_INFINITY;
   for (const [clave, { peso }] of Object.entries(personajes)) {

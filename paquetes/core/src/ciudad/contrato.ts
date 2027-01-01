@@ -182,12 +182,14 @@ export type Detalle =
       readonly separacion?: number;
     }
   | {
-      /** Esfera con marcas y dos agujas. */
+      /** Esfera con números. Sus agujas marcan la hora de la ciudad. */
       readonly tipo: 'reloj';
       readonly en: Puestos;
       /** Altura del centro. */
       readonly base: number;
       readonly radio: number;
+      /** Con una sola, la de las horas, unos puntos entre los números marcan las medias. Si falta, son dos. */
+      readonly agujas?: 1 | 2;
     };
 
 export interface Cupula {
@@ -1446,6 +1448,8 @@ export interface Campana {
   /** En Hz: el tono que se le oye. */
   readonly tono: number;
   readonly alcance: number;
+  /** Metros a los que las palomas levantan vuelo al oírla. Si falta, no se espantan. */
+  readonly espanta?: number;
   readonly toques: readonly {
     /** De 0 a 23. */
     readonly horas: readonly number[];
@@ -1497,12 +1501,25 @@ export interface Credito {
   readonly siempreALaVista?: boolean;
 }
 
+/** Un sitio que la gente conoce por su nombre. */
+export interface LugarConocido {
+  readonly nombre: string;
+  /** Ids de los edificios, suelos o puentes que lo forman. */
+  readonly partes: readonly [string, ...string[]];
+  /** Metros desde su borde en los que ya se está ahí. Si falta, hasta el andén del frente. */
+  readonly alcance?: number;
+}
+
 /** Por dónde se puede caminar. */
 export interface Paseo {
   /** Un sitio despejado donde se empieza. */
   readonly desde: Coordenada;
   /** Hacia dónde se mira al empezar, en grados: 0 es el norte y 90 el oriente. */
   readonly giro: number;
+  /** Cuánto se mira hacia arriba al empezar, en grados. Negativo es hacia el piso. Si falta, al frente. */
+  readonly inclinacion?: number;
+  /** Se empieza encima de un puente y no debajo. */
+  readonly arriba?: true;
   /** Borde del que no se puede salir. Si falta, no hay. */
   readonly limite?: readonly Coordenada[];
 }
@@ -1552,6 +1569,19 @@ export interface Franja {
   readonly parqueados: number;
 }
 
+/** Qué tan seguido sale cada personaje, en vez de su `Personaje.peso`. Los que no están se quedan con el suyo. */
+export type Pesos = Readonly<Record<string, number>>;
+
+/** Quiénes salen desde una hora. */
+export interface Mezcla {
+  /** De 0 a 24. Dura hasta la que sigue. */
+  readonly desde: number;
+  /** Un niño solo sale con alguien más grande. */
+  readonly pesos: Pesos;
+  /** Lo que es distinto en las bancas y entre quienes están quietos. */
+  readonly sentados?: Pesos;
+}
+
 /**
  * Cuánta gente y cuántos vehículos hay según el día y la hora. Quien llega o se va lo hace donde no lo ven, así
  * que en la calle el cambio toma un poco más.
@@ -1561,6 +1591,11 @@ export interface Afluencia {
   readonly cambio: number;
   /** En orden de hora. La primera empieza a las 0. Un festivo es como un domingo. */
   readonly dias: Readonly<Record<Dia, readonly [Franja, ...Franja[]]>>;
+  /**
+   * Quiénes son, en orden de hora y desde las 0. No cambia cuántos hay ni dónde van. Cada cierto rato llega otra
+   * persona a cada lugar que nadie ve. Si falta, siempre son los mismos.
+   */
+  readonly mezcla?: Readonly<Record<Dia, readonly [Mezcla, ...Mezcla[]]>>;
 }
 
 /** Todo lo que el core necesita saber de una ciudad. */
@@ -1579,6 +1614,8 @@ export interface Ciudad {
   /** Si falta, todo es plano. */
   readonly terreno?: Terreno;
   readonly edificios: readonly Edificio[];
+  /** Si dos quedan cerca, gana el más cercano. Donde no hay ninguno se dice la calle, con el nombre de `vias`. */
+  readonly lugares?: readonly LugarConocido[];
   /** Si falta, los muros sin receta quedan lisos. */
   readonly fachadasEstimadas?: ReglasDeFachada;
   readonly vias: readonly Via[];

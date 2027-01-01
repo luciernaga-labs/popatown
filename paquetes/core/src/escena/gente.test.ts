@@ -303,6 +303,63 @@ test('quien cruza un puente va por su piso, y no por el terreno de abajo', () =>
   }
 });
 
+test('con otra mezcla llega otra gente a los mismos lugares, pero nadie cambia mientras lo miran', () => {
+  const colores = { piel: [1], pelo: [2], arriba: [3], abajo: [4] };
+  const llena: Ciudad = {
+    ...ciudad,
+    vias: ciudad.vias.map((via) => ({ ...via, ancho: 40 })),
+    gente: {
+      densidad: 5,
+      alcance: 100,
+      semilla: 3,
+      personajes: {
+        bajo: { altura: 1.5, colores, peso: 1 },
+        // Lo que nadie llevaba al comienzo también tiene que caber.
+        alto: { altura: 1.9, colores, peso: 0, gorra: { parte: 1, colores: [5] } },
+      },
+    },
+  };
+  const solo = (bajo: number, alto: number, horas: number) => ({
+    mezcla: { desde: 0, pesos: { bajo, alto } },
+    horas,
+  });
+  const gente = crearGente(
+    llena,
+    crearRelieve(llena, proyeccion),
+    proyeccion,
+    false,
+    undefined,
+    false,
+    solo(1, 0, 0),
+  );
+  const camara = mirar(new Vector3(0, 20, 60), new Vector3(0, 1, 0));
+  const vista = crearVista(camara, () => 0);
+  vista.enfocar();
+  const [tronco] = gente.grupo.children;
+  if (!(tronco instanceof InstancedMesh)) throw new Error('Falta la malla del tronco');
+  const medir = () => {
+    gente.mover(5, false);
+    const matriz = new Matrix4();
+    return Array.from({ length: tronco.count }, (_, i) => {
+      tronco.getMatrixAt(i, matriz);
+      return { alto: new Vector3().setFromMatrixPosition(matriz).y, x: matriz.elements[12] ?? 0 };
+    });
+  };
+  const todos = { gente: 1, quietos: 1, andenes: 1 };
+  const antes = medir();
+  expect(gente.ajustar(todos, 5, 0, vista.ve, solo(0, 1, 3))).toBe(false);
+  expect(medir()).toEqual(antes);
+  camara.lookAt(0, 20, 200);
+  vista.enfocar();
+  expect(gente.ajustar(todos, 5, 0, vista.ve, solo(0, 1, 6))).toBe(true);
+  const despues = medir();
+  expect(despues).toHaveLength(antes.length);
+  for (const [i, { alto, x }] of despues.entries()) {
+    expect(alto).toBeGreaterThan(antes[i]?.alto ?? Number.NaN);
+    expect(Math.abs(x - (antes[i]?.x ?? Number.NaN))).toBeLessThan(0.5);
+  }
+});
+
 test('de noche queda menos gente y cuesta menos, pero nadie se va mientras lo miran', () => {
   const llena = { ...ciudad, vias: ciudad.vias.map((via) => ({ ...via, ancho: 40 })) };
   const gente = crear(llena);

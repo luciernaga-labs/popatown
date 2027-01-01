@@ -3,7 +3,7 @@ import { esPeaton } from './cruzar.ts';
 import type { Caminante, Persona } from './persona.ts';
 import type { Ocupante } from './sitio.ts';
 
-type Alguien = Caminante | Ocupante;
+export type Alguien = Caminante | Ocupante;
 
 /** Qué parte de la gente debe estar, de 0 a 1. */
 export interface CuantaGente {
@@ -85,7 +85,7 @@ export function crearPresencia(semilla: number, inicial: CuantaGente): Presencia
 }
 
 /** Con quién llega y se va: los que caminan juntos, los que conversan y los que bailan. */
-function unidadDe(persona: Alguien): string {
+export function unidadDe(persona: Alguien): string {
   if (esPeaton(persona)) return persona.id;
   if ('velocidad' in persona) return persona.grupo ?? persona.id;
   return persona.charla?.grupo ?? persona.baile?.id ?? persona.id;

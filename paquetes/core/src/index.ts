@@ -1,3 +1,4 @@
+export { quienesEn } from './afluencia/afluencia.ts';
 export { reunirFocos } from './alumbrado/focos.ts';
 export { encendido } from './alumbrado/horario.ts';
 export { crearVentanas } from './alumbrado/ventanas.ts';
@@ -14,6 +15,7 @@ export { aFecha, DIAS, diaDeLaSemana } from './calendario/fecha.ts';
 export { crearArriba } from './choques/arriba.ts';
 export { crearChoquesDeCarro } from './choques/calzada.ts';
 export { crearChoques } from './choques/choques.ts';
+export { buscarLlegada } from './choques/llegar.ts';
 export { reunirEstorbos, SUBIDA_MAXIMA } from './choques/reunir.ts';
 export { alturaDe } from './ciudad/altura.ts';
 export type {
@@ -53,8 +55,10 @@ export type {
   GrupoDeAnimales,
   Hoja,
   Livianas,
+  LugarConocido,
   Luz,
   Medida,
+  Mezcla,
   Modelo,
   ModeloDeVehiculo,
   Motor,
@@ -65,6 +69,7 @@ export type {
   Paso,
   Peinado,
   Personaje,
+  Pesos,
   Pieza,
   PiezaDeHoja,
   PiezasDeCerca,
@@ -115,13 +120,16 @@ export { sacarPeatones, segundosCaminando } from './gente/cruzar.ts';
 export { gestoDe } from './gente/gesto.ts';
 export { type Caminante, dondeEsta, type Lugar, poblar, poblarAndenes } from './gente/persona.ts';
 export { quedarse } from './gente/quedarse.ts';
+export { crearRelevo } from './gente/relevo.ts';
 export { partirAndenes, trazarRutas } from './gente/rutas.ts';
 export { type Ocupante, ocupar, pararEnSuPiso } from './gente/sitio.ts';
 export { arrastrar, regar, soploEn } from './livianas/livianas.ts';
+export { crearUbicar } from './lugares/lugares.ts';
 export { duracionDelDia, fuerzaDelSol, mezclarAmbientes, pasarHora } from './luz/dia.ts';
 export { ubicarSol } from './luz/sol.ts';
 export { Malla, sumar, type Vector } from './malla/malla.ts';
 export { engrosar, restar, rodea } from './malla/poligonos.ts';
+export { ubicarCampanas } from './mapa/campanas.ts';
 export { ALCANCE_DE_LA_VISTA } from './mapa/mirada.ts';
 export { crearProyeccion, type Punto } from './mapa/proyeccion.ts';
 export {

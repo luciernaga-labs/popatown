@@ -1,4 +1,11 @@
-import { afluenciaEn, conLluvia, LLENO, type Partes } from '../afluencia/afluencia.ts';
+import {
+  afluenciaEn,
+  conLluvia,
+  LLENO,
+  type Partes,
+  type Quienes,
+  quienesEn,
+} from '../afluencia/afluencia.ts';
 import { type Aves, type EstadoDeAves, moverAves, SIN_AVES } from '../animales/aves.ts';
 import {
   type Acompanante,
@@ -18,6 +25,7 @@ import type { Choques } from '../choques/choques.ts';
 import type { PersonaQuieta } from '../choques/reunir.ts';
 import type { Afluencia, Ciudad, Fecha, Ritmo, Vehiculo } from '../ciudad/contrato.ts';
 import { pasarHora } from '../luz/dia.ts';
+import { type CampanaPuesta, toquesEntre } from '../mapa/campanas.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import type { Vista } from '../mapa/vista.ts';
 import {
@@ -103,6 +111,8 @@ export interface Entorno {
   readonly aves?: Aves;
   readonly companero?: Acompanante | undefined;
   readonly negocios?: readonly NegocioPuesto[];
+  /** Al sonar espantan a las palomas que tengan cerca. */
+  readonly campanas?: readonly CampanaPuesta[];
   /** La gente quieta que llega y se va. */
   readonly personas?: readonly PersonaQuieta[];
   /** Si falta, a toda hora hay lo mismo. */
@@ -193,7 +203,11 @@ export function crearMundo(
 ): Mundo {
   const punto = crearProyeccion(origen).aMetros(paseo?.desde ?? origen);
   const hora = luz?.entrada ?? MEDIODIA;
-  const jugador = { ...punto, rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180 };
+  const jugador: Jugador = {
+    ...punto,
+    rumbo: ((paseo?.giro ?? 0) * Math.PI) / 180,
+    ...(paseo?.arriba && { arriba: true }),
+  };
   const momento = { hora, ...(fecha !== undefined && { fecha }), ...(tiempo && { tiempo }) };
   const partes = partesDe(momento, { afluencia, calendario });
   const { inicio = [], parqueo } = manejo ?? {};
@@ -228,6 +242,13 @@ export const partesDe = (
     afluencia && fecha !== undefined ? afluenciaEn(afluencia, calendario, fecha, hora) : LLENO,
     tiempo?.lluvia ?? 0,
   );
+
+/** Quiénes deben salir en ese momento. Falta si son siempre los mismos. */
+export const quienesDe = (
+  { fecha, hora }: Pick<Mundo, 'fecha' | 'hora'>,
+  { afluencia, calendario = SIN_FESTIVOS }: Pick<Entorno, 'afluencia' | 'calendario'>,
+): Quienes | undefined =>
+  afluencia && fecha !== undefined ? quienesEn(afluencia, calendario, fecha, hora) : undefined;
 
 const diasDe = ({ fecha, hora }: Pick<Mundo, 'fecha' | 'hora'>, calendario: Calendario): Momento =>
   fecha === undefined ? { hora } : { hora, hoy: calendario(fecha), ayer: calendario(fecha - 1) };
@@ -271,7 +292,7 @@ export function avanzar(
   { ritmo, tiempo: viene, quietos = false, foco, gente = [], vista, presentes }: Condiciones = {},
 ): Mundo {
   const { choques, arriba, animales = SIN_ANIMALES, aves = SIN_AVES } = entorno;
-  const { negocios = [], personas = [], calles, manejo, calendario } = entorno;
+  const { negocios = [], personas = [], campanas = [], calles, manejo, calendario } = entorno;
   const paso = mundo.paso + 1;
   const hora = ritmo ? pasarHora(mundo.hora, PASO, ritmo) : mundo.hora;
   // Un día dura minutos: a medianoche empieza el siguiente.
@@ -349,6 +370,7 @@ export function avanzar(
     quietos,
     hora,
     seVe,
+    campanas: toquesEntre(campanas, mundo.hora, hora).map(({ campana }) => campana),
   };
   const parqueo = paso % PASOS_POR_PARQUEADO === 0 ? manejo?.parqueo : undefined;
   const parqueados = parqueo

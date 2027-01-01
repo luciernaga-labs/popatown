@@ -36,6 +36,24 @@ import { esTela } from './tela.ts';
 const metrosEntre = ([x1, y1]: Coordenada, [x2, y2]: Coordenada) =>
   Math.hypot((x2 - x1) * Math.cos((y1 * Math.PI) / 180), y2 - y1) * 111_320;
 
+function revisarLugares(
+  { lugares = [], edificios, suelos = [], puentes = [] }: Ciudad,
+  revisarMedida: ReturnType<typeof crearRevisor>,
+  problemas: string[],
+): void {
+  const hay = new Set([...edificios, ...suelos, ...puentes].map(({ id }) => id));
+  const nombres = new Set<string>();
+  for (const { nombre, partes, alcance } of lugares) {
+    if (nombre.trim() === '') problemas.push(`lugar de ${partes[0]}: no tiene nombre.`);
+    if (nombres.has(nombre)) problemas.push(`${nombre}: el lugar está repetido.`);
+    nombres.add(nombre);
+    revisarMedida(nombre, 'alcance', alcance);
+    for (const id of partes) {
+      if (!hay.has(id)) problemas.push(`${nombre}: no existe ${id}.`);
+    }
+  }
+}
+
 /** Busca datos que romperían el mundo. Devuelve los problemas encontrados. */
 export function revisarCiudad(ciudad: Ciudad): string[] {
   const problemas: string[] = [];
@@ -60,11 +78,13 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
 
   revisarPuntos('origen', [ciudad.origen], 1);
   if (ciudad.paseo) {
-    const { desde, giro, limite } = ciudad.paseo;
+    const { desde, giro, inclinacion = 0, limite } = ciudad.paseo;
     revisarPuntos('paseo', [desde], 1);
     if (limite) revisarPuntos('paseo', limite, 3);
     if (!Number.isFinite(giro)) problemas.push('paseo: el giro debe ser un número.');
+    if (!(Math.abs(inclinacion) <= 90)) problemas.push('paseo: la inclinación va de -90 a 90.');
   }
+  revisarLugares(ciudad, revisarMedida, problemas);
   revisarMedida('estilo', 'pisosPorDefecto', ciudad.estilo.pisosPorDefecto);
   revisarMedida('estilo', 'alturaPiso', ciudad.estilo.alturaPiso);
   if (ciudad.terreno) {
@@ -386,7 +406,8 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
   if (ciudad.fecha !== undefined && !Number.isInteger(ciudad.fecha)) {
     problemas.push('fecha: debe ser un número entero de días.');
   }
-  if (ciudad.afluencia) revisarAfluencia(ciudad.afluencia, problemas);
+  if (ciudad.afluencia)
+    revisarAfluencia(ciudad.afluencia, ciudad.gente?.personajes ?? {}, problemas);
   for (const grupo of ciudad.animales ?? []) {
     const { id } = grupo;
     revisarId(id);
@@ -1052,7 +1073,11 @@ function revisarHoras(id: string, { desde, hasta }: HorasDeAves, problemas: stri
   }
 }
 
-function revisarAfluencia({ cambio, dias }: Afluencia, problemas: string[]): void {
+function revisarAfluencia(
+  { cambio, dias, mezcla }: Afluencia,
+  personajes: Gente['personajes'],
+  problemas: string[],
+): void {
   if (!(cambio > 0)) problemas.push('afluencia: el cambio debe ser mayor que 0.');
   for (const [dia, franjas] of Object.entries(dias)) {
     if (franjas[0].desde !== 0) problemas.push(`afluencia: ${dia} debe empezar a las 0.`);
@@ -1065,6 +1090,22 @@ function revisarAfluencia({ cambio, dias }: Afluencia, problemas: string[]): voi
         problemas.push(`afluencia: ${dia} a las ${desde} tiene partes por fuera de 0 a 1.`);
       }
     });
+  }
+  for (const [dia, mezclas] of Object.entries(mezcla ?? {})) {
+    const horas = mezclas.map(({ desde }) => desde);
+    if (horas[0] !== 0 || horas.some((hora, i) => hora >= (horas[i + 1] ?? 24))) {
+      problemas.push(`mezcla: ${dia} debe empezar a las 0 e ir en orden de hora.`);
+    }
+    for (const { desde, pesos, sentados = {} } of mezclas) {
+      for (const [clave, peso] of [...Object.entries(pesos), ...Object.entries(sentados)]) {
+        if (!Object.hasOwn(personajes, clave)) {
+          problemas.push(`mezcla: el personaje ${clave} no existe.`);
+        }
+        if (!(peso >= 0 && Number.isFinite(peso))) {
+          problemas.push(`mezcla: ${dia} a las ${desde}, el peso de ${clave} no es válido.`);
+        }
+      }
+    }
   }
 }
 

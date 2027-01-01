@@ -45,7 +45,7 @@ Hay un monopatín a la vista de donde se entra y otros en el Humilladero, San Fr
 
 ## Ver una hora
 
-Se entra a la hora que es en Popayán y desde ahí el día pasa solo, más rápido que el de verdad: dura 18 minutos. Para dejarlo quieto en una hora se agrega a la dirección, por ejemplo `?hora=17:30`. La gente y los carros cambian con la hora y con el día: con `?dia=domingo` se entra otro día, y se puede juntar así: `?dia=domingo&hora=10`. También sirven `?dia=festivo`, el próximo festivo de Colombia, y una fecha, como `?dia=2027-03-25`. La luna sale, se pone y cambia de fase como la de verdad en esa fecha. El viento sigue la hora: casi calma en la mañana y más fuerte en la tarde. Si el aparato pide menos movimiento, el día se queda a las 9:00 y no hay viento ni humo. De 17:00 a 21:00 sale humo del puesto de chuzos, frente a la Catedral.
+Se entra a la hora que es en Popayán y desde ahí el día pasa solo, más rápido que el de verdad: dura 18 minutos. Para dejarlo quieto en una hora se agrega a la dirección, por ejemplo `?hora=17:30`. Cambia cuánta gente y cuántos carros hay, y también quiénes salen, según la hora y el día: con `?dia=domingo` se entra otro día, y se puede juntar así: `?dia=domingo&hora=10`. También sirven `?dia=festivo`, el próximo festivo de Colombia, y una fecha, como `?dia=2027-03-25`. Con «Estoy aquí», en «Acerca de», se copia un enlace que abre en el mismo sitio, mirando igual y a la misma hora. La luna sale, se pone y cambia de fase como la de verdad en esa fecha. El viento sigue la hora: casi calma en la mañana y más fuerte en la tarde. Si el aparato pide menos movimiento, el día se queda a las 9:00 y no hay viento ni humo. De 17:00 a 21:00 sale humo del puesto de chuzos, frente a la Catedral.
 
 ## Ver la lluvia
 
