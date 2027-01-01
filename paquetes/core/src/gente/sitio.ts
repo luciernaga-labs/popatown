@@ -5,6 +5,7 @@ import { ponerEn } from '../objetos/solidos.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import { sacarCompradores } from './compra.ts';
 import { formar } from './formacion.ts';
 import { escoger, type Persona } from './persona.ts';
 
@@ -26,6 +27,8 @@ export interface Ocupante extends Persona {
   readonly charla?: Charla;
   /** Lo que baila con su grupo. */
   readonly baile?: Baile;
+  /** A quién le compra, y cuál de sus clientes es. Entre una compra y otra se queda en su sitio. */
+  readonly compra?: { readonly venta: string; readonly cual: number };
   /** Clave en `Ciudad.negocios`: solo está mientras abre. */
   readonly negocio?: string;
   /** Trabaja ahí o acompaña a quien trabaja: está siempre que su negocio abra, haya la gente que haya. */
@@ -148,5 +151,5 @@ export function ocupar(
     const atiende = grupos.some((uno) => uno.atiende) ? { atiende: true as const } : {};
     return { ...persona, ...atiende, charla: { grupo, lugares, propio } };
   });
-  return [...quietos, ...bailan];
+  return [...quietos, ...bailan, ...sacarCompradores(ciudad, suelo, proyeccion)];
 }

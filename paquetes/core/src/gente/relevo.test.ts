@@ -95,3 +95,23 @@ test('si alguien cambia la hora, cambian de una los que nadie ve', () => {
     ),
   ).toBe(1);
 });
+
+test('quien compra puede ser cualquiera, menos el niño, que sigue siendo un niño', () => {
+  const compra = { negocio: 'helados', compra: { venta: 'helados', cual: 0 } };
+  const relevo = crearRelevo(datos, quienes(8, { adulto: 0 }));
+  const [grande, nino] = relevo.agregar([
+    quieto('grande', 'adulto', compra),
+    quieto('nino', 'nino', compra),
+  ]);
+  expect([grande?.personaje, nino?.personaje]).toEqual(['mayor', 'nino']);
+});
+
+test('a quien está ocupado no lo cambian, así nadie lo vea o muevan el reloj, y cambia apenas termina', () => {
+  const relevo = crearRelevo(datos, quienes(8));
+  relevo.agregar([camina('ana')]);
+  for (let horas = 8; horas < 10; horas += 0.01) {
+    expect(relevo.pasar(quienes(horas), nadie, () => true)).toEqual([]);
+  }
+  expect(relevo.pasar(quienes(18), nadie, () => true)).toEqual([]);
+  expect(relevo.pasar(quienes(18.01), nadie, nadie)).toHaveLength(1);
+});

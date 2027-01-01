@@ -1,6 +1,7 @@
 import {
   type Ambulante,
   type Ciudad,
+  type Venta as Compras,
   type Coordenada,
   crearProyeccion,
   type FuenteDeHumo,
@@ -139,10 +140,8 @@ const ventas: readonly Venta[] = [
       personaje: 'raspadero',
       rutina: [paso('esperar', 12), paso('girar', 10), paso('preparar', 5), paso('entregar', 4)],
     },
-    clientes: [
-      ['mujer-falda', [0.1, 0.95]],
-      ['nino', [0.75, 0.95]],
-    ],
+    // Los suyos van y vienen: están en `compras`.
+    clientes: [],
   },
   {
     id: 'jugos-1',
@@ -451,5 +450,64 @@ export const ambulantes: readonly Ambulante[] = [
     desde: aCoordenada({ x: -5, z: -47.2 }),
     hasta: aCoordenada({ x: 18.5, z: -39.9 }),
     negocio: 'tinto',
+  },
+];
+
+const en = (x: number, z: number): Coordenada => aCoordenada({ x, z });
+
+/**
+ * A quienes se les ve comprar. No hay video de cómo sirven: los gestos, los tiempos, la fila, cuántos llegan y
+ * por dónde caminan son estimados. Los sabores son los de los frascos del triciclo.
+ */
+export const compras: readonly Compras[] = [
+  {
+    id: 'raspados',
+    negocio: 'raspados-1',
+    vende: 'vende-raspados-1',
+    prepara: 'girar',
+    vuelta: [
+      en(-25.05, -46.5),
+      en(-23.7, -48),
+      en(-22, -49.4),
+      en(-17, -49.8),
+      en(-15.6, -50.4),
+      en(-16.6, -51.2),
+      en(-22, -51.6),
+      en(-25.2, -51.8),
+      en(-26.2, -50.8),
+    ],
+    fila: 3,
+    clientes: [
+      { personaje: 'nino', descansa: en(-19.2, -52.7) },
+      { personaje: 'mujer-falda', descansa: en(-13.7, -51.2) },
+      { personaje: 'estudiante', descansa: en(-17.5, -52.4) },
+      { personaje: 'hombre-jean', descansa: en(-21, -52.8) },
+    ],
+    segundos: { prepara: 11, dura: 55 },
+    lleva: { forma: 'colmado', vaso: 0xf4f4f0, contenido: [0xc8323c, 0xe07a2c, 0x7c3a78] },
+  },
+  {
+    id: 'tintos',
+    negocio: 'tinto',
+    vende: 'vende-tinto',
+    prepara: 'preparar',
+    vuelta: [
+      en(17.1, -39.3),
+      en(16.6, -37.9),
+      en(13, -38.3),
+      en(9.5, -39.3),
+      en(6.2, -40.3),
+      en(4.9, -41.4),
+      en(5.6, -42.5),
+      en(7.3, -42.35),
+    ],
+    fila: 3,
+    clientes: [
+      { personaje: 'mayor', descansa: en(13.4, -36.8) },
+      { personaje: 'hombre-jean', descansa: en(9.9, -38) },
+      { personaje: 'mujer-jean', descansa: en(6.4, -39.1) },
+    ],
+    segundos: { prepara: 5, dura: 50 },
+    lleva: { forma: 'raso', vaso: 0xf4f4f0, contenido: [0x2a160c] },
   },
 ];

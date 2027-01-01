@@ -133,16 +133,18 @@ const muro = (id: string, eje: readonly Metros[], color: number): Suelo[] =>
   );
 
 /**
- * El andén ancho de la carrera 11, de la calle 4 a la 3. Se pasa hasta la mitad de la calle, que se abre paso, y por el
- * otro lado llega al muro. Lo que lleva encima va en `carrera-11.ts`.
+ * El andén ancho de la carrera 11, de la calle 4 a la 3. Se pasa hasta la mitad de las dos calles, que se abren paso,
+ * pero no más: al otro lado taparía la acera del colegio. Por dentro llega al muro. Lo que lleva encima va en
+ * `carrera-11.ts`.
  */
 export const ANDEN_DE_LA_MONEDA: readonly Metros[] = [
   ...FRENTE_DEL_LOTE.slice(3, -1),
   [-386.9, -233.4],
   [-364.6, -300.7],
   [-374, -304],
-  [-417, -195],
-  [-407, -186],
+  [-415, -194.4],
+  [-410.6, -191.8],
+  [-404.6, -189.9],
 ];
 /** Una tira de cemento liso contra el muro, al norte de la entrada. Hasta dónde llega es estimado. */
 export const JUNTO_AL_EDIFICIO: readonly Metros[] = [

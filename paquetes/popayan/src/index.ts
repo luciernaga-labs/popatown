@@ -77,6 +77,7 @@ import { revestimientosDeLaBiblioteca } from './suelo/caras-de-la-biblioteca.ts'
 import { andenDeLaCarrera6, senalesDeLaCarrera6 } from './suelo/carrera-6.ts';
 import {
   andenDeLaMoneda,
+  andenDelColegio,
   antejardinDelParqueadero,
   ensancharLaCarrera11,
   viasDeLaCarrera11,
@@ -212,6 +213,7 @@ export const popayan: Ciudad = {
     ...suelosDeLaLadera,
     ...suelosDelOccidente,
     ...andenDeLaMoneda(viasRectas),
+    andenDelColegio(),
     ...antejardinDelParqueadero(viasRectas),
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...franjasDeLaPlazoleta,

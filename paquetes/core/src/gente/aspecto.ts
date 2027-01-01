@@ -174,7 +174,7 @@ const esOscuro = (color: number) => Math.max(color >> 16, (color >> 8) & 0xff, c
 /** Quien está en un sitio sin trabajar, conversar ni bailar. */
 const estaDesocupada = (persona: Persona) =>
   persona.recorrido.tipo === 'sitio' &&
-  !['rutina', 'charla', 'baile'].some((oficio) => oficio in persona);
+  !['rutina', 'charla', 'baile', 'compra'].some((oficio) => oficio in persona);
 
 function escogerContextura(suerte: number) {
   let suma = 0;

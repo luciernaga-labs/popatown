@@ -1,6 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
-import { cruz, sumar, type Vector } from '../malla/malla.ts';
-import { CUERPO, doblar, type Hueso, type Postura, unir } from './andar.ts';
+import type { Postura } from './andar.ts';
+import { alzarMano, delHombro } from './mano.ts';
 import type { Caminante } from './persona.ts';
 import type { Ocupante } from './sitio.ts';
 
@@ -37,45 +37,7 @@ export const cuantoAbre = ({ desde }: Sombrilla, lluvia: number): number =>
 
 /** Dónde va la mano desde el hombro derecho, en partes de la altura. */
 const MANO = { adelante: 0.19, abajo: 0.1, adentro: 0.05 };
-const ARRIBA: Vector = [0, 1, 0];
 
 /** Sube la mano derecha para sostenerla, y dice dónde queda. El mango sale de la mano, derecho hacia arriba. */
-export function sostener(
-  postura: Postura,
-  altura: number,
-  abre: number,
-): { readonly postura: Postura; readonly mano: Hueso } {
-  const { frente } = postura.tronco;
-  const [brazo, antebrazo] = [postura.brazos[1], postura.antebrazos[1]];
-  const derecha = cruz(frente, ARRIBA);
-  const hombro = brazo.origen;
-  const colgando = sumar(antebrazo.origen, antebrazo.arriba, -CUERPO.antebrazo * altura);
-  const alzada = sumar(
-    sumar(sumar(hombro, frente, MANO.adelante * altura), ARRIBA, -MANO.abajo * altura),
-    derecha,
-    -MANO.adentro * altura,
-  );
-  const hasta = sumar(colgando, sumar(alzada, colgando, -1), abre);
-  const { medio, fin } = doblar(
-    hombro,
-    hasta,
-    sumar([0, -1, 0], derecha, 0.4),
-    CUERPO.brazo * altura,
-    CUERPO.antebrazo * altura,
-  );
-  const [arribaDelBrazo, arribaDelOtro] = [unir(medio, hombro), unir(fin, medio)];
-  return {
-    postura: {
-      ...postura,
-      brazos: [
-        postura.brazos[0],
-        { origen: hombro, arriba: arribaDelBrazo, frente: cruz(arribaDelBrazo, derecha) },
-      ],
-      antebrazos: [
-        postura.antebrazos[0],
-        { origen: medio, arriba: arribaDelOtro, frente: cruz(arribaDelOtro, derecha) },
-      ],
-    },
-    mano: { origen: fin, arriba: ARRIBA, frente },
-  };
-}
+export const sostener = (postura: Postura, altura: number, abre: number) =>
+  alzarMano(postura, altura, abre, delHombro(postura, altura, MANO));

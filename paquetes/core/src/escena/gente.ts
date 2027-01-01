@@ -19,11 +19,11 @@ import { esPeaton, sacarPeatones, segundosCaminando } from '../gente/cruzar.ts';
 import { type Encuentro, esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
 import { type Atencion, crearAtencion, desatender, notar, type Turno } from '../gente/notar.ts';
-import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
+import { type Caminante, dondeEsta, type Lugar, limitar, poblar } from '../gente/persona.ts';
 import { type CuantaGente, crearPresencia } from '../gente/presencia.ts';
 import { quedarse } from '../gente/quedarse.ts';
 import { crearRelevo } from '../gente/relevo.ts';
-import { trazarRutas } from '../gente/rutas.ts';
+import { type Ruta, trazarRutas } from '../gente/rutas.ts';
 import { A_LOS_PIES, type Ocupante, ocupar, pararEnSuPiso } from '../gente/sitio.ts';
 import { cuantoAbre, llevaSombrilla, sostener } from '../gente/sombrilla.ts';
 import type { Vector } from '../malla/malla.ts';
@@ -34,6 +34,7 @@ import type { Relieve } from '../suelo/relieve.ts';
 import { LLUVIA_FUERTE } from '../tiempo/tiempo.ts';
 import { type Bulto, lejosDelBulto } from '../transito/esquivar.ts';
 import { escogerOpciones } from './arcilla.ts';
+import { crearCompras, lugarDePapel, type Papel, posarPapel } from './compras.ts';
 import { crearCopia, crearCopias, crearMaterialDeGente } from './copias.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { ALTO_MANCHA, crearManchas } from './manchas.ts';
@@ -216,6 +217,7 @@ export function crearGente(
   type Piezas = ReturnType<ReturnType<typeof crearNivel>['armar']>;
   const niveles = { lejos: crearNivel('lejos'), cerca: crearNivel('cerca') };
   const carritos = crearCarritos(ciudad, fijos);
+  const compras = crearCompras(ciudad, suelo, proyeccion, fijos, material);
   const sombrillaDe = (persona: Caminante | Ocupante) => llevaSombrilla(persona, semilla);
   const conSombrilla = conClima ? fijos.filter(sombrillaDe).length + cupo : 0;
   const sombrillas = conSombrilla > 0 ? crearSombrillas(conSombrilla) : undefined;
@@ -227,6 +229,7 @@ export function crearGente(
     ...(sombrillas ? [sombrillas] : []),
   ];
   grupo.add(...mallas.map(({ malla }) => malla), manchas);
+  if (compras.copias) grupo.add(compras.copias.malla);
 
   /** Lo que depende de quién es, y no de dónde está. */
   const encarnar = (persona: Caminante | Ocupante, aspecto: Aspecto) => ({
@@ -252,6 +255,7 @@ export function crearGente(
     return {
       persona,
       ...encarnar(persona, aspecto),
+      papel: compras.papelDe(persona),
       esfera: new Sphere(new Vector3(), llevaCarrito(persona) ? GIRO_DE_CARRITO + 0.5 : ALCANCE),
       nivel: 'lejos' as Nivel,
       carrito: llevaCarrito(persona) ? carritos.get(persona.empuja) : undefined,
@@ -317,7 +321,8 @@ export function crearGente(
   const buscar = (persona: Caminante | Ocupante) =>
     deSiempre.get(persona) ?? ('velocidad' in persona ? deAndenes.get(persona) : undefined);
   const relevar = (nuevos: Quienes, seVe: (persona: Caminante | Ocupante) => boolean) => {
-    const cambios = relevo?.pasar(nuevos, (uno) => presencia.esta(uno) && seVe(uno)) ?? [];
+    const cambios =
+      relevo?.pasar(nuevos, (uno) => presencia.esta(uno) && seVe(uno), compras.ocupado) ?? [];
     for (const juntos of cambios) {
       const cambian = new Set(juntos.map(({ persona }) => persona));
       const suyos = cercanos.flatMap((persona) => deAndenes.get(persona) ?? []);
@@ -386,12 +391,13 @@ export function crearGente(
     segundos: number,
     /** Lo que lleva moviéndose. Es distinto en quien espera para cruzar. */
     suyos: number,
-    rumbo: number,
+    lugar: Lugar,
     quietos: boolean,
     lejos: number,
     { jugador, rapidez, carros, ojos: suyosDelJugador, companero }: Mirada,
   ) => {
-    const { persona, aspecto, esfera, sombrilla, atencion } = alguien;
+    const { persona, aspecto, esfera, sombrilla, atencion, papel } = alguien;
+    const { rumbo } = lugar;
     if (atencion) {
       if (alguien.puesto === undefined || quietos) desatender(atencion, segundos);
       const { x, y, z } = esfera.center;
@@ -402,7 +408,12 @@ export function crearGente(
       if (!quietos)
         notar(atencion, segundos, desdeEntonces, ojos, rumbo, suyosDelJugador, perro, turno);
     }
-    const suelta = posar(persona, aspecto, suyos, quietos, lluvia < LLUVIA_FUERTE, atencion);
+    const comoSiempre = () =>
+      posar(persona, aspecto, suyos, quietos, lluvia < LLUVIA_FUERTE, atencion);
+    const conCarrito = papel && 'velocidad' in persona ? comoSiempre() : undefined;
+    const enVenta =
+      papel && posarPapel(papel, persona, aspecto, conCarrito, lugar, quietos, atencion);
+    const suelta = enVenta?.postura ?? comoSiempre();
     const abre = sombrilla ? cuantoAbre(sombrilla, lluvia) : 0;
     const sostiene = abre > 0 ? sostener(suelta, aspecto.altura, abre) : undefined;
     const postura = sostiene?.postura ?? suelta;
@@ -411,7 +422,7 @@ export function crearGente(
     const [x, y, z] = postura.tronco.origen;
     const { frente } = postura.tronco;
     const apartado = jugador
-      ? correrse(alguien, jugador, pasaron, frente, rapidez, carros)
+      ? correrse(alguien, papel && lugar, jugador, pasaron, frente, rapidez, carros)
       : SIN_CORRERSE;
     if (!jugador) alguien.apartado = 0;
     alguien.corrido = apartado ?? SIN_CORRERSE;
@@ -433,6 +444,14 @@ export function crearGente(
       acomodar(matriz, sostiene.mano, 1, [abre, 1, abre], corrido);
       encoger(matriz, tamano, alPie).toArray(sombrilla.puesta.matrices);
     }
+    if (papel) {
+      papel.conMano = enVenta?.mano !== undefined;
+      papel.tamano = tamano;
+      if (enVenta?.mano) {
+        papel.mano.fromArray(enVenta.mano);
+        papel.mano.set(papel.mano.x + corrido.x, papel.mano.y + piso, papel.mano.z + corrido.z);
+      }
+    }
     // Sentado en un bordillo, bajo la cadera no se vería.
     const adelante = 'asiento' in persona.recorrido ? A_LOS_PIES : 0;
     const { nivel } = persona.recorrido;
@@ -446,7 +465,8 @@ export function crearGente(
         z + corrido.z + fz * adelante,
       );
     if (!delCarrito) return;
-    const pie: Hueso = { origen: [x, nivel, z], arriba: [0, 1, 0], frente };
+    // Quien atiende se balancea, pero el carrito no.
+    const pie: Hueso = { origen: [lugar.x, nivel, lugar.z], arriba: [0, 1, 0], frente };
     acomodar(matriz, pie, 1, SIN_ESTIRAR, corrido);
     encoger(matriz, tamano, alPie).toArray(alguien.carritoPuesto.matrices);
     const { adelante: alCarrito, veces } = SOMBRA_DE_CARRITO;
@@ -464,12 +484,25 @@ export function crearGente(
     negocio !== undefined && !abiertos.includes(negocio);
 
   /** Dónde va alguien, sin contar lo que se aparta. */
-  const lugarDe = (persona: Caminante | Ocupante, segundos: number, reloj: number) => {
-    const suyos = esPeaton(persona) ? segundosCaminando(persona, reloj) : segundos;
-    const { x, y, z, rumbo } =
-      'velocidad' in persona ? dondeEsta(persona, suyos) : enSitio(persona);
-    return { x, y: pisoDe(persona, { x, z }) + y + ALTO_DE_LA_CADERA, z, rumbo, suyos };
+  const enDondeVa = (persona: Caminante | Ocupante, segundos: number, reloj: number) => {
+    const papel = compras.papelDe(persona);
+    const enSuVenta = papel && lugarDePapel(papel);
+    if (enSuVenta) return { lugar: enSuVenta, suyos: segundos };
+    const suyos = esPeaton(persona)
+      ? segundosCaminando(persona, reloj)
+      : (papel?.venta.reloj ?? segundos);
+    return {
+      lugar: 'velocidad' in persona ? dondeEsta(persona, suyos) : enSitio(persona),
+      suyos,
+    };
   };
+
+  /** El centro de su cuerpo, para saber si se ve. */
+  const centroDe = (persona: Caminante | Ocupante, { x, y, z }: Lugar) => ({
+    x,
+    y: pisoDe(persona, { x, z }) + y + ALTO_DE_LA_CADERA,
+    z,
+  });
 
   /** Les da detalle a los más cercanos. Dice quiénes cambiaron. */
   const repartirDetalle = (
@@ -523,7 +556,8 @@ export function crearGente(
         const { negocio } = persona;
         if (negocio !== undefined && !abiertos.includes(negocio)) return false;
         const radio = llevaCarrito(persona) ? GIRO_DE_CARRITO : ALCANCE;
-        return ve?.(lugarDe(persona, segundos, reloj), radio, LEJOS) ?? false;
+        const { lugar } = enDondeVa(persona, segundos, reloj);
+        return ve?.(centroDe(persona, lugar), radio, LEJOS) ?? false;
       };
       // Primero, para que quien llega ya sea de esa hora.
       const cambiaron = nuevos !== undefined && relevar(nuevos, seVe);
@@ -548,14 +582,15 @@ export function crearGente(
         const piso = relieve.alturaEn(companero, companero.arriba);
         delPerro.set(companero.x, piso + CABEZA_DEL_PERRO, companero.z);
       }
+      if (!quietos) compras.avanzar(segundos, abiertos, lluvia, presencia.esta);
       const enVista = gente.flatMap((alguien, i) => {
         if (falta(alguien)) {
           alguien.puesto = undefined;
           return [];
         }
         const { persona, esfera } = alguien;
-        const { x, y, z, rumbo, suyos } = lugarDe(persona, segundos, mirada.reloj ?? 0);
-        esfera.center.set(x, y, z);
+        const { lugar, suyos } = enDondeVa(persona, segundos, mirada.reloj ?? 0);
+        esfera.center.copy(centroDe(persona, lugar));
         if (camara && !estaEnVista(alguien, camara)) {
           alguien.puesto = undefined;
           return [];
@@ -563,15 +598,15 @@ export function crearGente(
         const metros = mirada.camara
           ? esfera.center.distanceTo(mirada.camara.position)
           : Number.POSITIVE_INFINITY;
-        return [{ alguien, suyos, rumbo, metros, suTurno: cuadro + i }];
+        return [{ alguien, suyos, lugar, metros, suTurno: cuadro + i }];
       });
       const otroNivel = repartirDetalle(enVista);
-      const vistos = enVista.flatMap(({ alguien, suyos, rumbo, metros, suTurno }) => {
+      const vistos = enVista.flatMap(({ alguien, suyos, lugar, metros, suTurno }) => {
         const lejos = camara ? metros : 0;
         const cada = TURNOS.find(({ desde }) => lejos > desde)?.cada ?? 1;
         const leToca =
           alguien.puesto === undefined || cambio || otroNivel.has(alguien) || suTurno % cada === 0;
-        if (leToca) poner(alguien, segundos, suyos, rumbo, quietos, lejos, mirada);
+        if (leToca) poner(alguien, segundos, suyos, lugar, quietos, lejos, mirada);
         return alguien.seDibuja ? [alguien] : [];
       });
       const abiertas = vistos.filter(
@@ -596,6 +631,8 @@ export function crearGente(
         if (sombrilla) sombrillas?.agregar(sombrilla.puesta, !mismos);
       }
       for (const malla of mallas) malla.terminar(!mismos);
+      const conPapel = new Set(vistos.flatMap(({ papel }) => papel ?? []));
+      compras.dibujar((papel: Papel) => conPapel.has(papel));
       manchas.count = 0;
       for (const { manchas: suyas } of vistos) {
         for (const mancha of suyas) manchas.setMatrixAt(manchas.count++, mancha);
@@ -643,7 +680,13 @@ function crearCarritos({ modelos = {} }: Ciudad, personas: readonly (Caminante |
 
 /** Metros. Más o menos: solo ubica la esfera de quien todavía no se ha calculado. */
 const ALTO_DE_LA_CADERA = 0.8;
-const enSitio = ({ recorrido: { x, z, nivel, rumbo } }: Ocupante) => ({ x, y: nivel, z, rumbo });
+const enSitio = ({ recorrido: { x, z, nivel, rumbo } }: Ocupante): Lugar => ({
+  x,
+  y: nivel,
+  z,
+  rumbo,
+  ritmo: 0,
+});
 /** De la cadera a los ojos, en partes de la altura. */
 const OJOS = 0.42;
 /** Metros del piso a la cabeza de un perro. */
@@ -652,13 +695,15 @@ const CABEZA_DEL_PERRO = 0.45;
 /** A dónde se corre alguien para dejar pasar. Si aun así queda en la cara, falta. */
 function correrse(
   alguien: { readonly persona: Caminante | Ocupante; apartado: number; readonly esfera: Sphere },
+  /** Por dónde va quien está comprando: no tiene una ruta recta. */
+  lugar: Lugar | undefined,
   jugador: Punto,
   pasaron: number,
   [fx, , fz]: Vector,
   rapidez?: number,
   carros: readonly Bulto[] = [],
 ): Punto | undefined {
-  const { recorrido } = alguien.persona;
+  const recorrido = lugar ? haciaAdelante(lugar) : alguien.persona.recorrido;
   const { x, z } = alguien.esfera.center;
   let corrido = SIN_CORRERSE;
   if (recorrido.tipo === 'ruta') {
@@ -689,6 +734,14 @@ function correrse(
     : lejos;
   return Math.min(lejos, alCarrito) < EN_LA_CARA ? undefined : corrido;
 }
+
+const haciaAdelante = ({ x, y, z, rumbo }: Lugar): Ruta => ({
+  tipo: 'ruta',
+  desde: { x, z },
+  hasta: { x: x + Math.sin(rumbo), z: z - Math.cos(rumbo) },
+  largo: 1,
+  nivel: y,
+});
 
 /** El carro que alguien tiene más cerca, de punta a punta. */
 function carroCercano(persona: Punto, carros: readonly Bulto[]): Encuentro | undefined {

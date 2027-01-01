@@ -3,6 +3,7 @@ import { type Estorbos, estorbosDe } from '../edificio/estorbos.ts';
 import { GIRO_DE_CARRITO } from '../gente/ambulantes.ts';
 import { AL_BAILAR } from '../gente/formacion.ts';
 import { ocupar } from '../gente/sitio.ts';
+import { vueltaDe } from '../gente/vuelta.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { type NegocioPuesto, type PosteDeNegocio, repartirPostes } from '../negocios/negocios.ts';
@@ -48,7 +49,9 @@ export function reunirEstorbos(
   const deEdificios = edificios.map((edificio) => estorbosDe(edificio, estilo, proyeccion));
   const gradas = suelo.filter(({ nivel }) => nivel > SUBIDA_MAXIMA);
   const limite = paseo?.limite?.map(proyeccion.aMetros) ?? [];
-  const quietos = gente ? ocupar(ciudad, suelo, proyeccion, gente.semilla) : [];
+  const todos = gente ? ocupar(ciudad, suelo, proyeccion, gente.semilla) : [];
+  // Quien compra va y viene: se corre él, como los demás que caminan.
+  const quietos = todos.filter(({ compra }) => !compra);
   const deGente = quietos.map(({ id, recorrido, negocio, baile, atiende = false }) => {
     const { x, z, rumbo, asiento } = recorrido;
     const adelante = asiento === undefined ? 0 : RODILLAS;
@@ -64,10 +67,18 @@ export function reunirEstorbos(
       negocio,
     })),
   );
+  const deCompras = (gente?.ventas ?? []).flatMap((venta) => {
+    const { linea, descansos } = vueltaDe(venta, proyeccion);
+    return [...linea, ...descansos].map((centro) => ({
+      centro,
+      radio: CUERPO,
+      negocio: venta.negocio,
+    }));
+  });
   const { fijos, negocios } = repartirPostes(
     ciudad.negocios,
     [...solidosDe(ciudad, proyeccion), ...deGente.filter((uno) => !varia(uno))],
-    [...paseos, ...deGente.filter(varia)],
+    [...paseos, ...deCompras, ...deGente.filter(varia)],
   );
   return {
     muros: [
