@@ -14,6 +14,7 @@ import {
 } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
 import { PRIMERA_DE_LA_CARRERA_7 } from './lotes-del-molino.ts';
+import { type Bajada, conLaCalle } from './pendiente.ts';
 import { canal, deRejaSalida, MADERA, relieve } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
@@ -116,10 +117,14 @@ const casaDeColumnas: Receta = casona(3.9, COLORES, {
 // --- Acera oriental ---
 
 const enLaEsquina = alSur(0, 30);
+const BAJA_LA_7: Bajada = [
+  [9.6, 0.35],
+  [-0.5, 0.89],
+];
 /** El costado de la casa de la calle 3: su receta está en `calle-3.ts`. */
 export const costadoDeLaCarrera7: readonly Detalle[] = [
   ...balcones(enLaEsquina([3, 8, 13, 18, 23, 28]), { ancho: 1.7, barrotes: 7 }),
-  puertas(enLaEsquina([5.4, 15.5]), 1.3, MADERA),
+  ...conLaCalle([puertas(enLaEsquina([5.4, 15.5]), 1.3, MADERA)], BAJA_LA_7),
   ...deRejaSalida(enLaEsquina([10.4, 20.5, 25.5])),
   faroles(enLaEsquina([7, 22]), 2.6, 0.75),
   canal(30, 7.7),

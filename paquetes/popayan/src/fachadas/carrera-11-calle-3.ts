@@ -11,6 +11,7 @@ import {
   ventanas,
 } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
+import { type Bajada, conLaCalle } from './pendiente.ts';
 import { canal, deBarriga, MADERA, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
@@ -96,16 +97,25 @@ const casaDelBalconCorrido: Receta = casona(
 
 const enLasBajas = (puestos: readonly number[]) => desdeLaIzquierda(39.1, puestos);
 const REJAS = enLasBajas([30.2, 37]);
+const BAJA_LA_11: Bajada = [
+  [-17.6, 0.04],
+  [13.8, 0.96],
+];
 /** Fila de casas bajas y blancas, hasta la esquina de la calle 3. */
 const casasBajas: Receta = casona(
   UN_PISO,
   { muro: BLANCO, techo: 0x855a45, hierro: HIERRO },
   {
     oriente: [
-      puertas(enLasBajas([2, 14.6]), 2.4, 0x4a2a22),
+      ...conLaCalle(
+        [
+          puertas(enLasBajas([2, 14.6]), 2.4, 0x4a2a22),
+          puertas(enLasBajas([22.2, 27, 33.4]), 1.1, MADERA),
+        ],
+        BAJA_LA_11,
+      ),
       ...deBarriga(enLasBajas([6.2, 10.4]), { ancho: 1.35, alto: 1.8, madera: 0x3a2a20 }),
       ventanas(enLasBajas([17.6, 19.8, 24.6]), 0.9, 1.8, 1.2, OSCURA),
-      puertas(enLasBajas([22.2, 27, 33.4]), 1.1, MADERA),
       ventanas(REJAS, 0.7, 2, 2),
       rejas(REJAS, 0.7, 2, 2),
       relieve(REJAS, 2.3, 2.75, 0.12, 0.25, 0x2e2621),
