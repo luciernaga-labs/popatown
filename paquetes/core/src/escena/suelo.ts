@@ -1,5 +1,6 @@
 import { type BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
 import type { Ciudad } from '../ciudad/contrato.ts';
+import { buscarBajoTecho } from '../edificio/bajo-techo.ts';
 import { cajaDe } from '../malla/cajas.ts';
 import { Malla } from '../malla/malla.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
@@ -41,7 +42,7 @@ export type CompletarSuelo = (ceder: () => Promise<void>) => Promise<void>;
 /** Deja listos los materiales y las mallas, sin nada adentro: `levantar` es lo que demora. */
 export function crearSuelo(
   relieve: Relieve,
-  { estilo, vias, dibujos = {}, revestimientos = [] }: Ciudad,
+  { edificios, estilo, vias, dibujos = {}, revestimientos = [] }: Ciudad,
   proyeccion: Proyeccion,
 ): SueloEnEscena {
   const conPavimento = estilo.pavimento !== undefined;
@@ -87,6 +88,7 @@ export function crearSuelo(
         relieve,
         relieve.puentes,
         franjas,
+        buscarBajoTecho(edificios, estilo, proyeccion),
       );
       const alEntrar = new Set(
         revestimientos.filter(({ filas }) =>

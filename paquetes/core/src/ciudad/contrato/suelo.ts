@@ -213,11 +213,11 @@ export interface PisoRecortado {
   readonly partes: readonly (readonly [de: OrigenDeParte, anillos: number])[];
   /**
    * De cada anillo, cuántas puntas tiene y cuál es cada una: lo que se corre en la lista de puntos desde la anterior,
-   * o cero si es la que sigue sin usar. Las partes vecinas comparten puntas.
+   * o cero si es la que sigue sin usar. Las partes vecinas comparten puntas. Lo escribe `escribirCifras`.
    */
-  readonly anillos: readonly number[];
-  /** De dos en dos: milímetros al oriente y al sur desde la punta de antes. */
-  readonly puntos: readonly number[];
+  readonly anillos: string;
+  /** De dos en dos: milímetros al oriente y al sur desde la punta de antes. Lo escribe `escribirPartidas`. */
+  readonly puntos: readonly [gruesas: string, finas: string];
 }
 
 export type OrigenDeParte = number | 'baldios' | Superficie | 'bordillo' | 'base';

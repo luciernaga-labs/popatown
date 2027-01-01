@@ -1,8 +1,10 @@
 import type { Edificio, Estilo } from '../ciudad/contrato.ts';
+import { quitarTapadas } from '../malla/macizos.ts';
 import type { Malla } from '../malla/malla.ts';
 import { ponerMuros, ponerPlano } from '../malla/planos.ts';
 import { type Anillo, desplazar, giro, restar, unir } from '../malla/poligonos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
+import { cuerposMacizos } from './cuerpos.ts';
 import { ponerCupula } from './cupula.ts';
 import { ponerDetalles } from './detalle.ts';
 import { ponerPisos } from './fachada.ts';
@@ -30,6 +32,7 @@ export function ponerEdificio(
   /** Si viene, anota ahí dónde quedó cada hoja con dibujo. */
   hojas?: HojaPuesta[],
 ): void {
+  const inicio = malla.posiciones.length;
   const partes = partir(edificio, estilo, proyeccion);
   for (const parte of partes) {
     const { altura, acabado } = parte;
@@ -49,6 +52,13 @@ export function ponerEdificio(
   if (fachada?.cupula && base) {
     const colores = { ...estilo.colores, ...fachada.colores };
     ponerCupula(malla, fachada.cupula, base.altura, colores, proyeccion);
+  }
+
+  const mover = quitarTapadas(malla, inicio, cuerposMacizos(partes));
+  malla.bloques.length = 0;
+  for (const hoja of hojas ?? []) {
+    hoja.desde = mover(hoja.desde);
+    hoja.hasta = mover(hoja.hasta);
   }
 }
 
@@ -80,7 +90,7 @@ function ponerCuerpo(
   }
   ponerCuarto(
     malla,
-    desplazar(contornosDe(parte), -GROSOR_MURO),
+    () => desplazar(contornosDe(parte), -GROSOR_MURO),
     muradas,
     tope,
     estilo.colores.carpinteria,

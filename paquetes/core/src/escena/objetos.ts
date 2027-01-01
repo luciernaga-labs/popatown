@@ -2,6 +2,7 @@ import { BatchedMesh, Matrix4, Vector3, Vector4 } from 'three';
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { giroDeLaHora, type Manecilla } from '../edificio/manecillas.ts';
+import { type Macizo, quitarTapadas } from '../malla/macizos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
 import { escogerNivel, versionesDe } from '../objetos/niveles.ts';
@@ -9,11 +10,23 @@ import { giroDe } from '../objetos/solidos.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import { aGeometria } from './geometria.ts';
 import { crearMaterialDeLote } from './lotes.ts';
+import { compartirPuntas } from './puntas.ts';
 
 /** Cuánto puede aclararse u oscurecerse una copia, para que no parezcan calcadas. */
 const VARIACION = 0.04;
 /** La sombra siempre sale de esta versión: así no depende de la cámara. */
 const NIVEL_DE_SOMBRA = 1;
+/** Metros. Los asientos de un objeto quedan contra el piso. Es una lámina: lo que baja más puede verse desde una ladera. */
+const GROSOR_DEL_PISO = 0.02;
+const PISO: Macizo = {
+  x0: -50,
+  x1: 50,
+  z0: -50,
+  z1: 50,
+  y0: -GROSOR_DEL_PISO,
+  y1: 0,
+  contiene: () => true,
+};
 
 export interface ObjetosEnEscena {
   readonly malla: BatchedMesh;
@@ -43,14 +56,19 @@ export function crearObjetos(
     .map(([clave, modelo]) => ({
       clave,
       modelo,
-      versiones: versionesDe(modelo).map((piezas) => aGeometria(armar(piezas))),
+      versiones: versionesDe(modelo).map((piezas) => {
+        const malla = armar(piezas);
+        quitarTapadas(malla, 0, [PISO]);
+        return compartirPuntas(aGeometria(malla));
+      }),
     }));
   if (guardados.length === 0 && manecillas.length === 0) return undefined;
-  const agujas = manecillas.map(({ malla }) => aGeometria(malla));
+  const agujas = manecillas.map(({ malla }) => compartirPuntas(aGeometria(malla)));
   const todas = [...guardados.flatMap(({ versiones }) => versiones), ...agujas];
   const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
+  const indices = todas.reduce((suma, una) => suma + (una.index?.count ?? 0), 0);
   const material = crearMaterialDeLote({ nieblaPorTamano: true });
-  const grupo = new BatchedMesh(objetos.length + agujas.length, vertices, 0, material);
+  const grupo = new BatchedMesh(objetos.length + agujas.length, vertices, indices, material);
   const porClave = new Map(
     guardados.map(({ clave, modelo, versiones }) => [
       clave,

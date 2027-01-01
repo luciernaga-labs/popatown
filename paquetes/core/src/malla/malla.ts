@@ -15,11 +15,16 @@ export const cruz = (a: Vector, b: Vector): Vector => [
 
 export const punto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/** Dos cortes con los mismos puntos y en el mismo orden: lo que hay entre ellos es macizo. */
+export type Bloque = readonly [abajo: readonly Vector[], arriba: readonly Vector[]];
+
 /** Junta triángulos con su color en listas planas, listas para la tarjeta gráfica. */
 export class Malla {
   readonly posiciones: number[] = [];
   readonly normales: number[] = [];
   readonly colores: number[] = [];
+  /** Los volúmenes cerrados que se han puesto: `quitarTapadas` quita lo que haya quedado adentro. */
+  readonly bloques: Bloque[] = [];
 
   /** El orden de los puntos no importa: la cara queda mirando hacia `afuera`. */
   triangulo(a: Vector, b: Vector, c: Vector, afuera: Vector, color: number): void {
@@ -67,10 +72,13 @@ export class Malla {
       const angulo = anguloDe(i);
       return [cx + Math.cos(angulo) * radio, y, cz + Math.sin(angulo) * radio];
     };
+    const corte = (en: readonly [number, number]) =>
+      Array.from({ length: lados }, (_, i) => giro(i, en));
     const inclinaciones = suave ? suavizar(perfil) : [];
     for (const [j, arriba] of perfil.entries()) {
       const abajo = perfil[j - 1];
       if (!abajo) continue;
+      if (vuelta === 1) this.bloques.push([corte(abajo), corte(arriba)]);
       const [enAbajo, enArriba] = inclinaciones[j - 1] ?? [];
       for (let i = 0; i < lados; i++) {
         if (enAbajo && enArriba) {

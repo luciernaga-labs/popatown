@@ -88,6 +88,8 @@ export function ponerCaja(
 ): void {
   const p = (s: number, y: number, d: number) => ubicar(tramo, s, y, d);
   const { u, n } = tramo;
+  const corte = (y: number) => [p(s0, y, d0), p(s0, y, d1), p(s1, y, d1), p(s1, y, d0)];
+  malla.bloques.push([corte(y0), corte(y1)]);
   malla.cuadro(p(s0, y0, d1), p(s0, y1, d1), p(s1, y1, d1), p(s1, y0, d1), [n.x, 0, n.z], color);
   if (puntas) {
     malla.cuadro(

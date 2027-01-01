@@ -73,7 +73,7 @@ test('el relieve usa el piso recortado si la ciudad lo trae, y si no lo reparte'
   expect(sinPiso.partes.map(describir)).toEqual(
     crearRelieve({ ...ciudad, piso }, proyeccion).partes.map(describir),
   );
-  const vacio = { partes: [], anillos: [], puntos: [] };
+  const vacio = { partes: [], anillos: '', puntos: ['', ''] as const };
   expect(crearRelieve({ ...ciudad, piso: vacio }, proyeccion).partes).toEqual([]);
 });
 

@@ -113,7 +113,8 @@ const rectangulo = (largo: number, [y0, y1]: Rango): Anillo => [
  */
 export function ponerCuarto(
   malla: Malla,
-  adentro: readonly Anillo[],
+  /** Solo se pregunta si hay un cuarto que mostrar: casi ninguna casa lo tiene. */
+  contornoDeAdentro: () => readonly Anillo[],
   muradas: readonly Fachada[],
   tope: number,
   color: number,
@@ -122,6 +123,7 @@ export function ponerCuarto(
     .map(({ tramo, huecos }) => ({ tramo, huecos: huecos.filter(({ vano }) => vano.abierto) }))
     .filter(({ huecos }) => huecos.length > 0);
   if (abiertas.length === 0) return;
+  const adentro = contornoDeAdentro();
   const piso = Math.min(...abiertas.flatMap(({ huecos }) => huecos.map(({ vano }) => vano.base)));
 
   for (const anillo of adentro) {

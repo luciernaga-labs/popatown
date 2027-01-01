@@ -13,8 +13,8 @@ const DE_FRENTE = 0.9;
 export interface HojaPuesta {
   readonly modelo: string;
   /** Sus vértices en la malla, con los cantos del vano. */
-  readonly desde: number;
-  readonly hasta: number;
+  desde: number;
+  hasta: number;
   readonly tramo: Tramo;
   readonly centro: number;
   readonly base: number;

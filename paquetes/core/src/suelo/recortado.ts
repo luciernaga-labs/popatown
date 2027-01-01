@@ -1,6 +1,7 @@
 import type { Ciudad, PisoRecortado } from '../ciudad/contrato.ts';
 import type { Anillo } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { escribirCifras, escribirPartidas, leerCifras, leerPartidas } from './cifras.ts';
 import { aspectoDe, NIVEL_CALZADA, type ParteDeSuelo, repartirSuelo, ubicar } from './repartir.ts';
 
 /** En metros. Así, multiplicando, salen los mismos números que entrega el recorte de polígonos. */
@@ -31,7 +32,11 @@ export function recortarPiso(ciudad: Ciudad, proyeccion: Proyeccion): PisoRecort
       puesto = suyo;
     }
   }
-  return { partes: partes.map(({ de, anillos }) => [de, anillos.length]), anillos, puntos };
+  return {
+    partes: partes.map(({ de, anillos }) => [de, anillos.length]),
+    anillos: escribirCifras(anillos),
+    puntos: escribirPartidas(puntos),
+  };
 }
 
 /** Las mismas partes que `repartirSuelo`, sin repartir nada. */
@@ -59,7 +64,9 @@ export function abrirPiso(
 
 const enMilimetros = (metros: number) => Math.round(metros / MILIMETRO);
 
-function leerAnillos({ anillos, puntos }: PisoRecortado): Anillo[] {
+function leerAnillos(piso: PisoRecortado): Anillo[] {
+  const anillos = leerCifras(piso.anillos);
+  const puntos = leerPartidas(piso.puntos);
   const leidos: Punto[] = [];
   let [x, z] = [0, 0];
   for (let i = 0; i < puntos.length; i += 2) {
