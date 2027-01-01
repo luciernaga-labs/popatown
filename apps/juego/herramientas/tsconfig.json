@@ -1,5 +1,5 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"] },
-  "include": [".", "../sitio", "../vite.config.ts"]
+  "include": [".", "../sitio", "../vite.config.ts", "../cloudflare.config.ts"]
 }

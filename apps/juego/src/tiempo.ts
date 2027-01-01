@@ -1,8 +1,10 @@
 import type { Tiempo } from '@popatown/core';
 
+export const SECO: Tiempo = { nublado: 0, lluvia: 0, viento: 0 };
+
 const TIEMPOS = new Map<string, Tiempo>(
   Object.entries({
-    seco: { nublado: 0, lluvia: 0, viento: 0 },
+    seco: SECO,
     nublado: { nublado: 1, lluvia: 0, viento: 0.2 },
     llovizna: { nublado: 1, lluvia: 0.3, viento: 0.2 },
     lluvia: { nublado: 1, lluvia: 0.65, viento: 0.35 },

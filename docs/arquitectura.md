@@ -177,6 +177,8 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 ### Lluvia
 
 - **El tiempo es un dato que llega de afuera.** `Tiempo` dice qué tan nublado está, cuánto llueve y cuánto viento hay, de 0 a 1. `core` no sabe de dónde sale: la página lo pasa en `Avisos.tiempo` y lo cambia con `Escena.ponerTiempo`. Si no lo pasa no se prepara nada de la lluvia, y así mide `?medir`.
+- **El clima de ahora lo responde el sitio.** La página pregunta a `/tiempo` (`apps/juego/src/clima.ts`) al entrar y cada 15 minutos, si la pestaña está a la vista. Nada lo espera: se entra en seco. Con `?medir` o `?tiempo=` no pregunta. Contesta un Worker de Cloudflare (`apps/juego/servidor`), que les pregunta a las fuentes a lo sumo cada 10 minutos en cada centro de datos. Así las fuentes nunca ven a quien juega, y se pueden cambiar sin tocar el juego.
+- **De día manda el aeropuerto y de noche el modelo.** De 6:00 a 20:00 alguien mira el cielo; a otras horas el reporte sale solo (`AUTO`), no informa la lluvia y no se usa. Si una fuente falla o tarda más de 3 segundos va la otra; si ninguna sirve, lo último que se supo durante 90 minutos, y después seco. El código del aeropuerto y el sitio están en `popayan/src/lugar.ts`.
 - **Nada cambia de golpe.** `core/src/tiempo/tiempo.ts` lleva el cielo, la lluvia y el agua del piso hasta el tiempo nuevo, cada uno a su paso: primero se nubla, después llueve, y el piso se seca de último.
 - **Las gotas son una sola llamada.** `core/src/escena/lluvia.ts` tiene una caja de gotas delante de la cámara y la tarjeta gráfica las hace caer. La caja se mueve con la cámara, pero cada gota no: al andar se pasa entre ellas.
 - **Bajo techo no llueve.** `core/src/escena/techos.ts` guarda en un mapa la altura de los edificios vista desde arriba. Lo leen las gotas y el piso, que queda seco en los portales. La orilla de lo seco sale borrosa y torcida con las manchas de los charcos: leída punto por punto quedaba en dientes de sierra.
@@ -208,6 +210,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 
 ## Límites de hoy
 
+- El aeropuerto está en la ciudad pero no en el centro: puede llover en un lado y no en el otro. De noche la lluvia es calculada, no vista, y cuenta desde 0,5 mm por hora. Cuánto llueve en el juego con cada reporte es estimado.
 - Solo las calles con alturas en `paquetes/popayan/src/terreno.ts` suben y bajan; lo demás es plano. Casi todas esas alturas salen de un modelo con ±2 m de error y se dejaron suaves.
 - En un celular con pantalla de 90 cuadros por segundo se anda a 45: el tope de 60 solo puede saltarse cuadros enteros.
 - No se entra a los edificios, salvo a sus portales, y no hay saltos.
@@ -238,7 +241,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Las horas de los puestos y la cantidad de gente y de carros son estimadas: no hay conteos. Solo la apertura de los chuzos la contó alguien de allá.
 - Quien llega o se va no se ve llegar: aparece donde nadie mira. Si alguien se queda mirando un mismo sitio, los que están ahí no se van hasta que voltee.
 - Lo que tiene horario no puede llevar foco: un bombillo seguiría alumbrando cerrado.
-- El sol y el cielo son iguales todos los días: el mismo 21 de junio, con las mismas nubes y sin lluvia. Los festivos cuentan como un día cualquiera.
+- El sol y el cielo son iguales todos los días: el mismo 21 de junio, con las mismas nubes, y encima lo que se nuble o llueva. Los festivos cuentan como un día cualquiera.
 - El viento solo mueve hojas, banderas, humo y lo que rueda por el piso. Las sombras de hojas y banderas quedan quietas, y el humo no da sombra. Contra una fachada blanca casi no se nota. La bandera del Palacio está modelada extendida, así que no cae aunque haya calma.
 - Los árboles no reciben sombra y se puede pasar entre sus hojas.
 - En el horizonte solo hay dos lomas, al oriente. Las nubes no hacen sombra.

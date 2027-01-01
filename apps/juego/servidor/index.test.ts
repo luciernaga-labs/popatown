@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import servidor from './index.ts';
+
+const MINUTO = 60_000;
+/** Las 10 de la mañana en Popayán. */
+const LAS_10 = Date.parse('2026-12-30T15:00:00Z');
+
+const traer = vi.fn<(direccion: string, opciones: RequestInit) => Promise<Response>>();
+const archivos = vi.fn(async (_: Request) => new Response(null, { status: 404 }));
+let guardados: Map<string, Response>;
+let tareas: Promise<unknown>[];
+
+const responderBien = async (direccion: string) =>
+  direccion.includes('aviationweather')
+    ? Response.json([
+        { obsTime: Date.now() / 1000, rawOb: 'METAR SKPP', wxString: 'RA', wspd: 5, clouds: [] },
+      ])
+    : new Response(null, { status: 500 });
+const pedir = async (direccion = 'https://ejemplo.test/tiempo', opciones?: RequestInit) => {
+  const respuesta = await servidor.fetch(
+    new Request(direccion, opciones),
+    { ARCHIVOS: { fetch: archivos } },
+    { waitUntil: (tarea) => tareas.push(tarea) },
+  );
+  await Promise.all(tareas);
+  return respuesta;
+};
+
+beforeEach(() => {
+  guardados = new Map();
+  tareas = [];
+  archivos.mockClear();
+  traer.mockReset().mockImplementation(responderBien);
+  vi.useFakeTimers({ now: LAS_10, toFake: ['Date'] });
+  vi.stubGlobal('fetch', traer);
+  vi.stubGlobal('caches', {
+    open: async () => ({
+      match: async (clave: string) => guardados.get(clave)?.clone(),
+      put: async (clave: string, respuesta: Response) => {
+        guardados.set(clave, respuesta);
+      },
+    }),
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+test('responde el clima y no pide que se guarde en el navegador', async () => {
+  const respuesta = await pedir();
+  expect(respuesta.headers.get('Cache-Control')).toBe('no-store');
+  expect(await respuesta.json()).toEqual({
+    nublado: 1,
+    lluvia: 0.65,
+    viento: 0.2,
+    de: 'aeropuerto',
+    hora: '2026-12-30T15:00:00.000Z',
+  });
+});
+
+test('a las fuentes no les llega nada de quien visita', async () => {
+  await pedir('https://ejemplo.test/tiempo?quien=yo', {
+    headers: {
+      'User-Agent': 'secreto',
+      'Accept-Language': 'secreto',
+      'CF-Connecting-IP': 'secreto',
+    },
+  });
+  const [direccion, opciones] = traer.mock.calls[0] ?? [];
+  expect(direccion).toBe('https://aviationweather.gov/api/data/metar?ids=SKPP&format=json&hours=2');
+  expect(opciones?.headers).toEqual({ Accept: 'application/json' });
+  expect([...guardados.keys()]).toEqual(['https://ejemplo.test/tiempo']);
+});
+
+test('pregunta a las fuentes una vez cada diez minutos', async () => {
+  await pedir();
+  vi.setSystemTime(LAS_10 + 9 * MINUTO);
+  await pedir('https://ejemplo.test/tiempo?otra=vez');
+  expect(traer).toHaveBeenCalledTimes(1);
+  vi.setSystemTime(LAS_10 + 10 * MINUTO);
+  await pedir();
+  expect(traer).toHaveBeenCalledTimes(2);
+});
+
+test('si las fuentes se caen usa lo guardado, y a los 90 minutos queda seco', async () => {
+  await pedir();
+  traer.mockRejectedValue(new Error('Sin red'));
+  const lluviaA = async (minutos: number) => {
+    vi.setSystemTime(LAS_10 + minutos * MINUTO);
+    const { lluvia, de } = (await (await pedir()).json()) as { lluvia: number; de: string };
+    return [lluvia, de];
+  };
+  expect(await lluviaA(60)).toEqual([0.65, 'aeropuerto']);
+  // Se preguntó hace menos de diez minutos, pero el dato ya venció.
+  expect(await lluviaA(89)).toEqual([0.65, 'aeropuerto']);
+  expect(await lluviaA(90)).toEqual([0, 'nadie']);
+});
+
+test('sin caché también responde', async () => {
+  vi.stubGlobal('caches', { open: () => Promise.reject(new Error('No hay')) });
+  expect((await pedir()).status).toBe(200);
+  vi.stubGlobal('caches', {
+    open: async () => ({ match: async () => new Response('roto'), put: () => Promise.reject() }),
+  });
+  expect((await pedir()).status).toBe(200);
+});
+
+test('lo demás lo responden los archivos del sitio', async () => {
+  expect((await pedir('https://ejemplo.test/nada')).status).toBe(404);
+  expect(archivos).toHaveBeenCalledOnce();
+  expect(traer).not.toHaveBeenCalled();
+  expect((await pedir('https://ejemplo.test/tiempo', { method: 'POST' })).status).toBe(405);
+});

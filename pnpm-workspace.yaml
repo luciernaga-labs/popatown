@@ -1,3 +1,7 @@
 packages:
   - apps/*
   - paquetes/*
+
+# El motor de Cloudflare, para compilar y probar en local lo que responde `/tiempo`.
+allowBuilds:
+  workerd: true
