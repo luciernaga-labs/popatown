@@ -24,11 +24,13 @@ const VIDRIOS: Readonly<Record<string, readonly number[]>> = {
   'edificio-1088251082': [0x3f474d], // gasolinera
   'edificio-754728383': [0x3f474d],
   'edificio-754728385': [0x3f474d],
-  'edificio-754728388': [0x3f474d],
+  'edificio-754728388': [0x6d8288],
   'edificio-754728391': [0x3f474d],
   'edificio-754728393': [0x3f474d],
   'edificio-754728408': [0x3f474d],
   'edificio-754728410': [0x3f474d],
+  'edificio-95170790': [0x3f474d],
+  'edificio-754728392': [0x3f474d],
   // Calle 2.
   'conjunto-10302436': [0x2a2725],
   'conjunto-10302437': [0x2a2725],
