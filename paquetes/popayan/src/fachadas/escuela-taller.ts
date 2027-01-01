@@ -439,11 +439,13 @@ const [ANCHA, ANGOSTA] = [enElAla([11]), enElAla([15.1])];
 const PORTON = enElAla([6.4]);
 /** Ahí el andén va 2,37 m por debajo del piso de la casa y el portón baja hasta él: en la foto mide unos 3 m en total. */
 const ALTO_SOBRE_EL_PISO = 3 - 2.37;
+/** Las dos ventanas de abajo también llegan casi al andén. A cada una se le resta lo que él baja en su puesto. */
+const ALTO_DE_LAS_BAJAS = 2.35;
 
 const carrera9: readonly Detalle[] = [
   ...deReja(ALTAS, 3.6, 2.1, 0.95),
-  ...deReja(ANCHA, 0.6, 2.2, 1.05),
-  ...deReja(ANGOSTA, 0.6, 2.2, 0.7),
+  ...deReja(ANCHA, 0, ALTO_DE_LAS_BAJAS - 2.14, 1.05),
+  ...deReja(ANGOSTA, 0, ALTO_DE_LAS_BAJAS - 1.96, 0.7),
   ventanas(PORTON, 0, ALTO_SOBRE_EL_PISO, 2.5, 0x5a4030),
   relieve(PORTON, 0.05, 0, ALTO_SOBRE_EL_PISO, 0.012, 0x33241c),
   // No es un canal: es el borde de los canes, que en esta parte son oscuros.
