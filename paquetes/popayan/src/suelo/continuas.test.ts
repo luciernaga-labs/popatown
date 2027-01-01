@@ -50,25 +50,13 @@ const PENDIENTE = 0.06;
  */
 const SIN_CAMPO: Readonly<Record<string, readonly [metros: number, motivo: string]>> = {
   'Calle 2, Carrera 4 a Carrera 5: edificio-746024519': [9, 'Hay 4,7 m entre las dos casas.'],
-  'Carrera 9, Calle 6 a Calle 7: edificio-754717496': [
-    18,
-    'Se sale 1,3 m de la línea de sus vecinas.',
-  ],
-  'Carrera 9, Calle 6 a Calle 7: edificio-750591151': [
-    11,
-    'Es la del frente de la casa que se sale.',
-  ],
-  'Calle 6, Carrera 8 a Carrera 9: edificio-750591151': [5, 'Hay 4,7 m entre las dos casas.'],
-  'Calle 6, Carrera 9 a Carrera 10: edificio-754717468': [6, 'Se cierra hasta 4,6 m entre casas.'],
-  'Calle 6, Carrera 9 a Carrera 10: edificio-754717469': [6, 'Se cierra hasta 4,6 m entre casas.'],
-  'Calle 6, Carrera 9 a Carrera 10: edificio-754717582': [10, 'Se cierra hasta 4,6 m entre casas.'],
+  'Carrera 3, Calle 7 a Calle 6: edificio-1594305956': [2, 'Es la punta de la esquina.'],
   'Calle 5, Carrera 12 a Carrera 11: edificio-1001267750': [2, 'Es la punta de la esquina.'],
   'Calle 2, Carrera 11 a Carrera 12: edificio-95177750': [18, 'Hay 4,6 m entre las casas.'],
   'Carrera 11, Calle 1 a sin cruce: sin casa': [4, 'Es la punta del separador, no un andén.'],
 };
 /** Donde el bordillo sí da un salto, con su motivo. */
 const CON_DIENTE: Readonly<Record<string, string>> = {
-  'Carrera 6, Calle 6 a Calle 5': 'Empieza la piedra del parque, que va a ras.',
   'Calle 1, sin cruce a Carrera 6': 'Le llegan entradas sin nombre.',
   'Carrera 6, Calle 1 a Calle 1N': 'Le llegan entradas sin nombre.',
   'Calle 1A, Carrera 4 a sin cruce': 'Da una curva de verdad.',
@@ -79,10 +67,6 @@ const CON_DIENTE: Readonly<Record<string, string>> = {
   'Carrera 11, Calle 4 a Calle 3': 'El andén de la Casa de la Moneda se ensancha en curva.',
   'Carrera 11, sin cruce a Calle 1': 'Se abre en dos calzadas.',
   'Carrera 11, Calle 1 a sin cruce': 'Se abre en dos calzadas.',
-};
-const CORRIDOS: Readonly<Record<string, string>> = {
-  'Calle 6 en 291, 253':
-    'Las casas de la carrera 3 a la 2 van 4 m más al norte que las de la 3 a la 4.',
 };
 const DOBLAN: Readonly<Record<string, string>> = {
   'Calle 1A en 301, -226': 'Da una curva de verdad.',
@@ -149,8 +133,6 @@ test('en el centro cada calle sigue derecho al pasar un cruce', () => {
   const cerca = empalmes.filter(({ en }) => delCentro(en));
   const doblan = new Set(cerca.filter(({ giro }) => giro > GIRO).map(sitio));
   expect([...doblan].sort()).toEqual(Object.keys(DOBLAN).sort());
-  expect(cerca.filter(({ corrido }) => corrido > CORRIDO).map(sitio)).toEqual(
-    Object.keys(CORRIDOS),
-  );
+  expect(cerca.filter(({ corrido }) => corrido > CORRIDO).map(sitio)).toEqual([]);
   expect(cerca.filter(({ pendiente }) => pendiente > PENDIENTE).map(sitio)).toEqual([]);
 });

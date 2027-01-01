@@ -24,6 +24,9 @@ export interface Tinta {
 export type Pintor = (u: number, v: number, tinta: Tinta) => void;
 
 const JUNTA_DE_LOSA = 0.5;
+/** El de una raja y el de la tierra que se asoma donde falta un pedazo. */
+const RAJA = 0.6;
+const PEDAZO_PERDIDO = 0.66;
 const JUNTA_DE_LOSETA = 0.55;
 const JUNTA_DE_LADRILLO = 0.8;
 /** Antes de repetirse. Con más, cada punto de la textura sería tan grande que la junta se vería borrosa. */
@@ -104,6 +107,7 @@ function pintarLosas(
     junta,
     variacion,
     tonoDeJunta = JUNTA_DE_LOSA,
+    rotas = 0,
   }: Extract<Dibujo, { tipo: 'losas' }>,
   lado: number,
 ) {
@@ -124,16 +128,45 @@ function pintarLosas(
       return corte;
     });
     const tonos = partes.map(() => 1 + (azar() * 2 - 1) * variacion);
-    return { desde, hasta: borde, corrida: azar() * largo, cortes, tonos };
+    const corrida = azar() * largo;
+    // Sin rotas no se sortea nada: así las demás losas quedan como estaban.
+    const rajas = partes.map(() =>
+      rotas > 0 && azar() < rotas
+        ? { en: azar(), sesgo: azar() * 2.4 - 1.2, falta: azar() * 0.75 }
+        : undefined,
+    );
+    return { desde, hasta: borde, corrida, cortes, tonos, rajas };
   });
+  /** Cuánto queda de una losa rajada en ese punto, en metros desde su esquina. */
+  const romper = (
+    raja: { en: number; sesgo: number; falta: number },
+    a: number,
+    b: number,
+    alBorde: number,
+  ) => {
+    const vaiven = 0.05 * Math.sin(b * 9 + raja.en * 20) + 0.02 * Math.sin(b * 31);
+    const una = a - deLosa * (0.25 + raja.en * 0.5) - b * raja.sesgo - vaiven;
+    // La otra sale de la primera, hacia el lado contrario.
+    const otra = a - deLosa * (0.9 - raja.en * 0.5) + b * (0.5 + raja.falta) + vaiven;
+    const linea = Math.min(Math.abs(una), una < 0 ? Number.POSITIVE_INFINITY : Math.abs(otra));
+    const esquina = a + alBorde + 0.05 * Math.sin(a * 23 + raja.en * 9) + 0.03 * Math.sin(b * 41);
+    const tono = mezclar(1, RAJA, cubrir(linea, 0.026, punto));
+    return mezclar(tono, PEDAZO_PERDIDO, cubrir(esquina, raja.falta * 2, punto));
+  };
   const pintor: Pintor = (u, v, tinta) => {
     const fila = filas.find(({ hasta }) => v < hasta) ?? filas[0];
     if (!fila) return;
     const en = (u + fila.corrida) % largo;
     const cual = fila.cortes.findIndex((corte) => en < corte);
     const aLoLargo = Math.min(en - (fila.cortes[cual - 1] ?? 0), (fila.cortes[cual] ?? largo) - en);
-    const lejos = Math.min(aLoLargo, v - fila.desde, fila.hasta - v);
-    tinta.claridad = mezclar(fila.tonos[cual] ?? 1, tonoDeJunta, cubrir(lejos, junta, punto));
+    const alBorde = Math.min(v - fila.desde, fila.hasta - v);
+    const lejos = Math.min(aLoLargo, alBorde);
+    const raja = fila.rajas[cual];
+    const entera = raja
+      ? romper(raja, en - (fila.cortes[cual - 1] ?? 0), v - fila.desde, alBorde)
+      : 1;
+    const tono = (fila.tonos[cual] ?? 1) * entera;
+    tinta.claridad = mezclar(tono, tonoDeJunta, cubrir(lejos, junta, punto));
   };
   return { largo, ancho, pintor };
 }

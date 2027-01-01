@@ -9,7 +9,9 @@ import {
   casona,
   entre,
   franja,
+  loQueBaja,
   puertas,
+  puertasEnBajada,
   ventanas,
 } from './casona.ts';
 import { FLORES, HIERRO, TEJA } from './colores.ts';
@@ -67,6 +69,8 @@ const molduraEntre = (
 const enLaDeLadrillo = alNorte(3.5, 46.2);
 const EJES_LADRILLO = enLaDeLadrillo([5.6, 10, 25.1, 29.7]);
 const [PORTADA = 0] = enLaDeLadrillo([17.3]);
+/** La calle baja 1,2 m hasta la esquina de la carrera 8. */
+const HACIA_LA_8 = { alta: 22, caida: 0.029 } as const;
 const EJES_OCRES = enLaDeLadrillo([33.6, 39.3, 44]);
 
 /** La de la esquina: marcos de ladrillo y portada de piedra; hacia el oriente cambia a repisas ocre. */
@@ -89,8 +93,16 @@ const casaDeLadrillo: Receta = {
             marco: 0.18,
             piedra: LADRILLO,
           }),
-          ...portadaDeArco(PORTADA, { ancho: 1.5, alto: 2.75, friso: 0.3 }),
-          puertas(enLaDeLadrillo([5.2, 8.6, 13.6, 24.6, 28.3, 32.8, 36.1, 44.3]), 1.3),
+          ...portadaDeArco(PORTADA, {
+            ancho: 1.5,
+            alto: 2.75 - loQueBaja(HACIA_LA_8, PORTADA),
+            friso: 0.3,
+          }),
+          ...puertasEnBajada(
+            HACIA_LA_8,
+            enLaDeLadrillo([5.2, 8.6, 13.6, 24.6, 28.3, 32.8, 36.1, 44.3]),
+            1.3,
+          ),
           ventanas(enLaDeLadrillo([11.2, 38.9, 41.9]), 0.4, 2.3, 1.2),
           faroles(enLaDeLadrillo([22]), 2.5),
           canal(42.6, ALERO),

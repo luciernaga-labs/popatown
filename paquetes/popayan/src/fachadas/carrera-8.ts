@@ -10,6 +10,7 @@ import {
   franja,
   peldanos,
   puertas,
+  puertasEnBajada,
   rejas,
   ventanas,
 } from './casona.ts';
@@ -45,13 +46,15 @@ const enLaDeLadrillo = enElOriente(5.4, FIN_DE_LA_ESQUINA);
 const enLaCola = enElOriente(FIN_DE_LA_ESQUINA, 38.9);
 const DE_LA_ESQUINA = enLaDeLadrillo([8, 12.2, 16.2]);
 const PISO = 4.3;
+/** Todo este costado queda más abajo que el piso de la casa, que se cuenta desde la calle 5. */
+const BAJO_EL_PISO = { alta: 0, caida: 0, desde: 1.2 } as const;
 /** El costado de la casa de ladrillo de la calle 5: su receta está en `calle-5-carrera-7.ts`. */
 export const costadoDeLaCarrera8: readonly Detalle[] = [
   relieve(enLaDeLadrillo([11.7]), 12.5, PISO - 0.2, 0.2, 0.12, LADRILLO),
   conMarco(DE_LA_ESQUINA, { ancho: 1.05, base: PISO, alto: 2.4, marco: 0.18, piedra: LADRILLO }),
   { ...barandas(DE_LA_ESQUINA, 1.6, PISO, 1, 0.5), cantidad: 7 },
   relieve(DE_LA_ESQUINA, 1.4, PISO - 0.32, 0.14, 0.4, LADRILLO),
-  puertas(enLaDeLadrillo([8.4, 12.6]), 1.3),
+  ...puertasEnBajada(BAJO_EL_PISO, enLaDeLadrillo([8.4, 12.6]), 1.3),
   bajantes(enLaDeLadrillo([14.4]), 8, 6.6),
 ];
 
@@ -69,18 +72,18 @@ export const colaDeLaCarrera8 = {
     { muro: BLANCO, techo: TEJA, hierro: HIERRO },
     {
       occidente: [
-        puertas(enLaCola([20, 26.6]), 1.2),
+        ...puertasEnBajada(BAJO_EL_PISO, enLaCola([20, 26.6])),
         ventanas(enLaCola([23, 29.2]), 1, 1.9, 1.2),
         rejas(enLaCola([23, 29.2]), 1, 1.9, 1.2),
         conMarco(enLaCola([32.2]), {
           ancho: 1.4,
           base: 0,
-          alto: 2.7,
+          alto: 2.7 - BAJO_EL_PISO.desde,
           marco: 0.4,
           piedra: LADRILLO,
         }),
-        puertas(enLaCola([34.6]), 1),
-        puertas(enLaCola([37.1]), 2.2, 0x77736b),
+        ...puertasEnBajada(BAJO_EL_PISO, enLaCola([34.6]), 1),
+        ...puertasEnBajada(BAJO_EL_PISO, enLaCola([37.1]), 2.2, 0x77736b),
         faroles(enLaCola([24.8]), 2.4),
         canal(20.7, ALERO_DE_LA_COLA),
         desagues(enLaCola([21.5, 30.8]), ALERO_DE_LA_COLA),

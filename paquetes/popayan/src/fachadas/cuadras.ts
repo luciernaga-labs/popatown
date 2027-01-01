@@ -2,6 +2,7 @@ import { biblioteca } from './biblioteca.ts';
 import { calle1 } from './calle-1.ts';
 import { calle2Oriente } from './calle-2-oriente.ts';
 import { calle3 } from './calle-3.ts';
+import { calle3Carrera2 } from './calle-3-carrera-2.ts';
 import { calle3Carrera4 } from './calle-3-carrera-4.ts';
 import { calle3Carrera5 } from './calle-3-carrera-5.ts';
 import { calle3Carrera6 } from './calle-3-carrera-6.ts';
@@ -21,6 +22,8 @@ import { calle5Carrera5 } from './calle-5-carrera-5.ts';
 import { calle5Carrera6 } from './calle-5-carrera-6.ts';
 import { calle5Carrera7 } from './calle-5-carrera-7.ts';
 import { calle5Carrera8 } from './calle-5-carrera-8.ts';
+import { calle5Carrera9 } from './calle-5-carrera-9.ts';
+import { calle5Carrera10 } from './calle-5-carrera-10.ts';
 import { calle6Carrera3 } from './calle-6-carrera-3.ts';
 import { calle6Carrera4 } from './calle-6-carrera-4.ts';
 import { calle6Carrera5 } from './calle-6-carrera-5.ts';
@@ -29,11 +32,18 @@ import { calle6Carrera7 } from './calle-6-carrera-7.ts';
 import { calle6Carrera8 } from './calle-6-carrera-8.ts';
 import { calle6Carrera9 } from './calle-6-carrera-9.ts';
 import { calle6Carrera10A } from './calle-6-carrera-10a.ts';
+import { calle7Carrera4 } from './calle-7-carrera-4.ts';
+import { calle7Carrera5 } from './calle-7-carrera-5.ts';
+import { calle7Carrera6 } from './calle-7-carrera-6.ts';
+import { calle7Carrera7 } from './calle-7-carrera-7.ts';
+import { calle7Carrera8 } from './calle-7-carrera-8.ts';
+import { carrera2Norte } from './carrera-2-norte.ts';
 import { carrera3 } from './carrera-3.ts';
 import { carrera4 } from './carrera-4.ts';
 import { carrera5 } from './carrera-5.ts';
 import { carrera5Calle2 } from './carrera-5-calle-2.ts';
 import { carrera6 } from './carrera-6.ts';
+import { carrera6Sur } from './carrera-6-sur.ts';
 import { carrera7 } from './carrera-7.ts';
 import { carrera7Calle3 } from './carrera-7-calle-3.ts';
 import { carrera8 } from './carrera-8.ts';
@@ -42,6 +52,7 @@ import { carrera8Calle3 } from './carrera-8-calle-3.ts';
 import { carrera8Calle4 } from './carrera-8-calle-4.ts';
 import { carrera9Calle3 } from './carrera-9-calle-3.ts';
 import { carrera9Calle4 } from './carrera-9-calle-4.ts';
+import { carrera9Sur } from './carrera-9-sur.ts';
 import { carrera11Calle2 } from './carrera-11-calle-2.ts';
 import { carrera11Calle3 } from './carrera-11-calle-3.ts';
 import { carrera11Calle4 } from './carrera-11-calle-4.ts';
@@ -68,6 +79,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   parqueCaldas,
   calle2Oriente,
   calle3,
+  calle3Carrera2,
   calle3Carrera4,
   calle3Carrera5,
   calle3Carrera6,
@@ -87,6 +99,8 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle5Carrera6,
   calle5Carrera7,
   calle5Carrera8,
+  calle5Carrera9,
+  calle5Carrera10,
   calle6Carrera3,
   calle6Carrera4,
   calle6Carrera5,
@@ -96,6 +110,9 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle6Carrera8,
   calle6Carrera9,
   calle6Carrera10A,
+  calle7Carrera7,
+  calle7Carrera8,
+  carrera2Norte,
   carrera3,
   carrera4,
   carrera5,
@@ -109,6 +126,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera8Calle2,
   carrera9Calle3,
   carrera9Calle4,
+  carrera9Sur,
   carrera11Calle5,
   carrera11Calle4,
   carrera11Calle3,
@@ -123,6 +141,10 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },
   { 'edificio-197022286': sanFrancisco, 'conjunto-9900484': conventoDeSanFrancisco },
   recetasDeAntesDeLaReja,
+  calle7Carrera6,
+  carrera6Sur,
+  calle7Carrera4,
+  calle7Carrera5,
 ];
 
 /** Triángulos que puede tener un edificio, para celular. */
@@ -155,6 +177,10 @@ export const topes: Readonly<Record<string, number>> = {
   // Dos casas: una de cinco balcones y otra de doce rejas, con dos frentes. Propuesto, falta acordarlo.
   'conjunto-9900482': 3250,
 
+  // --- calle5Carrera9 ---
+  // Dos frentes de balcones, sobre la carrera 9 y sobre la calle 5. Propuesto, falta acordarlo.
+  'conjunto-10348851': 1900,
+
   // --- parqueCaldas ---
   // La Catedral: es lo primero que se ve al entrar. Propuesto, falta acordarlo.
   'edificio-197016003': 5200,
@@ -168,6 +194,12 @@ export const topes: Readonly<Record<string, number>> = {
   // La Gobernación y la Secretaría, con su frente de la carrera 6.
   'conjunto-9900472': 5200,
   'conjunto-9900473': 2200,
+
+  // --- calle7Carrera6 ---
+  // San Agustín: dos torres, dos naves y la portada de columnas. Acordado: 4.000.
+  'edificio-558023042': 2800,
+  // El claustro: 67 m sobre la calle 7, con dos portadas y doce balcones, y 42 sobre la carrera 7. Propuesto.
+  'conjunto-9820288': 2400,
 
   // --- calle3 ---
   // Cada uno junta una casa de dos pisos y una de uno. Artes da además a la carrera 6; la otra, a la 7.

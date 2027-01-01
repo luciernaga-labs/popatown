@@ -14,12 +14,15 @@ const SIN_CRUCE = 40;
 const SEMILLAS = 64;
 /** Metros. Cabe la mitad de la calzada más ancha, y así viaja en el mismo número que la semilla. */
 export const POR_SEMILLA = 16;
+/** En ese mismo número, después de las semillas, va qué tan gastada está la cuadra. */
+export const POR_GASTO = POR_SEMILLA * SEMILLAS;
+const GASTOS = { gastado: 1, roto: 2 };
 /** Un ángulo más cerrado sacaría la punta de la franja demasiado lejos. */
 const INGLETE_MAXIMO = 0.4;
 
 /**
  * Lo que se sabe de un punto de la calzada: metros desde el cruce anterior, metros a la derecha del eje, media
- * calzada con la semilla de su cuadra (negativa si es de concreto) y metros al cruce siguiente.
+ * calzada con la semilla de su cuadra y su gasto (negativa si es de concreto) y metros al cruce siguiente.
  */
 export type EnLaVia = readonly [desde: number, alLado: number, seccion: number, faltan: number];
 
@@ -37,6 +40,7 @@ export interface Franja {
 interface Lado {
   readonly ancho: number;
   readonly concreto: boolean;
+  readonly gasto: number;
 }
 
 interface Linea {
@@ -54,12 +58,12 @@ interface Linea {
 export function franjasDeCalzada(vias: readonly Via[], proyeccion: Proyeccion): Franja[] {
   const sueltas = vias
     .filter(({ superficie = 'calzada' }) => superficie === 'calzada')
-    .flatMap(({ trazado, ancho, pavimento, transito }): Linea[] => {
+    .flatMap(({ trazado, ancho, pavimento, gasto, transito }): Linea[] => {
       const puntos = trazado
         .map(proyeccion.aMetros)
         .filter((punto, i, todos) => i === 0 || metrosEntre(punto, todos[i - 1] ?? punto) > 0.01);
       if (puntos.length < 2) return [];
-      const lado = { ancho, concreto: pavimento === 'concreto' };
+      const lado = { ancho, concreto: pavimento === 'concreto', gasto: gasto ? GASTOS[gasto] : 0 };
       return [{ puntos, lados: puntos.slice(1).map(() => lado), deCarros: Boolean(transito) }];
     });
   const lineas = encadenar(sueltas);
@@ -222,7 +226,7 @@ function partirEnCuadras({ puntos, lados }: Linea, cortes: readonly number[], cu
     return { x: (b.x - a.x) / mide, z: (b.z - a.z) / mide };
   });
   let recorrido = 0;
-  return lados.flatMap(({ ancho, concreto }, i) => {
+  return lados.flatMap(({ ancho, concreto, gasto }, i) => {
     const [a, b, hacia] = [puntos[i], puntos[i + 1], rumbos[i]];
     if (!a || !b || !hacia) return [];
     const desde = recorrido;
@@ -254,7 +258,8 @@ function partirEnCuadras({ puntos, lados }: Linea, cortes: readonly number[], cu
       const fin = despues ?? largo + SIN_CRUCE;
       const semilla = (cual * 7 + cuadra * 13) % SEMILLAS;
       const seccion =
-        (semilla * POR_SEMILLA + Math.min(ancho / 2, POR_SEMILLA - 1)) * (concreto ? -1 : 1);
+        (gasto * POR_GASTO + semilla * POR_SEMILLA + Math.min(ancho / 2, POR_SEMILLA - 1)) *
+        (concreto ? -1 : 1);
       const contorno = orientar([
         [orilla(inicio, -1), orilla(final, -1), orilla(final, 1), orilla(inicio, 1)],
       ])[0];

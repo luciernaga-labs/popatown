@@ -46,6 +46,8 @@ export const lugares: readonly LugarConocido[] = [
   { nombre: 'Hotel Dann Monasterio', partes: ['conjunto-9900484'] },
   { nombre: 'Escuela Taller', partes: ['edificio-556832992'] },
   { nombre: 'Casa de la Moneda', partes: ['edificio-556809931'], alcance: 14 },
+  { nombre: 'Casa Museo Guillermo León Valencia', partes: ['calle-5-museo-valencia'] },
+  { nombre: 'Casa Museo Negret', partes: ['conjunto-10400735'] },
   { nombre: 'Iglesia de San José', partes: ['edificio-238624950', 'san-jose-atrio'] },
 
   // --- Hacia el sur y el oriente ---

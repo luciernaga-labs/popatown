@@ -11,6 +11,7 @@ import {
   ventanas,
 } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
+import { ESQUINA_DE_LA_CARRERA_11 } from './lotes-de-la-calle-5.ts';
 import { asomar, canal, conMarco, LADRILLO, MADERA, pintada, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
@@ -244,7 +245,7 @@ const casaDeColumnas: Receta = (() => {
 })();
 
 const BALCONES_ANGOSTOS = desdeLaIzquierda(12.5, [8.4, 10.9]);
-/** La beige de ventanas anchas, la blanca angosta de dos balcones y la esquina. Por la calle 5 no se ve. */
+/** La beige de ventanas anchas, la blanca angosta de dos balcones y la esquina. Las casas que siguen por la calle 5 van aparte. */
 const esquinaDeLaCalle5: Receta = (() => {
   const base = casona(DOS_PISOS, { muro: BLANCO, techo: TEJA, hierro: HIERRO }, {});
   const beige = pintada({ desde: -7.9, hasta: 7.9, alto: DOS_PISOS - 0.5, color: BEIGE }, [
@@ -264,11 +265,12 @@ const esquinaDeLaCalle5: Receta = (() => {
   ];
   return {
     ...base,
+    ...ESQUINA_DE_LA_CARRERA_11,
     fachada: {
       ...base.fachada,
       frentes: [
-        { mira: 'occidente', muro: 7, pisos: [], detalles: beige },
-        { mira: 'occidente', muro: 9, pisos: [], detalles: blanca },
+        { mira: 'occidente', muro: 8, pisos: [], detalles: beige },
+        { mira: 'occidente', muro: 10, pisos: [], detalles: blanca },
       ],
     },
   };

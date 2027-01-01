@@ -12,6 +12,8 @@ export interface Via {
   readonly superficie?: Superficie;
   /** De qué está hecha la calzada. Si falta, de asfalto. */
   readonly pavimento?: 'asfalto' | 'concreto';
+  /** Cómo está el asfalto: con más parches y grietas que las demás, o agrietado de lado a lado. Si falta, lo normal. */
+  readonly gasto?: 'gastado' | 'roto';
   /** Si falta, no pasan carros. */
   readonly transito?: Transito;
 }

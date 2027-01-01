@@ -105,6 +105,24 @@ test('la junta de las losas también puede ser de mortero claro', () => {
   expect(en(0.5, 0.399).claridad).toBeGreaterThan(en(0.5, 0.2).claridad);
 });
 
+test('las losas rotas llevan rajas oscuras en la mitad, y las enteras no', () => {
+  const oscuros = (rotas: number) => {
+    const en = leer({
+      tipo: 'losas',
+      hiladas: [2],
+      largo: 2,
+      junta: 0.02,
+      variacion: 0,
+      rotas,
+    });
+    return Array.from({ length: 800 }, (_, i) => en(i * 0.01, 1).claridad).filter(
+      (claridad) => claridad < NEUTRO * 0.8,
+    ).length;
+  };
+  // Cuatro losas: cada raja suma unos dos centímetros a los de su junta.
+  expect(oscuros(1)).toBeGreaterThan(oscuros(0) + 4);
+});
+
 test('las losetas quedan entre cintas a lo largo y a lo ancho', () => {
   const en = leer(DIBUJOS.losetas);
   expect(en(0.5, 0.1).otro).toBe(255);

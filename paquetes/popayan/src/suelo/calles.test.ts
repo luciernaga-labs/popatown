@@ -14,6 +14,7 @@ import { aplicarRecetas } from '../aplicar-recetas.ts';
 import { popayan } from '../index.ts';
 import { occidente } from '../occidente.ts';
 import { calles, cuadras, franjasDe, porCuadras } from './calles.ts';
+import { alinearCasas, franjasRectas } from './calles-6-y-7.ts';
 
 const { aMetros } = crearProyeccion(popayan.origen);
 const delMapa = [
@@ -21,7 +22,8 @@ const delMapa = [
   ...oriente.edificios,
   ...occidente.edificios,
 ] as unknown as readonly Edificio[];
-const originales = new Map(delMapa.map((edificio) => [edificio.id, edificio]));
+/** Con el frente de las calles 6 y 7 ya en su línea: alinearlo no es quitarle nada a la casa. */
+const originales = new Map(alinearCasas(delMapa).map((edificio) => [edificio.id, edificio]));
 const enMetros = (puntos: readonly Coordenada[]) => puntos.map(aMetros);
 const conEje = (vias: readonly Via[]) =>
   franjasDe(vias).map((franja) => ({ ...franja, eje: enMetros(franja.trazado) }));
@@ -32,6 +34,7 @@ const franjas = conEje(
     calles,
   ),
 );
+const rectas = franjasRectas.map(({ trazado, ancho }) => ({ eje: enMetros(trazado), ancho }));
 const casas = popayan.edificios.map(({ id, contorno, patios = [], fachada }) => ({
   id,
   fachada,
@@ -114,14 +117,14 @@ test('ensanchar solo quita lo que estorba: ninguna casa se parte ni desaparece',
   const PASO = 0.5;
   expect(casas.filter(({ id }) => originales.has(id))).toHaveLength(delMapa.length);
   // Solo cuida que haya qué revisar: baja cada vez que una de estas casas estrena receta.
-  expect(cambiadas.length).toBeGreaterThan(10);
+  expect(cambiadas.length).toBeGreaterThan(5);
   const perdidos = cambiadas.map(({ id, contorno }) => {
     const antes = enMetros(originales.get(id)?.contorno ?? []);
     const [xs, zs] = [antes.map(({ x }) => x), antes.map(({ z }) => z)];
     let puntos = 0;
     for (let x = Math.min(...xs); x < Math.max(...xs); x += PASO) {
       for (let z = Math.min(...zs); z < Math.max(...zs); z += PASO) {
-        const enCalle = franjas.some(
+        const enCalle = [...franjas, ...rectas].some(
           ({ eje, ancho }) => lejania(eje, { x, z }) < ancho / 2 + 0.1 && !pasado(eje, { x, z }),
         );
         // Un punto justo sobre el muro puede caer a cualquier lado.

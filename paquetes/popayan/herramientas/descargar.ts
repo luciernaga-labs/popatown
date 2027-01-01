@@ -22,6 +22,10 @@ const ZONAS = {
   norte: '2.4449,-76.6062,2.4462,-76.6035',
   /** La calle 6 hasta la carrera 11, y de ahí hasta la Lotería del Cauca, con media cuadra de sobra. */
   occidente: '2.4407,-76.6119,2.4467,-76.6058',
+  /** La carrera 2, de la calle 3 a la 1, con media cuadra de sobra. */
+  nororiente: '2.4428,-76.6022,2.4440,-76.6008',
+  /** La calle 7 entre las carreras 3 y 2, con lo que la une a la calle 6. */
+  sur: '2.4380,-76.6043,2.4389,-76.6025',
 };
 const nombres = Object.keys(ZONAS) as (keyof typeof ZONAS)[];
 const zona = nombres.find((nombre) => nombre === process.argv[2]);

@@ -108,6 +108,8 @@ export type Dibujo =
       readonly variacion: number;
       /** El tono de la junta frente al de la losa, que es 1. Con más de 1 es mortero claro. 0,5 si no se dice. */
       readonly tonoDeJunta?: number;
+      /** De 0 a 1. Qué parte está rajada, y a veces con una esquina perdida. Si falta, todas van enteras. */
+      readonly rotas?: number;
     }
   | {
       /** Losetas en relieve entre cintas de otro color. Ocupa su ancho una sola vez. */

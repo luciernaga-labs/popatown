@@ -16,7 +16,7 @@ const CIEGOS: Readonly<Record<string, readonly Rumbo[]>> = {
   'edificio-238624950': TODOS, // San José
   'conjunto-10302741': ['oriente'], // El Carmen: el costado de la iglesia
   'edificio-94796859': TODOS, // La Ermita
-  'edificio-558023042': TODOS, // San Agustín: no hay foto de su fachada
+  'edificio-558023042': TODOS, // San Agustín
   'edificio-95176831': TODOS, // Belén: falta su receta
 
   // --- Tapias y lotes ---
@@ -31,6 +31,10 @@ const CIEGOS: Readonly<Record<string, readonly Rumbo[]>> = {
 
   // --- Costados que en las fotos no tienen ventanas ---
   'edificio-754717617': ['sur'], // Portal El Molino, fotos de 2016 y 2017
+
+  // --- Costados sin foto que no se alcanzan a ver ---
+  'edificio-558013790': ['sur', 'oriente'], // Museo de Historia Natural
+  'edificio-754759981': ['norte', 'oriente'], // La casa blanca de al lado
 };
 
 /** Le dice a cada edificio qué lados tiene ciegos. Falla si alguno ya no está en el mapa. */

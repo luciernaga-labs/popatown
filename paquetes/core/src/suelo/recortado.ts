@@ -1,7 +1,7 @@
 import type { Ciudad, PisoRecortado } from '../ciudad/contrato.ts';
 import type { Anillo } from '../malla/poligonos.ts';
+import { escribirCifras, escribirPartidas, leerCifras, leerPartidas } from '../mapa/cifras.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
-import { escribirCifras, escribirPartidas, leerCifras, leerPartidas } from './cifras.ts';
 import { aspectoDe, NIVEL_CALZADA, type ParteDeSuelo, repartirSuelo, ubicar } from './repartir.ts';
 
 /** En metros. Así, multiplicando, salen los mismos números que entrega el recorte de polígonos. */

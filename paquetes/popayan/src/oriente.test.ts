@@ -1,6 +1,7 @@
 import { crearProyeccion, type Punto, rodea } from '@popatown/core';
 import { expect, test } from 'vitest';
 import centro from '../datos/centro.json' with { type: 'json' };
+import nororiente from '../datos/nororiente.json' with { type: 'json' };
 import mapa from '../datos/oriente.json' with { type: 'json' };
 import { popayan } from './index.ts';
 import { filas, oriente } from './oriente.ts';
@@ -21,6 +22,23 @@ test('la zona nueva no repite nada del centro', () => {
     const viejos = new Set(centro[lista].map(({ id }) => id));
     expect(mapa[lista].filter(({ id }) => viejos.has(id))).toEqual([]);
   }
+  const ids = [...popayan.edificios, ...popayan.vias].map(({ id }) => id);
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+});
+
+test('se puede caminar por la carrera 2 hasta el frente del Museo de Historia Natural', () => {
+  const ruta = [
+    [489, -10],
+    [522, -105],
+    [541, -156],
+    [594, -141],
+    [604, -134],
+  ].map(([x = 0, z = 0]) => ({ x, z }));
+  expect(ruta.filter((punto) => !rodea(bordeDelPaseo, punto))).toEqual([]);
+  expect(ruta.filter((punto) => plantas.some(({ borde }) => rodea(borde, punto)))).toEqual([]);
+  const calles = new Set(nororiente.vias.map(({ id }) => id));
+  const conCarros = popayan.vias.filter(({ id, transito }) => calles.has(id) && transito);
+  expect(conCarros).toEqual([]);
 });
 
 test('están todas las casas estimadas y ninguna se mete en otra', () => {
