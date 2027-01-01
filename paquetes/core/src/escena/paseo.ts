@@ -155,7 +155,6 @@ interface Ajustes {
 }
 
 const QUIETO = { adelante: 0, lado: 0, correr: false };
-const SIN_NADA: readonly Parqueado[] = [];
 const EN_EL_SUELO: Apoyos = { delante: 0, detras: 0, izquierda: 0, derecha: 0 };
 
 /** Un paseo a pie: junta lo que pide la persona, las reglas del mundo y los ojos. */
@@ -181,14 +180,16 @@ export function crearPaseo(
   let rumboDelCarro = 0;
   let suspension: Suspension | undefined;
   let apoyos: Apoyos = EN_EL_SUELO;
-  let alcanza = { jugador: mundo.jugador, parqueados: mundo.parqueados, cuales: SIN_NADA };
+  let alcanza:
+    | (Pick<typeof mundo, 'jugador' | 'parqueados'> & { readonly cuales: readonly Parqueado[] })
+    | undefined;
 
   const claseDe = (vehiculo: string) => entorno.calles?.vehiculos[vehiculo]?.clase;
   const enMoto = () => claseDe(mundo.jugador.carro?.vehiculo ?? '') === 'moto';
   /** A quiénes tiene a la mano. Solo se vuelve a buscar si algo cambió de sitio. */
   const buscarAlAlcance = () => {
     const { jugador, parqueados } = mundo;
-    if (alcanza.jugador !== jugador || alcanza.parqueados !== parqueados) {
+    if (alcanza?.jugador !== jugador || alcanza.parqueados !== parqueados) {
       alcanza = { jugador, parqueados, cuales: alAlcance(mundo, entorno) };
     }
     return alcanza.cuales;
