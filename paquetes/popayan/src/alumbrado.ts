@@ -38,11 +38,12 @@ export const alumbrado: Alumbrado = {
       horario: { prende: 18, apaga: 5.7, demora: 0.35 },
       alturas: [-2, -1, 4, 12],
     },
-    // Ámbar con el brillo mayor arriba, como en 2011. Falta confirmar si sigue así.
-    catedral: {
+    // Ámbar con el brillo mayor arriba. Así se ve San Francisco en un video de Alejandro (31-12-2026), ya prendida
+    // antes de las 6 p. m. y con el cielo claro. La Catedral se vio igual en fotos de 2011; su hora es estimada.
+    iglesias: {
       color: 0xffa53a,
       intensidad: 1.7,
-      horario: { prende: 18.4, apaga: 23, demora: 0.05 },
+      horario: { prende: 17.75, apaga: 23, demora: 0.05 },
       alturas: [0.5, 10.5, 13, 22],
     },
     // Alejandro confirmó el 29-dic-2026 que es «como morada».
@@ -62,7 +63,7 @@ export const alumbrado: Alumbrado = {
         [-76.6065893, 2.441384],
       ],
       6,
-      { grupo: 'catedral', radio: 7 },
+      { grupo: 'iglesias', radio: 7 },
     ),
     { id: 'reflector-cupula', grupo: 'cupula', en: [-76.6066238, 2.4410166], radio: 24, fuerza: 2 },
     // Por dentro de los dos portales del costado oriental.

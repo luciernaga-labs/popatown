@@ -2,18 +2,21 @@ import type { Arbol } from '@popatown/core';
 import { enSanFrancisco } from '../fachadas/san-francisco-planta.ts';
 
 /**
- * Las dos palmas de la plazoleta de San Francisco, frente a la Escuela Taller. Salen en fotos de 2012 (Natalia Egas
- * y Martinduquea) y 2014 (Minilleita); su alto y su puesto exacto son estimados.
+ * La palma real de la plazoleta de San Francisco, junto a la esquina de la Escuela Taller, en un video de Alejandro
+ * (31-12-2026). Las dos de las fotos de 2012 y 2014 ya no están: de una queda el tronco, que va en los objetos. El alto
+ * y el puesto son estimados.
  */
-export const palmasDeSanFrancisco: readonly Arbol[] = [12.4, 16.6].map((sale, i) => ({
-  id: `palma-san-francisco-${i + 1}`,
-  especie: 'palma-real',
-  en: enSanFrancisco(21.6, -sale),
-  altura: 9 + i * 0.7,
-  radioCopa: 2.7,
-  alturaLibre: 7.2,
-  radioTronco: 0.2,
-}));
+export const palmasDeSanFrancisco: readonly Arbol[] = [
+  {
+    id: 'palma-san-francisco',
+    especie: 'palma-real',
+    en: enSanFrancisco(20.6, -24.4),
+    altura: 10.4,
+    radioCopa: 3,
+    alturaLibre: 8,
+    radioTronco: 0.24,
+  },
+];
 
 /** La del antejardín del hotel, vista en una foto de Bernard Gagnon (19-01-2020). Alto y puesto son estimados. */
 export const palmaDelHotel: Arbol = {

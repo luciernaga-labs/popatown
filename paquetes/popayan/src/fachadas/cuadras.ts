@@ -54,6 +54,7 @@ import { herreria } from './herreria.ts';
 import { loteria } from './loteria.ts';
 import { museoValencia } from './museo-valencia.ts';
 import { parqueCaldas } from './parque-caldas.ts';
+import { recetasDeAntesDeLaReja } from './portada-del-convento.ts';
 import type { Receta } from './receta.ts';
 import { sanFrancisco } from './san-francisco.ts';
 import { teatro } from './teatro.ts';
@@ -121,6 +122,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   { 'edificio-556832992': escuelaTaller },
   { 'edificio-558017228': teatro, 'conjunto-9900463': museoValencia },
   { 'edificio-197022286': sanFrancisco, 'conjunto-9900484': conventoDeSanFrancisco },
+  recetasDeAntesDeLaReja,
 ];
 
 /** Triángulos que puede tener un edificio, para celular. */

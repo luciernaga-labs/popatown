@@ -36,6 +36,12 @@ export const largoDe = ({ ancho, alto }: Letrero): number => ancho / alto;
 /** Lo que se deja entre dos textos del mismo renglón, para que de lejos no se mezclen. */
 const AIRE = 0.5;
 
+/**
+ * Lo menos que mide un renglón, en altos de una mayúscula: 1.008 píxeles. Si midiera solo lo del texto más largo, una
+ * ciudad con muchos letreros cortos tendría una imagen angosta y muy alta.
+ */
+const LARGO_DE_RENGLON = 18;
+
 /** Dónde lee un letrero su texto en la imagen. */
 interface Puesto {
   readonly letrero: Letrero;
@@ -44,9 +50,9 @@ interface Puesto {
   readonly inicio: number;
 }
 
-/** Reparte los textos en renglones que miden lo que el más largo. En altos de una mayúscula. */
+/** Reparte los textos en renglones del mismo largo. En altos de una mayúscula. */
 export function acomodar(letreros: readonly Letrero[]) {
-  const largo = Math.max(...letreros.map(largoDe));
+  const largo = Math.max(LARGO_DE_RENGLON, ...letreros.map(largoDe));
   // Del más largo al más corto, y cada uno en el primer renglón donde quepa: así la imagen sale más baja.
   const porLargo = [...letreros].sort((uno, otro) => largoDe(otro) - largoDe(uno));
   /** Lo ocupado de cada renglón. */

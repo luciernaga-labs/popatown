@@ -36,6 +36,14 @@ const LINEA = 0.014;
 const ENTRE_CIRCULOS = 0.05;
 /** Metros. Las piezas de una cinta van atravesadas. */
 const PIEZA_DE_CINTA = 0.1;
+/** Las de un lado del cuadro que se repite: con más, los surcos se verían borrosos. */
+const BALDOSAS_POR_LADO = 4;
+/** Las lisas no tienen surcos que cuidar: van más, para que no se note cuáles se repiten. */
+const LISAS_POR_LADO = 8;
+/** En cada baldosa: cuántos surcos o botones caben a lo ancho, y qué parte del lado ocupa cada uno. */
+const ONDAS = { cuantas: 7, grosor: 0.034, vaiven: 0.1 };
+const SURCOS = { cuantos: 5, grosor: 0.036 };
+const BOTONES = { cuantos: 8, radio: 0.036 };
 const LADO_DE_CESPED = 3;
 const HOJAS_POR_METRO = 1100;
 
@@ -67,6 +75,8 @@ function escogerPintor(
       return pintarLosas(dibujo, lado);
     case 'losetas':
       return pintarLosetas(dibujo, lado);
+    case 'baldosas':
+      return pintarBaldosas(dibujo, lado);
     case 'ladrillos':
       return pintarLadrillos(dibujo, lado);
     case 'empedrado':
@@ -88,7 +98,13 @@ const alMultiplo = (metros: number, cada: number) =>
   Math.abs(metros - Math.round(metros / cada) * cada);
 
 function pintarLosas(
-  { hiladas, largo: deLosa, junta, variacion }: Extract<Dibujo, { tipo: 'losas' }>,
+  {
+    hiladas,
+    largo: deLosa,
+    junta,
+    variacion,
+    tonoDeJunta = JUNTA_DE_LOSA,
+  }: Extract<Dibujo, { tipo: 'losas' }>,
   lado: number,
 ) {
   const azar = crearAzar(1, 'losas', `${hiladas.length}`);
@@ -117,7 +133,7 @@ function pintarLosas(
     const cual = fila.cortes.findIndex((corte) => en < corte);
     const aLoLargo = Math.min(en - (fila.cortes[cual - 1] ?? 0), (fila.cortes[cual] ?? largo) - en);
     const lejos = Math.min(aLoLargo, v - fila.desde, fila.hasta - v);
-    tinta.claridad = mezclar(fila.tonos[cual] ?? 1, JUNTA_DE_LOSA, cubrir(lejos, junta, punto));
+    tinta.claridad = mezclar(fila.tonos[cual] ?? 1, tonoDeJunta, cubrir(lejos, junta, punto));
   };
   return { largo, ancho, pintor };
 }
@@ -189,6 +205,53 @@ const pintarCirculos: Figura = (a, b, largo, ancho, punto) => {
   const lejos = Math.min(alCentro, aLaEsquina);
   return mezclar(1.06, 0.7, cubrir(alMultiplo(lejos, ENTRE_CIRCULOS), LINEA, punto));
 };
+
+function pintarBaldosas(
+  { motivo, lado: deBaldosa, junta, partidas = 0 }: Extract<Dibujo, { tipo: 'baldosas' }>,
+  lado: number,
+) {
+  const cuantas = motivo === 'lisas' ? LISAS_POR_LADO : BALDOSAS_POR_LADO;
+  const largo = deBaldosa * cuantas;
+  const punto = largo / lado;
+  const azar = crearAzar(1, 'baldosas', motivo);
+  const tonos = Array.from({ length: cuantas ** 2 }, () => 0.96 + azar() * 0.1);
+  /** Casi todos los cortes van a lo largo. */
+  const cortes = tonos.map(() => {
+    if (azar() >= partidas) return undefined;
+    return azar() < 0.75 ? 'a lo largo' : 'a lo ancho';
+  });
+  const surco = (lejos: number, grosor: number) =>
+    mezclar(1.05, 0.55, cubrir(lejos * deBaldosa, grosor * deBaldosa, punto));
+  /** De 0 a 1 dentro de la baldosa. */
+  const relieve = {
+    lisas: () => 1,
+    ondas: (a: number, b: number) => {
+      const corrida = b + Math.sin(a * Math.PI * 2) * ONDAS.vaiven;
+      return surco(alMultiplo(corrida, 1 / ONDAS.cuantas), ONDAS.grosor);
+    },
+    surcos: (_: number, b: number) =>
+      surco(alMultiplo(b - 0.5 / SURCOS.cuantos, 1 / SURCOS.cuantos), SURCOS.grosor),
+    botones: (a: number, b: number) => {
+      const cada = 1 / BOTONES.cuantos;
+      const x = alMultiplo(a - cada / 2, cada);
+      const z = alMultiplo(b - cada / 2, cada);
+      const lejos = Math.sqrt(x * x + z * z) * deBaldosa;
+      return mezclar(0.9, 1.22, cubrir(lejos, BOTONES.radio * 2 * deBaldosa, punto));
+    },
+  }[motivo];
+  const pintor: Pintor = (u, v, tinta) => {
+    const [i, j] = [Math.floor(u / deBaldosa), Math.floor(v / deBaldosa)];
+    const cual = (j % cuantas) * cuantas + (i % cuantas);
+    const [a, b] = [u / deBaldosa - i, v / deBaldosa - j];
+    const claridad = relieve(a, b) * (tonos[cual] ?? 1);
+    const corte = cortes[cual];
+    const alCorte = corte ? Math.abs((corte === 'a lo largo' ? b : a) - 0.5) * deBaldosa : Infinity;
+    const lejos = Math.min(alMultiplo(u, deBaldosa), alMultiplo(v, deBaldosa), alCorte);
+    tinta.claridad = mezclar(claridad, JUNTA_DE_LOSETA, cubrir(lejos, junta, punto));
+    tinta.otro = 0;
+  };
+  return { largo, ancho: largo, pintor };
+}
 
 function pintarLadrillos(
   { ancho: deAncho, largo: deLargo, junta, viejos }: Extract<Dibujo, { tipo: 'ladrillos' }>,

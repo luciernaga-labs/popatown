@@ -1,5 +1,5 @@
-import type { Coordenada, Detalle } from '@popatown/core';
-import { bajantes, desagues, faroles, matas } from './adornos.ts';
+import type { Coordenada, Detalle, Pieza } from '@popatown/core';
+import { bajantes, desagues, faroles, matas, materas } from './adornos.ts';
 import {
   alNorte,
   alSur,
@@ -8,13 +8,14 @@ import {
   casona,
   desdeLaIzquierda,
   franja,
+  peldanos,
   puertas,
   rejas,
   ventanas,
 } from './casona.ts';
 import { FLORES, HIERRO, TEJA } from './colores.ts';
 import { cosechas } from './letreros.ts';
-import { canal, conMarco, relieve, sobreLaCalle } from './piezas.ts';
+import { canal, conMarco, relieve, sobreLaCalle, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 import { sanJose } from './san-jose.ts';
 
@@ -237,6 +238,48 @@ const balconesRojos = (en: readonly number[]): readonly Detalle[] => [
   { tipo: 'vano', en, ancho: 1.05, base: 4.35, alto: 2.35, fondo: 0.3, color: ROJO },
   { ...barandas(en, 1.35, 4.35, 0.95, 0.22), cantidad: 6 },
 ];
+// El piso bajo de la calle 4, según un video propio del proyecto (31-12-2026).
+const ROJO_OSCURO = 0x4f1c1f;
+const AZUL_GRISACEO = 0xa9b5c2;
+const PUERTAS_DE_LA_CALLE_4 = enLaCalle4([4.6, 45.4, 49.4, 57.6]);
+const ARCOS_DE_LA_CALLE_4 = enLaCalle4([22, 42.3]);
+const REJAS_DE_LA_CALLE_4 = enLaCalle4([9.8, 16.2, 28.6, 34, 53.4]);
+
+/** Reja de barriga en láminas: la de `piezas.ts` cuesta cinco veces más y aquí no cabe en el tope. */
+function rejaDeBarriga(en: readonly number[], base: number, alto: number, ancho: number): Detalle {
+  /** De abajo arriba: nace en el muro, se abomba y vuelve. */
+  const perfil = [
+    [0, 0.06],
+    [alto * 0.14, 0.32],
+    [alto, 0.1],
+  ] as const;
+  const barra = (x: number): Pieza => ({
+    forma: 'lamina',
+    filas: perfil.map(([y, z]) => [
+      [x - 0.018, y, z],
+      [x + 0.018, y, z],
+    ]),
+    color: HIERRO,
+  });
+  const travesano = (y: number, z: number): Pieza => ({
+    forma: 'lamina',
+    filas: [y, y + 0.045].map((altura) => [
+      [-ancho / 2, altura, z],
+      [ancho / 2, altura, z],
+    ]),
+    color: HIERRO,
+  });
+  return {
+    tipo: 'adorno',
+    en,
+    base,
+    piezas: [
+      ...Array.from({ length: 5 }, (_, i) => barra((i / 4 - 0.5) * ancho)),
+      travesano(alto * 0.14, 0.325),
+    ],
+  };
+}
+
 /**
  * Va de San José a la calle 4. En OpenStreetMap hay un vacío de 13 m junto a la iglesia que en las fotos no
  * se ve: aquí lo cierra un paño liso, por confirmar.
@@ -248,7 +291,8 @@ const casaLarga: Receta = {
     {
       oriente: [
         relieve(enLaLarga([(64.1 + FIN) / 2]), FIN - 64.1 - 0.02, 4.05, 0.25, 0.12),
-        { tipo: 'relieve', base: 0, alto: 0.8, vuelo: 0.04, color: 0x6c6b69 },
+        // El color es el de la calle 4: de este lado no hay video.
+        zocalo(AZUL_GRISACEO, 0.8),
         ...balconesRojos(DE_LA_LARGA),
         puertas(enLaLarga([65.8, 82.6]), 2.4, ROJO),
         puertas(enLaLarga([70.4, 74.6, 78.4]), 1.2, ROJO),
@@ -261,24 +305,37 @@ const casaLarga: Receta = {
       ],
       norte: [
         // Desde la carrera 8, con ±2 m: series de kaxtillo (24-06-2016) y alejo1595 (12-08-2016) en Mapillary.
-        { tipo: 'relieve', base: 0, alto: 1.1, vuelo: 0.04, color: 0x6c6b69 },
+        zocalo(AZUL_GRISACEO, 1.2),
         franja(),
         ...balconesRojos(EN_LA_CALLE_4),
-        matas(EN_LA_CALLE_4, 5.3, { ancho: 1.1, caida: 0.35, flores: FLORES }),
+        // Matas echadas en unos y materas en otros: todas echadas no caben en el tope.
+        matas(
+          EN_LA_CALLE_4.filter((_, i) => i % 3 === 1),
+          5.3,
+          { ancho: 1.1, caida: 0.35, flores: FLORES },
+        ),
+        materas(
+          EN_LA_CALLE_4.filter((_, i) => i % 3 !== 1),
+          5.3,
+          FLORES,
+          0.3,
+        ),
         ventanas(enLaCalle4([47, 52, 57.2]), 4.6, 2, 1, ROJO),
-        puertas(enLaCalle4([4.6, 45.4, 49.4, 57.6]), 1.2, ROJO),
+        puertas(PUERTAS_DE_LA_CALLE_4, 1.2, ROJO_OSCURO),
         {
           tipo: 'vano',
-          en: enLaCalle4([22, 42.3]),
+          en: ARCOS_DE_LA_CALLE_4,
           ancho: 1.5,
           base: 0,
           alto: 2.7,
           forma: 'arco',
           fondo: 0.3,
-          color: ROJO,
+          color: ROJO_OSCURO,
         },
-        ventanas(enLaCalle4([9.8, 16.2, 28.6, 34, 53.4]), 1.1, 2.1, 1.15, ROJO),
-        rejas(enLaCalle4([9.8, 16.2, 28.6, 34, 53.4]), 1.1, 2.1, 1.15),
+        peldanos(PUERTAS_DE_LA_CALLE_4, 1.5),
+        peldanos(ARCOS_DE_LA_CALLE_4, 1.8),
+        ventanas(REJAS_DE_LA_CALLE_4, 1.75, 2.05, 1.25, ROJO_OSCURO),
+        rejaDeBarriga(REJAS_DE_LA_CALLE_4, 1.7, 2.15, 1.4),
         faroles(enLaCalle4([19, 32.2, 56]), 2.6, 0.7),
         canal(60.3, ALERO),
         bajantes(enLaCalle4([14.6, 26.6, 38.6, 50]), ALERO),

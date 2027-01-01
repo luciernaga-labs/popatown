@@ -18,7 +18,7 @@ import type { Receta } from './receta.ts';
 
 // Carrera 11, en la diagonal de la calle 5 a la calle 4. Se miró en una serie de Mapillary de kaxtillo (18-02-2016),
 // en carro hacia el nororiente. El orden de casas, balcones y puertas es visto; los puestos (±1,5 m) y las alturas
-// (±0,5 m) salen de la perspectiva. El costado de la esquina por la calle 5 es de otra serie suya (29-07-2016). Los letreros de esas fotos no van: nadie ha confirmado que esos locales sigan.
+// (±0,5 m) salen de la perspectiva. La portada del colegio se vio en dos fotos propias de diciembre de 2026. El costado de la esquina por la calle 5 es de otra serie suya (29-07-2016). Los letreros de esas fotos no van: nadie ha confirmado que esos locales sigan.
 // Los puestos son metros por la calle, de la calle 5 hacia la 4, desde donde empieza cada casa.
 
 const BLANCO = 0xf2f0ea;
@@ -251,8 +251,40 @@ const cuadricula = (
   alto: number,
   ancho: number,
 ): Detalle[] => [ventanas(en, base, alto, ancho, VIDRIO), rejas(en, base, alto, ancho)];
+const LADRILLO_DEL_COLEGIO = 0x8a4f3a;
+const enLaPortada = (puestos: readonly number[]) => desdeLaIzquierda(8.86, puestos);
+/** La cara que cierra la carrera 11: vanos con marco de ladrillo y la puerta roja en medio. */
+const portadaDelColegio: readonly Detalle[] = [
+  zocalo(LADRILLO_DEL_COLEGIO, 0.55),
+  conMarco(enLaPortada([1.5, 4.4, 7.3]), {
+    ancho: 1.05,
+    base: 4.4,
+    alto: 1.6,
+    marco: 0.24,
+    piedra: LADRILLO_DEL_COLEGIO,
+    hoja: OSCURA,
+  }),
+  conMarco(enLaPortada([1.5, 7.3]), {
+    ancho: 1.05,
+    base: 1.1,
+    alto: 1.6,
+    marco: 0.24,
+    piedra: LADRILLO_DEL_COLEGIO,
+    hoja: OSCURA,
+  }),
+  conMarco(enLaPortada([4.4]), {
+    ancho: 1.6,
+    base: 0,
+    alto: 2.6,
+    marco: 0.2,
+    piedra: LADRILLO_DEL_COLEGIO,
+    hoja: 0x8e2326,
+  }),
+  canal(8.86, 7.2, 0xd9d8d2),
+];
+
 /** El costado del colegio Hogar Madre de Dios, de muro liso y ventanas altas de persiana. */
-const colegio: Receta = casona(
+const costadoDelColegio: Receta = casona(
   7.2,
   { muro: BLANCO, techo: TEJA, hierro: HIERRO },
   {
@@ -268,6 +300,17 @@ const colegio: Receta = casona(
     ],
   },
 );
+
+const colegio: Receta = {
+  ...costadoDelColegio,
+  fachada: {
+    ...costadoDelColegio.fachada,
+    frentes: [
+      ...costadoDelColegio.fachada.frentes,
+      { mira: 'norte', muro: 1, pisos: [], detalles: portadaDelColegio },
+    ],
+  },
+};
 
 export const carrera11Calle4: Readonly<Record<string, Receta>> = {
   'edificio-754705548': casaDelLocal,

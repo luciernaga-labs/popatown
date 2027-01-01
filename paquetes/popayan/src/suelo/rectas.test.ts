@@ -1,6 +1,7 @@
 import { crearProyeccion, crearRelieve, type Punto, repartirSuelo, restar } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from '../index.ts';
+import { sinPintura } from './medir.ts';
 
 const proyeccion = crearProyeccion(popayan.origen);
 const distancia = (a: Punto, b: Punto) => Math.hypot(b.x - a.x, b.z - a.z);
@@ -127,10 +128,10 @@ test('en el centro el bordillo no da escalones, menos donde una casa se sale', (
   /** El dentado del bordillo que sigue a una casa salida no cuenta: las casas no se mueven. */
   const PEGADO_A_UNA_CASA = 0.6;
   const casas = popayan.edificios.map(({ contorno }) => contorno.map(proyeccion.aMetros));
-  const calzada = repartirSuelo(popayan, proyeccion)
+  const calzada = repartirSuelo(sinPintura(popayan), proyeccion)
     .filter(({ superficie }) => superficie === 'calzada')
     .flatMap(({ anillos }) => anillos);
-  // Restarles nada las une: el borde de una flecha pintada no es un bordillo.
+  // Restarles nada las une.
   const escalones = restar(calzada, []).flatMap((anillo) =>
     anillo.flatMap((a, i) => {
       const [antes, b, despues] = [i - 1, i + 1, i + 2].map(

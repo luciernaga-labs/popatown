@@ -87,7 +87,7 @@ test('se camina sin cortes de la carrera 9 a la Lotería, por la calle 6, la car
   }
 });
 
-test('junto a las calles del recorrido no queda piso pelado, y la Casa de la Moneda tiene su adoquín', () => {
+test('junto a las calles del recorrido no queda piso pelado, y la Casa de la Moneda tiene su baldosa', () => {
   const parteEn = (p: Punto) =>
     relieve.partes.find(
       ({ anillos }) => anillos.filter((anillo) => rodea(anillo, p)).length % 2 === 1,
@@ -104,7 +104,7 @@ test('junto a las calles del recorrido no queda piso pelado, y la Casa de la Mon
     { x: -381.9, z: -252 },
     { x: -398.2, z: -211 },
   ]) {
-    expect(parteEn(en)?.dibujo?.cual).toBe('ladrillito');
+    expect(parteEn(en)?.dibujo?.cual).toBe('baldosa-de-surcos');
   }
 });
 

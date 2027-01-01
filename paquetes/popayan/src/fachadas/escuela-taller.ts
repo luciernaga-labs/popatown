@@ -364,7 +364,18 @@ const ZOCALO = [
   [3.45, 9.28],
 ] as const;
 
+/** Los reflectores cálidos bajo el alero, en un video de Alejandro (31-12-2026). Van entre ventana y ventana. */
+const reflectores: Detalle = {
+  tipo: 'adorno',
+  en: [-8.65, -4.65, 4.65, 8.65],
+  base: ALTO - 0.8,
+  separacion: 0.45,
+  piezas: [{ forma: 'caja', centro: [0, 0, 0], medidas: [0.24, 0.14, 0.16], color: NEGRO }],
+  foco: { grupo: 'iglesias', radio: 5, fuerza: 0.75, lampara: { altura: 0.05, radio: 0.11 } },
+};
+
 const frente: readonly Detalle[] = [
+  reflectores,
   deDosHojas,
   ...frontonPartido,
   ...enElMedio,

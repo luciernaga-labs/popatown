@@ -1,4 +1,4 @@
-import type { Detalle } from '@popatown/core';
+import type { Cuerpo, Detalle } from '@popatown/core';
 import { bajantes, faroles, materas } from './adornos.ts';
 import {
   alNorte,
@@ -6,20 +6,34 @@ import {
   balcones,
   barandas,
   casona,
+  entre,
   franja,
   parejos,
+  portada,
   puertas,
   ventanas,
   ventanasDeReja,
 } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
+import { enElMapa } from './lotes-del-molino.ts';
 import { ZOCALO } from './norte.ts';
-import { asomar, canal, MADERA, PIEDRA_CAFE, portadaDeArco, relieve, zocalo } from './piezas.ts';
+import {
+  asomar,
+  canal,
+  circulo,
+  MADERA,
+  PIEDRA_CAFE,
+  plano,
+  relieve,
+  type Trazo,
+  zocalo,
+} from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Carrera 6, de la calle 4 a la 3. Los puestos se calcularon por perspectiva sobre una serie de fotos de
 // Mapillary (alejo1595, 08-08-2016), ajustadas a las esquinas del mapa: ±1,5 m en las casas de dos pisos y ±2,5 m
-// en las de uno. Las alturas tienen ±10 %; los vuelos y los fondos son estimados.
+// en las de uno. Las alturas tienen ±10 %; los vuelos y los fondos son estimados. Las rejas de rombos, la portada de
+// piedra, el óvalo, el portón de ladrillo, la empalizada y el concreto salen de un video propio del proyecto (31-12-2026).
 
 const BLANCO = 0xf5f4f0;
 const VERDE_NEGRO = 0x1f2b27;
@@ -27,11 +41,64 @@ const LADRILLO = 0x9a6b54;
 const FLORES = 0xb8383a;
 export const VERDE_DEL_ZOCALO = 0x343d3a;
 const REJA_NEGRA = 0x2a2624;
+/** El del portón y sus dos ventanas: más gris, de tanto sol. */
+const LADRILLO_VIEJO = 0x93786b;
+const PIEDRA_LABRADA = 0x7f6d63;
+const PIEDRA_GRIS = 0x87827a;
+const CONCRETO = 0xb9b9b3;
+const MANCHA = 0x8b8c88;
 const colores = { muro: BLANCO, techo: TEJA, carpinteria: 0x33261f, hierro: HIERRO };
 
 /** De metros desde la calle 3 a metros desde el centro del muro. En la acera oriental el sur queda a la derecha. */
 const alOriente = alNorte;
 const alOccidente = alSur;
+
+/** Ventana honda con la reja de rombos pegada a la hoja. */
+const deRombos = (
+  en: readonly number[],
+  ancho: number,
+  base: number,
+  alto: number,
+  /** `cantidad` son los rombos a lo ancho. Artes lleva pocos para caber en su tope. */
+  { cantidad, ladrillo }: { readonly cantidad?: number; readonly ladrillo?: number } = {},
+): Detalle => ({
+  tipo: 'vano',
+  en,
+  ancho,
+  base,
+  alto,
+  fondo: 0.3,
+  ...(ladrillo !== undefined && { marco: { ancho: ladrillo, color: LADRILLO_VIEJO } }),
+  dentro: [
+    {
+      ...barandas([0], ancho, base, alto, 0),
+      material: 'rombos',
+      ...(cantidad !== undefined && { cantidad }),
+    },
+  ],
+});
+
+/** Lo que el agua ha ido tiznando desde arriba, en un muro de ese ancho. Cae de `techo`. */
+const manchas = (ancho: number, techo: number): readonly Detalle[] => {
+  const chorreada: Trazo = [
+    [0.5, 0],
+    [-0.5, 0],
+    [-0.42, -1.1],
+    [-0.2, -0.7],
+    [-0.05, -2.1],
+    [0.18, -0.9],
+    [0.4, -1.5],
+  ];
+  return [-0.3, 0.08, 0.36].map((parte, i) =>
+    plano(
+      [parte * ancho],
+      techo,
+      0.05,
+      chorreada.map(([x, y]) => [x * ancho * (i === 1 ? 0.34 : 0.22), y * (i === 1 ? 0.7 : 1)]),
+      MANCHA,
+    ),
+  );
+};
 
 // --- Acera oriental ---
 
@@ -63,6 +130,11 @@ const casaDeLaEsquina: Receta = casona(ALTO_DE_LA_ESQUINA, colores, {
     puertas(EJES_DE_LA_ESQUINA.slice(1), 1.1, REJA_NEGRA),
     bajantes(enLaEsquina([9.7]), ALTO_DE_LA_ESQUINA, 4.3),
   ],
+  // Lo que asoma sobre las casitas: concreto sin pañetar.
+  sur: [
+    { tipo: 'relieve', base: 4.4, alto: 3.3, vuelo: 0.03, color: CONCRETO },
+    ...manchas(14.5, 7.68),
+  ],
 });
 
 /**
@@ -93,6 +165,28 @@ const casasBajas: Receta = {
     [-76.6054516, 2.4427502],
   ],
 };
+/**
+ * El cuerpo de concreto que se asoma detrás, pegado a la casa de la esquina. En el video se ve por encima de los
+ * techos: el retiro, el tamaño y la altura son estimados.
+ */
+const ALTO_DEL_CONCRETO = 8.8;
+const cuerpoDeConcreto: Cuerpo = {
+  techo: 'plano',
+  desde: 3.5,
+  altura: ALTO_DEL_CONCRETO,
+  colores: { muro: CONCRETO, techo: 0x8f8f8a },
+  contorno: enElMapa([
+    [102.4, -101.9],
+    [109.3, -99.6],
+    [112.4, -108.7],
+    [105.5, -111.1],
+  ]),
+  frentes: [
+    { mira: 'sur', pisos: [], detalles: manchas(7.3, ALTO_DEL_CONCRETO - 0.02) },
+    { mira: 'occidente', pisos: [], detalles: manchas(9.6, ALTO_DEL_CONCRETO - 0.02) },
+  ],
+};
+
 const conLaVieja: Receta = {
   ...casasBajas,
   fachada: {
@@ -114,11 +208,12 @@ const conLaVieja: Receta = {
           [-76.6054516, 2.4427502],
         ],
       },
+      cuerpoDeConcreto,
     ],
   },
 };
 
-/** Una casita angosta, y al lado el lote cerrado con una empalizada de tablas. */
+/** Una casita angosta, y al lado el lote cerrado con una empalizada de tablas amarillas y negras. */
 const casaAngosta: Receta = {
   ...casona(4.5, colores, {
     occidente: [
@@ -136,7 +231,8 @@ const casaAngosta: Receta = {
     [-76.6054775, 2.4426679],
   ],
 };
-const TABLAS = 0x9d948a;
+const AMARILLO = 0xd0a552;
+const ALTO_DE_LAS_TABLAS = 2.5;
 const conEmpalizada: Receta = {
   ...casaAngosta,
   fachada: {
@@ -144,8 +240,8 @@ const conEmpalizada: Receta = {
     cuerpos: [
       {
         techo: 'plano',
-        altura: 2.1,
-        colores: { muro: TABLAS },
+        altura: ALTO_DE_LAS_TABLAS,
+        colores: { muro: AMARILLO },
         contorno: [
           [-76.6054906, 2.4426345],
           [-76.6054792, 2.4426685],
@@ -156,7 +252,7 @@ const conEmpalizada: Receta = {
           {
             mira: 'occidente',
             pisos: [],
-            detalles: [relieve(parejos(4, 9), 0.05, 0, 2.1, 0.03, 0x5f5850)],
+            detalles: [relieve(parejos(4, 9), 0.22, 0, ALTO_DE_LAS_TABLAS, 0.03, 0x2a2826)],
           },
         ],
       },
@@ -195,6 +291,7 @@ const casaLarga: Receta = casona(
 const enArtes = alOccidente(5.6, 51.9);
 export const ALTO_DE_ARTES = 8.8;
 const [PORTADA_DE_ARTES = 0] = enArtes([30.5]);
+const DE_LADRILLO = enArtes([26.6, 34.4]);
 const REJAS_DE_ARTES = enArtes([10.8, 20.5, 38.4, 45]);
 
 /** Repisa de yeso de dos escalones encima de una ventana. */
@@ -203,26 +300,40 @@ const repisas = (en: readonly number[]): readonly Detalle[] => [
   relieve(en, 1.8, 3.44, 0.14, 0.24),
 ];
 
+/** Portón en arco de ladrillo entre dos pilastras de piedra, con un pedazo de muro blanco de por medio. */
+const portonDeLadrillo = (en: number): readonly Detalle[] => {
+  const pilastras = [en - 1.85, en + 1.85];
+  return [
+    {
+      tipo: 'vano',
+      en: [en],
+      ancho: 1.9,
+      base: 0,
+      alto: 3.2,
+      forma: 'arco',
+      fondo: 0.4,
+      color: 0x2b2d2f,
+      marco: { ancho: 0.34, color: LADRILLO_VIEJO },
+    },
+    relieve(pilastras, 0.48, 0.5, 3.15, 0.14, PIEDRA_GRIS),
+    relieve(pilastras, 0.58, 0, 0.5, 0.18, 0xe4e1d8),
+    relieve([en], 4.4, 3.65, 0.28, 0.24, PIEDRA_GRIS),
+  ];
+};
+
 export const artesEnLaCarrera6: readonly Detalle[] = [
   canal(46.3, ALTO_DE_ARTES),
   franja(4.1, 0.2, 0.07),
   // Franja amarilla bajo el alero.
   { tipo: 'relieve', base: 8.05, alto: 0.3, vuelo: 0.05, color: 0xc99a45 },
-  ...balcones(REJAS_DE_ARTES, { piso: 4.5, ancho: 1.7, barrotes: 7 }),
-  ...ventanasDeReja(REJAS_DE_ARTES, 1.1, undefined, 0.9, 2.2),
+  ...balcones(REJAS_DE_ARTES, { piso: 4.5, ancho: 1.7, barrotes: 6 }),
+  deRombos(REJAS_DE_ARTES, 1.1, 0.9, 2.2, { cantidad: 2 }),
   ...repisas(REJAS_DE_ARTES),
-  ...portadaDeArco(PORTADA_DE_ARTES, { ancho: 1.8, alto: 3.1, friso: 0.5 }),
+  ...portonDeLadrillo(PORTADA_DE_ARTES),
   ...balcones([PORTADA_DE_ARTES], { piso: 4.5, ancho: 2.6, mensula: false, barrotes: 9 }),
-  // A cada lado de la portada, una ventana con marco de ladrillo.
-  {
-    tipo: 'vano',
-    en: enArtes([26.6, 34.4]),
-    ancho: 0.8,
-    base: 1.1,
-    alto: 1.8,
-    fondo: 0.3,
-    marco: { ancho: 0.22, color: LADRILLO },
-  },
+  // A cada lado del portón, una ventana con marco y repisa de ladrillo.
+  deRombos(DE_LADRILLO, 0.8, 1.1, 1.8, { cantidad: 2, ladrillo: 0.22 }),
+  relieve(DE_LADRILLO, 1.5, 0.74, 0.16, 0.14, LADRILLO_VIEJO),
   puertas(enArtes([49]), 1.1, MADERA),
   materas(REJAS_DE_ARTES.slice(1), 5.4, FLORES),
   faroles(enArtes([16.5, 41.8]), 2.7, 0.8),
@@ -239,22 +350,43 @@ export const carrera6: Readonly<Record<string, Receta>> = {
   'conjunto-9900468': casaLarga,
 };
 
-/** Desde la carrera se cuentan balcones con materas cada 4,5 o 5 m, con vanos hondos debajo. Los puestos son estimados. */
-const costadoDelParque = (
-  largo: number,
-  altura: number,
-  cuantos: number,
-  piso: number,
-  antepecho = 0.7,
-): readonly Detalle[] => {
-  const ejes = parejos(largo, cuantos);
+/** Desde la carrera se cuentan balcones cada 4,5 o 5 m, con ventanas hondas debajo. Los puestos son estimados. */
+const balconesDelParque = (ejes: readonly number[], piso: number): readonly Detalle[] => [
+  franja(piso - 0.35, 0.2, 0.07),
+  ...balcones(ejes, { piso, ancho: 1.7, mensula: false, barrotes: 6 }),
+];
+
+const ventanasDelParque = (en: readonly number[], antepecho: number): readonly Detalle[] => [
+  deRombos(en, 1, antepecho, 2.8 - antepecho),
+  relieve(en, 1.6, 3.2, 0.2, 0.16),
+];
+
+/** Portada de arenisca: pilastras estriadas sobre pedestales, capitel y cornisa. La talla fina no va. */
+const portadaLabrada = (en: number): readonly Detalle[] => {
+  const pilastras = [en - 1.21, en + 1.21];
   return [
-    franja(piso - 0.35, 0.2, 0.07),
-    ...balcones(ejes, { piso, ancho: 1.7, mensula: false, barrotes: 6 }),
-    ventanas(ejes, antepecho, 2.8 - antepecho, 1),
-    relieve(ejes, 1.6, 3.2, 0.2, 0.16),
-    faroles([(ejes[1] ?? 0) + largo / cuantos / 2], 2.7, 0.7),
-    bajantes([(ejes[2] ?? 0) + largo / cuantos / 2], altura, piso - 0.1),
+    ...portada(en, { piso: 0.15, alto: 3, dintel: 0.45, piedra: PIEDRA_LABRADA, hoja: 0x23282c }),
+    relieve([en], 1.84, 0, 0.15, 0.1, PIEDRA_LABRADA),
+    relieve(pilastras, 0.74, 0, 0.95, 0.28, PIEDRA_LABRADA),
+    relieve(pilastras, 0.74, 2.85, 0.3, 0.27, PIEDRA_LABRADA),
+    relieve(
+      pilastras.flatMap((eje) => [eje - 0.14, eje + 0.14]),
+      0.08,
+      0.95,
+      1.9,
+      0.21,
+      0x65554d,
+    ),
+  ];
+};
+
+/** Un óvalo hundido en el muro: la sombra de arriba asoma detrás del fondo, un poco corrido. */
+const ovaloHundido = (en: number): readonly Detalle[] => {
+  const ovalo = (ancho: number, alto: number): Trazo =>
+    circulo(0.5, 14).map(([x, y]) => [x * ancho, y * alto]);
+  return [
+    plano([en], 3.1, 0.012, ovalo(0.95, 1.6), 0xa9a49b),
+    plano([en + 0.03], 3.04, 0.018, ovalo(0.85, 1.46), 0xdad6cc),
   ];
 };
 
@@ -263,6 +395,8 @@ const costado = (detalles: readonly Detalle[]) => ({
   pisos: [],
   detalles,
 });
+
+const EJES_DE_LA_GOBERNACION = parejos(19.6, 4);
 
 /**
  * Le suma a la Gobernación su frente de la carrera. Va en un cuerpo aparte: su contorno tiene más adentro otro
@@ -285,18 +419,42 @@ export function gobernacionConCarrera6(gobernacion: Receta): Receta {
             [-76.6057208, 2.4424841],
             [-76.6056677, 2.4426516],
           ]),
-          frentes: [costado([...ZOCALO, ...costadoDelParque(19.6, altura, 4, 4.6, 1.6)])],
+          frentes: [
+            costado([
+              ...ZOCALO,
+              ...balconesDelParque(EJES_DE_LA_GOBERNACION, 4.6),
+              ...ventanasDelParque(EJES_DE_LA_GOBERNACION, 1.6),
+              faroles(entre(EJES_DE_LA_GOBERNACION, [1]), 2.7, 0.7),
+              bajantes(entre(EJES_DE_LA_GOBERNACION, [2]), altura, 4.5),
+            ]),
+          ],
         },
       ],
     },
   };
 }
 
-/** Le suma a la Secretaría de Educación su frente de la carrera. */
+const EJES_DE_LA_SECRETARIA = parejos(27.1, 6);
+const [, , EJE_DE_LA_PORTADA = 0, EJE_DEL_OVALO = 0] = EJES_DE_LA_SECRETARIA;
+
+/** Le suma a la Secretaría de Educación su frente de la carrera, con la portada a 11 m del parque (±2 m). */
 export const secretariaConCarrera6 = ({ fachada, ...secretaria }: Receta): Receta => ({
   ...secretaria,
   fachada: {
     ...fachada,
-    frentes: [...fachada.frentes, costado(costadoDelParque(27.1, 8.5, 6, 4.4))],
+    frentes: [
+      ...fachada.frentes,
+      costado([
+        ...balconesDelParque(EJES_DE_LA_SECRETARIA, 4.4),
+        ...ventanasDelParque(
+          EJES_DE_LA_SECRETARIA.filter((eje) => eje !== EJE_DE_LA_PORTADA && eje !== EJE_DEL_OVALO),
+          0.9,
+        ),
+        ...portadaLabrada(EJE_DE_LA_PORTADA),
+        ...ovaloHundido(EJE_DEL_OVALO),
+        faroles(entre(EJES_DE_LA_SECRETARIA, [0]), 2.7, 0.7),
+        bajantes(entre(EJES_DE_LA_SECRETARIA, [2]), 8.5, 4.3),
+      ]),
+    ],
   },
 });

@@ -308,18 +308,20 @@ const arbustos: readonly Objeto[] = JARDINES.flatMap((jardin, i) =>
 
 // --- El antejardín ---
 
+/** Blancas y bajas, como en un video de Alejandro (31-12-2026). */
 const matera: Modelo = {
   piezas: [
     torno(
       [0, 0, 0],
       [
-        [0.22, 0],
-        [0.36, 0.55],
-        [0.4, 0.6],
-        [0, 0.56],
+        [0.24, 0],
+        [0.42, 0.16],
+        [0.44, 0.34],
+        [0.36, 0.44],
+        [0, 0.4],
       ],
-      6,
-      0xa5573a,
+      8,
+      0xe9e5da,
     ),
     ...Array.from({ length: 7 }, (_, i): Pieza => {
       const giro = (i / 7) * Math.PI * 2;
@@ -328,9 +330,9 @@ const matera: Modelo = {
         forma: 'lamina',
         filas: (
           [
-            [0, 0.55, 0.03],
-            [0.45, 1.45, 0.13],
-            [0.95, 1.3, 0.02],
+            [0, 0.4, 0.03],
+            [0.4, 1.1, 0.13],
+            [0.85, 0.95, 0.02],
           ] as const
         ).map(([lejos, y, medio]): Medida[] => [
           [dx * lejos - dz * medio, y, dz * lejos + dx * medio],

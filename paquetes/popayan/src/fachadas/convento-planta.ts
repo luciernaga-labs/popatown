@@ -44,12 +44,15 @@ const [SUR, NORTE] = [PATIO.sur - CORREDOR, PATIO.norte + CORREDOR];
 const [ESTE, OESTE] = [PATIO.oriente + CORREDOR, PATIO.occidente - CORREDOR];
 export const FONDO_DEL_ZAGUAN = SUR;
 
+/** El cuerpo bajo que sigue a la reja. Va como edificio aparte porque está a la altura del andén. Contado como en `enSanFrancisco`. */
+export const PORTADA = { sur: 0.5, norte: 11.6, oriente: 100.3, occidente: 110.82 } as const;
+
 /** El zaguán abre el contorno hasta el patio: así se puede entrar. */
 export const CONTORNO: readonly Coordenada[] = [
   ...lote([
     [MURO, 100.32],
-    [-3.63, 100.3],
-    [-3.65, 110.82],
+    // El mapa sigue hasta 4 m sobre el andén. En el video esa parte es la portada blanca, en línea con la reja.
+    [PORTADA.norte, PORTADA.oriente],
     [11.6, 110.84],
     [24.66, 110.86],
     [24.66, 103.7],
