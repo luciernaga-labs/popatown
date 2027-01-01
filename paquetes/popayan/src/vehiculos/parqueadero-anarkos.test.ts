@@ -2,7 +2,7 @@ import {
   circulosDe,
   crearCalles,
   crearChoques,
-  crearChoquesDeCarro,
+  crearChoquesDeCalzada,
   crearProyeccion,
   crearRelieve,
   parquear,
@@ -19,7 +19,7 @@ import { parqueadosEnElAnarkos } from './parqueadero-anarkos.ts';
 const proyeccion = crearProyeccion(popayan.origen);
 const relieve = crearRelieve(popayan, proyeccion);
 const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion));
-const deCarro = crearChoquesDeCarro(relieve, choques);
+const deCarro = crearChoquesDeCalzada(relieve, choques);
 const guardados = ponerALaMano({ ...trafico, aLaMano: parqueadosEnElAnarkos }, proyeccion, 0);
 const ocupan = guardados.map(({ vehiculo, ...pose }) => {
   const { largo = 0, ancho = 0 } = vehiculos[vehiculo] ?? {};

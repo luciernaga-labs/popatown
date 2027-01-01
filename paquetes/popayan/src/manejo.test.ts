@@ -3,10 +3,12 @@ import {
   avanzar,
   bajarse,
   circulosDe,
+  crearArriba,
   crearAzar,
   crearCalles,
   crearChoques,
-  crearChoquesDeCarro,
+  crearChoquesDeCalzada,
+  crearFirme,
   crearMundo,
   crearProyeccion,
   crearRelieve,
@@ -27,14 +29,17 @@ import { popayan } from './index.ts';
 const proyeccion = crearProyeccion(popayan.origen);
 const relieve = crearRelieve(popayan, proyeccion);
 const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion));
-const deCarro = crearChoquesDeCarro(relieve, choques);
+const deCarro = crearChoquesDeCalzada(relieve, choques);
 const calles = crearCalles(popayan, proyeccion);
+const firme = crearFirme(relieve);
 const { trafico } = popayan;
 if (!calles || !trafico) throw new Error('Popayán se quedó sin carros');
 const { red, vehiculos } = calles;
 const parqueados = parquear(calles, trafico, deCarro);
-const manejo = { choques: deCarro, inicio: parqueados };
-const solo = { choques, manejo, calles };
+const manejo = { firme, inicio: parqueados };
+const arriba = crearArriba(relieve);
+if (!arriba) throw new Error('Popayán se quedó sin puentes');
+const solo = { choques, arriba, manejo, calles };
 /** Sin nadie más en la calle. */
 const vacia = (() => {
   const { circulacion: _, ...mundo } = crearMundo(popayan, solo);
@@ -70,16 +75,48 @@ const estaEnLaCalzada = ({ jugador }: Mundo) => {
   const { largo, ancho } = medidasDe(jugador.carro?.vehiculo ?? '');
   return circulosDe(jugador, largo, ancho).every((en) => deCarro.cabe(en, ancho / 2 - 0.01));
 };
-/** Si con algún pedal y algún giro anda un buen pedazo en dos segundos. */
-const puedeSalir = (mundo: Mundo) =>
-  [1, -1].some((adelante) =>
-    [0, 1, -1].some((lado) => {
-      let luego = mundo;
-      for (let i = 0; i < 120; i++) luego = avanzar(luego, pedir(adelante, lado), solo);
-      const { x, z } = luego.jugador;
-      return Math.hypot(x - mundo.jugador.x, z - mundo.jugador.z) > 2;
-    }),
+/** Que ninguna parte esté metida en un muro, un árbol, una banca o una baranda. */
+const cabeEntero = ({ jugador }: Mundo) => {
+  const { largo, ancho } = medidasDe(jugador.carro?.vehiculo ?? '');
+  return circulosDe(jugador, largo, ancho).every((en) =>
+    (arriba.quedaArriba(en, jugador.arriba === true) ? arriba.choques : choques).cabe(
+      en,
+      ancho / 2 - 0.01,
+    ),
   );
+};
+/** Maneja derecho hacia un punto hasta quedar a esos metros, y dice por dónde pasó. */
+const irA = (mundo: Mundo, { x, z }: { x: number; z: number }, cerca: number, segundos: number) => {
+  const pasos = [mundo];
+  for (let paso = 0; paso < 60 * segundos; paso++) {
+    const { jugador } = mundo;
+    if (Math.hypot(jugador.x - x, jugador.z - z) < cerca) break;
+    const falta = Math.sin(Math.atan2(x - jugador.x, jugador.z - z) - jugador.rumbo);
+    mundo = avanzar(mundo, pedir(0.5, falta * 3), solo);
+    pasos.push(mundo);
+  }
+  const { jugador } = mundo;
+  return { mundo, pasos, falta: Math.hypot(jugador.x - x, jugador.z - z) };
+};
+/** Si maniobrando un rato anda un buen pedazo, como quien saca el carro de un sitio apretado. */
+const puedeSalir = (mundo: Mundo) => {
+  const azar = crearAzar(1, 'paseo', 'salir');
+  const maniobras = [
+    ...[1, -1].flatMap((adelante) => [0, 1, -1].map((lado) => () => pedir(adelante, lado))),
+    () => pedir(azar() < 0.5 ? 1 : -1, azar() * 2 - 1),
+  ];
+  return maniobras.some((maniobra) => {
+    let luego = mundo;
+    let orden = maniobra();
+    for (let i = 1; i < 60 * 40; i++) {
+      if (i % 40 === 0) orden = maniobra();
+      luego = avanzar(luego, orden, solo);
+      const { x, z } = luego.jugador;
+      if (Math.hypot(x - mundo.jugador.x, z - mundo.jugador.z) > 3) return true;
+    }
+    return false;
+  });
+};
 const esMoto = ({ vehiculo }: Parqueado) => vehiculos[vehiculo]?.clase === 'moto';
 const alParque = parqueados.toSorted((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
 const cercaDelParque = alParque.find((uno) => !esMoto(uno));
@@ -147,51 +184,163 @@ describe('al manejar', () => {
     ['en carro', cercaDelParque],
     ['en moto', moto],
   ])(
-    'diez minutos sin rumbo %s: no se sale de la calzada, no se mete en nada ni queda atrapado',
+    'diez minutos sin rumbo %s: anda por donde sea, no se mete en nada ni queda atrapado',
     (_, suyo) => {
       const azar = crearAzar(2, 'paseo', 'en carro');
       let mundo = enCarro(vacia, suyo);
       let [adelante, lado] = [1, 0];
       let desde: Pose = mundo.jugador;
       const visitados = new Set<string>();
+      let fuera = 0;
       for (let i = 1; i <= 36_000; i++) {
         if (i % 45 === 0) [adelante, lado] = [azar() < 0.8 ? 1 : -1, azar() * 2 - 1];
         mundo = avanzar(mundo, pedir(adelante, lado, azar() < 0.5), solo);
-        if (i % 20 === 0) expect(estaEnLaCalzada(mundo)).toBe(true);
+        if (i % 20 === 0) {
+          const { x, z } = mundo.jugador;
+          expect(cabeEntero(mundo), `${x}, ${z}`).toBe(true);
+          if (!estaEnLaCalzada(mundo)) fuera++;
+        }
         const { x, z } = mundo.jugador;
         visitados.add(`${Math.round(x / 10)},${Math.round(z / 10)}`);
         if (i % 1200 !== 0) continue;
-        if (Math.hypot(x - desde.x, z - desde.z) < 2) expect(puedeSalir(mundo)).toBe(true);
+        if (Math.hypot(x - desde.x, z - desde.z) < 2)
+          expect(puedeSalir(mundo), JSON.stringify(mundo.jugador)).toBe(true);
         desde = mundo.jugador;
       }
       expect(visitados.size).toBeGreaterThan(20);
+      expect(fuera).toBeGreaterThan(100);
     },
     60_000,
   );
 
   test.each([
-    ['el anillo del parque', { x: 79.3, z: -56 }, { x: 0, z: 0 }],
-    ['la subida de la Ermita', { x: 318, z: 150 }, { x: 375, z: 167 }],
-  ])('no entra a %s', (_, sale, hacia) => {
-    const cerca = red.sitios.toSorted(
-      (a, b) => Math.hypot(a.x - sale.x, a.z - sale.z) - Math.hypot(b.x - sale.x, b.z - sale.z),
-    );
-    let probados = 0;
-    for (const { x, z } of cerca.slice(0, 12)) {
-      const rumbo = Math.atan2(hacia.x - x, z - hacia.z);
-      let mundo = enCarro(vacia, { ...cercaDelParque, x, z, rumbo });
-      if (!estaEnLaCalzada(mundo)) continue;
-      probados++;
-      for (let paso = 0; paso < 60 * 8; paso++) {
-        const { jugador } = mundo;
-        const quiere = Math.atan2(hacia.x - jugador.x, jugador.z - hacia.z);
-        const falta = Math.sin(quiere - jugador.rumbo);
-        mundo = avanzar(mundo, pedir(1, falta * 3, true), solo);
+    ['la moto', moto],
+    ['el carro', cercaDelParque],
+  ])(
+    '%s entra al anillo por la esquina de la Torre del Reloj y cruza el parque de lado a lado',
+    (_, suyo) => {
+      const esquina = { x: -69, z: 36 };
+      const camino = (
+        [
+          [-60, 35.5],
+          [-54, 29.5],
+          [-45, 20.5],
+          [-36, 11.5],
+          [-30, 5.5],
+          [-26, 0],
+          [-22, -0.3],
+          [-17, -0.3],
+          [-10, 0.5],
+          [4, 3],
+          [10, -0.5],
+          [16, -6.5],
+          [25, -12.5],
+          [34, -15.5],
+          [43, -15.5],
+          [52, -20],
+        ] as const
+      ).map(([x, z]) => ({ x, z }));
+      let mundo = enCarro(vacia, { ...suyo, ...esquina, rumbo: Math.PI / 2 });
+      expect(relieve.alturaEn(mundo.jugador) - relieve.terrenoEn(mundo.jugador)).toBeCloseTo(-0.15);
+      for (const meta of camino) {
+        const { mundo: llega, pasos, falta } = irA(mundo, meta, 2.5, 12);
+        expect(falta, `${meta.x}, ${meta.z}`).toBeLessThan(2.5);
+        expect(pasos.every(cabeEntero)).toBe(true);
+        mundo = llega;
       }
-      expect(estaEnLaCalzada(mundo)).toBe(true);
-      expect(Math.hypot(mundo.jugador.x - hacia.x, mundo.jugador.z - hacia.z)).toBeGreaterThan(25);
+    },
+  );
+
+  test('la moto sube por la calle de la Ermita, que es peatonal', () => {
+    const inicio = enCarro(vacia, { ...moto, x: 318, z: 150, rumbo: Math.PI / 2 });
+    const { mundo: abajo } = irA(inicio, { x: 332, z: 154 }, 2, 12);
+    const { mundo, falta } = irA(abajo, { x: 372, z: 166 }, 2, 20);
+    expect(falta).toBeLessThan(2);
+    expect(mundo.jugador.arriba).toBeUndefined();
+  });
+
+  test('sube al andén y vuelve a bajar sin quedarse pegado, entre de frente o ladeado', () => {
+    const arribaDe = (en: { x: number; z: number }) =>
+      relieve.alturaEn(en) - relieve.terrenoEn(en) > -0.05;
+    const despejada = { ...vacia, parqueados: [] };
+    let probados = 0;
+    for (const { x, z, tramo } of red.sitios.filter((_, i) => i % 9 === 0)) {
+      const rumbo = Math.atan2(red.tramos[tramo]?.rumbo.x ?? 0, -(red.tramos[tramo]?.rumbo.z ?? 0));
+      for (const giro of [0.35, 1.5, -0.35, -1.5]) {
+        const hacia = rumbo + giro;
+        const lejos = Math.abs(giro) < 1 ? 11 : 5;
+        const meta = { x: x + Math.sin(hacia) * lejos, z: z - Math.cos(hacia) * lejos };
+        const antes = {
+          x: x + Math.sin(hacia) * (lejos - 2),
+          z: z - Math.cos(hacia) * (lejos - 2),
+        };
+        if (!deCarro.cabe({ x, z }, 1.6) || !arribaDe(antes) || !choques.cabe(meta, 1)) continue;
+        if (choques.alcance({ x, z }, meta, 0.8) < lejos) continue;
+        const quieta = { ...moto, x, z, rumbo: hacia };
+        const sube = irA(enCarro(despejada, quieta), meta, 1.5, 8);
+        const sitio = `${x.toFixed(0)}, ${z.toFixed(0)} a ${giro}`;
+        expect(sube.falta, sitio).toBeLessThan(1.5);
+        expect(
+          sube.pasos.some(({ jugador }) => arribaDe(jugador)),
+          sitio,
+        ).toBe(true);
+        const baja = irA(
+          enCarro(despejada, { ...quieta, ...meta, rumbo: hacia + Math.PI }),
+          { x, z },
+          1.5,
+          8,
+        );
+        expect(baja.falta, sitio).toBeLessThan(1.5);
+        expect(
+          baja.pasos.every(({ jugador }) => arribaDe(jugador)),
+          sitio,
+        ).toBe(false);
+        probados++;
+      }
     }
-    expect(probados).toBeGreaterThan(0);
+    expect(probados).toBeGreaterThan(40);
+  }, 60_000);
+
+  test.each((popayan.puentes ?? []).map(({ id, eje }) => [id, eje] as const))(
+    'la moto cruza %s por encima, en las dos direcciones',
+    (_, eje) => {
+      const puntos = eje.map(({ en }) => proyeccion.aMetros(en));
+      for (const ida of [puntos, puntos.toReversed()]) {
+        const [a, b] = ida;
+        if (!a || !b) throw new Error('El puente no tiene eje');
+        const rumbo = Math.atan2(b.x - a.x, a.z - b.z);
+        // Desde antes de la entrada, a la altura del suelo.
+        const desde = { x: a.x - Math.sin(rumbo) * 4, z: a.z + Math.cos(rumbo) * 4, rumbo };
+        let mundo = enCarro(vacia, { ...moto, ...desde });
+        let porEncima = 0;
+        for (const meta of ida) {
+          const { mundo: llega, pasos, falta } = irA(mundo, meta, 1.2, 30);
+          expect(falta, `${meta.x}, ${meta.z}`).toBeLessThan(1.2);
+          const alturas = pasos.map(({ jugador }) => relieve.alturaEn(jugador, jugador.arriba));
+          const saltos = alturas.slice(1).map((alto, i) => Math.abs(alto - (alturas[i] ?? alto)));
+          expect(Math.max(0, ...saltos)).toBeLessThan(0.45);
+          porEncima += pasos.filter(({ jugador }) => jugador.arriba).length;
+          mundo = llega;
+        }
+        expect(porEncima).toBeGreaterThan(60);
+      }
+    },
+  );
+
+  test('en el pasto va más despacio que en la calle', () => {
+    const conFirme = (ritmo: number) => {
+      const parejo = { alturaEn: () => 0, ritmoEn: () => ritmo };
+      const entorno = {
+        ...solo,
+        arriba: undefined,
+        choques: crearChoques({ muros: [], postes: [] }),
+        manejo: { ...manejo, firme: parejo },
+      };
+      let mundo = enCarro(vacia, { ...moto, x: 0, z: 0, rumbo: 0 });
+      for (let i = 0; i < 60 * 6; i++) mundo = avanzar(mundo, pedir(1, 0), entorno);
+      return mundo.jugador.carro?.velocidad ?? 0;
+    };
+    expect(conFirme(0.65)).toBeCloseTo(conFirme(1) * 0.65, 1);
   });
 
   test('frena antes de quien cruza, aunque vaya con toda, y sigue cuando se quita', () => {
@@ -271,7 +420,7 @@ describe('los monopatines', () => {
   const quietos = ponerALaMano(trafico, proyeccion, parqueados.length).filter(
     ({ vehiculo }) => vehiculos[vehiculo]?.clase === 'monopatin',
   );
-  const conellos = { ...solo, manejo: { choques: deCarro, inicio: [...parqueados, ...quietos] } };
+  const conellos = { ...solo, manejo: { firme, inicio: [...parqueados, ...quietos] } };
   const inicio = (() => {
     const { circulacion: _, ...mundo } = crearMundo(popayan, conellos);
     return mundo;
@@ -482,7 +631,7 @@ describe('en la glorieta y la avenida', () => {
     expect(vueltas).toBeGreaterThan(2);
   });
 
-  test('no se sube a la isla ni al separador', () => {
+  test('si se sube a la isla o al separador, puede volver a salir', () => {
     const { x, z } = centro;
     const separador = { x: -40, z: -458.5 };
     const intentos = [
@@ -501,8 +650,9 @@ describe('en la glorieta y la avenida', () => {
         const { jugador } = mundo;
         const quiere = Math.atan2(meta.x - jugador.x, jugador.z - meta.z);
         mundo = avanzar(mundo, pedir(1, Math.sin(quiere - jugador.rumbo) * 3, true), solo);
-        expect(estaEnLaCalzada(mundo)).toBe(true);
       }
+      expect(cabeEntero(mundo)).toBe(true);
+      expect(puedeSalir(mundo)).toBe(true);
     }
   });
 

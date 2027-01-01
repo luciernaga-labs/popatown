@@ -63,6 +63,8 @@ const ENTRE_UNO_Y_OTRO = 1.6;
 /** Segundos en girar la cabeza del todo, y radianes por segundo para seguir a quien pasa. */
 const CAMBIO = 0.45;
 const SEGUIR = 4;
+/** Segundos en voltear cuando algo lo asusta. */
+const AL_ASUSTARSE = 0.15;
 /** Radianes: hasta dónde ve sin girar el cuerpo, y hasta dónde da el cuello. */
 const ALCANZA_A_VER = 1.6;
 const CUELLO = 1.1;
@@ -165,6 +167,20 @@ export function notar(
   atencion.parte = atencion.mirando
     ? Math.min(atencion.parte + cambio, 1)
     : Math.max(atencion.parte - cambio, 0);
+}
+
+/** Voltea de una a mirar lo que lo asustó, aunque estuviera en otra cosa. */
+export function sobresaltar(
+  atencion: Atencion,
+  ojos: Lugar,
+  rumbo: number,
+  { x, y, z }: Lugar,
+  pasaron: number,
+): void {
+  const [dx, dz] = [x - ojos.x, z - ojos.z];
+  atencion.parte = Math.min(atencion.parte + pasaron / AL_ASUSTARSE, 1);
+  const giro = giroCorto(Math.atan2(dx, -dz) - rumbo);
+  apuntar(atencion, giro, Math.atan2(ojos.y - y, Math.hypot(dx, dz)), Number.POSITIVE_INFINITY);
 }
 
 function apuntar(atencion: Atencion, giro: number, baja: number, tope: number): void {

@@ -12,6 +12,7 @@ import {
   paso,
   ritmo,
   unas,
+  uy,
 } from './golpes.ts';
 import { monopatin, motor, pito, rodadura } from './motores.ts';
 import { MOTOS, sonarMoto } from './motos.ts';
@@ -26,7 +27,7 @@ export function crearRecetas({ sonidos = {}, gente }: Pick<Ciudad, 'sonidos' | '
   const { campanas = [], cantos = {}, ritmos = {} } = sonidos;
   return new Map<string, () => Onda>([
     ...Object.entries({ murmullo, agua, hojas, lluvia, grillos, calle, rodadura, monopatin, pito }),
-    ...Object.entries({ unas, jadeo, ladrido, arrullo, aleteo }),
+    ...Object.entries({ unas, jadeo, ladrido, arrullo, aleteo, uy }),
     ...(['moto', 'automatica'] as const).flatMap((cual) =>
       (['ralenti', 'gas', 'suelta'] as const).map(
         (estado) => [`${cual}-${estado}`, () => sonarMoto(MOTOS[cual], cual, estado)] as const,

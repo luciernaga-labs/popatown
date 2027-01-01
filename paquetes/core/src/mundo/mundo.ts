@@ -20,11 +20,12 @@ import {
   moverAnimales,
 } from '../animales/manada.ts';
 import { type Calendario, crearCalendario } from '../calendario/calendario.ts';
-import type { Arriba } from '../choques/arriba.ts';
+import { type Arriba, aLasDosAlturas } from '../choques/arriba.ts';
 import type { Choques } from '../choques/choques.ts';
 import type { PersonaQuieta } from '../choques/reunir.ts';
 import type { Afluencia, Ciudad, Fecha, Ritmo, Vehiculo } from '../ciudad/contrato.ts';
 import { pasarHora } from '../luz/dia.ts';
+import type { Bulto, VehiculoCerca } from '../mapa/bulto.ts';
 import { type CampanaPuesta, toquesEntre } from '../mapa/campanas.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import type { Vista } from '../mapa/vista.ts';
@@ -43,12 +44,20 @@ import {
 } from '../transito/avanzar.ts';
 import type { Calles } from '../transito/calles.ts';
 import { cebrasAlFrente } from '../transito/cebras.ts';
-import { type Bulto, bordeDe, bultosCerca, rodear } from '../transito/esquivar.ts';
-import { type Parqueado, parqueadosCerca } from '../transito/parqueados.ts';
+import { bordeDe, bultosCerca, rodear } from '../transito/esquivar.ts';
+import { circulosDe, type Parqueado, parqueadosCerca } from '../transito/parqueados.ts';
 import { ajustarParqueados, type Parqueo } from '../transito/presentes.ts';
 import { ALCANCE, type Foco, MUY_CERCA } from '../transito/reparto.ts';
 import { verCalle } from './compania.ts';
-import { EN_CARRO, EN_MOTO, type Marcha, manejar } from './manejo.ts';
+import {
+  curvaDe,
+  EN_CARRO,
+  EN_MOTO,
+  type Firme,
+  type Marcha,
+  manejar,
+  type Via,
+} from './manejo.ts';
 import { girarHacia, rodar, trasElGolpe } from './monopatin.ts';
 
 /** Lo que se le pide al jugador en un paso, venga de teclas, de dedos o de una prueba. */
@@ -125,8 +134,8 @@ export interface Entorno {
 }
 
 export interface Manejo {
-  /** Los de un carro: no se sale de la calzada. */
-  readonly choques: Choques;
+  /** Falta si todo el piso es plano y parejo. */
+  readonly firme?: Firme | undefined;
   /** Todos los que puede haber quietos. */
   readonly inicio: readonly Parqueado[];
   /** Cuáles se quedan cuando hay menos. Si falta, están todos siempre. */
@@ -292,7 +301,7 @@ export function avanzar(
   { ritmo, tiempo: viene, quietos = false, foco, gente = [], vista, presentes }: Condiciones = {},
 ): Mundo {
   const { choques, arriba, animales = SIN_ANIMALES, aves = SIN_AVES } = entorno;
-  const { negocios = [], personas = [], campanas = [], calles, manejo, calendario } = entorno;
+  const { negocios = [], campanas = [], calles, manejo, calendario } = entorno;
   const paso = mundo.paso + 1;
   const hora = ritmo ? pasarHora(mundo.hora, PASO, ritmo) : mundo.hora;
   // Un día dura minutos: a medianoche empieza el siguiente.
@@ -301,18 +310,10 @@ export function avanzar(
   // Abren antes de que el jugador se mueva: así choca con ellos desde este mismo paso.
   const seVe = vista && ((centro: Punto, radio: number) => vista(centro, radio, SE_PIERDE));
   const { abiertos } = ponerHora(hoy, hora, negocios, seVe, calendario);
-  const puestos = postesAbiertos(negocios, abiertos);
-  const quietosCerca = personas.filter(
-    ({ id, centro, negocio }) =>
-      Math.abs(centro.x - mundo.jugador.x) < ESTORBA &&
-      Math.abs(centro.z - mundo.jugador.z) < ESTORBA &&
-      (presentes?.quietos.has(id) ?? true) &&
-      (negocio === undefined || abiertos.includes(negocio)),
-  );
   const tiempo = viene && mundo.tiempo ? pasarTiempo(mundo.tiempo, viene, PASO) : mundo.tiempo;
   const partes = partesDe({ ...hoy, hora, ...(tiempo && { tiempo }) }, entorno);
   const { circulacion } = mundo;
-  const estorbos = [...estorbosDeAnimales(animales, mundo.animales), ...puestos, ...quietosCerca];
+  const estorbos = estorbosCerca({ ...mundo, abiertos }, entorno, presentes);
   const tocaMoverlos = paso % PASOS_POR_CARRO === 0;
   const medidas = calles?.vehiculos[mundo.jugador.carro?.vehiculo ?? ''];
   const enLaCalle =
@@ -331,8 +332,23 @@ export function avanzar(
         VE_LA_CEBRA,
         mundo.circulacion?.reloj ?? 0,
       );
-      const via = { choques: manejo.choques, estorbos, carros: enLaCalle, gente, cebras };
-      return moverCarro(mundo.jugador, carro, orden, medidas, via);
+      // La trompa puede ir ya por el puente y el centro todavía no.
+      const porEncima =
+        arriba !== undefined &&
+        circulosDe(mundo.jugador, medidas.largo, medidas.ancho).some((parte) =>
+          arriba.quedaArriba(parte, mundo.jugador.arriba === true),
+        );
+      const via = {
+        ...{ carros: enLaCalle, gente, cebras, firme: manejo.firme },
+        choques: porEncima ? aLasDosAlturas(arriba, choques) : choques,
+        // Lo que está debajo del puente no le estorba.
+        estorbos: porEncima
+          ? estorbos.filter(({ centro }) => !arriba.quedaArriba(centro, true))
+          : estorbos,
+        arriba: mundo.jugador.arriba === true,
+      };
+      const movido = moverCarro(mundo.jugador, carro, orden, medidas, via);
+      return arriba?.quedaArriba(movido, porEncima) ? { ...movido, arriba: true } : movido;
     }
     const movido =
       arriba && mundo.jugador.arriba
@@ -364,6 +380,7 @@ export function avanzar(
   const visita = {
     ahora: jugador,
     radio,
+    vehiculo: jugador.arriba ? undefined : vehiculoDe(jugador, calles),
     rapidez: Math.hypot(jugador.x - mundo.jugador.x, jugador.z - mundo.jugador.z) / PASO,
     companero: enElPiso[0],
     segundos: PASO,
@@ -419,6 +436,26 @@ export function avanzar(
   };
 }
 
+/** Lo que no es un muro ni un carro: animales, puestos abiertos y gente quieta alrededor del jugador. */
+export function estorbosCerca(
+  { jugador, animales, abiertos }: Mundo,
+  { animales: suyos = SIN_ANIMALES, negocios = [], personas = [] }: Entorno,
+  presentes?: Condiciones['presentes'],
+): Via['estorbos'] {
+  const quietos = personas.filter(
+    ({ id, centro, negocio }) =>
+      Math.abs(centro.x - jugador.x) < ESTORBA &&
+      Math.abs(centro.z - jugador.z) < ESTORBA &&
+      (presentes?.quietos.has(id) ?? true) &&
+      (negocio === undefined || abiertos.includes(negocio)),
+  );
+  return [
+    ...estorbosDeAnimales(suyos, animales),
+    ...postesAbiertos(negocios, abiertos),
+    ...quietos,
+  ];
+}
+
 /** Lo que ocupan los carros que andan y los parqueados, alrededor del jugador. */
 export function carrosCerca(mundo: Mundo, calles: Calles, metros: number): Bulto[] {
   const { circulacion, parqueados, jugador } = mundo;
@@ -428,7 +465,20 @@ export function carrosCerca(mundo: Mundo, calles: Calles, metros: number): Bulto
   ];
 }
 
-/** El carro que maneja el jugador y los que ha dejado a menos de esos metros. */
+/** El que maneja el jugador: lo que ocupa y para dónde va. */
+export function vehiculoDe(
+  { carro, arriba, x, z, rumbo }: Jugador,
+  calles: Calles | undefined,
+): VehiculoCerca | undefined {
+  const medidas = calles?.vehiculos[carro?.vehiculo ?? ''];
+  if (!carro || !medidas) return undefined;
+  const { velocidad, timon } = carro;
+  const { largo, ancho } = medidas;
+  const curva = curvaDe(timon, largo);
+  return { x, z, rumbo, largo, ancho, velocidad, curva, arriba: arriba === true };
+}
+
+/** El carro que maneja el jugador y los que ha dejado a menos de esos metros. Los de un puente no cuentan. */
 export function carrosDelJugador(
   { parqueados, jugador }: Mundo,
   calles: Calles | undefined,

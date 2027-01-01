@@ -17,6 +17,7 @@ import {
   mergeVertices,
   toCreasedNormals,
 } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Apoyos } from '../camara/suspension.ts';
 import type {
   Ciudad,
   ColorDeSemaforo,
@@ -105,6 +106,7 @@ export interface TransitoEnEscena {
 
 /** El carro que maneja el jugador, donde va. */
 export interface Propio extends Omit<Parqueado, 'movido'>, Pick<Andado, 'velocidad' | 'timon'> {
+  readonly apoyos: Apoyos;
   /** Si lo ve desde encima, aquí solo va su luz en el piso. */
   readonly soloLuz?: boolean;
 }
@@ -308,6 +310,8 @@ export function crearTransito(
     tipo: Vehiculo,
     carro: Pose & {
       readonly arriba?: true;
+      readonly movido?: true;
+      readonly apoyos?: Apoyos;
       readonly escala: number;
       readonly quien: string;
       readonly version: 0 | 1;
@@ -329,10 +333,14 @@ export function crearTransito(
       }
     }
     // Las llantas quedan más o menos a un tercio del largo.
-    // Un monopatín también queda en un andén, en un parque o en un puente.
-    const debajo =
-      clase === 'monopatin' ? (en: Punto) => alturaEn(en, carro.arriba) - NIVEL_CALZADA : terrenoEn;
-    apoyar(sitio, carro, largo / 3, ancho / 2, debajo);
+    // Los que alguien mueve también quedan en un andén, en un parque o en un puente.
+    const { apoyos } = carro;
+    const libre = clase === 'monopatin' || carro.movido || apoyos !== undefined;
+    const enCualquierPiso = (en: Punto) => alturaEn(en, carro.arriba) - NIVEL_CALZADA;
+    const debajo = libre ? enCualquierPiso : terrenoEn;
+    const conApoyos = (en: Punto, cual: keyof Apoyos) =>
+      terrenoEn(en) + (apoyos?.[cual] ?? 0) - NIVEL_CALZADA;
+    apoyar(sitio, carro, largo / 3, ancho / 2, apoyos ? conApoyos : debajo);
     const { radio, dosRuedas } = chasis.get(carro.vehiculo) ?? SIN_CHASIS;
     // El ancho de una moto es el del manubrio, y abajo apenas están las llantas.
     const medio = (ancho / 2) * (dosRuedas ? 0.55 : 1);
@@ -359,7 +367,7 @@ export function crearTransito(
       z: carro.z - Math.cos(carro.rumbo) * adelante,
       rumbo: carro.rumbo,
     };
-    apoyar(sitio, enElPiso, CHARCO.largo / 2, CHARCO.ancho / 2, terrenoEn);
+    apoyar(sitio, enElPiso, CHARCO.largo / 2, CHARCO.ancho / 2, debajo);
     estirar
       .makeScale(
         ((CHARCO.ancho + ancho / 4) * escala) / RADIO_MANCHA,
@@ -643,17 +651,24 @@ function apoyar(
   { x, z, rumbo }: Pose,
   alFrente: number,
   alLado: number,
-  terrenoEn: (punto: Punto) => number,
+  alturaDe: (punto: Punto, cual: keyof Apoyos) => number,
 ): void {
   const [sen, cos] = [Math.sin(rumbo), Math.cos(rumbo)];
-  const en = (adelante: number, izquierda: number) =>
-    terrenoEn({
-      x: x + sen * adelante - cos * izquierda,
-      z: z - cos * adelante - sen * izquierda,
-    });
-  const [delante, detras] = [en(alFrente, 0), en(-alFrente, 0)];
+  const en = (adelante: number, izquierda: number, cual: keyof Apoyos) =>
+    alturaDe(
+      {
+        x: x + sen * adelante - cos * izquierda,
+        z: z - cos * adelante - sen * izquierda,
+      },
+      cual,
+    );
+  const [delante, detras] = [en(alFrente, 0, 'delante'), en(-alFrente, 0, 'detras')];
   frente.set(sen * 2 * alFrente, delante - detras, -cos * 2 * alFrente).normalize();
-  costado.set(-cos * 2 * alLado, en(0, alLado) - en(0, -alLado), -sen * 2 * alLado);
+  costado.set(
+    -cos * 2 * alLado,
+    en(0, alLado, 'izquierda') - en(0, -alLado, 'derecha'),
+    -sen * 2 * alLado,
+  );
   arriba.crossVectors(frente, costado).normalize();
   costado.crossVectors(arriba, frente);
   matriz

@@ -1,9 +1,18 @@
+import { lejosDelBulto } from '../mapa/bulto.ts';
 import { rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { lejosDelBulto, rodear } from '../transito/esquivar.ts';
+import { rodear } from '../transito/esquivar.ts';
 import type { Parqueado } from '../transito/parqueados.ts';
 import { girarHacia } from './monopatin.ts';
-import { carrosCerca, type Entorno, type Jugador, type Mundo, RADIO_JUGADOR } from './mundo.ts';
+import {
+  type Condiciones,
+  carrosCerca,
+  type Entorno,
+  estorbosCerca,
+  type Jugador,
+  type Mundo,
+  RADIO_JUGADOR,
+} from './mundo.ts';
 
 /** Metros del jugador al costado del vehículo para poder subirse. */
 const AL_ALCANCE = 2.2;
@@ -13,6 +22,7 @@ const JUNTO_A_LA_PUERTA = 0.15;
 const PUESTOS = [0.3, -0.6, 1.2, -1.5, 2.1, -2.4];
 /** Metros. Más desviado que esto, algo se atravesó en el camino. */
 const DESVIO = 0.05;
+const SIN_MEDIDAS = { largo: 0, ancho: 0, clase: undefined };
 
 /** Lo que hay a la mano para subirse: carros, motos y monopatines quietos. Solo si va a pie. */
 export function alAlcance(
@@ -50,23 +60,28 @@ export function subirse(
   mira: number,
 ): Mundo {
   if (!cual || !mundo.parqueados.includes(cual)) return mundo;
-  const { id, vehiculo, tono, x, z, rumbo } = cual;
+  const { id, vehiculo, tono, x, z, rumbo, arriba } = cual;
   const suyo = { id, vehiculo, tono, velocidad: 0 };
   const jugador: Jugador =
     calles?.vehiculos[vehiculo]?.clase === 'monopatin'
       ? { ...mundo.jugador, rumbo: mira, monopatin: suyo }
-      : { x, z, rumbo, carro: { ...suyo, timon: 0 } };
+      : { x, z, rumbo, ...(arriba && { arriba }), carro: { ...suyo, timon: 0 } };
   return { ...mundo, jugador, parqueados: mundo.parqueados.filter((otro) => otro !== cual) };
 }
 
 /**
  * Deja donde está lo que lleva y al jugador de pie a su lado, primero por la puerta de quien maneja. Si de un
- * carro no hay por dónde bajarse, devuelve el mismo mundo. De un monopatín siempre se puede.
+ * carro no hay por dónde bajarse, devuelve el mismo mundo. De una moto o un monopatín siempre se puede.
  */
-export function bajarse(mundo: Mundo, { calles, choques, arriba }: Entorno): Mundo {
+export function bajarse(
+  mundo: Mundo,
+  entorno: Entorno,
+  presentes?: Condiciones['presentes'],
+): Mundo {
+  const { calles, choques, arriba } = entorno;
   const { carro, monopatin, x, z, rumbo, arriba: encima } = mundo.jugador;
   const suyo = carro ?? monopatin;
-  const { largo, ancho } = calles?.vehiculos[suyo?.vehiculo ?? ''] ?? { largo: 0, ancho: 0 };
+  const { largo, ancho, clase } = calles?.vehiculos[suyo?.vehiculo ?? ''] ?? SIN_MEDIDAS;
   if (!suyo || !calles) return mundo;
   const muros = encima && arriba ? arriba.choques : choques;
   const [sen, cos] = [Math.sin(rumbo), Math.cos(rumbo)];
@@ -86,11 +101,12 @@ export function bajarse(mundo: Mundo, { calles, choques, arriba }: Entorno): Mun
     ...[-alFrente, alFrente].map((metros) => ({ desde: en(0, 0), hasta: en(metros, 0) })),
   ];
   const otros = encima ? [] : carrosCerca(mundo, calles, largo);
+  const estorbos = encima ? [] : estorbosCerca(mundo, entorno, presentes);
   const libre = sitios
     .map(({ desde, hasta }) => ({
       desde,
       hasta,
-      llega: muros.mover(desde, hasta, RADIO_JUGADOR),
+      llega: muros.mover(desde, hasta, RADIO_JUGADOR, estorbos),
     }))
     .find(
       ({ desde, hasta, llega }) =>
@@ -98,7 +114,7 @@ export function bajarse(mundo: Mundo, { calles, choques, arriba }: Entorno): Mun
         (encima === undefined || arriba?.quedaArriba(llega, true)) &&
         rodear(desde, llega, RADIO_JUGADOR, otros) === llega,
     );
-  if (!libre && carro) return mundo;
+  if (!libre && carro && clase !== 'moto') return mundo;
   const { id, vehiculo, tono } = suyo;
   const porEncima = encima && { arriba: encima };
   const dejado: Parqueado = { id, vehiculo, tono, x, z, rumbo, movido: true, ...porEncima };

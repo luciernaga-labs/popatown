@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { type Bulto, rodear } from './esquivar.ts';
+import type { Bulto } from '../mapa/bulto.ts';
+import { rodear } from './esquivar.ts';
 
 const RADIO = 0.35;
 /** Mira al norte: ocupa de -2 a 2 en z y de -0,85 a 0,85 en x. */

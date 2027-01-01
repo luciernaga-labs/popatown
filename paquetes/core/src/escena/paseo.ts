@@ -5,7 +5,9 @@ import { type EstadoDeCompanero, entreCompanero } from '../animales/companero.ts
 import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
 import { crearDetras, DESDE_LA_SILLA, type Detras, seguirAlCarro } from '../camara/detras.ts';
 import { crearOjos } from '../camara/ojos.ts';
+import { type Apoyos, crearSuspension, enElCentro, type Suspension } from '../camara/suspension.ts';
 import type { Ciudad, Fecha, Vehiculo } from '../ciudad/contrato.ts';
+import type { Bulto, VehiculoCerca } from '../mapa/bulto.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { doblarManubrio, girarHacia } from '../mundo/monopatin.ts';
 import {
@@ -15,6 +17,7 @@ import {
   carrosDelJugador,
   crearMundo,
   type Entorno,
+  estorbosCerca,
   frenar,
   type Orden,
   PASO,
@@ -24,13 +27,13 @@ import {
   quienesDe,
   repartirTiempo,
   seMueve,
+  vehiculoDe,
 } from '../mundo/mundo.ts';
 import { alAlcance, bajarse, elQueMira, subirse } from '../mundo/subirse.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import type { EstadoDelTiempo } from '../tiempo/tiempo.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
 import type { Pose } from '../transito/carro.ts';
-import type { Bulto } from '../transito/esquivar.ts';
 import type { Parqueado } from '../transito/parqueados.ts';
 import type { Foco } from '../transito/reparto.ts';
 import type { Entrada } from './entrada.ts';
@@ -95,7 +98,11 @@ export interface Paseo {
   /** El carro o la moto que maneja, como se dibuja en este cuadro. */
   readonly carro: CarroEnMano | undefined;
   readonly parqueados: readonly Parqueado[];
-  /** Lo que ocupan el que maneja y los que ha dejado cerca. */
+  /** Lo que ocupa el que maneja y para dónde va. */
+  readonly vehiculo: VehiculoCerca | undefined;
+  /** Animales, puestos abiertos y gente quieta a su alrededor. */
+  estorbos(presentes?: Condiciones['presentes']): ReturnType<typeof estorbosCerca>;
+  /** Lo que ocupan los que ha dejado cerca. */
   readonly bultos: readonly Bulto[];
   /** A cuáles se puede subir desde ahí. Mientras no cambie, es la misma lista. */
   readonly alAlcance: readonly Parqueado[];
@@ -104,7 +111,7 @@ export interface Paseo {
   /** Se sube a ese. Dice si se subió. */
   subirse(cual: Parqueado | undefined): boolean;
   /** Se baja a un lado y lo deja ahí. Dice si había por dónde. */
-  bajarse(): boolean;
+  bajarse(presentes?: Condiciones['presentes']): boolean;
   /** Trae a quien acompaña, o lo manda a casa. */
   acompanar(va: boolean): void;
   /** Lo detiene en seco. */
@@ -121,6 +128,10 @@ export interface CarroEnMano extends Pose, Pick<Parqueado, 'id' | 'vehiculo' | '
   readonly timon: number;
   /** Metros por segundo, siempre positiva. */
   readonly rapidez: number;
+  /** Si va por encima de un puente. */
+  readonly arriba?: true;
+  /** Lo que lo separa del terreno, suavizado: sube y baja los andenes sin brincos. */
+  readonly apoyos: Apoyos;
 }
 
 export interface Montura extends Pick<Parqueado, 'vehiculo' | 'tono'> {
@@ -145,11 +156,12 @@ interface Ajustes {
 
 const QUIETO = { adelante: 0, lado: 0, correr: false };
 const SIN_NADA: readonly Parqueado[] = [];
+const EN_EL_SUELO: Apoyos = { delante: 0, detras: 0, izquierda: 0, derecha: 0 };
 
 /** Un paseo a pie: junta lo que pide la persona, las reglas del mundo y los ojos. */
 export function crearPaseo(
   ciudad: Ciudad,
-  { alturaEn }: Pick<Relieve, 'alturaEn'>,
+  { alturaEn, terrenoEn }: Pick<Relieve, 'alturaEn' | 'terrenoEn'>,
   entorno: Entorno,
   entrada: Entrada,
   { conVaiven, alArrancar, tiempo }: Ajustes,
@@ -167,6 +179,8 @@ export function crearPaseo(
   let detras: Detras | undefined;
   let ojo: (Punto & { readonly y: number }) | undefined;
   let rumboDelCarro = 0;
+  let suspension: Suspension | undefined;
+  let apoyos: Apoyos = EN_EL_SUELO;
   let alcanza = { jugador: mundo.jugador, parqueados: mundo.parqueados, cuales: SIN_NADA };
 
   const claseDe = (vehiculo: string) => entorno.calles?.vehiculos[vehiculo]?.clase;
@@ -180,6 +194,11 @@ export function crearPaseo(
     return alcanza.cuales;
   };
 
+  const pisoEn = (punto: Punto) => alturaEn(punto, mundo.jugador.arriba);
+  const alcance: Entorno['choques']['alcance'] = (...tramo) => {
+    const { choques, arriba } = entorno;
+    return (mundo.jugador.arriba && arriba ? arriba.choques : choques).alcance(...tramo);
+  };
   /** Al subirse o bajarse no viaja de un sitio al otro: aparece. */
   const cambiar = (nuevo: typeof mundo): boolean => {
     if (nuevo === mundo) return false;
@@ -187,7 +206,12 @@ export function crearPaseo(
     antes = { ...antes, jugador: mundo.jugador, parqueados: mundo.parqueados };
     en = mundo.jugador;
     rumboDelCarro = mundo.jugador.rumbo;
-    detras = mundo.jugador.carro && !enMoto() ? crearDetras(entorno.choques, alturaEn) : undefined;
+    const { carro, rumbo } = mundo.jugador;
+    detras = carro && !enMoto() ? crearDetras({ alcance }, pisoEn) : undefined;
+    const { largo = 0, ancho = 0 } = entorno.calles?.vehiculos[carro?.vehiculo ?? ''] ?? {};
+    suspension =
+      carro && crearSuspension((punto) => pisoEn(punto) - terrenoEn(punto), largo / 3, ancho / 2);
+    apoyos = suspension?.mover({ ...en, rumbo }, 0) ?? EN_EL_SUELO;
     ojo = undefined;
     return true;
   };
@@ -200,8 +224,9 @@ export function crearPaseo(
     const vuelveA = detras ? undefined : DESDE_LA_SILLA;
     const nueva = seguirAlCarro(mirada, giro, rumbo, entrada.sinMirar(), segundos, vuelveA);
     entrada.ponerMirada(nueva);
-    ojo = detras?.mover(en, nueva, segundos);
-    return !nueva.llego || detras?.quieta() === false;
+    apoyos = suspension?.mover({ ...en, rumbo }, segundos) ?? EN_EL_SUELO;
+    ojo = detras?.mover(en, nueva, segundos, terrenoEn(en) + enElCentro(apoyos));
+    return !nueva.llego || detras?.quieta() === false || suspension?.quieta() === false;
   };
 
   const pasar = (segundos: number, orden: Orden, condiciones: Condiciones) => {
@@ -266,10 +291,16 @@ export function crearPaseo(
         ...{ id, vehiculo, tono, velocidad, timon, x: en.x, z: en.z },
         rumbo: rumbo + girarHacia(rumbo, ahora) * (guardado / PASO),
         rapidez: Math.abs(velocidad),
+        ...(mundo.jugador.arriba && { arriba: mundo.jugador.arriba }),
+        apoyos,
       };
     },
+    get vehiculo() {
+      return vehiculoDe({ ...mundo.jugador, x: en.x, z: en.z }, entorno.calles);
+    },
     get bultos() {
-      return carrosDelJugador(mundo, entorno.calles, CARROS_DE_LA_GENTE);
+      const { carro: _, ...aPie } = mundo.jugador;
+      return carrosDelJugador({ ...mundo, jugador: aPie }, entorno.calles, CARROS_DE_LA_GENTE);
     },
     get parqueados() {
       return mundo.parqueados;
@@ -281,7 +312,8 @@ export function crearPaseo(
       return elQueMira(buscarAlAlcance(), mundo.jugador, entrada.orden().rumbo);
     },
     subirse: (cual) => cambiar(subirse(mundo, entorno, cual, entrada.orden().rumbo)),
-    bajarse: () => cambiar(bajarse(mundo, entorno)),
+    bajarse: (presentes) => cambiar(bajarse(mundo, entorno, presentes)),
+    estorbos: (presentes) => estorbosCerca(mundo, entorno, presentes),
     frenar() {
       mundo = frenar(mundo);
       antes = { ...antes, jugador: mundo.jugador };

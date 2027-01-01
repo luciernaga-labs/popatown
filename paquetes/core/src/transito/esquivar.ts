@@ -1,13 +1,8 @@
+import { alBulto, type Bulto } from '../mapa/bulto.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Circulacion } from './avanzar.ts';
 import type { Calles } from './calles.ts';
-import { dondeVa, type Pose, quedaLejos } from './carro.ts';
-
-/** Lo que ocupa un carro en la calle, con las puntas redondas. */
-export interface Bulto extends Pose {
-  readonly largo: number;
-  readonly ancho: number;
-}
+import { dondeVa, quedaLejos } from './carro.ts';
 
 /** Metros entre un punto y el siguiente. Menos que el ancho de una moto: ninguna cabe en medio. */
 const ENTRE_PUNTOS = 0.8;
@@ -71,21 +66,4 @@ export function rodear(desde: Punto, hacia: Punto, radio: number, bultos: readon
     dz -= golpe.entra * golpe.nz;
   }
   return bultos.some(queAcerca) ? desde : { x: desde.x + dx, z: desde.z + dz };
-}
-
-/** Metros de un punto al borde de un carro. Es negativo si está adentro. */
-export const lejosDelBulto = (punto: Punto, bulto: Bulto) => alBulto(punto, bulto)[2];
-
-/** Hacia dónde queda afuera del carro, y a cuántos metros está su borde. */
-function alBulto({ x, z }: Punto, bulto: Bulto): readonly [nx: number, nz: number, lejos: number] {
-  const [sen, cos] = [Math.sin(bulto.rumbo), Math.cos(bulto.rumbo)];
-  const [dx, dz] = [x - bulto.x, z - bulto.z];
-  const recto = Math.max(0, (bulto.largo - bulto.ancho) / 2);
-  const alFrente = Math.min(Math.max(dx * sen - dz * cos, -recto), recto);
-  const [ex, ez] = [dx - alFrente * sen, dz + alFrente * cos];
-  const lejos = Math.hypot(ex, ez);
-  // Justo en el eje, se sale por la derecha.
-  return lejos < 1e-6
-    ? [cos, sen, -bulto.ancho / 2]
-    : [ex / lejos, ez / lejos, lejos - bulto.ancho / 2];
 }

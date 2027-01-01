@@ -1,9 +1,10 @@
 // Limitar la curva por el agarre y soltar el volante más rápido de lo que se tuerce son ideas de Bogotown.
 import type { Choques } from '../choques/choques.ts';
+import { type Bulto, desdeElVehiculo } from '../mapa/bulto.ts';
 import { rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Pose } from '../transito/carro.ts';
-import { type Bulto, rodear } from '../transito/esquivar.ts';
+import { rodear } from '../transito/esquivar.ts';
 import { circulosDe } from '../transito/parqueados.ts';
 
 /** Lo que se le pide al carro en un paso. */
@@ -27,10 +28,21 @@ export interface Andando extends Marcha {
   readonly pose: Pose;
 }
 
+/** Lo que siente una llanta: a qué altura queda y qué parte de su velocidad le deja el piso. */
+export interface Firme {
+  alturaEn(punto: Punto, arriba?: boolean): number;
+  /** De 0 a 1. */
+  ritmoEn(punto: Punto): number;
+}
+
 /** Lo que rodea al carro. */
 export interface Via {
   readonly choques: Choques;
-  /** Animales y puestos. */
+  /** Falta si todo es plano y parejo. */
+  readonly firme?: Firme | undefined;
+  /** Si va por encima de un puente. */
+  readonly arriba?: boolean;
+  /** Animales, puestos y gente quieta. Ante ellos baja la velocidad, pero se les puede arrimar. */
   readonly estorbos: NonNullable<Parameters<Choques['mover']>[3]>;
   readonly carros: readonly Bulto[];
   /** Quienes caminan. Ante ellos frena solo. */
@@ -75,6 +87,13 @@ const AIRE = 0.12;
 /** Metros ante quien camina: a cada lado del carro y delante de la trompa. */
 const RESPETO = 0.25;
 const DISTANCIA = 0.9;
+/** Metros por segundo con que se arrima a quien no se va a quitar. */
+const AL_ARRIMARSE = 1.5;
+/** Metros. Menos que esto es una pendiente y no un escalón. */
+const ESCALON = 0.06;
+/** Parte de la velocidad que pierde por cada metro de alto, y lo más que pierde de una. */
+const PIERDE = 1.6;
+const PIERDE_MAXIMO = 0.5;
 /** Metros de más al sacarlo de un muro, para que después sí quepa. */
 const HOLGURA = 0.01;
 /** Al sacar una punta se puede meter la otra: veces que se prueba. */
@@ -101,20 +120,40 @@ export function manejar(
       circulos.every(({ x, z }) => Math.hypot(x - centro.x, z - centro.z) >= radio + ancho / 2),
     ),
   };
-  const { velocidad: pide, timon } = conducir(marcha, pedales, largo, segundos, manera);
+  const { firme, arriba } = alrededor;
+  const ritmo = arriba ? 1 : (firme?.ritmoEn(pose) ?? 1);
+  const { normal, conToda } = manera;
+  const suya = { ...manera, normal: normal * ritmo, conToda: conToda * ritmo };
+  const { velocidad: pide, timon } = conducir(marcha, pedales, largo, segundos, suya);
   const alcanza = largo / 2 + marcha.velocidad ** 2 / (2 * FRENADO);
   const paradas = (via.cebras ?? []).filter(
     ({ x, z }) => Math.hypot(x - pose.x, z - pose.z) >= alcanza,
   );
-  const velocidad = anteLaGente(pide, pose, largo, ancho, [...via.gente, ...paradas]);
+  const curva = curvaDe(timon, largo);
+  const velocidad = anteLosDemas(
+    pide,
+    { ...pose, largo, ancho },
+    curva,
+    [...via.gente, ...paradas],
+    via.estorbos,
+  );
   if (velocidad === 0) return { pose, velocidad, timon };
   const metros = velocidad * segundos;
   const llega = acomodar(pose, avanzarPose(pose, metros, timon, largo), largo, ancho, via);
   const andado =
     (llega.x - pose.x) * Math.sin(pose.rumbo) - (llega.z - pose.z) * Math.cos(pose.rumbo);
   const nueva = trasElRoce(velocidad, andado / segundos, segundos);
-  return { pose: llega, velocidad: nueva, timon };
+  if (!firme) return { pose: llega, velocidad: nueva, timon };
+  const llanta = (Math.sign(velocidad) * largo * ENTRE_EJES) / 2;
+  const alturaDe = ({ x, z, rumbo }: Pose) =>
+    firme.alturaEn({ x: x + Math.sin(rumbo) * llanta, z: z - Math.cos(rumbo) * llanta }, arriba);
+  const sube = alturaDe(llega) - alturaDe(pose);
+  const queda = sube < ESCALON ? 1 : 1 - Math.min(sube * PIERDE, PIERDE_MAXIMO);
+  return { pose: llega, velocidad: nueva * queda, timon };
 }
+
+/** Radianes que dobla por cada metro que anda, positivos a la derecha. */
+export const curvaDe = (timon: number, largo: number) => Math.tan(timon) / (largo * ENTRE_EJES);
 
 /** De frente se detiene de una. De lado resbala y pierde de a poco: si perdiera todo, se pegaría al bordillo. */
 function trasElRoce(velocidad: number, real: number, segundos: number): number {
@@ -179,17 +218,28 @@ function acomodar(desde: Pose, hacia: Pose, largo: number, ancho: number, via: V
 }
 
 function resbalar(desde: Pose, hacia: Pose, largo: number, ancho: number, via: Via): Pose {
-  const [antes, despues] = [circulosDe(desde, largo, ancho), circulosDe(hacia, largo, ancho)];
-  const [trompa = desde, cola = desde] = [0, antes.length - 1].map((i) => {
-    const [a, b] = [antes[i] ?? desde, despues[i] ?? hacia];
+  const antes = circulosDe(desde, largo, ancho);
+  const sacar = (circulos: readonly Punto[], i: number) => {
+    const [a, b] = [antes[i] ?? desde, circulos[i] ?? hacia];
     const rodeando = rodear(a, b, ancho / 2 + AIRE, via.carros);
     return via.choques.mover(a, rodeando, ancho / 2 + HOLGURA, via.estorbos);
-  });
-  return {
+  };
+  const despues = circulosDe(hacia, largo, ancho);
+  const [trompa, cola] = [sacar(despues, 0), sacar(despues, antes.length - 1)];
+  const pose = {
     x: (trompa.x + cola.x) / 2,
     z: (trompa.z + cola.z) / 2,
     rumbo: rumboA(cola, trompa),
   };
+  // Un poste o un árbol puede quedarle al costado, sin tocar ni la trompa ni la cola: se corre todo.
+  let corre = { x: 0, z: 0 };
+  const medios = circulosDe(pose, largo, ancho);
+  for (let i = 1; i < medios.length - 1; i++) {
+    const [en, libre] = [medios[i] ?? pose, sacar(medios, i)];
+    const [x, z] = [libre.x - en.x, libre.z - en.z];
+    if (Math.hypot(x, z) > Math.hypot(corre.x, corre.z)) corre = { x, z };
+  }
+  return { ...pose, x: pose.x + corre.x, z: pose.z + corre.z };
 }
 
 /** Si el carro entero cabe ahí, y no se acerca más a otro que ya tenga al lado. */
@@ -203,22 +253,24 @@ function cabe(desde: Pose, en: Pose, largo: number, ancho: number, via: Via): bo
 }
 
 /** Lo más rápido que puede ir para alcanzar a parar antes de quien esté en su camino. */
-function anteLaGente(
+function anteLosDemas(
   velocidad: number,
-  { x, z, rumbo }: Pose,
-  largo: number,
-  ancho: number,
+  suyo: Bulto,
+  curva: number,
   gente: readonly Punto[],
+  quietos: Via['estorbos'],
 ): number {
+  const { largo, ancho } = suyo;
   const sentido = Math.sign(velocidad);
-  const [sen, cos] = [Math.sin(rumbo) * sentido, Math.cos(rumbo) * sentido];
   let tope = Math.abs(velocidad);
-  for (const alguien of gente) {
-    const [dx, dz] = [alguien.x - x, alguien.z - z];
-    const adelante = dx * sen - dz * cos;
-    if (adelante < 0 || Math.abs(dx * cos + dz * sen) > ancho / 2 + RESPETO) continue;
-    const libres = Math.max(0, adelante - largo / 2 - DISTANCIA);
-    tope = Math.min(tope, Math.sqrt(2 * FRENADO * libres));
-  }
+  const ante = (quien: Punto, radio: number, aire: number, minimo: number) => {
+    const { adelante, derecha } = desdeElVehiculo(suyo, curva, quien);
+    const lejos = adelante * sentido;
+    if (lejos < 0 || Math.abs(derecha) > ancho / 2 + radio) return;
+    const libres = Math.max(0, lejos - largo / 2 - aire);
+    tope = Math.min(tope, Math.max(Math.sqrt(2 * FRENADO * libres), minimo));
+  };
+  for (const alguien of gente) ante(alguien, RESPETO, DISTANCIA, 0);
+  for (const { centro, radio } of quietos) ante(centro, radio, radio, AL_ARRIMARSE);
   return tope * sentido;
 }

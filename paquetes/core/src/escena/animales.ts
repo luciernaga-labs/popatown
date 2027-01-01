@@ -19,13 +19,13 @@ import { CRIOLLO, vestirPerro } from '../animales/pelaje.ts';
 import { type PosturaDePerro, pararPerro, posarPerro } from '../animales/perro.ts';
 import { articulaciones, emplumar, type Plumaje } from '../animales/plumaje.ts';
 import { cuantas, type Posadas, posarAve } from '../animales/posarse.ts';
+import { type Apoyos, enElCentro } from '../camara/suspension.ts';
 import type { Ciudad, Companero, Pelaje, Pieza } from '../ciudad/contrato.ts';
 import type { Hueso } from '../gente/andar.ts';
 import type { Vector } from '../malla/malla.ts';
 import { giroCorto } from '../mapa/medir.ts';
 import { armar } from '../objetos/modelo.ts';
 import type { Relieve } from '../suelo/relieve.ts';
-import { NIVEL_CALZADA } from '../suelo/repartir.ts';
 import type { Pose } from '../transito/carro.ts';
 import { BICHOS, type Bicho, PALOMA } from './bichos.ts';
 import { aGeometria } from './geometria.ts';
@@ -76,6 +76,8 @@ const DE_AVE = [
 /** Lados de un cuerpo redondo: las del cielo solo se ven de lejos. */
 const LADOS = { cruza: 5, posa: 8 };
 
+type EnMano = Pose & { readonly vehiculo: string; readonly apoyos: Apoyos };
+
 export interface AnimalesEnEscena {
   readonly grupo: Group;
   /** Pone a cada uno donde va según el estado. `ahora` son segundos y solo mueve gestos. */
@@ -85,7 +87,7 @@ export interface AnimalesEnEscena {
       aves: EstadoDeAves;
       companero?: EstadoDeCompanero | undefined;
       /** El que maneja el jugador. */
-      carro?: (Pose & { readonly vehiculo: string }) | undefined;
+      carro?: EnMano | undefined;
     },
     ahora: number,
   ): void;
@@ -261,11 +263,7 @@ export function crearAnimales(
     ponerMancha(palomas.length + k, [0, 0, 0], 0, 0);
   };
   /** Sentado de copiloto, si el carro tiene por dónde asomarse; si no, no se ve. */
-  const llevar = (
-    carro: (Pose & { readonly vehiculo: string }) | undefined,
-    { talla }: Pelaje,
-    ahora: number,
-  ) => {
+  const llevar = (carro: EnMano | undefined, { talla }: Pelaje, ahora: number) => {
     const k = perros.length;
     const ventana = vehiculos[carro?.vehiculo ?? '']?.ventana;
     if (!carro || !ventana) {
@@ -274,7 +272,7 @@ export function crearAnimales(
     }
     for (const copia of copiasDePerro[k] ?? []) malla.setVisibleAt(copia, true);
     const { gesto, alto } = asomarse(carro, ventana, talla);
-    const piso = terrenoEn(carro) + NIVEL_CALZADA + alto;
+    const piso = terrenoEn(carro) + enElCentro(carro.apoyos) + alto;
     ponerPerro(k, pararPerro(gesto, 0, ahora, talla), piso, 0, talla);
     ponerMancha(palomas.length + k, [0, 0, 0], 0, 0);
   };
@@ -332,7 +330,9 @@ export function crearAnimales(
           ponerMancha(palomas.length + k, [0, 0, 0], 0, 0);
         }
         if (estado.adentro) continue;
-        const postura = posarPerro(andanza, nivel, estado.reloj, estado.marcha, ahora, talla);
+        const postura = posarPerro(
+          ...([andanza, nivel, estado.reloj, Math.min(estado.marcha, 1), ahora, talla] as const),
+        );
         const [x, , z] = postura.tronco.origen;
         const piso = terrenoEn({ x, z });
         ponerPerro(k, postura, piso, nivel, talla);

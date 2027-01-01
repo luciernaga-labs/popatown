@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { crearChoques } from '../choques/choques.ts';
 import type { Transito, Via } from '../ciudad/contrato.ts';
+import { lejosDelBulto } from '../mapa/bulto.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { enElCarril } from './carro.ts';
-import { lejosDelBulto } from './esquivar.ts';
 import { circulosDe, parquear } from './parqueados.ts';
 import { crearRed } from './red.ts';
 

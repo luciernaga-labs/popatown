@@ -14,6 +14,21 @@ export interface Arriba {
   quedaArriba(en: Punto, iba: boolean): boolean;
 }
 
+/** Los de algo largo que entra o sale de un puente: cada parte choca con lo que tiene a su altura. */
+export function aLasDosAlturas(arriba: Arriba, abajo: Choques): Choques {
+  const enPuente = (en: Punto) => arriba.quedaArriba(en, true);
+  return {
+    mover: (desde, hacia, radio, otros) =>
+      enPuente(desde)
+        ? arriba.choques.mover(desde, hacia, radio)
+        : abajo.mover(desde, hacia, radio, otros),
+    cabe: (en, radio, otros) =>
+      enPuente(en) ? arriba.choques.cabe(en, radio) : abajo.cabe(en, radio, otros),
+    alcance: (desde, hacia, radio) =>
+      (enPuente(desde) ? arriba.choques : abajo).alcance(desde, hacia, radio),
+  };
+}
+
 export function crearArriba({
   puentes,
   alturaEn,

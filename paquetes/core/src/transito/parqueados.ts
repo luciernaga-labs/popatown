@@ -1,10 +1,10 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Choques } from '../choques/choques.ts';
 import type { Parqueadero, Trafico } from '../ciudad/contrato.ts';
+import { type Bulto, lejosDelBulto } from '../mapa/bulto.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import type { Calles } from './calles.ts';
 import { dondeVa, enElCarril, type Pose, type Vehiculos } from './carro.ts';
-import { type Bulto, lejosDelBulto } from './esquivar.ts';
 import { tieneDosFilas } from './filas.ts';
 import type { Red, Tramo } from './red.ts';
 

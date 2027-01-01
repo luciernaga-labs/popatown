@@ -4,7 +4,8 @@ import {
   crearArriba,
   crearCalles,
   crearChoques,
-  crearChoquesDeCarro,
+  crearChoquesDeCalzada,
+  crearFirme,
   crearMundo,
   crearProyeccion,
   crearRelieve,
@@ -123,7 +124,8 @@ describe('la subida de la carrera 5', () => {
 });
 
 describe('en carro', () => {
-  const deCarro = crearChoquesDeCarro(relieve, choques);
+  const deCarro = crearChoquesDeCalzada(relieve, choques);
+  const firme = crearFirme(relieve);
 
   test.each([
     ['sube', [CRUCE, ALTO]],
@@ -131,7 +133,7 @@ describe('en carro', () => {
   ])('se maneja y %s la cuadra entera sin quedarse', (_, [desde, hasta]) => {
     const calles = crearCalles(popayan, proyeccion);
     if (!calles || !desde || !hasta) throw new Error('Faltan las calles o la subida.');
-    const manejo = { choques: deCarro, inicio: [] };
+    const manejo = { firme, inicio: [] };
     const solo = { choques, manejo, calles };
     const { circulacion: _nadie, ...vacia } = crearMundo(popayan, solo);
     const rumboHacia = (a: Punto) => Math.atan2(hasta.x - a.x, a.z - hasta.z);

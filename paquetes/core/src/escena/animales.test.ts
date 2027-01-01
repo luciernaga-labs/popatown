@@ -104,7 +104,7 @@ test.each([30, 60, 75, 90, 144])(
     } as unknown as Entrada;
     const paseo = crearPaseo(
       ciudad,
-      { alturaEn: () => 0 },
+      { alturaEn: () => 0, terrenoEn: () => 0 },
       { choques: crearChoques({ muros: [], postes: [] }), animales },
       entrada,
       { conVaiven: false },

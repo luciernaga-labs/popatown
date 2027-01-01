@@ -21,7 +21,7 @@ const vaiven =
     vueltas.length;
 
 /** Las cinco vocales: sus tres resonancias, en Hz. */
-const VOCALES = [
+export const VOCALES = [
   [730, 1300, 2500],
   [480, 1900, 2550],
   [320, 2300, 3000],
@@ -61,7 +61,7 @@ export function murmullo(): Onda {
   return nivelar(filtrar(onda, { pasa: 'altos', hz: 170 }, true));
 }
 
-function silaba(
+export function silaba(
   hz: number,
   dura: number,
   vocal: (typeof VOCALES)[number],

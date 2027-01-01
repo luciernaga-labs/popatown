@@ -1,5 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Canto, Compases, NotaPuesta } from '../ciudad/contrato.ts';
+import { silaba, VOCALES } from './fondos.ts';
 import {
   crearOnda,
   filtrar,
@@ -108,6 +109,15 @@ export function ladrido(): Onda {
       sumarEn(onda, moldear(boca, golpe(0.012, 0.055)), cuando, fuerza);
     }
   }
+  return rematar(onda);
+}
+
+/** Un «¡uy!» corto: de la u a la i, subiendo el tono. */
+export function uy(): Onda {
+  const azar = crearAzar(1, 'uy', 'persona');
+  const onda = crearOnda(0.42);
+  sumarEn(onda, silaba(250, 0.2, VOCALES[4], azar), 0);
+  sumarEn(onda, silaba(310, 0.24, VOCALES[2], azar), 0.13, 1.1);
   return rematar(onda);
 }
 

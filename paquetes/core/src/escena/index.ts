@@ -5,7 +5,7 @@ import { reunirAnimales } from '../animales/manada.ts';
 import { crearCalendario } from '../calendario/calendario.ts';
 import { aberturaAPie, campoAPie, campoDeToma } from '../camara/lente.ts';
 import { type Arriba, crearArriba } from '../choques/arriba.ts';
-import { crearChoquesDeCarro } from '../choques/calzada.ts';
+import { crearChoquesDeCalzada } from '../choques/calzada.ts';
 import { type Choques, crearChoques } from '../choques/choques.ts';
 import { buscarLlegada, type Llegada } from '../choques/llegar.ts';
 import { reunirEstorbos } from '../choques/reunir.ts';
@@ -21,6 +21,7 @@ import { ALCANCE_DE_LA_VISTA, crearMirada } from '../mapa/mirada.ts';
 import { crearProyeccion, type Proyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { crearMundo, partesDe, quienesDe, RADIO_JUGADOR } from '../mundo/mundo.ts';
 import type { Oido, Tapado } from '../sonido/oido.ts';
+import { crearFirme } from '../suelo/firme.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { asentar, type EstadoDelTiempo, type Tiempo } from '../tiempo/tiempo.ts';
 import { crearCalles } from '../transito/calles.ts';
@@ -70,8 +71,10 @@ const DAN_SOMBRA = 130;
 const A_LOS_PIES = 5;
 /** Metros. Una toma más alta ya no está en la calle. */
 const DESDE_EL_AIRE = 12;
-/** Metros a los que el carro del jugador ve venir a quien cruza. Con toda, frena en menos. */
+/** Metros a los que el carro del jugador ve a quien tiene al frente. Con toda, frena en menos. */
 const VE_A_LA_GENTE = 20;
+/** Metros del centro de alguien a un muro cuando se quita. */
+const CUERPO_DE_ALGUIEN = 0.25;
 /** Los pasos de la carga, en orden, con los milisegundos que tarda cada uno en un computador. */
 const PASOS = {
   relieve: 100,
@@ -423,7 +426,7 @@ export async function crearEscena(
     avisos.alCambiarLugar?.(ahora);
   };
   const subirseOBajarse = () => {
-    if (paseo.comoVa !== 'pie') return paseo.bajarse();
+    if (paseo.comoVa !== 'pie') return paseo.bajarse(gente.presentes);
     return !toma && paseo.subirse(paseo.elQueMira);
   };
   /** A pie se toca el vehículo; en moto o monopatín, el manubrio; en carro, el carro. */
@@ -437,30 +440,40 @@ export async function crearEscena(
     const loToca = paseo.montura
       ? montura.tocan(toques.rayo(parte))
       : carro && toques.cual(parte, [carro]) !== undefined;
-    return loToca === true && paseo.bajarse();
+    return loToca === true && paseo.bajarse(gente.presentes);
+  };
+  /** Si alguien cabe de pie en un punto. Solo se arma cuando hay un carro del que quitarse. */
+  const dondeCabe = () => {
+    const ocupados = paseo.estorbos(gente.presentes);
+    return (punto: Punto, porElPuente: boolean) =>
+      porElPuente && arriba
+        ? arriba.quedaArriba(punto, true) && arriba.choques.cabe(punto, CUERPO_DE_ALGUIEN)
+        : choques.cabe(punto, CUERPO_DE_ALGUIEN, ocupados);
   };
   /** De quién se aparta la gente: de quien camina, o del carro si maneja. */
   const porDondeVa = () => {
     if (toma) return {};
-    const { carro, en, montura: suya } = paseo;
-    const carros = paseo.bultos;
+    const { carro, en, montura: suya, vehiculo } = paseo;
+    const suyos = paseo.bultos;
+    const carros =
+      vehiculo || suyos.length > 0 ? { carros: suyos, vehiculo, cabe: dondeCabe() } : {};
     if (!carro || suya) {
       const companero = paseo.dondeCompanero;
-      return { jugador: en, rapidez: suya?.rapidez, carros, ojos: camara.position, companero };
+      return { jugador: en, rapidez: suya?.rapidez, ...carros, ojos: camara.position, companero };
     }
     // Los ojos van atrás del carro: que nadie los tape.
-    return { jugador: camara.position, rapidez: carro.rapidez, carros };
+    return { jugador: camara.position, rapidez: carro.rapidez, ...carros };
   };
   /** Deja todo en su sitio para el cuadro que sigue y dice a cuántos por segundo seguir. */
   const acomodar = (pasaron = 0): number => {
     const avance = Math.min(pasaron, AVANCE_MAXIMO);
     const quietos = menosMovimiento.matches;
     const ritmo = quietos || horaFija ? undefined : ciudad.luz?.ritmo;
-    const cruzan = paseo.carro ? gente.enLaCalzada(paseo.en, VE_A_LA_GENTE) : undefined;
+    const andan = paseo.carro && gente.losQueAndan(paseo.en, VE_A_LA_GENTE, paseo.arriba);
     // Todavía con la cámara del cuadro anterior: es lo que se está viendo.
     vista.enfocar();
     const alrededor = { vista: vista.ve, presentes: gente.presentes, tiempo: viene };
-    const anda = !toma && paseo.seguir(avance, quietos, { ...alrededor, ritmo, gente: cruzan });
+    const anda = !toma && paseo.seguir(avance, quietos, { ...alrededor, ritmo, gente: andan });
     if (toma) paseo.esperar(avance, quietos, dondeMirar(), alrededor);
     const cambiaron = paseo.abiertos !== abiertos;
     if (cambiaron) {
@@ -506,7 +519,8 @@ export async function crearEscena(
     const llueve = (tiempo && clima?.poner(tiempo, avance, quietos, camara)) ?? false;
     const ruedan = livianas?.mover(camara, quietos ? 0 : avance) ?? false;
     const hayHumo = humo?.poner(paseo.abiertos, avance, quietos) ?? false;
-    const hayGente = gente.seVe(camara);
+    // Al manejar siguen andando aunque nadie los vea: si no, alguien quieto detrás no dejaría retroceder.
+    const hayGente = gente.seVe(camara) || paseo.carro !== undefined;
     if (!quietos && hayGente) segundos += avance;
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
     // Sin avance también: la cámara pudo girar, y solo está puesta la gente que se veía.
@@ -539,15 +553,14 @@ export async function crearEscena(
   });
   const { estorbos, choques, arriba } = medidos ?? medirChoques();
   const companero = reunirCompanero(ciudad, relieve, choques, arriba);
-  const deCarro = crearChoquesDeCarro(relieve, choques);
   const { trafico, afluencia } = ciudad;
   const estacionar = () => {
     if (!trafico || !calles) return undefined;
-    const enLaCalle = parquear(calles, trafico, deCarro);
+    const enLaCalle = parquear(calles, trafico, crearChoquesDeCalzada(relieve, choques));
     const inicio = [...enLaCalle, ...ponerALaMano(trafico, proyeccion, enLaCalle.length)];
     const conHora = inicio.filter(({ movido }) => !movido);
     const parqueo = afluencia && turnarParqueados(conHora, trafico.semilla);
-    return { choques: deCarro, inicio, parqueo };
+    return { firme: crearFirme(relieve), inicio, parqueo };
   };
   const manejo = estacionar();
   const entrada = crearEntrada(
@@ -584,7 +597,7 @@ export async function crearEscena(
   );
   if (avisos.sinCompanero) paseo.acompanar(false);
 
-  const oir = crearOido({ paseo, relieve, aves, animales: fauna, calles }, () => segundos);
+  const oir = crearOido({ paseo, relieve, aves, animales: fauna, calles, gente }, () => segundos);
   let ultimaToma = 0;
   const ajustarLente = () => {
     const { clientWidth, clientHeight } = lienzo;

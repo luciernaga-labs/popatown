@@ -28,6 +28,8 @@ export interface Oido {
   readonly aves: readonly (Punto & { readonly id: string })[];
   readonly palomas: readonly (Punto & { readonly id: string; readonly vuelan: boolean })[];
   readonly companero?: Punto & { readonly rapidez: number; readonly subido: boolean };
+  /** El último que se asustó de un vehículo. El número cambia con cada susto. */
+  readonly susto?: Punto & { readonly numero: number };
   /** Segundos que llevan bailando los grupos. Se detiene cuando nadie los ve. */
   readonly bailando: number;
 }

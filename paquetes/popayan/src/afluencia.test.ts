@@ -2,7 +2,7 @@ import {
   aFecha,
   crearCalles,
   crearChoques,
-  crearChoquesDeCarro,
+  crearChoquesDeCalzada,
   crearMundo,
   crearProyeccion,
   crearRelieve,
@@ -100,7 +100,7 @@ describe('los puestos', () => {
 test('de madrugada hay muchos menos parqueados, pero siempre uno cerca de donde había', () => {
   const proyeccion = crearProyeccion(popayan.origen);
   const relieve = crearRelieve(popayan, proyeccion);
-  const choques = crearChoquesDeCarro(
+  const choques = crearChoquesDeCalzada(
     relieve,
     crearChoques(reunirEstorbos(popayan, relieve, proyeccion)),
   );
