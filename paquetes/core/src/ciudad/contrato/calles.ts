@@ -119,7 +119,7 @@ export interface Trafico {
    * en lo que dejó libre el anterior.
    */
   readonly parqueados?: readonly Parqueadero[];
-  /** Los que esperan en un sitio escogido, aunque no sea una calle, y nunca se van. */
+  /** Los que esperan en un sitio escogido, aunque no sea una calle. */
   readonly aLaMano?: readonly ALaMano[];
 }
 
@@ -129,6 +129,8 @@ export interface ALaMano {
   readonly en: Coordenada;
   /** Grados desde el norte, hacia el oriente. */
   readonly giro: number;
+  /** Llega y se va con la hora, como los de las calles: ver `Afluencia`. Si falta, nunca se va. */
+  readonly aLaHora?: true;
 }
 
 export interface Parqueadero {

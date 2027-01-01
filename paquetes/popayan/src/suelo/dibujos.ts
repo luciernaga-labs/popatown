@@ -166,6 +166,15 @@ export const dibujos = {
     pintura: PINTURA,
     gasto: 0.42,
   },
+  // Lo que separa un carro del otro en un parqueadero.
+  'puestos-de-parqueo': {
+    tipo: 'rayas',
+    ancho: 5,
+    cada: 2.5,
+    rayas: [{ entre: [0, 5], pinta: 0.12 }],
+    pintura: PINTURA,
+    gasto: 0.35,
+  },
   'pintura-amarilla': {
     tipo: 'rayas',
     ancho: 12,

@@ -117,31 +117,8 @@ const casaDeLaVitrina: Receta = casona(
   },
 );
 
-// --- Acera sur: la plazoleta ---
-
-const LARGO_DEL_CENTRO = 29;
-/** Metros desde la carrera 5, que en esta acera queda a la izquierda. */
-const enElCentro = (puestos: readonly number[]) => puestos.map((p) => p - LARGO_DEL_CENTRO / 2);
-const VENTANALES = enElCentro([3, 8.6, 14.4, 20.2, 26]);
-/** Ventanas anchas arriba y un tejadillo de teja sobre los locales. */
-const centroComercial: Receta = casona(
-  7.6,
-  { muro: 0xe9e4d6, techo: TEJA, hierro: HIERRO },
-  {
-    norte: [
-      ventanas(VENTANALES, 4.6, 1.5, 3, 0x4a4f50),
-      { ...barandas(VENTANALES, 3, 4.6, 1.5, 0), cantidad: 4 },
-      relieve([0], 28.9, 4.3, 0.2, 0.15, 0xd8d2c2),
-      relieve([0], 28.9, 3.35, 0.14, 1.2, 0x5f4236),
-      relieve([0], 28.9, 3.49, 0.14, 0.75, TEJA),
-      ventanas(enElCentro([2.4, 6, 9.6, 13.2, 16.8, 20.4, 24, 27.2]), 0, 2.8, 2.5, 0x8a8781),
-    ],
-  },
-);
-
 export const calle6Carrera5: Readonly<Record<string, Receta>> = {
   'edificio-706175530': casaDeTresPisos,
   'calle-6-almacen': almacen,
   'edificio-706175533': casaDeLaVitrina,
-  'calle-6-centro-comercial': centroComercial,
 };

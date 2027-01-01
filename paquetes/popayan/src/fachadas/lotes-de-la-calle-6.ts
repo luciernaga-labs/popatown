@@ -25,16 +25,6 @@ export const lotesDeLaCalle6: readonly Edificio[] = [
       [50.52, -6.15],
     ]),
   },
-  // El centro comercial de la plazoleta. Su frente está retirado de la calle.
-  {
-    id: 'calle-6-centro-comercial',
-    contorno: enLaCalle6([
-      [62, 14],
-      [61.5, 27],
-      [90.5, 28.2],
-      [91, 15.2],
-    ]),
-  },
   // La casa de la esquina nororiental de la carrera 3.
   {
     id: 'calle-6-esquina-carrera-3',

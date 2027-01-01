@@ -282,8 +282,13 @@ const BAJO_UNA_CASA = new Set(['via-712155050', 'via-712155051']);
 /** El sendero del Puente de la Custodia: ahora lo dibujan el puente y sus dos entradas. */
 const BAJO_UN_PUENTE = new Set(['via-201169459', 'via-201169460']);
 
+/** El pasillo del parqueadero del Anarkos: lo dibuja el lote entero, con sus dos entradas. */
+const EN_UN_PARQUEADERO = new Set(['via-1382379400']);
+
+const TAPADAS = [BAJO_UNA_CASA, BAJO_UN_PUENTE, EN_UN_PARQUEADERO];
+
 export const sinTapadas = (vias: readonly Via[]): Via[] =>
-  vias.filter(({ id }) => !BAJO_UNA_CASA.has(id) && !BAJO_UN_PUENTE.has(id));
+  vias.filter(({ id }) => !TAPADAS.some((tapadas) => tapadas.has(id)));
 
 interface Corte {
   readonly en: Coordenada;

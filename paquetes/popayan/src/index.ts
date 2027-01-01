@@ -27,7 +27,6 @@ import { lotesDeLaCalle7A } from './fachadas/lotes-de-la-calle-7-a.ts';
 import { lotesDeLaCalle7B } from './fachadas/lotes-de-la-calle-7-b.ts';
 import { lotesDeLaCalle7C } from './fachadas/lotes-de-la-calle-7-c.ts';
 import { lotesDeLaCalle7D } from './fachadas/lotes-de-la-calle-7-d.ts';
-import { lotesDeLaCarrera6 } from './fachadas/lotes-de-la-carrera-6.ts';
 import { lotesDeLaCarrera9 } from './fachadas/lotes-de-la-carrera-9.ts';
 import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
 import { lotesSinMapa } from './fachadas/lotes-sin-mapa.ts';
@@ -57,6 +56,7 @@ import { modelosDeLaLadera, objetosDeLaLadera } from './objetos/ladera-del-reloj
 import { modelosDeLaLoteria, objetosDeLaLoteria } from './objetos/loteria.ts';
 import { modelosDelPalacio, objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
+import { modelosDelParqueadero, objetosDelParqueadero } from './objetos/parqueadero-anarkos.ts';
 import {
   horariosDeLaPlaza,
   modelosDeLaPlaza,
@@ -112,6 +112,7 @@ import { pradosDelOccidente, suelosDelOccidente } from './suelo/occidente.ts';
 import { revestimientosDelMolino } from './suelo/orillas-del-molino.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
+import { suelosDelParqueadero } from './suelo/parqueadero-anarkos.ts';
 import { senalesDeLasCalles, viasDeConcreto } from './suelo/pavimento.ts';
 import { andenesDeLas6y7, calzadaDeLas6y7 } from './suelo/piso-calles-6-y-7.ts';
 import { suelosDeLaPlaza } from './suelo/plaza-de-la-biblioteca.ts';
@@ -162,7 +163,6 @@ const casas = alinearCasas(
         ...lotesDeLaCalle7A,
         ...lotesSinMapa,
         ...lotesDeLaCarrera9,
-        ...lotesDeLaCarrera6,
         ...antesDeLaReja,
       ],
       juntarRecetas(cuadras),
@@ -239,6 +239,7 @@ export const popayan: Ciudad = {
     ...laderaDelMolino(viasRectas),
     ...pradosDelOccidente(viasRectas),
     ...suelosDeLaAvenida(viasRectas),
+    ...suelosDelParqueadero,
     ...senalesDeLasCalles(viasRectas),
     ...senalesDeLaCalle4(viasRectas),
     ...senalesEscolares(viasRectas),
@@ -314,6 +315,7 @@ export const popayan: Ciudad = {
     ...modelosDeLaCarrera11,
     ...modelosDeLaCasaMosquera,
     ...modelosDeLaHerreria,
+    ...modelosDelParqueadero,
   },
   objetos: [
     ...objetos,
@@ -337,6 +339,7 @@ export const popayan: Ciudad = {
     ...objetosDeLaAvenida(viasRectas),
     ...objetosDeLaLoteria,
     ...objetosDeLaCarrera11(viasRectas),
+    ...objetosDelParqueadero,
   ],
   negocios: { ...negocios, ...horariosDeBaile, ...horariosDeLaPlaza },
   gente: poblarCalles(viasRectas),
