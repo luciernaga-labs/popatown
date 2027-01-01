@@ -247,7 +247,7 @@ function escogerVehiculo(vehiculos: Vehiculos, azar: Azar): string {
   return cual?.[0] ?? todos.at(-1)?.[0] ?? '';
 }
 
-/** Si ahí no se monta sobre otro carro ni queda dentro de un cruce. */
+/** Si ahí no se monta sobre otro carro ni queda dentro de un cruce o encima de una cebra. */
 function cabe(red: Red, vehiculos: Vehiculos, cuerpos: Cuerpos, carro: Carro): boolean {
   const { ruta, avance } = carro;
   const { largo = 0, adelanta = false } = vehiculos[carro.vehiculo] ?? {};
@@ -257,6 +257,11 @@ function cabe(red: Red, vehiculos: Vehiculos, cuerpos: Cuerpos, carro: Carro): b
   // Cerca de las puntas del tramo puede haber una curva o un cruce con alguien pasando.
   if ((avance > 0 && avance < largo + HUECO) || avance > deAqui.largo - largo - HUECO) return false;
   if (crucesDe(red, carro, largo, adelanta).some(({ parada }) => parada <= avance)) return false;
+  // Aparece andando: pegado a una cebra no alcanzaría a frenar ante quien cruza.
+  const enUnaCebra = deAqui.cebras?.some(
+    ({ empieza, termina }) => avance + largo / 2 + HUECO > empieza && avance - largo / 2 < termina,
+  );
+  if (enUnaCebra) return false;
   return enSuCarril(red, cuerpos, tramo, vaPorLaIzquierda(red, ruta, 0, adelanta)).every(
     ({ centro, trasera }) => Math.abs(centro - avance) > centro - trasera + largo / 2 + HUECO * 2,
   );

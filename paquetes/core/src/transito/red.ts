@@ -343,8 +343,12 @@ function apartarParadas(tramos: readonly Tramo[], nodos: readonly Nodo[]): reado
 
 /** Medio carro ancho y lo que se le deja a quien pasa a pie: lo que pisa una fila a cada lado de su línea. */
 const MEDIA_FILA = 2;
+/** Metros del centro al costado de un carro ancho. */
+const MEDIO_ANCHO = 1;
 /** Metros de la cebra a la trompa de quien la deja pasar. */
 const ANTES_DE_LA_CEBRA = 1;
+/** Metros de la cebra a la cola de quien ya pasó. En una curva la cola se abre y queda más atrás que en el eje. */
+const TRAS_LA_CEBRA = 1;
 
 function ponerCebras(
   tramos: readonly Tramo[],
@@ -368,6 +372,10 @@ function ponerCebras(
         if (avance < 0 || avance > largo || enLaCebra < 0 || enLaCebra > mide) return [];
         const filas = [carril, alAdelantar].map((fila) => enLaCebra + fila * Math.sign(deTraves));
         const medio = ancho / 2 / Math.abs(deTraves);
+        // Si la cruza sesgada, por un carril se sale más adelante que por el eje, y una esquina de la cola de última.
+        const sesgo = (rumbo.x * ux + rumbo.z * uz) / deTraves;
+        const masAlla =
+          Math.max(carril * sesgo, alAdelantar * sesgo, 0) + MEDIO_ANCHO * Math.abs(sesgo);
         return [
           {
             cual,
@@ -375,7 +383,7 @@ function ponerCebras(
             desde: Math.max(0, Math.min(...filas) - MEDIA_FILA),
             hasta: Math.min(mide, Math.max(...filas) + MEDIA_FILA),
             empieza: avance - medio - ANTES_DE_LA_CEBRA,
-            termina: avance + medio,
+            termina: avance + medio + masAlla + TRAS_LA_CEBRA,
           },
         ];
       })
