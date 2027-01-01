@@ -19,6 +19,8 @@ const VUELO_MARCO_PLANO = 0.03;
 const FONDO_SILUETA = 0.3;
 /** Metros. El suelo sigue por debajo del edificio: a la misma altura, los dos parpadearían. */
 const SOBRE_EL_SUELO = 0.02;
+/** Metros. Con marco, el piso del vano sale del muro y se monta en el peldaño o la cornisa que tenga a su altura. */
+const SOBRE_LA_GRADA = 0.01;
 const LADOS_TORNEADO = 8;
 const DIENTE = { ancho: 0.35, alto: 0.2, cada: 1 };
 
@@ -188,7 +190,8 @@ function ponerHueco(
   const frente = marco ? VUELO_MARCO : 0;
   for (const [a, b] of ladosDe(borde)) {
     const enElPiso = a.z <= 0 && b.z <= 0;
-    const alza = enElPiso ? SOBRE_EL_SUELO : 0;
+    const abajo = Math.max(a.z, b.z) < base + 0.001;
+    const alza = enElPiso ? SOBRE_EL_SUELO : marco && abajo ? SOBRE_LA_GRADA : 0;
     const p = ({ x, z }: typeof a, d: number) => ubicar(tramo, x, z + alza, d);
     const adentro: Vector = [u.x * (a.z - b.z), b.x - a.x, u.z * (a.z - b.z)];
     malla.cuadro(
