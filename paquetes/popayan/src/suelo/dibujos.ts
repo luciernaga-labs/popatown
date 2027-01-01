@@ -111,6 +111,8 @@ export const dibujos = {
     partida: true,
   },
   cesped: { tipo: 'cesped', tierra: TIERRA, calvas: 0.12 },
+  /** El del Parque Caldas, con más tierra a la vista: así sale en un video del 31-12-2026. */
+  'cesped-pelado': { tipo: 'cesped', tierra: TIERRA, calvas: 0.22 },
   /** El prado del oriente del puente, casi sin calvas. */
   'cesped-tupido': { tipo: 'cesped', tierra: TIERRA, calvas: 0.02 },
   /** El ladrillo naranja de una culata sin revocar. */

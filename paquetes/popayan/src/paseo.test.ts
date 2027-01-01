@@ -96,8 +96,9 @@ describe('caminar por el parque', () => {
     expect(Math.abs(izquierda + derecha)).toBeLessThan(2);
     // En un celular parado caben unos 19,5 grados a cada lado.
     expect(derecha).toBeLessThan(19.5);
-    // Las luces de piso van a ras: no tapan nada.
-    const objetos = popayan.objetos?.filter(({ modelo }) => modelo !== 'luces-de-piso') ?? [];
+    // Las luces de piso van a ras y las matas rayadas no pasan de 40 cm: no tapan nada.
+    const bajos = ['luces-de-piso', 'mata-rayada'];
+    const objetos = popayan.objetos?.filter(({ modelo }) => !bajos.includes(modelo)) ?? [];
     const altos = [...(popayan.arboles ?? []), ...objetos].filter(({ en }) => {
       const { grados, lejos } = ver(proyeccion.aMetros(en));
       return grados > izquierda && grados < derecha && lejos < Math.min(a.lejos, b.lejos);

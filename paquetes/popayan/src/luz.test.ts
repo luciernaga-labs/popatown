@@ -50,6 +50,14 @@ describe('el día en Popayán', () => {
     }
   });
 
+  test('a las 18:10 y a las 18:35 el cielo es azul y no morado', () => {
+    for (const hora of [18 + 10 / 60, 18 + 35 / 60]) {
+      const [rojo = 0, verde = 0, azul = 0] = canales(mezclarAmbientes(luz, hora).cielo.medio);
+      expect(verde).toBeGreaterThan(rojo);
+      expect(azul).toBeGreaterThan(verde);
+    }
+  });
+
   test('de noche queda luz para caminar', () => {
     const { relleno, rebote, sol } = mezclarAmbientes(luz, 0);
     expect(sol.intensidad).toBe(0);

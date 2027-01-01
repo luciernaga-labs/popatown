@@ -68,6 +68,27 @@ test('las ramas que cuelgan del domo dejan ver y pasar por debajo', () => {
   expect(Math.min(...alturas)).toBeGreaterThan(arbol.alturaLibre / 2);
 });
 
+test('el musgo cuelga en tiras desiguales y no le roza la cabeza a nadie', () => {
+  const arbol = { ...mediano, alturaLibre: 4 };
+  const pelado = levantarArbol(arbol, especieDe('frondoso'));
+  const color = 0xff0000;
+  const { posiciones, colores, triangulosDeHojas } = levantarArbol(arbol, {
+    ...especieDe('frondoso'),
+    musgo: color,
+  });
+  expect(triangulosDeHojas).toBeGreaterThan(pelado.triangulosDeHojas + 300);
+  const largos: number[] = [];
+  for (let i = 0; i < posiciones.length; i += 9) {
+    // Solo el musgo es rojo puro.
+    if (colores[i + 1] !== 0 || colores[i + 2] !== 0) continue;
+    const alturas = [1, 4, 7].map((y) => posiciones[i + y] ?? 0);
+    expect(Math.min(...alturas)).toBeGreaterThan(2.5);
+    largos.push(Math.max(...alturas) - Math.min(...alturas));
+  }
+  expect(Math.max(...largos)).toBeGreaterThan(2.5);
+  expect(Math.min(...largos)).toBeLessThan(0.6);
+});
+
 describe('repartirDetalle', () => {
   const tamanos = Array.from({ length: 40 }, (_, i) => ({
     triangulosDeMadera: 100,

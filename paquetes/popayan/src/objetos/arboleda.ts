@@ -35,7 +35,7 @@ const tronco = (alto: number, lados: number): Pieza => ({
 });
 
 /** Lo oscuro de adentro, para que no se vea el cielo entre las hojas. */
-const relleno = ({ alto, bolas }: Copa, lados: number): Pieza[] =>
+export const relleno = ({ alto, bolas }: Copa, lados: number, color = ADENTRO): Pieza[] =>
   bolas.map(([x, y, z, radio]): Pieza => {
     const r = radio * alto * 0.6;
     return {
@@ -49,7 +49,7 @@ const relleno = ({ alto, bolas }: Copa, lados: number): Pieza[] =>
         [0, r],
       ],
       lados,
-      color: ADENTRO,
+      color,
     };
   });
 

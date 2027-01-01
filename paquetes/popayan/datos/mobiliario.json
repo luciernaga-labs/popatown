@@ -84,6 +84,7 @@
   {"id":"farola-calle-16","modelo":"farola-calle","en":[-76.6068215,2.4417474],"giro":290.8,"sitio":"estimado"},
   {"id":"bicicletero-1","modelo":"bicicletero","en":[-76.6066745,2.4419876],"giro":290.8,"sitio":"estimado"},
   {"id":"caneca-1","modelo":"caneca","en":[-76.6066698,2.4420127],"giro":290.8,"sitio":"estimado"},
+  {"id":"caneca-2","modelo":"caneca","en":[-76.6064822,2.4422404],"giro":63,"sitio":"estimado"},
   {"id":"luces-piso-occidente-anden-1","modelo":"luces-de-piso","en":[-76.6068399,2.4417025],"giro":290.8,"sitio":"estimado"},
   {"id":"luces-piso-occidente-anden-2","modelo":"luces-de-piso","en":[-76.6068113,2.4417781],"giro":290.8,"sitio":"estimado"},
   {"id":"luces-piso-occidente-anden-3","modelo":"luces-de-piso","en":[-76.6067826,2.4418537],"giro":290.8,"sitio":"estimado"},
