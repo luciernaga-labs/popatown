@@ -31,6 +31,16 @@ test('cubierto, el sol queda en cero exacto y el cielo pierde el color', () => {
   expect(gris.niebla.densidad).toBeGreaterThan(tarde.niebla.densidad);
 });
 
+test('cuando se va el sol, el gris se vuelve azul', () => {
+  const ocaso: Ambiente = {
+    ...tarde,
+    cielo: { alto: 0x2c4272, medio: 0x647a9e, horizonte: 0xd8b49c },
+  };
+  const { medio, horizonte } = nublar(ocaso, 1, 0).cielo;
+  expect((medio & 255) - (medio >> 16)).toBeGreaterThan(40);
+  expect((horizonte & 255) - (horizonte >> 16)).toBeGreaterThan(40);
+});
+
 test('de noche sigue siendo de noche', () => {
   const noche: Ambiente = {
     ...tarde,

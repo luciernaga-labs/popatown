@@ -115,7 +115,7 @@ export { type Ocupante, ocupar, pararEnSuPiso } from './gente/sitio.ts';
 export { arrastrar, regar, soploEn } from './livianas/livianas.ts';
 export { duracionDelDia, fuerzaDelSol, mezclarAmbientes, pasarHora } from './luz/dia.ts';
 export { ubicarSol } from './luz/sol.ts';
-export { Malla, type Vector } from './malla/malla.ts';
+export { Malla, sumar, type Vector } from './malla/malla.ts';
 export { engrosar, restar, rodea } from './malla/poligonos.ts';
 export { ALCANCE_DE_LA_VISTA } from './mapa/mirada.ts';
 export { crearProyeccion, type Punto } from './mapa/proyeccion.ts';

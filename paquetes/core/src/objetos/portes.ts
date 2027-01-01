@@ -15,8 +15,10 @@ const ANGULO_AUREO = Math.PI * (3 - Math.sqrt(5));
 const VUELTA = Math.PI * 2;
 /** Cuánto se ensancha el tronco al llegar al piso. */
 export const PIE = 1.45;
+/** Metros desde el piso hasta donde puede bajar el musgo: así no le roza la cabeza a nadie. */
+const LIBRE_DE_MUSGO = 2.6;
 
-const { cos, sin, sqrt, max, min, PI } = Math;
+const { cos, sin, sqrt, max, min, abs, PI } = Math;
 
 export const PORTES: Readonly<Record<Porte, (pedido: Pedido) => void>> = {
   columnar,
@@ -363,19 +365,38 @@ function frondoso({ taller, medidas, especie, azar }: Pedido): void {
   }
 }
 
-/** Barbas de musgo que cuelgan de una nube de hojas. */
+/** Barbas de musgo que cuelgan por debajo de una nube de hojas: mechones de tiras angostas y desiguales. */
 function ponerMusgo(taller: Taller, nube: Vector, radio: number, color: Color, azar: Azar): void {
-  const TIRAS = 9;
-  for (let i = 0; i < TIRAS; i++) {
-    const { afuera } = rumbos(azar() * VUELTA);
-    const arriba = sumar(nube, [afuera[0], -0.35, afuera[2]], radio * 0.8);
-    const abajo = sumar(arriba, [0, -0.8 - 1.8 * azar(), 0]);
-    taller.hoja(mitad(arriba, abajo), unitario([afuera[0], 0.3, afuera[2]]), [
-      sumar(arriba, [0.12, 0, 0]),
-      sumar(arriba, [-0.1, 0, 0.1]),
-      abajo,
-      color,
-    ]);
+  const MECHONES = 8;
+  const TIRAS = 6;
+  const sombra = mezclar(color, [0, 0, 0], 0.4);
+  for (let i = 0; i < MECHONES; i++) {
+    const { afuera, lado } = rumbos(i * ANGULO_AUREO + azar());
+    const lejos = 0.25 + 0.75 * azar();
+    const baja = -0.68 * sqrt(1 - lejos ** 2);
+    const nace = sumar(nube, [afuera[0] * lejos, baja, afuera[2] * lejos], radio);
+    // Casi todos son cortos y unos pocos muy largos.
+    const largo = 1.2 + 3.4 * azar() ** 2;
+    for (let k = 0; k < TIRAS; k++) {
+      // La del medio es la más larga; nacen a alturas distintas para que no parezcan un peine.
+      const aUnLado = azar() - 0.5;
+      const desorden: Vector = [0.35 * (azar() - 0.5), 0.5 * azar(), 0.35 * (azar() - 0.5)];
+      const arriba = sumar(sumar(nace, lado, aUnLado * 0.8), desorden);
+      const cuelga = min(
+        largo * (1 - 1.3 * abs(aUnLado)) * (0.5 + 0.5 * azar()),
+        arriba[1] - LIBRE_DE_MUSGO,
+      );
+      const ancho = 0.035 + 0.055 * azar();
+      const tono = mezclar(color, sombra, azar());
+      if (cuelga <= 0) continue;
+      const abajo = sumar(arriba, [0, 1, 0], -cuelga);
+      taller.hoja(mitad(arriba, abajo), unitario([afuera[0], 0.5, afuera[2]]), [
+        sumar(arriba, lado, ancho),
+        sumar(arriba, lado, -ancho),
+        abajo,
+        tono,
+      ]);
+    }
   }
 }
 

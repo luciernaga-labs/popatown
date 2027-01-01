@@ -237,7 +237,7 @@ Dentro del core cada carpeta usa solo las que tiene permitidas. La lista está e
 - Los sonidos no rebotan: no hay eco bajo los puentes ni en los portales.
 - El brillo de las luces de piso es estimado: una foto nocturna sin fecha muestra una sola prendida. Se aclaran, pero no alumbran el piso.
 - Los puestos de las 16 farolas de calle son estimados: los del costado occidental coinciden con fotos de diciembre de 2026, y los otros tres costados no se han revisado.
-- Las ventanas encendidas son estimadas y salen solo en fachadas con detalles, no en las que se describen por pisos. Que los faroles del parque dan luz amarilla y que la cúpula es morada está confirmado, pero los tonos son estimados. El color de la Catedral y el de las farolas de calle están por confirmar.
+- Las ventanas encendidas son estimadas y salen solo en fachadas con detalles, no en las que se describen por pisos. Que los faroles del parque dan luz amarilla y que la cúpula es morada está confirmado, pero los tonos son estimados. El amarillo de los faroles de pared y el azul grisáceo del atardecer salen de videos de diciembre de 2026, pero el celular ajusta el color. El color de la Catedral y el de las farolas de calle están por confirmar.
 - Las horas de los puestos y la cantidad de gente y de carros son estimadas: no hay conteos. Solo la apertura de los chuzos la contó alguien de allá.
 - Quien llega o se va no se ve llegar: aparece donde nadie mira. Si alguien se queda mirando un mismo sitio, los que están ahí no se van hasta que voltee.
 - Lo que tiene horario no puede llevar foco: un bombillo seguiría alumbrando cerrado.

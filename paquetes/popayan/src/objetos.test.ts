@@ -16,6 +16,7 @@ import { describe, expect, test } from 'vitest';
 import { arboles } from './arboles/parque-caldas.ts';
 import { objetosDeBailes } from './bailes.ts';
 import { popayan } from './index.ts';
+import { objetosDeJardin } from './jardines.ts';
 import { arboleda } from './objetos/arboleda.ts';
 import { objetosDeLaAvenida } from './objetos/avenida.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
@@ -95,9 +96,9 @@ test('están el monumento, 42 bancas, 24 faroles, 16 farolas y lo demás', () =>
   expect(cuantos('farol-bellota') + cuantos('farol-esfera')).toBe(24);
   expect(cuantos('farola-calle')).toBe(16);
   expect(cuantos('luces-de-piso')).toBe(72);
-  expect(cuantos('caneca')).toBe(1);
+  expect(cuantos('caneca')).toBe(2);
   expect(cuantos('bicicletero')).toBe(1);
-  expect(objetos).toHaveLength(157);
+  expect(objetos).toHaveLength(158);
 });
 
 test('el monumento va en el centro de la isla y mira al oriente', () => {
@@ -239,6 +240,8 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
   const solidos = solidosDe(popayan, proyeccion);
   const conCuerpo = [
     ...objetos,
+    // De las matas, la única que estorba.
+    ...objetosDeJardin.filter(({ modelo }) => modelo === 'palma-joven'),
     ...objetosDePuestos,
     ...objetosDeBailes,
     ...objetosDelPalacio,

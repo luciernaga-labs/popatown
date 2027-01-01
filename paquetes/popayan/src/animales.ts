@@ -107,6 +107,7 @@ export const companero: Companero = {
       hocico: 0xf6efe4,
       orejas: 0xe4d6c6,
     },
-    arnes: { color: 0x6b5233, detalle: 0x3c4230 },
+    // Azul de jean, como en los videos de Alejandro (31-12-2026). El tono es estimado.
+    arnes: { color: 0x5a7190, detalle: 0x303f57 },
   },
 };

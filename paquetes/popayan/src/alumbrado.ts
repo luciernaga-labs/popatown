@@ -22,16 +22,16 @@ function enFila(
  */
 export const alumbrado: Alumbrado = {
   grupos: {
-    // Los globos del parque. Alejandro confirmó el 29-dic-2026 que dan luz amarilla.
-    // Usan el mismo tono el Humilladero, los puentes, la terraza y los hoteles: ahí es estimado.
+    // La luz amarilla: los globos del parque, como confirmó Alejandro el 29-dic-2026, y los faroles de pared,
+    // como se ven en sus videos del 31-dic-2026, todos prendidos a las 18:07. El tono es estimado: el celular
+    // ajusta el color. En el Humilladero, los puentes, la terraza y los hoteles es supuesto.
     parque: {
-      color: 0xffb25e,
+      color: 0xffc860,
       intensidad: 2.2,
-      horario: { prende: 18, apaga: 5.7, demora: 0.35 },
-      alturas: [-2, -1, 4, 12],
+      horario: { prende: 17.7, apaga: 5.7, demora: 0.35 },
+      alturas: [-2, -1, 2.8, 8],
     },
-    // Las farolas altas, los faroles de pared y los portales. LED blanco, como en fotos de 2025 de
-    // otra calle del centro y de un farol de Santo Domingo.
+    // Las farolas altas y los portales. LED blanco, como en fotos de 2025 de otra calle del centro.
     calle: {
       color: 0xeef2ff,
       intensidad: 1.6,
@@ -157,7 +157,8 @@ function prender(detalle: Detalle): Detalle {
   const alturas = vidrio.perfil.map(([, y]) => y);
   const [abajo, arriba] = [Math.min(...alturas), Math.max(...alturas)];
   const lampara = { altura: (abajo + arriba) / 2, radio: (arriba - abajo) / 2 };
-  // El mapa de luz es visto desde arriba: uno alto, como el de la Torre, alumbraría el andén.
-  const fuerza = detalle.base < 8 ? 0.62 : 0;
-  return { ...detalle, foco: { grupo: 'calle', radio: 9, fuerza, lampara } };
+  // El mapa de luz es visto desde arriba: uno alto, como el de la Torre, alumbraría el andén. Los del segundo
+  // piso alumbran poco, para que donde hay muchos el muro blanco no quede amarillo del todo.
+  const fuerza = detalle.base < 4.5 ? 0.45 : detalle.base < 8 ? 0.12 : 0;
+  return { ...detalle, foco: { grupo: 'parque', radio: 6, fuerza, lampara } };
 }

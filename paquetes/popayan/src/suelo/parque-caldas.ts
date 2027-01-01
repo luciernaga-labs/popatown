@@ -238,7 +238,7 @@ const CESPED = {
   superficie: 'pasto',
   nivel: 0.25,
   color: 0x6b7653,
-  dibujo: { cual: 'cesped' },
+  dibujo: { cual: 'cesped-pelado' },
 } as const;
 
 /** Alturas leídas a ojo en fotos de 2012 a 2022; colores, en fotos de diciembre de 2026. */
@@ -314,7 +314,7 @@ export const trazado: readonly Suelo[] = [
   ...piesDeArboles,
 ];
 
-export const jardineras = trazado.filter(({ dibujo }) => dibujo?.cual === 'cesped');
+export const jardineras = trazado.filter(({ dibujo }) => dibujo?.cual === 'cesped-pelado');
 
 /** Caminos que OpenStreetMap no trae como piso. Los tapa el trazado; sirven para que la gente pase. */
 export const caminos: readonly Via[] = [

@@ -63,10 +63,22 @@ describe('la noche', () => {
     }
   });
 
+  test('los faroles de pared son amarillos y a las 18:08 ya están todos', () => {
+    const { horario, color = 0 } = alumbrado.grupos['parque'] ?? {};
+    const dePared = focos.filter(
+      ({ id, grupo }) => grupo === 'parque' && /-(norte|sur|oriente|occidente)(-\d+)+$/.test(id),
+    );
+    expect(dePared.length).toBeGreaterThan(450);
+    for (const { id, turno } of dePared) {
+      expect(horario && encendido(horario, turno, 18 + 8 / 60), id).toBe(1);
+    }
+    expect(color >> 16).toBeGreaterThan((color & 255) * 2);
+  });
+
   test('los faroles no prenden todos al tiempo', () => {
     const { horario } = alumbrado.grupos['parque'] ?? {};
     if (!horario) throw new Error('Falta el grupo del parque.');
-    const prendidos = [18, 18.1, 18.25, 18.4].map(
+    const prendidos = [17.7, 17.8, 17.95, 18.1].map(
       (hora) =>
         focos.filter(
           ({ grupo, turno }) => grupo === 'parque' && encendido(horario, turno, hora) > 0,
