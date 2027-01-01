@@ -1,6 +1,7 @@
 import { abrirCalles, type Ciudad, enderezarCalles } from '@popatown/core';
 import centro from '../datos/centro.json' with { type: 'json' };
 import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
+import { lotesDeLaAvenida } from './fachadas/avenida.ts';
 import { cuadras } from './fachadas/cuadras.ts';
 import { lotesDeLaCalle5 } from './fachadas/lotes-de-la-calle-5.ts';
 import { lotesDeLaCalle6 } from './fachadas/lotes-de-la-calle-6.ts';
@@ -71,6 +72,7 @@ export const casas = alinearCasas(
         ...lotesDeLaCalle7A,
         ...lotesSinMapa,
         ...lotesDeLaCarrera9,
+        ...lotesDeLaAvenida,
         ...antesDeLaReja,
       ],
       juntarRecetas(cuadras),
@@ -80,7 +82,10 @@ export const casas = alinearCasas(
     casasFijas,
   ),
 ).map(recentrar);
-const alEje = new Set([...nororiente.edificios.map(({ id }) => id), ...puestasDesdeElEje]);
+const alEje = new Set([
+  ...[...nororiente.edificios, ...lotesDeLaAvenida].map(({ id }) => id),
+  ...puestasDesdeElEje,
+]);
 export const viasRectas = ensancharLaCarrera11(
   fijarEjes(
     enderezarCalles(
