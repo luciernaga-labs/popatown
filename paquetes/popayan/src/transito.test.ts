@@ -164,7 +164,7 @@ test('en la avenida de la calle 1, con sus cruces pegados, nadie se queda tranca
     const quietos = trafico.carros.filter(({ espera, quieto }) => espera <= 0 && quieto > 60);
     expect(quietos.length, `cerca de ${x}, ${z}`).toBeLessThan(5);
   }
-}, 60_000);
+});
 
 test('quien corre entre los carros nunca queda atrapado, y al irse la calle se despeja', () => {
   const entorno = {
@@ -205,4 +205,4 @@ test('quien corre entre los carros nunca queda atrapado, y al irse la calle se d
   for (let paso = 0; paso < 60 * 90; paso++) mundo = andar(mundo, 0, 0);
   const quietos = mundo.circulacion?.carros.map(({ quieto }) => quieto) ?? [];
   expect(Math.max(...quietos)).toBeLessThan(30);
-}, 60_000);
+});

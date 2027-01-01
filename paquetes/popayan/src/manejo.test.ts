@@ -253,7 +253,7 @@ describe('al manejar', () => {
     }
     expect(pegado).toBeGreaterThan(0);
     expect(peor).toBeGreaterThan(0);
-  }, 90_000);
+  });
 });
 
 test('la moto dobla más cerrado que el carro y arranca antes', () => {
@@ -335,7 +335,7 @@ describe('los monopatines', () => {
       mundo = montar(abajo, uno.id, rumbo);
       expect(mundo.jugador.monopatin?.id).toBe(uno.id);
     }
-  }, 60_000);
+  });
 
   test('de lejos no se alcanza, y yendo en uno no se toma otro', () => {
     const [uno, otro] = quietos;
