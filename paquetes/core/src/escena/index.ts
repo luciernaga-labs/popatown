@@ -1,4 +1,4 @@
-import { type Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Group, type Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { reunirAves } from '../animales/aves.ts';
 import { reunirCompanero } from '../animales/companero.ts';
 import { reunirAnimales } from '../animales/manada.ts';
@@ -37,6 +37,7 @@ import { crearClima } from './clima.ts';
 import { crearCronometro } from './cronometro.ts';
 import { crearEdificios } from './edificios.ts';
 import { crearEntrada } from './entrada.ts';
+import { dibujarAEscondidas, pedirSombra } from './estreno.ts';
 import { crearGente } from './gente.ts';
 import { crearHumo } from './humo.ts';
 import { crearLetreros } from './letreros.ts';
@@ -63,6 +64,8 @@ const AVANCE_MAXIMO = 0.1;
 const CERCA_EN_UNA_TOMA = 1;
 /** Metros. Lo más cercano se levanta antes del primer cuadro aunque no se vea: su sombra puede verse. */
 const DAN_SOMBRA = 130;
+/** Metros alrededor de los pies donde se ve el piso, aunque quede a los lados. */
+const A_LOS_PIES = 5;
 /** Metros. Una toma más alta ya no está en la calle. */
 const DESDE_EL_AIRE = 12;
 /** Metros a los que el carro del jugador ve venir a quien cruza. Con toda, frena en menos. */
@@ -71,14 +74,14 @@ const VE_A_LA_GENTE = 20;
 const PASOS = {
   relieve: 100,
   apoyos: 10,
-  suelo: 220,
-  edificios: 110,
+  luces: 45,
   adornos: 10,
   arboles: 35,
   objetos: 15,
   gente: 90,
   vida: 15,
-  luces: 45,
+  suelo: 120,
+  edificios: 110,
   parqueados: 60,
   pintar: 90,
 };
@@ -99,13 +102,15 @@ export interface Carga {
   readonly pasos: Readonly<Record<string, number>>;
   /** Lo que se le cedió a la página entre un paso y otro. */
   readonly pausas: number;
-  /** Desde que la tarjeta recibe los programas hasta que están listos. */
+  /** Lo que se espera a que la tarjeta termine los programas: los empieza desde antes de generar la ciudad. */
   readonly programas: number;
+  /** Cuántos programas pidió el primer cuadro. Los demás se arman con la ciudad ya en la pantalla. */
+  readonly alEntrar: number;
   /** El primer cuadro: ahí suben las mallas y las texturas. */
   readonly subir: number;
   /** Poner el piso y los edificios que no se ven al entrar, con la ciudad ya en la pantalla. */
   readonly completar: number;
-  /** El segundo cuadro, ya con toda la ciudad. */
+  /** El segundo cuadro, ya con toda la ciudad, y el primer uso de lo que solo sale a ratos. */
   readonly pintar: number;
 }
 
@@ -115,6 +120,8 @@ export interface Contadores {
   readonly triangulos: number;
   readonly geometrias: number;
   readonly texturas: number;
+  /** Los que tiene armados la tarjeta: uno por cada forma distinta de pintar. */
+  readonly programas: number;
   /** Megas de las mallas. En un mismo equipo da siempre lo mismo. */
   readonly peso: number;
   readonly carga: Carga;
@@ -236,34 +243,64 @@ export async function crearEscena(
   const estimar = crearEstimador(ciudad, proyeccion, relieve.terrenoEn);
   const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn, estimar);
   await ceder('apoyos');
-  const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos, estimar);
   const rumbo = aRadianes(ciudad.paseo?.giro);
   const aspectoAhora = () => lienzo.clientWidth / lienzo.clientHeight || 1;
-  const alaVista = (aspecto = aspectoAhora()) =>
+  const alaVista = (aspecto = aspectoAhora(), siempre = DAN_SOMBRA) =>
     crearALaVista(
       proyeccion.aMetros(ciudad.paseo?.desde ?? ciudad.origen),
       rumbo,
       aberturaAPie(aspecto),
-      DAN_SOMBRA,
+      siempre,
     );
-  // Como si la pantalla estuviera acostada: si giran el celular durante la carga, el piso ya alcanza.
-  const acostada = Math.max(aspectoAhora(), 1 / aspectoAhora());
-  const suelo = await crearSuelo(
-    relieve,
-    ciudad,
-    proyeccion,
-    (parte) => ceder('suelo', parte),
-    alaVista(acostada),
-  );
-  await edificios.levantar((parte) => ceder('edificios', parte), alaVista());
+  const camara = new PerspectiveCamera();
+  camara.far = ALCANCE_DE_LA_VISTA;
+  const clima = conClima ? crearClima(pintor, mundo, brisa, tactil) : undefined;
+  const conLuzAdentro = new Set(ciudad.luz?.alumbrado?.ventanas?.edificios);
+  const alumbrada = {
+    ...ciudad,
+    edificios: ciudad.edificios.map((uno) => (conLuzAdentro.has(uno.id) ? estimar(uno) : uno)),
+  };
+  const lucesDeNoche = crearLucesDeNoche(alumbrada, relieve, proyeccion, apoyos);
+  const { ladoSombra, paradasDelSol } = calidad;
+  const ponerLuz = iluminar(ciudad, { mundo, pintor, ladoSombra, paradasDelSol });
+  const alumbrar = (cosas: readonly Object3D[]) => {
+    for (const material of materialesConLuz(cosas)) lucesDeNoche?.alumbrar(material);
+  };
+  /**
+   * Pone algo en la ciudad y le pide su programa a la tarjeta, que lo arma por su lado mientras aquí se levanta lo
+   * demás. Su material ya no puede cambiar, y las luces deben estar puestas: de ellas depende el programa.
+   */
+  const estrenar = (cosa: Object3D | undefined) => {
+    if (!cosa) return;
+    mundo.add(cosa);
+    pintor.compile(cosa, camara, mundo);
+    pedirSombra(pintor, mundo, camara, cosa);
+  };
+  const estrenarConLuz = (cosa: Object3D | undefined) => {
+    if (cosa) alumbrar([cosa]);
+    estrenar(cosa);
+  };
+  // En este orden los pinta la tarjeta: los muros tapan el piso, que es lo que más cuesta por punto.
+  const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos, estimar);
+  const suelo = crearSuelo(relieve, ciudad, proyeccion);
+  // Antes de alumbrar: el reflejo de los faroles usa lo que eso agrega.
+  clima?.mojar(materialesConLuz([suelo.grupo, suelo.calzada]));
+  clima?.anotar(edificios.grupo);
+  // Van de primeros aunque se llenen al final: son los programas más largos de armar.
+  for (const cosa of [suelo.grupo, suelo.calzada, edificios.grupo]) estrenarConLuz(cosa);
+  await ceder('luces');
   const letreros = crearLetreros(ciudad, proyeccion, apoyos);
   const telas = crearTelas(ciudad, proyeccion, brisa, apoyos);
+  estrenar(letreros);
+  estrenarConLuz(telas?.malla);
   await ceder('adornos');
   const arboles = crearArboles(ciudad, relieve, proyeccion, tactil, brisa);
+  estrenarConLuz(arboles);
   await ceder('arboles');
   const humo = crearHumo(ciudad, relieve, proyeccion, brisa);
   const manecillas = reunirManecillas(ciudad, proyeccion, apoyos);
   const objetos = crearObjetos(ciudad, relieve, proyeccion, tactil, manecillas);
+  estrenarConLuz(objetos?.malla);
   await ceder('objetos');
   let viene = avisos.tiempo;
   const inicial = viene && asentar(viene);
@@ -272,6 +309,7 @@ export async function crearEscena(
   const segun = { ...ciudad, calendario };
   const [cuanta, quienes] = [partesDe(momento, segun), quienesDe(momento, segun)];
   const gente = crearGente(ciudad, relieve, proyeccion, tactil, cuanta, conClima, quienes);
+  estrenarConLuz(gente.grupo);
   await ceder('gente');
   const fauna = reunirAnimales(ciudad, relieve.partes, proyeccion, tactil);
   const aves = reunirAves(ciudad, proyeccion, relieve);
@@ -282,72 +320,35 @@ export async function crearEscena(
   );
   const calles = crearCalles(ciudad, proyeccion);
   const transito = calles && crearTransito(ciudad, calles, relieve);
+  estrenarConLuz(animales.grupo);
+  estrenarConLuz(transito?.grupo);
   await ceder('vida');
-  const clima = conClima ? crearClima(pintor, mundo, brisa, tactil) : undefined;
-  // Antes de alumbrar: el reflejo de los faroles usa lo que eso agrega.
-  clima?.mojar(materialesConLuz([suelo.grupo, suelo.calzada]));
-  const conLuzAdentro = new Set(ciudad.luz?.alumbrado?.ventanas?.edificios);
-  const alumbrada = {
-    ...ciudad,
-    edificios: ciudad.edificios.map((uno) => (conLuzAdentro.has(uno.id) ? estimar(uno) : uno)),
-  };
-  const lucesDeNoche = crearLucesDeNoche(alumbrada, relieve, proyeccion, apoyos);
-  if (lucesDeNoche) {
-    const alumbrados: Object3D[] = [
-      suelo.grupo,
-      suelo.calzada,
-      edificios.grupo,
-      arboles,
-      gente.grupo,
-      animales.grupo,
-    ];
-    if (objetos) alumbrados.push(objetos.malla);
-    if (telas) alumbrados.push(telas.malla);
-    if (humo) alumbrados.push(humo.malla);
-    if (transito) alumbrados.push(transito.grupo);
-    if (clima) alumbrados.push(clima.gotas);
-    for (const material of materialesConLuz(alumbrados)) {
-      lucesDeNoche.alumbrar(material);
-    }
-    mundo.add(lucesDeNoche.grupo);
-  }
-  mundo.add(suelo.grupo, suelo.calzada, edificios.grupo, arboles, gente.grupo, animales.grupo);
-  if (letreros) mundo.add(letreros);
-  if (objetos) mundo.add(objetos.malla);
-  if (telas) mundo.add(telas.malla);
-  if (humo) mundo.add(humo.malla);
-  if (transito) mundo.add(transito.grupo);
-  if (clima) {
-    clima.anotar(edificios.grupo);
-    mundo.add(clima.gotas);
-  }
-  const { ladoSombra, paradasDelSol } = calidad;
-  const ponerLuz = iluminar(ciudad, {
-    mundo,
-    pintor,
-    suelo: suelo.grupo,
-    edificios: edificios.grupo,
-    ladoSombra,
-    paradasDelSol,
-  });
+  // Como si la pantalla estuviera acostada: si giran el celular durante la carga, el piso ya alcanza.
+  const acostada = Math.max(aspectoAhora(), 1 / aspectoAhora());
+  const completarSuelo = await suelo.levantar(
+    (parte) => ceder('suelo', parte),
+    alaVista(acostada),
+    alaVista(acostada, A_LOS_PIES),
+  );
+  await edificios.levantar((parte) => ceder('edificios', parte), alaVista());
 
   const montura = crearMontura(ciudad.vehiculos);
-  for (const material of materialesConLuz([montura.grupo])) lucesDeNoche?.alumbrar(material);
-  /** Solo está en la escena mientras se usa: a pie no cuesta nada. */
   const ponerMontura = () => {
     const suya = toma ? undefined : paseo.montura;
-    if (!suya) {
-      montura.grupo.removeFromParent();
-      return;
-    }
-    mundo.add(montura.grupo);
-    montura.poner(paseo.en, suya);
+    montura.grupo.visible = suya !== undefined;
+    if (suya) montura.poner(paseo.en, suya);
   };
+  /** Lo que solo sale a ciertas horas, si llueve o al subirse a algo. */
+  const aRatos: readonly Object3D[] = [
+    ...(lucesDeNoche?.mallas ?? []),
+    montura.grupo,
+    ...(humo ? [humo.malla] : []),
+    ...(clima ? [clima.gotas] : []),
+  ];
+  alumbrar(aRatos);
 
   const alVientoCerca = crearCercania([...esferasDe(arboles), ...(telas?.esferas ?? [])]);
 
-  const camara = new PerspectiveCamera();
-  camara.far = ALCANCE_DE_LA_VISTA;
   const vista = crearVista(
     camara,
     relieve.terrenoEn,
@@ -524,7 +525,6 @@ export async function crearEscena(
   });
   const { estorbos, choques, arriba } = medidos ?? medirChoques();
   const companero = reunirCompanero(ciudad, relieve, choques, arriba);
-  await ceder('luces');
   const deCarro = crearChoquesDeCarro(relieve, choques);
   const { trafico, afluencia } = ciudad;
   const estacionar = () => {
@@ -595,33 +595,57 @@ export async function crearEscena(
   const generar = trabajado;
   const generada = { generar, pasos: { ...pasos }, pausas: performance.now() - empezo - generar };
   const cronometrar = crearCronometro(pintor, avisos.cronometrar);
-  const carga: Carga = { ...generada, ...(await estrenar()) };
+  /** Lo que sale a ratos, si el lienzo todavía no medía nada al abrir. Se usa a escondidas apenas mida. */
+  let porEstrenar: Object3D | undefined;
+  const carga: Carga = { ...generada, ...(await abrir()) };
+
+  function contarProgramas(): number {
+    return pintor.info.programs?.length ?? 0;
+  }
 
   /**
-   * En los dos primeros cuadros la tarjeta arma sus programas: que sea aquí y no al empezar a caminar. Entre
+   * En los dos primeros cuadros la tarjeta termina sus programas: que sea aquí y no al empezar a caminar. Entre
    * uno y otro se levanta lo que quedó de espaldas, y el segundo rehace la sombra con todo.
    */
-  async function estrenar(): Promise<Pick<Carga, 'programas' | 'subir' | 'completar' | 'pintar'>> {
+  async function abrir(): Promise<
+    Pick<Carga, 'programas' | 'alEntrar' | 'subir' | 'completar' | 'pintar'>
+  > {
     // Si giraron el celular durante la carga, ahora se ve más ancho.
     await edificios.levantar(pausas.ceder, alaVista());
     const mide = ajustarLienzo();
     if (mide) acomodar();
+    const despues = new Group();
+    for (const cosa of aRatos) (mide && cosa.visible ? mundo : despues).add(cosa);
     const programas = await cronometrar(() => mide && pintor.compileAsync(mundo, camara));
     const subir = await cronometrar(() => mide && pintor.render(mundo, camara));
+    const alEntrar = contarProgramas();
     avanzar('pintar');
     avisos.alPintar?.();
+    pintor.compile(despues, camara, mundo);
     const cortas = crearPausas(undefined, SEGUIDO_A_LA_VISTA);
     await pausas.ceder();
     const completar = await cronometrar(async () => {
-      await suelo.completar(cortas.ceder);
+      await completarSuelo(cortas.ceder);
       await edificios.levantar(cortas.ceder);
       clima?.anotar(edificios.grupo);
     });
     regarLivianas();
-    // Su programa se arma desde ya: si esperara al primer uso, ese cuadro se trabaría.
-    pintor.compileAsync(montura.grupo, camara, mundo).catch(() => undefined);
-    const pintarOtra = await cronometrar(() => mide && pintar());
-    return { programas, subir, completar, pintar: pintarOtra };
+    const pintarOtra = await cronometrar(() => {
+      mundo.add(despues);
+      porEstrenar = despues;
+      if (mide) pintarConLoNuevo();
+    });
+    return { programas, alEntrar, subir, completar, pintar: pintarOtra };
+  }
+
+  function pintarConLoNuevo(): void {
+    acomodar();
+    if (porEstrenar) {
+      clima?.seguir(camara);
+      dibujarAEscondidas(pintor, mundo, camara, porEstrenar);
+      porEstrenar = undefined;
+    }
+    pintor.render(mundo, camara);
   }
 
   /** Con la ciudad ya a la vista, para no demorarla: es lo que menos falta hace. */
@@ -629,7 +653,7 @@ export async function crearEscena(
     const { alturaEn } = relieve;
     livianas = crearLivianas(ciudad, proyeccion, { choques, alturaEn }, brisa);
     if (!livianas) return;
-    for (const material of materialesConLuz([livianas.malla])) lucesDeNoche?.alumbrar(material);
+    alumbrar([livianas.malla]);
     mundo.add(livianas.malla);
   }
 
@@ -649,7 +673,7 @@ export async function crearEscena(
   document.addEventListener('visibilitychange', paseo.frenar);
 
   new ResizeObserver(() => {
-    if (ajustarLienzo()) pintar();
+    if (ajustarLienzo()) pintarConLoNuevo();
     bucle.pedir();
   }).observe(lienzo);
 
@@ -697,6 +721,7 @@ export async function crearEscena(
       triangulos: pintor.info.render.triangles,
       geometrias: pintor.info.memory.geometries,
       texturas: pintor.info.memory.textures,
+      programas: contarProgramas(),
       peso: pesarMallas(mundo),
       carga,
       ancho: lienzo.width,

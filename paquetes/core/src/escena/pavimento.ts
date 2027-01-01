@@ -127,7 +127,7 @@ const DESGASTE = `
 /**
  * Le da a la calzada su grano, sus huellas, parches y juntas, sin texturas nuevas: dos lecturas del ruido que ya
  * usan los muros y lo demás son cuentas. La geometría debe traer en `via` los números de `EnLaVia`. Va después de
- * `pintarPisos`, y así la pintura queda encima.
+ * `PisosPintados.vestir`, y así la pintura queda encima.
  */
 export function gastarPavimento(material: MeshLambertMaterial): void {
   const ruido = pedirManchas();

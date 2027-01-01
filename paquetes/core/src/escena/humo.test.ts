@@ -19,18 +19,15 @@ const crear = () => {
   return humo;
 };
 
-test('se dibuja una vez al cargar sin que se vea, y después solo si está abierto', () => {
+test('solo se dibuja si está abierto', () => {
   const humo = crear();
   const { malla } = humo;
-  const pinta = () => [malla.visible, [malla.material].flat()[0]?.colorWrite];
   expect(humo.poner([], 0, false)).toBe(false);
-  expect(pinta()).toEqual([true, false]);
-  humo.poner([], 0, false);
-  expect(pinta()).toEqual([false, true]);
+  expect(malla.visible).toBe(false);
   // Recién abierto todavía no sale nada, pero hay que seguir pintando.
   expect(humo.poner(['cena'], 0, false)).toBe(true);
   expect(humo.poner(['cena'], 60, false)).toBe(true);
-  expect(pinta()).toEqual([true, true]);
+  expect(malla.visible).toBe(true);
   // Al cerrar se va poco a poco.
   expect(humo.poner([], 0.1, false)).toBe(true);
   expect(humo.poner([], 60, false)).toBe(false);

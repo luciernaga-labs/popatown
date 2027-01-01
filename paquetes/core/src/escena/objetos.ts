@@ -7,20 +7,13 @@ import { armar } from '../objetos/modelo.ts';
 import { escogerNivel, versionesDe } from '../objetos/niveles.ts';
 import { giroDe } from '../objetos/solidos.ts';
 import type { Relieve } from '../suelo/relieve.ts';
-import { aGeometria, crearMaterial } from './geometria.ts';
-import { agregar } from './programa.ts';
+import { aGeometria } from './geometria.ts';
+import { crearMaterialDeLote } from './lotes.ts';
 
 /** Cuánto puede aclararse u oscurecerse una copia, para que no parezcan calcadas. */
 const VARIACION = 0.04;
 /** La sombra siempre sale de esta versión: así no depende de la cámara. */
 const NIVEL_DE_SOMBRA = 1;
-/** El tamaño de cada copia ya viene en su matriz: no hay que mandar otro dato por vértice. */
-const NEBLINA = {
-  fog_vertex: `
-    #if defined(USE_FOG) && defined(USE_BATCHING)
-      vFogDepth /= length(batchingMatrix[0].xyz);
-    #endif`,
-};
 
 export interface ObjetosEnEscena {
   readonly malla: BatchedMesh;
@@ -56,10 +49,7 @@ export function crearObjetos(
   const agujas = manecillas.map(({ malla }) => aGeometria(malla));
   const todas = [...guardados.flatMap(({ versiones }) => versiones), ...agujas];
   const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
-  const material = crearMaterial();
-  material.onBeforeCompile = (programa) => {
-    programa.vertexShader = agregar(programa.vertexShader, NEBLINA);
-  };
+  const material = crearMaterialDeLote({ nieblaPorTamano: true });
   const grupo = new BatchedMesh(objetos.length + agujas.length, vertices, 0, material);
   const porClave = new Map(
     guardados.map(({ clave, modelo, versiones }) => [

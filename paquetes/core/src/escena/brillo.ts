@@ -73,10 +73,7 @@ export function darBrillo(material: MeshLambertMaterial): void {
     });
     programa.fragmentShader = agregar(programa.fragmentShader, {
       common: 'varying float vBrillo;',
-      // Un color más fuerte que el suyo es una luz que se aviva, como un stop al frenar.
-      emissivemap_fragment: `
-        totalEmissiveRadiance += max(vColor.rgb - 1.0, 0.0);
-        ${reflejar('vBrillo', DE_CARRO)}`,
+      emissivemap_fragment: reflejar('vBrillo', DE_CARRO),
       // El destello del sol. Va después de las luces: ahí ya se sabe si le da sombra.
       lights_fragment_end: `
         #if NUM_DIR_LIGHTS > 0

@@ -64,11 +64,9 @@ test('reúne una sola vez cada material que recibe luz', () => {
   expect([...todos]).toEqual([hojas, gente]);
 });
 
-test('de día no dibuja nada, salvo en el primer cuadro para armar los programas', () => {
+test('de día no dibuja nada', () => {
   const luces = crear();
-  const seVen = () => luces.grupo.children.map(({ visible }) => visible);
-  luces.poner(9);
-  expect(seVen()).toEqual([true, true]);
+  const seVen = () => luces.mallas.map(({ visible }) => visible);
   luces.poner(9);
   expect(seVen()).toEqual([false, false]);
   luces.poner(20);

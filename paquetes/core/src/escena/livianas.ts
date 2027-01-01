@@ -11,7 +11,8 @@ import {
 } from '../livianas/livianas.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
-import { aGeometria, crearMaterial } from './geometria.ts';
+import { aGeometria } from './geometria.ts';
+import { crearMaterialDeLote } from './lotes.ts';
 import type { Brisa } from './viento.ts';
 
 /** Metros. Más lejos no se dibujan. Entre los dos están quietas y van creciendo, para que no aparezcan de golpe. */
@@ -51,7 +52,7 @@ export function crearLivianas(
     (suma, [, una]) => suma + una.getAttribute('position').count,
     0,
   );
-  const malla = new BatchedMesh(puestas.length, vertices, 0, crearMaterial());
+  const malla = new BatchedMesh(puestas.length, vertices, 0, crearMaterialDeLote());
   const guardadas = new Map(geometrias.map(([id, una]) => [id, malla.addGeometry(una)]));
   for (const [, una] of geometrias) una.dispose();
   // `mover` ya esconde las que no ve la cámara.

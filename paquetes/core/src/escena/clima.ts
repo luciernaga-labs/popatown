@@ -13,7 +13,7 @@ import { mojarPiso } from './mojado.ts';
 import { crearTechos, type Techos } from './techos.ts';
 import type { Brisa } from './viento.ts';
 
-export interface Clima extends Pick<Techos, 'anotar'> {
+export interface Clima extends Pick<Techos, 'anotar' | 'seguir'> {
   readonly gotas: Mesh;
   mojar(pisos: Iterable<MeshLambertMaterial>): void;
   /** Después de la luz y de la brisa, que dicen de qué color es el cielo y hacia dónde caen. Dice si se ven gotas. */
@@ -40,10 +40,10 @@ export function crearClima(
     reflejado: { value: new Color() },
     reloj,
   };
-  let cuadros = 0;
   return {
     gotas,
     anotar: techos.anotar,
+    seguir: techos.seguir,
     mojar(pisos) {
       for (const piso of pisos) mojarPiso(piso, techos, datos);
     },
@@ -55,9 +55,7 @@ export function crearClima(
         // La niebla ya sale como se ve en pantalla, y la luz del piso todavía pasa por la exposición.
         datos.reflejado.value.copy(fog.color).multiplyScalar(1 / pintor.toneMappingExposure);
       }
-      // Los dos primeros también en seco: así la tarjeta arma su programa al cargar.
-      if (mojado > 0 || cuadros < 2) techos.seguir(camara.position);
-      cuadros++;
+      if (mojado > 0) techos.seguir(camara);
       return ponerGotas(lluvia, segundos, quieto, camara);
     },
   };

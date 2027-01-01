@@ -1,12 +1,13 @@
 import { MeshLambertMaterial, ShaderLib, type WebGLRenderer } from 'three';
 import { expect, test } from 'vitest';
 import { gastarPavimento } from './pavimento.ts';
-import { pintarPisos } from './pisos.ts';
+import { crearPisos } from './pisos.ts';
 
-test('el desgaste entra antes que la pintura, y el programa no se confunde con el de los andenes', async () => {
+test('el desgaste entra antes que la pintura, y el programa no se confunde con el de los andenes', () => {
   const [andenes, calzada] = [new MeshLambertMaterial(), new MeshLambertMaterial()];
   const cesped = { tipo: 'cesped', tierra: 0x776655, calvas: 0.1 } as const;
-  await pintarPisos([andenes, calzada], [cesped], async () => {});
+  const pisos = crearPisos([cesped]);
+  for (const uno of [andenes, calzada]) pisos?.vestir(uno);
   gastarPavimento(calzada);
   const { vertexShader, fragmentShader } = ShaderLib.lambert;
   const programa = { vertexShader, fragmentShader, uniforms: {} };

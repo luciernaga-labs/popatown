@@ -1,6 +1,8 @@
 import {
+  type Camera,
   Color,
   DepthTexture,
+  Group,
   LinearFilter,
   LinearMipmapLinearFilter,
   MeshBasicMaterial,
@@ -15,7 +17,6 @@ import {
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import type { Punto } from '../mapa/proyeccion.ts';
 
 /** Metros de lado de lo que alcanza el mapa, y puntos: 19 cm cada uno. */
 const LADO = 96;
@@ -30,6 +31,7 @@ const CAPA = 1;
 /** Qué tan borroso se lee lo cubierto: el borde de un alero queda repartido en casi un metro. */
 const BORROSO = 1.7;
 const NADA = new Color(0);
+const NINGUNA = new Group();
 
 export interface Techos {
   readonly uniformes: {
@@ -42,7 +44,7 @@ export interface Techos {
   /** Suma edificios. Los que se levanten después se anotan llamando otra vez. */
   anotar(edificios: Object3D): void;
   /** Lo rehace si quien juega se alejó o si hay edificios nuevos. */
-  seguir(en: Punto & { readonly y: number }): void;
+  seguir(deQuienMira: Camera): void;
 }
 
 /**
@@ -77,7 +79,8 @@ export function crearTechos(pintor: WebGLRenderer, mundo: Scene): Techos {
       edificios.traverse((cosa) => cosa.layers.enable(CAPA));
       faltan = true;
     },
-    seguir({ x, y, z }) {
+    seguir(deQuienMira) {
+      const { x, y, z } = deQuienMira.position;
       if (!faltan && Math.hypot(x - hecho.x, z - hecho.y) < SE_REHACE) return;
       faltan = false;
       hecho.set(x, z);
@@ -96,6 +99,8 @@ export function crearTechos(pintor: WebGLRenderer, mundo: Scene): Techos {
       pintor.setRenderTarget(antes);
       pintor.setClearColor(fondo, opaco);
       mundo.overrideMaterial = suyo;
+      // Esta cámara no ve las luces, y Three.js armaría otros programas para la sombra como si no hubiera.
+      pintor.compile(NINGUNA, deQuienMira, mundo);
     },
   };
 }

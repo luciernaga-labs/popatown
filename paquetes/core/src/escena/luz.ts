@@ -28,8 +28,6 @@ const LADO_DE_LOS_MARGENES = 2048;
 interface Piezas {
   readonly mundo: Scene;
   readonly pintor: WebGLRenderer;
-  readonly suelo: Object3D;
-  readonly edificios: Object3D;
   /** Lado del mapa de sombra, en puntos. */
   readonly ladoSombra: number;
   /** Veces que se calcula la sombra en un día. */
@@ -54,7 +52,7 @@ export function iluminar(ciudad: Ciudad, piezas: Piezas): PonerLuz {
 function iluminarPorHoras(
   { origen, fecha: entrada }: { readonly origen: Coordenada; readonly fecha?: Fecha },
   luz: Luz,
-  { mundo, pintor, suelo, edificios, ladoSombra, paradasDelSol }: Piezas,
+  { mundo, pintor, ladoSombra, paradasDelSol }: Piezas,
 ): PonerLuz {
   // Una ciudad blanca al sol pasa del blanco de la pantalla; este ajuste la comprime sin quemarla.
   pintor.toneMapping = NeutralToneMapping;
@@ -67,28 +65,24 @@ function iluminarPorHoras(
   mundo.fog = niebla;
   mundo.add(cielo.malla, relleno, reflejo, ...soles.map(({ directa }) => directa));
 
-  for (const grupo of [suelo, edificios]) {
-    grupo.traverse((malla) => {
-      malla.castShadow = true;
-      malla.receiveShadow = true;
-    });
-  }
   pintor.shadowMap.enabled = true;
   pintor.shadowMap.type = PCFShadowMap;
   // La ciudad no se mueve y el sol va por paradas: el mapa no se rehace en cada cuadro.
   pintor.shadowMap.autoUpdate = false;
 
-  // Lo que recibe sombra en la ciudad ya está puesto cuando se crea la luz.
   const conSombra: Object3D[] = [];
-  mundo.traverse((cosa) => {
-    if (cosa.receiveShadow) conSombra.push(cosa);
-  });
 
   let puesta: number | undefined;
   let tiempoPuesto: Tiempo | undefined;
   let lista = false;
   const haciaElSol = new Vector3();
   return (hora, tiempo, fecha) => {
+    if (puesta === undefined) {
+      // Lo que recibe sombra en la ciudad ya está puesto la primera vez que se pide una hora.
+      mundo.traverse((cosa) => {
+        if (cosa.receiveShadow) conSombra.push(cosa);
+      });
+    }
     if (!lista && puesta !== undefined) {
       // Three.js arma otros programas al rehacer la sombra por primera vez: que sea al cargar y no a mitad del paseo.
       lista = true;

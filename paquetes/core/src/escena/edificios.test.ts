@@ -141,3 +141,20 @@ test('la parte que lleva nunca baja', async () => {
   expect(partes).toEqual(partes.toSorted((a, b) => a - b));
   expect(partes.at(-1)).toBe(1);
 });
+
+test('antes de levantarse, las mallas ya traen los datos de los que depende su programa', async () => {
+  const plano = { terrenoEn: () => 0 };
+  const { grupo, levantar } = crearEdificios(
+    { ...ciudad, edificios: [lejana] },
+    enMetros,
+    plano,
+    SIN_DESNIVEL,
+  );
+  const datos = () =>
+    grupo.children.flatMap((uno) =>
+      uno instanceof Mesh ? Object.keys(uno.geometry.attributes).sort() : [],
+    );
+  const antes = datos();
+  await levantar(async () => {});
+  expect(antes).toEqual(datos());
+});

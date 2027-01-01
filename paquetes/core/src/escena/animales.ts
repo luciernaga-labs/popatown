@@ -28,7 +28,8 @@ import type { Relieve } from '../suelo/relieve.ts';
 import { NIVEL_CALZADA } from '../suelo/repartir.ts';
 import type { Pose } from '../transito/carro.ts';
 import { BICHOS, type Bicho, PALOMA } from './bichos.ts';
-import { aGeometria, crearMaterial } from './geometria.ts';
+import { aGeometria } from './geometria.ts';
+import { crearMaterialDeLote } from './lotes.ts';
 import { ALTO_MANCHA, crearManchas, RADIO_MANCHA, SIN_DIBUJAR } from './manchas.ts';
 
 /** Metros. Más lejos una paloma mide un par de puntos en pantalla. */
@@ -150,7 +151,7 @@ export function crearAnimales(
     ...[...delCielo, ...posadas].flatMap((una) => una.geometrias),
   ].reduce((suma, una) => suma + una.getAttribute('position').count, 0);
   const partes = palomas.length * DE_PALOMA.length + pelajes.length * DE_PERRO.length + plumas;
-  const malla = new BatchedMesh(partes, vertices, 0, crearMaterial());
+  const malla = new BatchedMesh(partes, vertices, 0, crearMaterialDeLote());
   const guardadas = new Map(geometrias.map(([cual, una]) => [cual, malla.addGeometry(una)]));
   for (const [, una] of geometrias) una.dispose();
   const tono = new Color();

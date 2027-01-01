@@ -47,8 +47,9 @@ import { type Andado, type Chasis, enReposo, type Gesto, gesticular } from '../t
 import type { Parqueado } from '../transito/parqueados.ts';
 import { ALCANCE, CUPO } from '../transito/reparto.ts';
 import { colorDe } from '../transito/semaforos.ts';
-import { darBrillo, ponerBrillo } from './brillo.ts';
-import { aGeometria, crearMaterial } from './geometria.ts';
+import { ponerBrillo } from './brillo.ts';
+import { aGeometria } from './geometria.ts';
+import { crearMaterialDeLote } from './lotes.ts';
 import {
   ALTO_MANCHA,
   crearManchas,
@@ -159,8 +160,7 @@ export function crearTransito(
   ];
   const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
   const indices = todas.reduce((suma, una) => suma + (una.getIndex()?.count ?? 0), 0);
-  const material = crearMaterial();
-  darBrillo(material);
+  const material = crearMaterialDeLote({ seAviva: true });
   const malla = new BatchedMesh(
     (CUPO + 1 + CUPO_PARQUEADOS + semaforos.length) * PARTES.length + APAREJOS * (RUEDAS + 1),
     vertices,

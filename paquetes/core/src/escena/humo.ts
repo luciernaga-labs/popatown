@@ -13,7 +13,6 @@ import type { Ciudad } from '../ciudad/contrato.ts';
 import { avivar, reunirHumo, SUBE } from '../humo/humo.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import type { Relieve } from '../suelo/relieve.ts';
-import { crearEstreno } from './estreno.ts';
 import { agregar } from './programa.ts';
 import { type Brisa, crearCercania, ONDAS } from './viento.ts';
 
@@ -91,7 +90,6 @@ export function crearHumo(
   // Los letreros tampoco guardan profundidad: así uno de atrás no queda pintado encima.
   malla.renderOrder = 1;
 
-  const estrenar = crearEstreno([material]);
   const seVe = crearCercania(
     fuentes.map(({ en: [x, y, z] }) => new Sphere(new Vector3(x, y + SUBE / 2, z), SUBE)),
   );
@@ -100,7 +98,6 @@ export function crearHumo(
     malla,
     seVe,
     poner(abiertos, segundos, quieto) {
-      const lista = estrenar();
       const prendidas = fuentes.map(
         ({ negocio }) => !quieto && (negocio === undefined || abiertos.includes(negocio)),
       );
@@ -113,7 +110,7 @@ export function crearHumo(
         antes = ahora;
       }
       const hay = ahora.some((nivel, i) => nivel > 0 || prendidas[i]);
-      malla.visible = hay || !lista;
+      malla.visible = hay;
       return hay;
     },
   };

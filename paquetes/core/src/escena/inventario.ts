@@ -58,8 +58,9 @@ export async function inventariar(ciudad: Ciudad): Promise<Inventario> {
   const sembrar = (arboles: NonNullable<Ciudad['arboles']>) =>
     pesar(crearArboles({ ...ciudad, arboles }, relieve, proyeccion, true, brisa));
 
-  const suelo = await crearSuelo(relieve, ciudad, proyeccion, sinPausas, () => true);
-  await suelo.completar(sinPausas);
+  const suelo = crearSuelo(relieve, ciudad, proyeccion);
+  const completarSuelo = await suelo.levantar(sinPausas, () => true);
+  await completarSuelo(sinPausas);
   const calles = crearCalles(ciudad, proyeccion);
   const animales = {
     ...reunirAnimales(ciudad, relieve.partes, proyeccion, true),

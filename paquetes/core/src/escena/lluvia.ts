@@ -10,7 +10,6 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { crearAzar } from '../azar/azar.ts';
-import { crearEstreno } from './estreno.ts';
 import { agregar } from './programa.ts';
 import { LEER_TECHOS, type Techos } from './techos.ts';
 import type { Brisa } from './viento.ts';
@@ -92,17 +91,15 @@ export function crearLluvia(
   malla.frustumCulled = false;
   malla.renderOrder = 2;
 
-  const estrenar = crearEstreno([material]);
   const adelante = new Vector3();
   const tamano = new Vector2();
   return {
     malla,
     reloj,
     poner(lluvia, segundos, quieta, camara) {
-      const lista = estrenar();
       reloj.value = (reloj.value + segundos / VUELTA) % 1;
       const caen = lluvia > 0 && !quieta;
-      malla.visible = caen || !lista;
+      malla.visible = caen;
       if (!caen) return false;
       geometria.instanceCount = Math.ceil(cuantas * lluvia ** 0.8);
       uniformes.fuerza.value = 0.55 + 0.45 * lluvia;
