@@ -2,6 +2,7 @@ import type { Trafico, Vehiculo } from '@popatown/core';
 import { modelosDeCarro } from './vehiculos/carros.ts';
 import { modeloDeMonopatin } from './vehiculos/monopatin.ts';
 import { modelosDeMoto } from './vehiculos/motos.ts';
+import { parqueadosEnElAnarkos } from './vehiculos/parqueadero-anarkos.ts';
 import { modelosDeServicio } from './vehiculos/servicio.ts';
 
 const MOTO = { largo: 2, ancho: 0.8, velocidad: 9, aceleracion: 3.6, frenado: 7.8 };
@@ -94,5 +95,6 @@ export const trafico: Trafico = {
     { vehiculo: 'monopatin', en: [-76.6056702, 2.4453257], giro: 110 }, // El Museo Negret.
     { vehiculo: 'monopatin', en: [-76.604317, 2.4432157], giro: 107 }, // La Casa Mosquera.
     { vehiculo: 'monopatin', en: [-76.6029678, 2.4403454], giro: 200 }, // La Ermita.
+    ...parqueadosEnElAnarkos,
   ],
 };

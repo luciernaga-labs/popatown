@@ -64,6 +64,8 @@ const CON_DIENTE: Readonly<Record<string, string>> = {
   'Carrera 8, Calle 1 Bis a Carrera 7': 'Da la curva hacia la glorieta.',
   'Calle 1, Carrera 11 a Carrera 9': 'Se juntan las dos calzadas de la avenida.',
   'Calle 1, sin cruce a sin cruce': 'Sale en curva de la avenida al barrio.',
+  'Calle 6, Carrera 5 a Carrera 6': 'La entrada del parqueadero corta el andén.',
+  'Calle 7, Carrera 6 a Carrera 5': 'La entrada del parqueadero corta el andén.',
   'Carrera 11, Calle 4 a Calle 3': 'El andén de la Casa de la Moneda se ensancha en curva.',
   'Carrera 11, sin cruce a Calle 1': 'Se abre en dos calzadas.',
   'Carrera 11, Calle 1 a sin cruce': 'Se abre en dos calzadas.',

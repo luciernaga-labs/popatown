@@ -1,6 +1,5 @@
 import type { Medida, Modelo, Objeto, Pieza } from '@popatown/core';
 import { ALTAS, ALTO, ANCHO, DE_LA_BASE, HONDO, PASO } from '../fachadas/edificio-negret.ts';
-import { enElMapa } from '../fachadas/lotes-del-molino.ts';
 import {
   BORDE_DE_LA_TERRAZA,
   enElNegret,
@@ -8,6 +7,7 @@ import {
   FONDO,
   RUMBO,
 } from '../fachadas/negret-planta.ts';
+import { enLinea, type Metros } from './en-linea.ts';
 import { caja, torno } from './formas.ts';
 
 // Lo que rodea al Edificio Edgar Negret. La portería, el portón, la jardinera, el hidrante y la reja de la carrera 7 se
@@ -21,6 +21,7 @@ const VIDRIO = 0x2b3238;
 // --- La reja ---
 
 const TRAMO = 2.4;
+const REJA = { modelo: 'reja-del-negret', tramo: TRAMO } as const;
 const reja = (cuantos: number, grueso: number): Pieza[] => [
   caja([0, 0.17, 0], [TRAMO, 0.34, 0.2], 0x2a2a2c),
   ...[0.7, 1.75].map((y) => caja([0, y, 0], [TRAMO, 0.05, 0.03], NEGRO)),
@@ -37,37 +38,6 @@ const reja = (cuantos: number, grueso: number): Pieza[] => [
     };
   }),
 ];
-
-type Metros = readonly [x: number, z: number];
-/** Tramos iguales a lo largo de una línea quebrada: se montan unos centímetros entre sí para llegar justo. */
-function enLinea(id: string, puntas: readonly Metros[]): Objeto[] {
-  const lados = puntas.slice(1).flatMap(([x1, z1], i) => {
-    const [x0, z0] = puntas[i] ?? [x1, z1];
-    return [{ x0, z0, dx: x1 - x0, dz: z1 - z0, largo: Math.hypot(x1 - x0, z1 - z0) }];
-  });
-  const total = lados.reduce((suma, { largo }) => suma + largo, 0);
-  const cuantos = Math.ceil(total / TRAMO);
-  const alAvanzar = (metros: number): Metros => {
-    let faltan = metros;
-    for (const { x0, z0, dx, dz, largo } of lados) {
-      if (faltan <= largo) return [x0 + (dx * faltan) / largo, z0 + (dz * faltan) / largo];
-      faltan -= largo;
-    }
-    return puntas.at(-1) ?? [0, 0];
-  };
-  return Array.from({ length: cuantos }, (_, i) => {
-    const [x0, z0] = alAvanzar((i * total) / cuantos);
-    const [x1, z1] = alAvanzar(((i + 1) * total) / cuantos);
-    const [en] = enElMapa([[(x0 + x1) / 2, (z0 + z1) / 2]]);
-    if (!en) throw new Error(`Falta un tramo de ${id}.`);
-    return {
-      id: `${id}-${i + 1}`,
-      modelo: 'reja-del-negret',
-      en,
-      giro: (Math.atan2(x1 - x0, z0 - z1) * 180) / Math.PI + 90,
-    };
-  });
-}
 
 // --- La entrada: portería, portón y jardinera en un solo modelo, para que cuesten una llamada de dibujo ---
 
@@ -345,13 +315,13 @@ export const objetosDelNegret: readonly Objeto[] = [
     giro: RUMBO.occidente,
   },
   // Al norte de la portería, hasta donde empieza el frente de la Lotería.
-  ...enLinea('reja-de-la-carrera-7', [
+  ...enLinea({ id: 'reja-de-la-carrera-7', ...REJA }, [
     [60.6, -372.9],
     [57.8, -379.5],
     [54.6, -386.4],
   ]),
   // De la entrada del parqueadero a la calle 1 y la carrera 6, por delante de la terraza.
-  ...enLinea('reja-de-la-calle-1', [
+  ...enLinea({ id: 'reja-de-la-calle-1', ...REJA }, [
     [94.4, -341.8],
     [97, -335.2],
     [103.6, -332.6],

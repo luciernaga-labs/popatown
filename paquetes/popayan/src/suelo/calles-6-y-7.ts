@@ -143,8 +143,6 @@ const JUNTAS = 0.05;
 /** Van retiradas de verdad, detrás de una plazuela, un jardín o una reja. */
 const RETIRADAS = new Set([
   'edificio-558023042',
-  'calle-6-centro-comercial',
-  'carrera-6-e-comercial-sur',
   'ulloa-reja',
   // Estas quedan detrás de otra casa.
   'edificio-754717495',

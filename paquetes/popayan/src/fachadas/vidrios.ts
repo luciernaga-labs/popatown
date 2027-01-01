@@ -33,7 +33,6 @@ const VIDRIOS: Readonly<Record<string, readonly number[]>> = {
   'conjunto-10302436': [0x2a2725],
   'conjunto-10302437': [0x2a2725],
   // Vitrinas y ventanales de la calle 6.
-  'calle-6-centro-comercial': [0x4a4f50],
   'edificio-706175530': [0x46525a],
   'edificio-706175533': [0x46525a],
   'edificio-750591210': [0x4d5a60],
@@ -45,8 +44,6 @@ const VIDRIOS: Readonly<Record<string, readonly number[]>> = {
   'edificio-706175551': [0x46525a],
   'edificio-706175552': [0x46525a],
   'edificio-750591219': [0x46525a],
-  'carrera-6-edificio-comercial': [0x46525a],
-  'carrera-6-edificio-comercial-sur': [0x46525a],
   // Calle 7, de la carrera 6 a la 5.
   'calle-7-sur-k5-1': [0x46525a],
   'calle-7-sur-k5-6': [0x46525a],

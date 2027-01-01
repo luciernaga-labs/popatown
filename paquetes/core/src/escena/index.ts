@@ -531,7 +531,8 @@ export async function crearEscena(
     if (!trafico || !calles) return undefined;
     const enLaCalle = parquear(calles, trafico, deCarro);
     const inicio = [...enLaCalle, ...ponerALaMano(trafico, proyeccion, enLaCalle.length)];
-    const parqueo = afluencia && turnarParqueados(enLaCalle, trafico.semilla);
+    const conHora = inicio.filter(({ movido }) => !movido);
+    const parqueo = afluencia && turnarParqueados(conHora, trafico.semilla);
     return { choques: deCarro, inicio, parqueo };
   };
   const manejo = estacionar();

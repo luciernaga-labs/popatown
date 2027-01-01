@@ -29,6 +29,7 @@ import { objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
 import { objetosDeLaLoteria } from './objetos/loteria.ts';
 import { objetosDelPalacio } from './objetos/palacio-nacional.ts';
 import { modelos, objetos } from './objetos/parque-caldas.ts';
+import { objetosDelParqueadero } from './objetos/parqueadero-anarkos.ts';
 import { objetosDeLaPlaza } from './objetos/plaza-de-la-biblioteca.ts';
 import { modelosDePuestos } from './objetos/puestos.ts';
 import { objetosDeSanFrancisco } from './objetos/san-francisco.ts';
@@ -248,6 +249,7 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeSanFrancisco,
     ...objetosDelHotel,
     ...objetosDelNegret,
+    ...objetosDelParqueadero,
     ...objetosDeSemaforo,
     ...objetosDeLaLadera,
     ...objetosDeLaErmita,

@@ -3,7 +3,7 @@ import { faroles } from './adornos.ts';
 import { alNorte, alSur, balcones, barandas, casona, franja, puertas, ventanas } from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
 import { conHoja } from './hojas.ts';
-import { canal, pintada, relieve, zocalo } from './piezas.ts';
+import { canal, relieve, zocalo } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Calle 7, de la carrera 6 a la 5. El orden de los vanos, los pisos y los colores se vieron en una serie de Mapillary de
@@ -158,23 +158,6 @@ const esquinaDeBalconesMacizos: Receta = casona(DOS_PISOS, COLORES, {
   ],
 });
 
-// --- Acera norte ---
-
-const DURAZNO = 0xe2c49c;
-const ROJO_OSCURO = 0x6e362c;
-const enLosLocales = alNorte(0, 18);
-/** Los locales de un piso del fondo de la plazoleta, bajo un voladizo. El ancho de cada uno es estimado. */
-const localesDeLaPlazoleta: Receta = casona(UN_PISO, COLORES, {
-  sur: [
-    ...pintada({ desde: -8.95, hasta: 8.95, alto: 3.2, color: DURAZNO }, [
-      puertas(enLosLocales([3, 11.4]), 2.8, 0x5f6a62),
-      puertas(enLosLocales([6.6, 15]), 2.4, PERSIANA),
-    ]),
-    relieve(enLosLocales([0.6, 8.9, 17.2]), 0.9, 0, 3.2, 0.3, ROJO_OSCURO),
-    relieve([0], 17.9, 3.2, 0.3, 1.7, BLANCO),
-  ],
-});
-
 export const calle7Carrera5: Readonly<Record<string, Receta>> = {
   'calle-7-sur-k5-1': esquinaDeLaCarrera6,
   'calle-7-sur-k5-2': casaDeDosPersianas,
@@ -183,5 +166,4 @@ export const calle7Carrera5: Readonly<Record<string, Receta>> = {
   'calle-7-sur-k5-5': casaDeLocales,
   'calle-7-sur-k5-6': casaDeTresPisos,
   'calle-7-sur-k5-7': esquinaDeBalconesMacizos,
-  'calle-7-norte-k5-1': localesDeLaPlazoleta,
 };

@@ -4,14 +4,13 @@ import { alNorte, balcones, barandas, casona, franja, puertas, rejas, ventanas }
 import { HIERRO, TEJA } from './colores.ts';
 import { conHoja, MADERA_OSCURA } from './hojas.ts';
 import { adorno, caja } from './molduras.ts';
-import { type Bajada, conLaCalle } from './pendiente.ts';
+import { conLaCalle } from './pendiente.ts';
 import { canal, conMarco, MADERA, plano, portadaDeArco, relieve, tabla } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Carrera 6, de la calle 5 a la 7. Los vanos se contaron en una serie de kaxtillo en Mapillary (29-07-2016), que va de
-// sur a norte y mira de lado: el orden y la cantidad de balcones son los de las fotos; los puestos, ±2 m, y en la acera
-// oriental ±3 m. Las alturas tienen ±0,7 m. Los vuelos, los fondos y las puertas que tapan la gente y los carros son
-// estimados. Los avisos de esas fotos no van.
+// sur a norte y mira de lado: el orden y la cantidad de balcones son los de las fotos; los puestos, ±2 m. Las
+// alturas tienen ±0,7 m. Los vuelos, los fondos y las puertas que tapan la gente y los carros son estimados. Los avisos de esas fotos no van.
 
 const BLANCO = 0xf4f2ec;
 const PERSIANA = 0x8d9092;
@@ -328,121 +327,6 @@ export const costadoDeLaNororiental: readonly Detalle[] = conLaCalle(
   ],
 );
 
-// --- Acera oriental, de la calle 6 a la 7 ---
-
-const LADRILLO = 0x7d5148;
-const MARQUESINA = 3.5;
-/** Vidrieras y persianas casi sin fondo, como las de un edificio moderno. */
-const aRas = (
-  en: readonly number[],
-  base: number,
-  alto: number,
-  ancho: number,
-  color: number,
-): Detalle => ({ tipo: 'vano', en, base, alto, ancho, color, soloCara: true });
-const TRAMOS = [-13, -6.5, 0, 6.5, 13] as const;
-
-/** Marquesina de concreto con una hilera de teja encima. */
-const marquesina = (ancho: number): Detalle =>
-  adorno([0], MARQUESINA, [
-    caja([0, 0.16, 0.65], [ancho, 0.32, 1.3], 0xd9d5cb),
-    {
-      forma: 'lamina',
-      filas: [
-        [
-          [-ancho / 2, 0.34, 1.38],
-          [ancho / 2, 0.34, 1.38],
-        ],
-        [
-          [-ancho / 2, 0.75, 0],
-          [ancho / 2, 0.75, 0],
-        ],
-      ],
-      color: TEJA,
-    },
-  ]);
-
-/**
- * La mitad de un edificio comercial de los años sesenta: locales, marquesina corrida y una franja de ventanas. El techo
- * es estimado.
- */
-const comercial = (
-  machones: readonly number[],
-  baja: Bajada,
-  costado: Receta['fachada']['frentes'][number],
-): Receta => ({
-  altura: 6.9,
-  fachada: {
-    techo: 'teja',
-    colores: { ...COLORES, muro: 0xefece4, carpinteria: 0x3a3c3d, piedra: 0xf8f7f3 },
-    frentes: [
-      {
-        mira: 'occidente',
-        pisos: [],
-        detalles: conLaCalle(
-          [
-            marquesina(32.5),
-            aRas(TRAMOS, 4.75, 1.3, 5.6, VITRINA),
-            plano(
-              TRAMOS.flatMap((x) => [x - 1.4, x + 1.4]),
-              4.75,
-              0.05,
-              tabla(0.09, 1.3),
-              0xf8f7f3,
-            ),
-            relieve(machones, 0.7, 0, MARQUESINA, 0.08, LADRILLO),
-            aRas([-13, 0, 6.5], 0, 2.5, 3.6, VITRINA),
-            aRas([-6.5, 13], 0, 2.5, 3, PERSIANA),
-          ],
-          baja,
-        ),
-      },
-      costado,
-    ],
-  },
-});
-
-const comercialDelNorte = comercial(
-  [-15.9, -3.25, 9.75],
-  [
-    [-13, 0.1],
-    [13, 0.7],
-  ],
-  {
-    mira: 'norte',
-    pisos: [],
-    detalles: [
-      marquesina(16.4),
-      aRas([-4, 4], 4.75, 1.3, 1.9, VITRINA),
-      aRas([-4, 3.6], 0, 2.5, 3.2, VITRINA),
-    ],
-  },
-);
-
-const comercialDelSur = comercial(
-  [-9.75, 3.25, 15.9],
-  [
-    [-13, 0.1],
-    [13, 0.65],
-  ],
-  {
-    mira: 'sur',
-    pisos: [],
-    detalles: conLaCalle(
-      [
-        marquesina(16.4),
-        aRas([-5.2, 0.2, 5.4], 4.75, 1.3, 1.9, VITRINA),
-        aRas([-5, 0], 0, 2.5, 3, PERSIANA),
-        aRas([5.4], 0, 2.5, 2.6, VITRINA),
-      ],
-      [
-        [-5, 0.7],
-        [5, 0.7],
-      ],
-    ),
-  },
-);
-
 const conFrente = (
   receta: Receta,
   mira: 'oriente' | 'occidente',
@@ -466,6 +350,4 @@ export const carrera6Sur: Readonly<Record<string, Receta>> = {
   'edificio-706175552': bajaDelNorte,
   'conjunto-9820278': casaDeLaPortada,
   'edificio-706175535': casaDeLaCornisa,
-  'carrera-6-edificio-comercial': comercialDelNorte,
-  'carrera-6-edificio-comercial-sur': comercialDelSur,
 };

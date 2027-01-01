@@ -21,6 +21,7 @@ export { alturaDe } from './ciudad/altura.ts';
 export type {
   Acabado,
   Afluencia,
+  ALaMano,
   Alumbrado,
   Ambiente,
   Ambulante,

@@ -14,8 +14,6 @@ interface Tramo {
   /** Hasta dónde llega cada una, de oriente a occidente. */
   readonly casas: readonly (readonly [id: string, hasta: number])[];
   readonly fondo: number;
-  /** Lo que el frente va detrás del andén. */
-  readonly retiro?: number;
 }
 
 const TRAMOS: readonly Tramo[] = [
@@ -50,23 +48,14 @@ const TRAMOS: readonly Tramo[] = [
     ],
     fondo: 20,
   },
-  // Los locales van detrás de una plazoleta. El retiro es estimado.
-  {
-    cuadra: 3,
-    acera: 'norte',
-    desde: 5,
-    casas: [['calle-7-norte-k5-1', 23]],
-    fondo: 13,
-    retiro: 5,
-  },
 ];
 
 /** Las cuadras se cuentan hacia el occidente: el norte queda a la derecha. */
 const LADO = { norte: 1, sur: -1 } as const;
 
 export const lotesDeLaCalle7C: readonly Edificio[] = TRAMOS.flatMap(
-  ({ cuadra, acera, desde, casas, fondo, retiro = 0 }) => {
-    const muro = alMuro(calle7, cuadra) + retiro;
+  ({ cuadra, acera, desde, casas, fondo }) => {
+    const muro = alMuro(calle7, cuadra);
     return casas.map(([id, hasta], i): Edificio => {
       const empieza = casas[i - 1]?.[1] ?? desde;
       const esquinas = [

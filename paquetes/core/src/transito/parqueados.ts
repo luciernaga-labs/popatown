@@ -119,13 +119,13 @@ export const ponerALaMano = (
   { aMetros }: Proyeccion,
   desde: number,
 ): readonly Parqueado[] =>
-  aLaMano.map(({ vehiculo, en, giro }, i) => ({
+  aLaMano.map(({ vehiculo, en, giro, aLaHora }, i) => ({
     ...aMetros(en),
     rumbo: (giro * Math.PI) / 180,
     id: desde + i,
     vehiculo,
     tono: (i % 5) / 5,
-    movido: true,
+    ...(!aLaHora && { movido: true }),
   }));
 
 type Medidas = Pick<Bulto, 'largo' | 'ancho'>;
@@ -149,6 +149,8 @@ function orillar(
   if (!cabe(en(minimo), medidas, choques)) return undefined;
   // Se busca desde el carril: así no salta el bordillo.
   const alBordillo = choques.alcance({ x, z }, en(BUSCA), medidas.ancho / 2 + AL_BORDILLO);
+  // Sin bordillo es una entrada: uno ahí la taparía.
+  if (alBordillo > BUSCA - PASO) return undefined;
   let pose: Pose | undefined;
   for (let i = PRUEBAS; i >= 0 && !pose; i--) {
     const corre = alBordillo + (i - 1) * PASO;

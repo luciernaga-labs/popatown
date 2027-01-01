@@ -268,7 +268,9 @@ test('la moto dobla más cerrado que el carro y arranca antes', () => {
 });
 
 describe('los monopatines', () => {
-  const quietos = ponerALaMano(trafico, proyeccion, parqueados.length);
+  const quietos = ponerALaMano(trafico, proyeccion, parqueados.length).filter(
+    ({ vehiculo }) => vehiculos[vehiculo]?.clase === 'monopatin',
+  );
   const conellos = { ...solo, manejo: { choques: deCarro, inicio: [...parqueados, ...quietos] } };
   const inicio = (() => {
     const { circulacion: _, ...mundo } = crearMundo(popayan, conellos);
