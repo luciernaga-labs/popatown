@@ -56,6 +56,24 @@ const clavos = (ancho: number, alturas: readonly number[], cada: number, sale: n
     );
   });
 
+/**
+ * Los reflectores cálidos que se ven en las columnas en un video de Alejandro (31-12-2026). Cuántos son es estimado.
+ * El mapa de luz se mira desde arriba: los de una fila ya bañan todo el alto, y los de arriba solo brillan.
+ */
+const reflectores = (
+  en: readonly number[],
+  base: number,
+  sale: number,
+  fuerza: number,
+): Detalle => ({
+  tipo: 'adorno',
+  en,
+  base,
+  separacion: sale,
+  piezas: [caja([0, 0, 0], [0.2, 0.16, 0.2], NEGRUZCA)],
+  foco: { grupo: 'iglesias', radio: 6.5, fuerza, lampara: { altura: 0.08, radio: 0.12 } },
+});
+
 /** El anillo de piedra que rodea un arco, con más relieve que el marco. */
 const anillo = (radio: number, centro: number, ancho: number): Pieza =>
   moldurado(
@@ -710,9 +728,11 @@ export const frenteAlto: readonly Detalle[] = [
   ...ventana,
   ...emblema,
   { tipo: 'reloj', en: [0], base: 16.02, radio: 0.48 },
+  reflectores([-3, 3], ENTRE_ARRIBA - 0.5, 0.7, 0),
 ];
 
 export const portada: readonly Detalle[] = [
+  reflectores([...PILASTRAS, -3, 3], PIE_DE_LA_CORNISA + 0.2, 0.95, 0.55),
   ...puertaGrande,
   ...puertasDeLosLados,
   ...pilastras,

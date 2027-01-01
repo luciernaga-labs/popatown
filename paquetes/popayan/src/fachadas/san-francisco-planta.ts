@@ -68,6 +68,9 @@ export const CONTORNO: readonly Coordenada[] = [
 ];
 
 export const CREMA = 0xf1ebd0;
+/** La pared larga de la calle 4 es más pálida que sus pilastras, la capilla y el ábside. */
+export const CREMA_PALIDA = 0xe9e6d5;
+export const AMARILLA = 0xf0e1b1;
 export const CREMA_CLARA = 0xf7f3e2;
 export const PIEDRA = 0xa39f96;
 export const PIEDRA_CLARA = 0xb7b2a7;
@@ -78,4 +81,6 @@ export const NEGRUZCA = 0x47433f;
 export const HOJA = 0x57352a;
 export const HUECO = 0x24201e;
 export const VIDRIO = 0x3d444c;
+/** Hasta donde sube la piedra al pie de la calle 4. */
+export const ALTO_DEL_ZOCALO = 1.3;
 export const TEJA = 0x6f5143;

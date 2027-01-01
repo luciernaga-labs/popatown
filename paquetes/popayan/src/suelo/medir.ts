@@ -77,14 +77,18 @@ const rumboDe = (a: Punto, b: Punto): Punto => {
   return { x: (b.x - a.x) / largo, z: (b.z - a.z) / largo };
 };
 
+/** Las rayas, las cebras y las señales son calzada pintada encima de la calzada: su borde no es el bordillo. */
+export const sinPintura = (ciudad: Ciudad): Ciudad => ({
+  ...ciudad,
+  suelos: (ciudad.suelos ?? []).filter(
+    ({ superficie, dibujo, color }) => superficie !== 'calzada' || (!dibujo && color === undefined),
+  ),
+});
+
 /** Recorre todas las calles con nombre, cuadra por cuadra y metro a metro, sobre el piso que se dibuja. */
 export function medirCalles(ciudad: Ciudad) {
   const proyeccion = crearProyeccion(ciudad.origen);
-  // Las rayas y las cebras son calzada pintada encima de la calzada: su borde no es el bordillo.
-  const suelos = ciudad.suelos?.filter(
-    ({ superficie, dibujo }) => superficie !== 'calzada' || !dibujo,
-  );
-  const { partes, terrenoEn } = crearRelieve({ ...ciudad, ...(suelos && { suelos }) }, proyeccion);
+  const { partes, terrenoEn } = crearRelieve(sinPintura(ciudad), proyeccion);
   const anillosDe = (superficies: readonly string[]) =>
     partes.filter(({ superficie }) => superficies.includes(superficie)).flatMap((p) => p.anillos);
   const calzada = crearBordes(anillosDe(['calzada']).map((anillo) => ({ anillo })));

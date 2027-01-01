@@ -22,6 +22,7 @@ import { lotesDeLaCalle6 } from './fachadas/lotes-de-la-calle-6.ts';
 import { lotesDeLaCarrera9 } from './fachadas/lotes-de-la-carrera-9.ts';
 import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
+import { antesDeLaReja, puntaDelMapa } from './fachadas/portada-del-convento.ts';
 import { conVidrios } from './fachadas/vidrios.ts';
 import { poblarCalles } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
@@ -66,10 +67,14 @@ import {
   viasDeLaAvenida,
 } from './suelo/avenida.ts';
 import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
+import { andenEscolar, senalesEscolares } from './suelo/calle-4-escolar.ts';
+import { andenDeLaCalle4, correrLaCalle4, senalesDeLaCalle4 } from './suelo/calle-4-occidente.ts';
 import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
 import { revestimientosDeLaBiblioteca } from './suelo/caras-de-la-biblioteca.ts';
+import { andenDeLaCarrera6, senalesDeLaCarrera6 } from './suelo/carrera-6.ts';
 import {
-  antejardinesDeLaMoneda,
+  andenDeLaMoneda,
+  antejardinDelParqueadero,
   ensancharLaCarrera11,
   viasDeLaCarrera11,
 } from './suelo/carrera-11.ts';
@@ -86,6 +91,7 @@ import { CESPED, laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/
 import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { revestimientosDelHumilladero } from './suelo/ladrillo.ts';
 import { suelosDeLaLoteria } from './suelo/loteria.ts';
+import { murales } from './suelo/murales.ts';
 import { pradosDelOccidente, suelosDelOccidente } from './suelo/occidente.ts';
 import { revestimientosDelMolino } from './suelo/orillas-del-molino.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
@@ -93,7 +99,11 @@ import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { senalesDeLasCalles, viasDeConcreto } from './suelo/pavimento.ts';
 import { suelosDeLaPlaza } from './suelo/plaza-de-la-biblioteca.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
-import { plazoletaDeSanFrancisco } from './suelo/san-francisco.ts';
+import {
+  alPieDelMuro,
+  plazoletaDeSanFrancisco,
+  revestimientosDeSanFrancisco,
+} from './suelo/san-francisco.ts';
 import { atrioDeSanJose } from './suelo/san-jose.ts';
 import { plazoletaDeSantoDomingo } from './suelo/santo-domingo.ts';
 import { terreno } from './terreno.ts';
@@ -124,6 +134,7 @@ const casas = abrirCalles(
       ...lotesDelMolino,
       ...lotesDeLaCalle6,
       ...lotesDeLaCarrera9,
+      ...antesDeLaReja,
     ],
     juntarRecetas(cuadras),
   ),
@@ -132,10 +143,11 @@ const casas = abrirCalles(
   casasFijas,
 );
 const viasRectas = ensancharLaCarrera11(
-  enderezarCalles(viasDeCarros, casas, ORIGEN)
+  enderezarCalles(viasDeCarros, [...casas, puntaDelMapa], ORIGEN)
     .map(apartarLaQueBaja)
     .map(salirPorLaEsquina)
-    .map(llegarDerechoAlCruce),
+    .map(llegarDerechoAlCruce)
+    .map(correrLaCalle4),
 );
 const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
 
@@ -174,7 +186,11 @@ export const popayan: Ciudad = {
   vias: [...viasRectas, ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.
   suelos: [
+    alPieDelMuro,
     ...andenesDe(viasRectas),
+    ...andenDeLaCalle4(viasRectas),
+    ...andenEscolar(viasRectas),
+    ...andenDeLaCarrera6(viasRectas),
     ...anillo,
     ...suelos,
     ...oriente.suelos,
@@ -183,11 +199,15 @@ export const popayan: Ciudad = {
     ...pradosDelOccidente(viasRectas),
     ...suelosDeLaAvenida(viasRectas),
     ...senalesDeLasCalles(viasRectas),
+    ...senalesDeLaCalle4(viasRectas),
+    ...senalesEscolares(viasRectas),
+    ...senalesDeLaCarrera6(viasRectas),
     ...suelosDeLaLoteria,
     ...suelosDelHumilladero,
     ...suelosDeLaLadera,
     ...suelosDelOccidente,
-    ...antejardinesDeLaMoneda(viasRectas),
+    ...andenDeLaMoneda(viasRectas),
+    ...antejardinDelParqueadero(viasRectas),
     ...subidaDeLaErmita(contornoDeLaErmita),
     ...franjasDeLaPlazoleta,
     ...atrioDeSanJose,
@@ -206,8 +226,10 @@ export const popayan: Ciudad = {
   revestimientos: [
     ...revestimientosDelHumilladero,
     ...revestimientosDelMolino,
+    ...murales,
     ...revestimientosDeLaHerreria,
     ...revestimientosDeLaBiblioteca,
+    ...revestimientosDeSanFrancisco,
   ],
   vehiculos,
   trafico,

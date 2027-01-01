@@ -17,9 +17,12 @@ import { relieve } from './piezas.ts';
 import {
   ALTO_BAJO,
   ALTO_DE_LA_NAVE,
+  ALTO_DEL_ZOCALO,
+  AMARILLA,
   CAPILLA,
   CREMA,
   CREMA_CLARA,
+  CREMA_PALIDA,
   EJE,
   FIN,
   FIN_DE_LA_CAPILLA,
@@ -42,6 +45,8 @@ import {
 
 // El costado de la calle 4, la nave alta y el ábside. Dónde queda cada ventana y cada contrafuerte es estimado: en
 // las fotos el muro se ve muy de lado.
+
+const BAJANTE = 0x7a4a36;
 
 const CENTRO = (GRUESO + CAPILLA) / 2;
 /** De metros desde el frente a metros sobre el muro de la calle 4, donde el frente queda a la derecha. */
@@ -330,11 +335,12 @@ const CORNISA: readonly (readonly [Linea, number])[] = [
   ],
 ];
 
+/** Los bloques los pinta `suelo/san-francisco.ts` por delante. */
 const ZOCALO: Linea = [
   [0, 0],
   [0.1, 0],
-  [0.1, 0.72],
-  [0, 0.78],
+  [0.1, ALTO_DEL_ZOCALO - 0.08],
+  [0, ALTO_DEL_ZOCALO],
 ];
 
 const costado: readonly Detalle[] = [
@@ -364,18 +370,10 @@ const costado: readonly Detalle[] = [
     },
     ...[15.6, 21.6, 27.6, 33.6, 39.6, 45.6].map(contrafuerte),
   ]),
-  // La piedra del frente dobla la esquina en dientes.
-  ...[0, 1, 2, 3, 4, 5, 6].map((i) =>
-    relieve(
-      [alFondo(GRUESO + (i % 2 ? 0.2 : 0.4))],
-      i % 2 ? 0.4 : 0.8,
-      0.78 + i * 0.4,
-      0.38,
-      0.03,
-      i % 3 ? PIEDRA : PIEDRA_CLARA,
-    ),
-  ),
-  relieve(ENTRE_VANOS.map(alFondo), 0.8, 0.75, 6.35, 0.08, CREMA_CLARA),
+  // Un bajante al lado de la esquina, con su codo.
+  relieve([alFondo(6.2)], 0.13, 0.35, 7, 0.16, BAJANTE),
+  relieve([alFondo(6.2)], 0.15, 0, 0.35, 0.24, BAJANTE),
+  relieve(ENTRE_VANOS.map(alFondo), 0.8, ALTO_DEL_ZOCALO, 7.1 - ALTO_DEL_ZOCALO, 0.08, AMARILLA),
   ...portada,
   // Los tres ojos junto a la portada y las ventanas angostas que siguen.
   {
@@ -423,7 +421,15 @@ const capilla: readonly Detalle[] = [
     fondo: 0.3,
     color: VIDRIO,
   },
-  relieve([LARGO_DE_LA_CAPILLA / 2 - 0.4], 0.8, 0.75, 6.35, 0.08, CREMA_CLARA),
+  relieve([-LARGO_DE_LA_CAPILLA / 2 + 0.5], 0.13, 0.3, 7, 0.16, BAJANTE),
+  relieve(
+    [LARGO_DE_LA_CAPILLA / 2 - 0.4],
+    0.8,
+    ALTO_DEL_ZOCALO,
+    7.1 - ALTO_DEL_ZOCALO,
+    0.08,
+    AMARILLA,
+  ),
 ];
 
 /** El paso de dos arcos que une la capilla al ábside, visto desde el convento. */
@@ -621,14 +627,14 @@ export const cuerposDelCostado: readonly Cuerpo[] = [
     contorno: rectangulo([0, MEDIO_FRENTE * 2], [GRUESO, CAPILLA]),
     altura: ALTO_BAJO,
     techo: 'plano',
-    colores,
+    colores: { ...colores, muro: CREMA_PALIDA },
     frentes: [{ mira: 'sur', pisos: [], detalles: costado }],
   },
   {
     contorno: rectangulo([0, ANCHO_DE_LA_CAPILLA], [CAPILLA, FIN_DE_LA_CAPILLA]),
     altura: ALTO_BAJO,
     techo: 'plano',
-    colores: { ...colores, techo: CREMA },
+    colores: { ...colores, muro: AMARILLA, techo: CREMA },
     frentes: [
       { mira: 'sur', pisos: [], detalles: capilla },
       { mira: 'occidente', pisos: [], detalles: alConvento },
@@ -638,7 +644,7 @@ export const cuerposDelCostado: readonly Cuerpo[] = [
     contorno: octogono,
     altura: ALTO_DEL_ABSIDE,
     techo: 'plano',
-    colores: { ...colores, techo: CREMA },
+    colores: { ...colores, muro: AMARILLA, techo: CREMA },
     frentes: [{ mira: 'occidente', muro: 1, pisos: [], detalles: abside }],
   },
   {

@@ -471,6 +471,13 @@ function revisarMedidasDeDibujo(clave: string, dibujo: Dibujo, problemas: string
       if (colorMalo(cinta)) problemas.push(`${clave}: el color debe estar entre 0 y 0xffffff.`);
       return;
     }
+    case 'baldosas':
+      revisarMedida(clave, 'lado', dibujo.lado);
+      revisarJunta(dibujo.junta, dibujo.lado);
+      if (!((dibujo.partidas ?? 0) >= 0 && (dibujo.partidas ?? 0) <= 1)) {
+        problemas.push(`${clave}: las partidas van de 0 a 1.`);
+      }
+      return;
     case 'rayas':
       revisarMedida(clave, 'ancho', dibujo.ancho);
       revisarMedida(clave, 'cada', dibujo.cada);

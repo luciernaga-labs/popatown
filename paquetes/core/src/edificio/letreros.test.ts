@@ -3,7 +3,7 @@ import type { Detalle, Edificio, Estilo, Rumbo } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { ponerEdificio } from './edificio.ts';
-import { acomodar, armarLetreros, letrerosDe } from './letreros.ts';
+import { acomodar, armarLetreros, letrerosDe, MAYUSCULA } from './letreros.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
 const estilo: Estilo = {
@@ -97,25 +97,32 @@ test('las letras no cambian la malla del edificio', () => {
 });
 
 test('los textos cortos comparten renglón, sin pisarse', () => {
-  const textos = [4, 1, 2, 4].map((ancho, i) => ({
+  const textos = [10, 2.5, 5, 10].map((ancho, i) => ({
     ...letrero,
     texto: `${letrero.texto} ${i}`,
     ancho,
   }));
   const letreros = letrerosDe(casa('sur', textos), estilo, proyeccion);
   const { largo, renglones, puestos } = acomodar(letreros);
-  expect(largo).toBe(8);
+  expect(largo).toBe(20);
   expect(renglones).toBe(3);
   expect(puestos.map(({ renglon }) => renglon)).toEqual([0, 1, 2, 2]);
-  // Los más largos van primero: el último es el de 2, detrás del de 4.
+  // Los más largos van primero: el último es el de 5, detrás del de 2,5.
   expect(puestos[3]?.inicio).toBeGreaterThan(4);
   const { uv } = armarLetreros(letreros);
   expect(Math.min(...uv)).toBeGreaterThanOrEqual(0);
   expect(Math.max(...uv)).toBeLessThanOrEqual(1);
 });
 
+test('los renglones no salen más angostos por tener solo textos cortos', () => {
+  const textos = [4, 3, 2].map((ancho) => ({ ...letrero, ancho }));
+  const { largo, renglones } = acomodar(letrerosDe(casa('sur', textos), estilo, proyeccion));
+  expect(largo * MAYUSCULA).toBeLessThanOrEqual(1024);
+  expect(renglones).toBe(2);
+});
+
 test('un texto repetido con la misma forma se escribe una sola vez', () => {
-  const textos = [4, 4, 2].map((ancho) => ({ ...letrero, ancho }));
+  const textos = [8, 8, 4].map((ancho) => ({ ...letrero, ancho }));
   const { renglones, puestos, escritos } = acomodar(
     letrerosDe(casa('sur', textos), estilo, proyeccion),
   );

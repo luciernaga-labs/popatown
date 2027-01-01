@@ -404,6 +404,8 @@ export type Dibujo =
       readonly junta: number;
       /** De 0 a 1. Cuánto cambia el tono entre una losa y otra. */
       readonly variacion: number;
+      /** El tono de la junta frente al de la losa, que es 1. Con más de 1 es mortero claro. 0,5 si no se dice. */
+      readonly tonoDeJunta?: number;
     }
   | {
       /** Losetas en relieve entre cintas de otro color. Ocupa su ancho una sola vez. */
@@ -416,6 +418,16 @@ export type Dibujo =
       readonly cruzada: { readonly cada: number; readonly ancho: number };
       /** sRGB. */
       readonly cinta: number;
+    }
+  | {
+      /** Baldosas cuadradas de andén, iguales, que se repiten hacia todos los lados. */
+      readonly tipo: 'baldosas';
+      /** Surcos en ondas o derechos, a lo largo del eje, los botones que guían a quien no ve, o sin relieve. */
+      readonly motivo: 'ondas' | 'surcos' | 'botones' | 'lisas';
+      readonly lado: number;
+      readonly junta: number;
+      /** De 0 a 1. Qué parte va cortada en dos. Si falta, todas van enteras. */
+      readonly partidas?: number;
     }
   | {
       readonly tipo: 'ladrillos';

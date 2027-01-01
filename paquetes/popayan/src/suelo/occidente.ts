@@ -49,9 +49,13 @@ const ANCHO_DEL_RIO = 5.4;
 /** Metros del prado que baja a las dos orillas. Lo que quede bajo una casa no se ve. */
 const ANCHO_DEL_PRADO = 34;
 
+/** De `fachadas/portada-del-convento.ts`. */
+const FIN_DEL_MURO_PINTADO: Metros = [-381.8, -191.3];
 /** Lo que da a la calle 4 y a la carrera 11, hasta la esquina de la Casa de la Moneda. Solo esto lleva muro. */
-const FRENTE_DEL_LOTE: readonly Metros[] = [
-  [-360.3, -179.6],
+export const FRENTE_DEL_LOTE: readonly Metros[] = [
+  // Empieza donde se acaba el muro pintado de la calle 4, que va más adentro.
+  FIN_DEL_MURO_PINTADO,
+  [-383.1, -187.05],
   [-398.9, -192.2],
   [-401.2, -193.8],
   [-402.3, -196.5],
@@ -59,8 +63,17 @@ const FRENTE_DEL_LOTE: readonly Metros[] = [
   [-389.1, -234.1],
   [-387, -233.4],
 ];
+/**
+ * El de la acera occidental, de la casa de la portada hacia la calle 4. Se ve en dos fotos propias de diciembre de 2026;
+ * dónde termina es estimado.
+ */
+export const MURO_DE_ENFRENTE: readonly Metros[] = [
+  [-407.5, -230.6],
+  [-416.6, -206.8],
+];
 /** Por el norte lo cierra la Casa de la Moneda y por el oriente, la casa vecina. */
 const LOTE: readonly Metros[] = [
+  [-359, -183.6],
   ...FRENTE_DEL_LOTE,
   [-346.8, -219.8],
   [-351.3, -206.4],
@@ -79,14 +92,18 @@ export const pradosDelOccidente = (vias: readonly Via[]): Suelo[] =>
   ]);
 
 const ALTO_DEL_MURO = 2.4;
-const GRUESO_DEL_MURO = 0.3;
+export const GRUESO_DEL_MURO = 0.3;
 const LARGO_DEL_PAÑO = 8;
 
-/**
- * Por paños a nivel, como se hace un muro en una calle que baja. Es de ladrillo pintado de blanco: va liso porque
- * un dibujo en los costados de un suelo pone los ladrillos parados.
- */
-function muro(id: string, eje: readonly Metros[], color: number): Suelo[] {
+export interface Pano {
+  readonly id: string;
+  readonly puntas: readonly [Punto, Punto];
+  /** Metros sobre el origen. */
+  readonly tope: number;
+}
+
+/** Por paños a nivel, como se hace un muro en una calle que baja. */
+export function panosDe(id: string, eje: readonly Metros[]): Pano[] {
   return eje.slice(1).flatMap((b, lado) => {
     const a = eje[lado] ?? b;
     const cuantos = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / LARGO_DEL_PAÑO);
@@ -94,32 +111,45 @@ function muro(id: string, eje: readonly Metros[], color: number): Suelo[] {
       x: a[0] + (b[0] - a[0]) * parte,
       z: a[1] + (b[1] - a[1]) * parte,
     });
-    return Array.from({ length: cuantos }, (_, i) => {
-      const puntas = [en(i / cuantos), en((i + 1) / cuantos)];
-      const cota = Math.max(...puntas.map(terrenoEn)) + ALTO_DEL_MURO;
-      return engrosar([puntas], GRUESO_DEL_MURO, 'rectas').map((anillo) =>
-        zona(
-          `${id}-${lado + 1}-${i + 1}`,
-          'piedra',
-          anillo.map(({ x, z }): Metros => [x, z]),
-          { cota: Math.round(cota * 100) / 100, color },
-        ),
-      );
-    }).flat();
+    return Array.from({ length: cuantos }, (_, i): Pano => {
+      const puntas = [en(i / cuantos), en((i + 1) / cuantos)] as const;
+      const tope = Math.max(...puntas.map(terrenoEn)) + ALTO_DEL_MURO;
+      return { id: `${id}-${lado + 1}-${i + 1}`, puntas, tope: Math.round(tope * 100) / 100 };
+    });
   });
 }
 
+/** Es de ladrillo, pero va liso: un dibujo en los costados de un suelo pone los ladrillos parados. */
+const muro = (id: string, eje: readonly Metros[], color: number): Suelo[] =>
+  panosDe(id, eje).flatMap(({ id: suyo, puntas, tope }) =>
+    engrosar([puntas], GRUESO_DEL_MURO, 'rectas').map((anillo) =>
+      zona(
+        suyo,
+        'piedra',
+        anillo.map(({ x, z }): Metros => [x, z]),
+        { cota: tope, color },
+      ),
+    ),
+  );
+
 /**
- * El andén ancho de la carrera 11, de la calle 4 a la 3. En fotos de Mapillary de 2016 es de adoquín rojizo; el tono
- * es estimado. Se pasa hasta la mitad de la calle, que se abre paso, y por el otro lado llega al muro.
+ * El andén ancho de la carrera 11, de la calle 4 a la 3. Se pasa hasta la mitad de la calle, que se abre paso, y por el
+ * otro lado llega al muro. Lo que lleva encima va en `carrera-11.ts`.
  */
-const ADOQUIN_DE_LA_MONEDA: readonly Metros[] = [
-  ...FRENTE_DEL_LOTE.slice(2, -1),
+export const ANDEN_DE_LA_MONEDA: readonly Metros[] = [
+  ...FRENTE_DEL_LOTE.slice(3, -1),
   [-386.9, -233.4],
   [-364.6, -300.7],
   [-374, -304],
   [-417, -195],
   [-407, -186],
+];
+/** Una tira de cemento liso contra el muro, al norte de la entrada. Hasta dónde llega es estimado. */
+export const JUNTO_AL_EDIFICIO: readonly Metros[] = [
+  [-380.6, -252.4],
+  [-370.6, -282],
+  [-371.4, -282.3],
+  [-381.4, -252.7],
 ];
 
 /**
@@ -163,14 +193,8 @@ const ADOQUIN_DEL_PARQUEADERO: readonly Metros[] = [
 ];
 
 export const suelosDelOccidente: readonly Suelo[] = [
-  zona('adoquin-de-la-moneda', 'anden', ADOQUIN_DE_LA_MONEDA, {
-    color: 0xa07b6e,
-    dibujo: {
-      cual: 'ladrillito',
-      eje: [coordenada([-417, -195]), coordenada([-374, -304])],
-    },
-  }),
   ...muro('muro-del-lote', FRENTE_DEL_LOTE, 0xebe6db),
+  ...muro('muro-de-enfrente', MURO_DE_ENFRENTE, 0xb9b1a4),
   zona('adoquin-del-parqueadero', 'anden', ADOQUIN_DEL_PARQUEADERO, {
     color: 0xa07b6e,
     dibujo: {

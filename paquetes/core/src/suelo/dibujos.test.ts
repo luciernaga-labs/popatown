@@ -4,7 +4,10 @@ import { NEUTRO, pintarDibujo } from './dibujos.ts';
 import { pintarEmpedrado } from './empedrado.ts';
 
 const LADO = 256;
-const DIBUJOS: Readonly<Record<Dibujo['tipo'] | 'viejos', Dibujo>> = {
+const DIBUJOS: Readonly<Record<Dibujo['tipo'] | 'viejos' | 'surcos' | 'botones', Dibujo>> = {
+  baldosas: { tipo: 'baldosas', motivo: 'ondas', lado: 0.4, junta: 0.02 },
+  surcos: { tipo: 'baldosas', motivo: 'surcos', lado: 0.4, junta: 0.02 },
+  botones: { tipo: 'baldosas', motivo: 'botones', lado: 0.4, junta: 0.02 },
   losas: { tipo: 'losas', hiladas: [0.4, 0.25], largo: 0.6, junta: 0.02, variacion: 0.08 },
   losetas: {
     tipo: 'losetas',
@@ -90,12 +93,57 @@ test('las losas van en hiladas del ancho pedido, separadas por una junta oscura'
   expect(enFila(0.52)).toBeGreaterThan(NEUTRO * 0.85);
 });
 
+test('la junta de las losas también puede ser de mortero claro', () => {
+  const en = leer({
+    tipo: 'losas',
+    hiladas: [0.4],
+    largo: 0.6,
+    junta: 0.02,
+    variacion: 0,
+    tonoDeJunta: 1.2,
+  });
+  expect(en(0.5, 0.399).claridad).toBeGreaterThan(en(0.5, 0.2).claridad);
+});
+
 test('las losetas quedan entre cintas a lo largo y a lo ancho', () => {
   const en = leer(DIBUJOS.losetas);
   expect(en(0.5, 0.1).otro).toBe(255);
   expect(en(0.5, 1.4).otro).toBe(255);
   expect(en(0.01, 0.7).otro).toBe(255);
   expect(en(0.5, 0.7).otro).toBe(0);
+});
+
+test('las baldosas son cuadradas: su junta oscura va cada lado, en los dos sentidos', () => {
+  const en = leer(DIBUJOS.botones);
+  for (const lejos of [0.15, 0.55, 0.95]) {
+    expect(en(0.401, lejos).claridad).toBeLessThan(NEUTRO * 0.7);
+    expect(en(lejos, 0.401).claridad).toBeLessThan(NEUTRO * 0.7);
+  }
+  expect(en(0.45, 0.45).claridad).toBeGreaterThan(NEUTRO * 0.8);
+});
+
+test('los surcos van derechos a lo largo y las ondas cambian de sitio', () => {
+  const oscuros = (dibujo: Dibujo, u: number) => {
+    const en = leer(dibujo);
+    return Array.from({ length: 50 }, (_, i) => en(u, 0.03 + i * 0.007).claridad < NEUTRO * 0.8);
+  };
+  expect(oscuros(DIBUJOS.surcos, 0.1)).toEqual(oscuros(DIBUJOS.surcos, 0.3));
+  expect(oscuros(DIBUJOS.baldosas, 0.1)).not.toEqual(oscuros(DIBUJOS.baldosas, 0.3));
+});
+
+test('unas baldosas van cortadas en dos y las demás enteras', () => {
+  const cortadas = (partidas: number) => {
+    const en = leer({ tipo: 'baldosas', motivo: 'lisas', lado: 0.4, junta: 0.02, partidas });
+    return Array.from({ length: 64 }, (_, i) => {
+      const [u, v] = [(i % 8) * 0.4, Math.floor(i / 8) * 0.4];
+      // Lejos de las orillas: ahí solo puede haber la junta del corte.
+      const oscura = Math.min(en(u + 0.1, v + 0.2).claridad, en(u + 0.2, v + 0.1).claridad);
+      return oscura < NEUTRO * 0.8;
+    }).filter(Boolean).length;
+  };
+  expect(cortadas(0)).toBe(0);
+  expect(cortadas(0.4)).toBeGreaterThan(12);
+  expect(cortadas(0.4)).toBeLessThan(40);
 });
 
 test('la moldura tiene su sombra justo debajo de la tapa', () => {

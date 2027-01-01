@@ -1,6 +1,8 @@
 import { crearProyeccion, type Punto, type Suelo, type Via } from '@popatown/core';
 import { ORIGEN } from '../origen.ts';
-import { CESPED, type Metros, zona } from './humilladero.ts';
+import { CESPED, coordenada, type Metros, zona } from './humilladero.ts';
+import { ANDEN_DE_LA_MONEDA, JUNTO_AL_EDIFICIO } from './occidente.ts';
+import { EN_LA_CALZADA } from './pintura.ts';
 
 // La carrera 11, de la calle 6 al puente del río Molino. Alejandro (31-dic-2026) avisó que es mucho más ancha que los
 // seis metros del mapa. El campo entre casas sale de OpenStreetMap; la calzada, de comparar los bordillos con un carro
@@ -101,28 +103,123 @@ export function enLaAceraOriental(vias: readonly Via[]) {
   };
 }
 
-/**
- * La franja de pasto entre el bordillo y el adoquín: de qué `z` a qué `z` va y su ancho. Se corta en las entradas y es
- * angosta donde el andén lo es, para que quede por dónde caminar.
- */
-const ANTEJARDINES = [
-  { desde: -205, hasta: -238, ancho: 0.6 },
-  { desde: -256, hasta: -270, ancho: 0.9 },
-  { desde: -309, hasta: -331, ancho: 0.9 },
-] as const;
-/** Metros del bordillo a la franja. */
-const DEL_BORDILLO = 0.3;
+/** Un punto a cada tantos metros del bordillo oriental de la calle: los negativos quedan hacia la calzada. */
+type Borde = readonly [z: number, alMuro: number];
 
-/** Se ven en fotos de 2016 y 2017, con plantas. Su ancho y dónde se cortan son estimados. */
-export function antejardinesDeLaMoneda(vias: readonly Via[]): Suelo[] {
+/** Metros que el andén le gana a la calle, y hasta dónde llega donde se ensancha. */
+const GANA = 0.6;
+const ENSANCHA = 2.7;
+/** Por `z`, dónde empieza y termina la curva con que se ensancha. */
+const CURVA = { desde: -261.2, hasta: -256.6 } as const;
+
+/**
+ * El bordillo nuevo, del sur al norte. La curva y la bahía se ven en dos fotos propias de diciembre de 2026, a menos de
+ * veinte metros; dónde termina la bahía por el norte y cómo se angosta el andén en la calle 4 son estimados.
+ */
+const ORILLA: readonly Borde[] = [
+  [-202, 0],
+  [-208, -1.4],
+  [-215, -2.4],
+  [-222, -ENSANCHA],
+  ...Array.from({ length: 9 }, (_, i): Borde => {
+    const parte = i / 8;
+    const cierra = (1 + Math.cos(parte * Math.PI)) / 2;
+    return [CURVA.hasta + (CURVA.desde - CURVA.hasta) * parte, -GANA - (ENSANCHA - GANA) * cierra];
+  }),
+  [-294, -GANA],
+  [-299, 0],
+];
+const PUNTAS = { sur: -202, norte: -299 } as const;
+
+/** De un borde al otro. Ninguno se sale del bordillo. */
+const entreBordes = (
+  en: ReturnType<typeof enLaAceraOriental>,
+  desde: number,
+  hasta: number,
+): Metros[] => [
+  ...ORILLA.map(([z, orilla]) => en(z, Math.max(orilla, desde))),
+  ...ORILLA.toReversed().map(([z, orilla]) => en(z, Math.max(orilla, hasta))),
+];
+
+const ROJIZA = 0x8f7a72;
+const GRIS = 0x938d83;
+/**
+ * Lo que va sobre las baldosas de surcos, del bordillo hacia el edificio: dos guías táctiles y, entre ellas, tres
+ * baldosas rojizas de ondas. Donde el andén se ensancha siguen más ondas hasta el bordillo.
+ */
+const FRANJAS = [
+  {
+    id: 'ondas-de-afuera',
+    desde: -ENSANCHA,
+    hasta: -0.45,
+    cual: 'baldosa-de-ondas',
+    color: ROJIZA,
+  },
+  { id: 'guia-de-afuera', desde: -0.45, hasta: -0.05, cual: 'baldosa-de-botones', color: 0x87827a },
+  { id: 'ondas', desde: -0.05, hasta: 1.15, cual: 'baldosa-de-ondas', color: ROJIZA },
+  { id: 'guia', desde: 1.15, hasta: 1.55, cual: 'baldosa-de-botones', color: 0x87827a },
+] as const;
+
+/** El andén de la Casa de la Moneda, su bahía de concreto y el hueco de tierra junto al bordillo. */
+export function andenDeLaMoneda(vias: readonly Via[]): Suelo[] {
   const en = enLaAceraOriental(vias);
-  return ANTEJARDINES.map(({ desde, hasta, ancho }, i) => {
-    const adentro = DEL_BORDILLO + ancho;
-    return zona(
-      `antejardin-de-la-moneda-${i + 1}`,
-      'pasto',
-      [en(desde, DEL_BORDILLO), en(hasta, DEL_BORDILLO), en(hasta, adentro), en(desde, adentro)],
-      CESPED,
-    );
+  const dibujo = (cual: string, alMuro: number) => ({
+    cual,
+    eje: [en(PUNTAS.sur, alMuro), en(PUNTAS.norte, alMuro)].map(coordenada),
   });
+  const enBahia = ORILLA.filter(([z]) => z <= CURVA.hasta);
+  const HUECO = { desde: -247.5, hasta: -255.8, afuera: -2.5, adentro: -1.75 };
+  return [
+    // De andén: la calle se abre paso. Lo demás es de piedra porque le quita campo a ella.
+    zona('anden-de-la-moneda', 'anden', ANDEN_DE_LA_MONEDA, {
+      color: GRIS,
+      dibujo: dibujo('baldosa-de-surcos', 1.55),
+    }),
+    ...FRANJAS.map(({ id, desde, hasta, cual, color }) =>
+      zona(`anden-de-la-moneda-${id}`, 'piedra', entreBordes(en, desde, hasta), {
+        color,
+        dibujo: dibujo(cual, hasta),
+      }),
+    ),
+    zona('piso-junto-a-la-moneda', 'piedra', JUNTO_AL_EDIFICIO, { color: 0x9d9a92 }),
+    zona(
+      'bahia-de-la-moneda',
+      'calzada',
+      [
+        ...enBahia.map(([z, orilla]) => en(z, orilla)),
+        en(-294, -ENSANCHA),
+        en(CURVA.hasta, -ENSANCHA),
+      ],
+      { nivel: EN_LA_CALZADA.nivel, color: 0xa9a69c },
+    ),
+    zona(
+      'tierra-de-la-moneda',
+      'tierra',
+      [
+        en(HUECO.desde, HUECO.afuera),
+        en(HUECO.hasta, HUECO.afuera),
+        en(HUECO.hasta, HUECO.adentro),
+        en(HUECO.desde, HUECO.adentro),
+      ],
+      { nivel: -0.08, color: 0x6b5f50 },
+    ),
+  ];
+}
+
+/** Metros del bordillo a la franja de pasto, y su ancho. */
+const PASTO = { desde: -309, hasta: -331, delBordillo: 0.3, ancho: 0.9 } as const;
+
+/** La que hay entre el bordillo y el adoquín frente al parqueadero, en fotos de 2017. Su ancho es estimado. */
+export function antejardinDelParqueadero(vias: readonly Via[]): Suelo[] {
+  const en = enLaAceraOriental(vias);
+  const { desde, hasta, delBordillo } = PASTO;
+  const adentro = delBordillo + PASTO.ancho;
+  return [
+    zona(
+      'antejardin-del-parqueadero',
+      'pasto',
+      [en(desde, delBordillo), en(hasta, delBordillo), en(hasta, adentro), en(desde, adentro)],
+      CESPED,
+    ),
+  ];
 }

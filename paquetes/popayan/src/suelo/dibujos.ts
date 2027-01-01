@@ -32,6 +32,22 @@ const senda = (ancho: number, cinta: number): Dibujo => {
 /** Vistos en fotos de diciembre de 2026. Las medidas son estimadas, por comparación. */
 export const dibujos = {
   losa: { tipo: 'losas', hiladas: [0.4, 0.25], largo: 0.6, junta: 0.009, variacion: 0.07 },
+  // Los bloques de San Francisco: los de su muro y las losas grandes de su plaza, vistos en un video del 31-12-2026.
+  sillar: {
+    tipo: 'losas',
+    hiladas: [0.42, 0.36, 0.44],
+    largo: 0.8,
+    junta: 0.022,
+    variacion: 0.12,
+    tonoDeJunta: 1.18,
+  },
+  'losa-grande': {
+    tipo: 'losas',
+    hiladas: [0.42, 0.36],
+    largo: 0.8,
+    junta: 0.012,
+    variacion: 0.14,
+  },
   senda: senda(ANCHO_SENDA, 0.2),
   'senda-del-borde': senda(LARGO_TABLERO, 0.1),
   tablero: {
@@ -41,6 +57,20 @@ export const dibujos = {
     franjas: [(ANCHO_SENDA - LOSETA * 5) / 2, LOSETA * 5, (ANCHO_SENDA - LOSETA * 5) / 2],
     cruzada: { cada: LARGO_TABLERO, ancho: LARGO_TABLERO - LOSETA * 4 },
     cinta: CREMA,
+  },
+  // El andén de la carrera 11, visto en dos fotos propias de diciembre de 2026. El lado se comparó con un poste.
+  'baldosa-de-ondas': { tipo: 'baldosas', motivo: 'ondas', lado: 0.4, junta: 0.012 },
+  'baldosa-de-surcos': { tipo: 'baldosas', motivo: 'surcos', lado: 0.4, junta: 0.012 },
+  'baldosa-de-botones': { tipo: 'baldosas', motivo: 'botones', lado: 0.4, junta: 0.012 },
+  // El de la calle 4, en un video propio del 31-dic-2026.
+  'baldosa-lisa': { tipo: 'baldosas', motivo: 'lisas', lado: 0.4, junta: 0.01, partidas: 0.35 },
+  // El andén de la carrera 6, en otro video del mismo día: paños de 2 a 3 m, con la junta a lo ancho.
+  'concreto-con-juntas': {
+    tipo: 'losas',
+    hiladas: [3.2],
+    largo: 2.5,
+    junta: 0.03,
+    variacion: 0.05,
   },
   ladrillito: { tipo: 'ladrillos', ancho: 0.1, largo: 0.2, junta: 0.008 },
   // El canto de río de la subida de la Ermita. Tamaños estimados en una foto de cerca, por comparación

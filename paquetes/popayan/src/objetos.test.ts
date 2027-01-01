@@ -264,6 +264,7 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
         'luces-de-piso',
         'brasa-chuzos',
         'bombillos-san-francisco',
+        'luz-de-piso-san-francisco',
         'vidrio-del-hotel',
         'luz-del-negret',
         'esquina-del-claustro',

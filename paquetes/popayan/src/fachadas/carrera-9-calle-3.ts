@@ -1,9 +1,9 @@
 import type { Cuerpo, Detalle } from '@popatown/core';
-import { bajantes, faroles, matas } from './adornos.ts';
-import { alNorte, alSur, barandas, casona, rejas, ventanas } from './casona.ts';
+import { faroles, matas } from './adornos.ts';
+import { alNorte, alSur, barandas, casona, ventanas } from './casona.ts';
 import { FLORES, HIERRO, TEJA } from './colores.ts';
 import { enElMapa } from './lotes-del-molino.ts';
-import { asomar, canal, conMarco, deBarriga, MADERA, plano, relieve } from './piezas.ts';
+import { asomar, canal, conMarco, deBarriga, MADERA, plano, relieve, tabla } from './piezas.ts';
 import type { Receta } from './receta.ts';
 
 // Carrera 9, de la calle 3 a la 4. El orden de los vanos se vio en una serie de Mapillary de augusto_ibarra
@@ -109,9 +109,26 @@ const muroDelPorton: Receta = {
 const LARGO_DE_LA_REGISTRADURIA = 29.37;
 const enLaRegistraduria = alNorte(0, LARGO_DE_LA_REGISTRADURIA);
 const REJAS = enLaRegistraduria([6, 9.7, 13.2, 16.6, 18.2]);
-const [ARCOS = 0] = enLaRegistraduria([21.7]);
-const ESQUINA = enLaRegistraduria([26.6]);
-const CORNISA = 0x4a4038;
+const LAS_DOS = enLaRegistraduria([17.4]);
+const [ARCOS = 0, REMATE = 0, ENMARCADA = 0, ESQUINA = 0] = enLaRegistraduria([
+  21.3, 8, 24.9, 27.75,
+]);
+/** Los marcos de piedra se ven grises en un video de Alejandro (31-12-2026). */
+const CORNISA = 0x6b665f;
+/** El copete en curvas del antepecho. `m` lo agranda. */
+const copete = (medio: number, alto: number) =>
+  (
+    [
+      [-1, 0],
+      [-0.85, 0.35],
+      [-0.5, 0.45],
+      [-0.3, 0.95],
+      [0.3, 0.95],
+      [0.5, 0.45],
+      [0.85, 0.35],
+      [1, 0],
+    ] as const
+  ).map(([x, y]) => [x * medio, y * alto] as const);
 /**
  * El frente de la Registraduría, que está en `calle-4-carrera-8.ts`. Su piso es el de la calle 4: en la otra punta
  * el andén queda 1,8 m más abajo.
@@ -131,16 +148,19 @@ export const costadoDeLaRegistraduria: readonly Detalle[] = [
     enLaRegistraduria([2.1]),
     2.9,
     0.04,
-    Array.from({ length: 10 }, (_, i) => {
-      const angulo = (i / 10) * Math.PI * 2;
+    Array.from({ length: 8 }, (_, i) => {
+      const angulo = (i / 8) * Math.PI * 2;
       return [Math.cos(angulo) * 0.65, Math.sin(angulo) * 0.45] as const;
     }),
     HIERRO_NEGRO,
   ),
   ...deBarriga(REJAS, { ancho: 1.1, base: 0.5, alto: 2.4, madera: CORNISA }),
   ventanas(REJAS, 4.7, 1.9, 1.05),
-  relieve(REJAS, 1.4, 4.5, 0.18, 0.25, CORNISA),
-  relieve(REJAS, 1.4, 6.65, 0.14, 0.2, CORNISA),
+  // Las dos últimas van juntas, con una sola repisa.
+  relieve(REJAS.slice(0, 3), 1.4, 4.5, 0.18, 0.25, CORNISA),
+  relieve(REJAS.slice(0, 3), 1.4, 6.65, 0.14, 0.2, CORNISA),
+  relieve(LAS_DOS, 3, 4.5, 0.18, 0.25, CORNISA),
+  relieve(LAS_DOS, 3, 6.65, 0.14, 0.2, CORNISA),
   {
     tipo: 'vano',
     en: [ARCOS - 0.95, ARCOS + 0.95],
@@ -159,30 +179,57 @@ export const costadoDeLaRegistraduria: readonly Detalle[] = [
     forma: 'arco',
     fondo: 0.3,
   },
-  relieve([ARCOS], 3.5, 4.5, 0.18, 0.25),
-  // El antepecho sube en curva sobre los tres arcos.
-  {
-    tipo: 'silueta',
-    en: [ARCOS],
-    base: 8.05,
-    puntos: [
-      [-2.2, 0],
-      [-1.7, 0.2],
-      [-1.2, 0.75],
-      [0, 1.05],
-      [1.2, 0.75],
-      [1.7, 0.2],
-      [2.2, 0],
+  relieve([ARCOS], 3.3, 4.5, 0.18, 0.25, CORNISA),
+  // Sobre los tres arcos, unas varas cruzadas delante del antepecho.
+  plano([ARCOS], 7.15, 0.12, tabla(3.5, 0.1), CORNISA),
+  plano([ARCOS], 7.6, 0.12, tabla(3.5, 0.1), CORNISA),
+  plano([ARCOS - 0.52, ARCOS + 0.52], 6.85, 0.1, tabla(0.1, 1.1), CORNISA),
+  // El antepecho sube en curvas hacia el norte, y otra vez en la esquina.
+  ...(
+    [
+      [REMATE, 2.6, 1.05],
+      [ESQUINA, 1.5, 1.2],
+    ] as const
+  ).map(
+    ([en, medio, alto]): Detalle => ({
+      tipo: 'silueta',
+      en: [en],
+      base: 8.05,
+      puntos: copete(medio, alto),
+      vuelo: 0,
+      fondo: 0.25,
+    }),
+  ),
+  plano([ESQUINA], 8.15, 0.02, tabla(0.55, 0.55), CORNISA),
+  // La ventana de marco pesado, con su repisa en punta.
+  conMarco([ENMARCADA], { ancho: 1.05, base: 4.8, alto: 1.75, marco: 0.2, piedra: CORNISA }),
+  relieve([ENMARCADA], 1.8, 6.75, 0.16, 0.25, CORNISA),
+  relieve([ENMARCADA], 1.7, 4.45, 0.16, 0.2, CORNISA),
+  plano(
+    [ENMARCADA],
+    4.1,
+    0.1,
+    [
+      [-0.5, 0.35],
+      [0.5, 0.35],
+      [0, 0],
     ],
-    vuelo: 0,
+    CORNISA,
+  ),
+  ventanas([ENMARCADA, ESQUINA], 0.8, 2.3, 1.1),
+  { ...barandas([ENMARCADA, ESQUINA], 1.1, 0.8, 2.3, 0), cantidad: 4 },
+  // En la esquina, una puerta en arco con su balcón.
+  {
+    tipo: 'vano',
+    en: [ESQUINA],
+    ancho: 1,
+    base: 4.55,
+    alto: 2.3,
+    forma: 'arco',
     fondo: 0.25,
+    marco: { ancho: 0.18, color: CORNISA },
   },
-  bajantes(enLaRegistraduria([24.2]), 7.6, 0.2),
-  ventanas(ESQUINA, 0.8, 2.3, 1.1),
-  rejas(ESQUINA, 0.8, 2.3, 1.1),
-  faroles(enLaRegistraduria([25.2]), 2.6, 0.7),
-  conMarco(ESQUINA, { ancho: 1.1, base: 4.7, alto: 1.9, marco: 0.2, piedra: CORNISA }),
-  relieve(ESQUINA, 1.9, 6.85, 0.16, 0.25, CORNISA),
+  { ...barandas([ESQUINA], 1.7, 4.5, 0.95, 0.45), cantidad: 7 },
 ];
 
 // --- Acera occidental. Quien la mira tiene el norte a la derecha ---
