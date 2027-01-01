@@ -109,6 +109,8 @@ export function empezarSuelo(
   { terrenoEn, fondo, empezarCorte, cortarLado }: TerrenoPuesto = PLANO,
   puentes: readonly PuentePuesto[] = [],
   franjas: readonly Franja[] = [],
+  /** Lo que queda debajo de una casa no se pone. */
+  bajoTecho: (puntas: readonly Punto[]) => boolean = () => false,
 ): PonerSuelo {
   const claves = Object.keys(dibujos);
   const { superficies = {}, bordillo = colores.piedra, caraDeBordillo = bordillo } = colores;
@@ -220,7 +222,10 @@ export function empezarSuelo(
       const deCostado = dibujos[dibujo?.cual ?? '']?.tipo === 'moldura';
       if (cual === LISO || deCostado) {
         for (const pedazo of pedazos) {
-          ponerPlano(malla, pedazo, nivel, propio ?? color[superficie]);
+          for (const triangulo of triangular(pedazo, [])) {
+            if (bajoTecho(triangulo)) continue;
+            ponerPedazo(malla, triangulo, nivel, propio ?? color[superficie]);
+          }
         }
         anotar();
       } else {

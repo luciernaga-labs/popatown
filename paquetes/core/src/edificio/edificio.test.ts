@@ -157,11 +157,11 @@ test('una casa con receta simple se sigue dibujando igual', () => {
   );
   const suma = (valores: readonly number[]) =>
     valores.reduce((total, valor, i) => total + valor * ((i % 97) + 1), 0);
-  // Medido antes de que existieran los cuerpos y los detalles.
-  expect(malla.posiciones.length / 9).toBe(676);
-  expect(suma(malla.posiciones)).toBeCloseTo(-633520.70924, 3);
-  expect(suma(malla.normales)).toBeCloseTo(-16769.39017, 3);
-  expect(suma(malla.colores)).toBeCloseTo(1410.22353, 3);
+  // Eran 676 antes de quitar las caras que quedan dentro del muro o de otra pieza.
+  expect(malla.posiciones.length / 9).toBe(588);
+  expect(suma(malla.posiciones)).toBeCloseTo(-545205.35823, 3);
+  expect(suma(malla.normales)).toBeCloseTo(-6776.39017, 3);
+  expect(suma(malla.colores)).toBeCloseTo(1213.24706, 3);
 });
 
 describe('un muro con huecos', () => {

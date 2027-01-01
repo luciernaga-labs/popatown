@@ -29,6 +29,7 @@ function ponerCaja(malla: Malla, { centro, medidas, tapa, color }: Forma<'caja'>
   ];
   const abajo = esquinas(cy - alto / 2, ancho, fondo);
   const arriba = esquinas(cy + alto / 2, anchoArriba, fondoArriba);
+  malla.bloques.push([abajo, arriba]);
   malla.cuadro(...abajo, [0, -1, 0], color);
   malla.cuadro(...arriba, [0, 1, 0], color);
   const lados: readonly Medida[] = [
@@ -59,6 +60,7 @@ function ponerCasco(malla: Malla, { cortes, color }: Forma<'casco'>): void {
     }
     const antes = cortes[j - 1];
     if (!antes) continue;
+    malla.bloques.push([antes, corte]);
     for (const [i, d] of corte.entries()) {
       const k = (i + 1) % corte.length;
       const [e, f, g] = [antes[i], antes[k], corte[k]];
@@ -128,6 +130,10 @@ function ponerTubo(malla: Malla, { puntos, lados, redondo, color, tonos }: Forma
     });
   });
   coser(malla, filas, color, true);
+  for (const [j, fila] of filas.entries()) {
+    const antes = filas[j - 1];
+    if (antes) malla.bloques.push([antes.map(({ en }) => en), fila.map(({ en }) => en)]);
+  }
 }
 
 function ponerLamina(malla: Malla, { filas, color, tonos, desde }: Forma<'lamina'>): void {
