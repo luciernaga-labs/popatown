@@ -51,7 +51,13 @@ export function seguirAlCarro(
 
 export interface Detras {
   /** Dónde queda la cámara tras esos segundos. Nunca detrás de un muro ni bajo el piso. */
-  mover(carro: Punto, mirada: Mirada, segundos: number): Punto & { readonly y: number };
+  mover(
+    carro: Punto,
+    mirada: Mirada,
+    segundos: number,
+    /** A qué altura va el carro. Si falta, la del piso. */
+    piso?: number,
+  ): Punto & { readonly y: number };
   /** Si ya terminó de alejarse. */
   quieta(): boolean;
 }
@@ -64,7 +70,7 @@ export function crearDetras(
   let lejos = AL_SUBIRSE;
   let quieta = false;
   return {
-    mover(carro, { rumbo, inclinacion }, segundos) {
+    mover(carro, { rumbo, inclinacion }, segundos, piso = alturaEn(carro)) {
       const aRas = Math.cos(inclinacion);
       const en = (metros: number) => ({
         x: carro.x - Math.sin(rumbo) * aRas * metros,
@@ -76,7 +82,7 @@ export function crearDetras(
       quieta = Math.abs(lejos - antes) < LLEGO;
       const sitio = en(lejos);
       const alto = ALTO - Math.sin(inclinacion) * lejos + SUBE * (1 - lejos / DISTANCIA);
-      const y = Math.max(alturaEn(carro) + alto, alturaEn(sitio) + AL_PISO);
+      const y = Math.max(piso + alto, alturaEn(sitio) + AL_PISO);
       return { ...sitio, y };
     },
     quieta: () => quieta,

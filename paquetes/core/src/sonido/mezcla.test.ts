@@ -251,3 +251,13 @@ test('El murmullo baja con la gente, y con muy poca se calla', () => {
   expect(murmullo(0.5)).toBeGreaterThan(0);
   expect(murmullo(0.05)).toBe(0);
 });
+
+test('Quien se asusta grita una vez, y si son varios a la vez solo se oye a uno', () => {
+  const susto = (numero: number) => ({ susto: { x: 2, z: 0, numero } });
+  const gritos = golpesDe(
+    oir((t) => (t < 1 ? {} : t < 1.5 ? susto(1) : t < 5 ? susto(4) : susto(5)), 10),
+    'uy',
+  );
+  expect(gritos.length).toBe(2);
+  expect(gritos[1]).toBeGreaterThan(4.9);
+});

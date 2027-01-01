@@ -3,7 +3,15 @@ import { estaOcupada } from '../ciudad/cebras.ts';
 import type { Cebra, Trafico } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Calles } from './calles.ts';
-import { type Carro, dondeVa, largoDe, pasosEntre, quedaLejos, type Vehiculos } from './carro.ts';
+import {
+  type Carro,
+  dondeVa,
+  largoDe,
+  type Pose,
+  pasosEntre,
+  quedaLejos,
+  type Vehiculos,
+} from './carro.ts';
 import {
   type DeAdelante,
   elDeAdelante,
@@ -59,6 +67,10 @@ export interface Alrededor {
 }
 
 /** Todo en metros. */
+/** Hasta dónde mira si va a tocar un carro con el costado, cada cuánto, y lo que deja entre los dos. */
+const BARRE = 5;
+const BARRIDO = 0.25;
+const AL_BARRER = 0.1;
 /** Hasta dónde busca gente a pie: al triple de lo que tarda en frenar. */
 const VISTA_DE_ESTORBO = 24;
 /** A cada lado del carro, cuánto se respeta a quien está a pie. */
@@ -273,13 +285,14 @@ function hastaLaCebra(
 function alEstorbo(
   red: Red,
   { ruta, avance }: Carro,
-  { largo, ancho, adelanta }: Medidas,
+  medidas: Medidas,
   estorbos: readonly Estorbo[],
 ): number {
   const alcance = VISTA_DE_ESTORBO + MEDIO_CARRO;
   if (estorbos.every((punto) => quedaLejos(red, ruta, avance, punto, alcance))) {
     return Number.POSITIVE_INFINITY;
   }
+  const { largo, ancho, adelanta } = medidas;
   const aqui = dondeVa(red, ruta, avance, adelanta);
   const cerca = estorbos
     .flatMap(({ borde, ...centro }) =>
@@ -290,6 +303,7 @@ function alEstorbo(
     .filter(({ x, z }) => Math.hypot(x - aqui.x, z - aqui.z) < VISTA_DE_ESTORBO);
   if (cerca.length === 0) return Number.POSITIVE_INFINITY;
   const PASO = 0.5;
+  const alDoblar = alBarrer(red, { ruta, avance }, medidas, estorbos);
   for (let metros = -largo / 2; metros < VISTA_DE_ESTORBO; metros += PASO) {
     const { x, z, rumbo } = dondeVa(red, ruta, avance + metros, adelanta);
     const [sen, cos] = [Math.sin(rumbo), Math.cos(rumbo)];
@@ -299,7 +313,39 @@ function alEstorbo(
       const lado = Math.abs(dx * cos + dz * sen);
       return Math.abs(dx * sen - dz * cos) <= PASO && lado < ancho / 2 + estorbo.respeto;
     });
-    if (enElCamino) return Math.max(metros - PASO - largo / 2, enElCamino.desde);
+    if (enElCamino)
+      return Math.min(Math.max(metros - PASO - largo / 2, enElCamino.desde), alDoblar);
+  }
+  return alDoblar;
+}
+
+/**
+ * Metros que puede andar antes de que su costado toque un carro. Al doblar, uno largo corta la esquina por dentro: la
+ * trompa pasa y el medio no. A lo que ya tenga encima no lo cuenta, para no quedarse ahí.
+ */
+function alBarrer(
+  red: Red,
+  { ruta, avance }: Pick<Carro, 'ruta' | 'avance'>,
+  { largo, ancho, adelanta }: Medidas,
+  estorbos: readonly Estorbo[],
+): number {
+  const toca = ({ x, z, rumbo }: Pose, punto: Punto) => {
+    const [dx, dz] = [punto.x - x, punto.z - z];
+    const [sen, cos] = [Math.sin(rumbo), Math.cos(rumbo)];
+    return (
+      Math.abs(dx * sen - dz * cos) < largo / 2 + AL_BARRER &&
+      Math.abs(dx * cos + dz * sen) < ancho / 2 + AL_BARRER
+    );
+  };
+  const aqui = dondeVa(red, ruta, avance, adelanta);
+  const puntos = estorbos
+    .flatMap(({ borde = [] }) => borde)
+    .filter((punto) => Math.hypot(punto.x - aqui.x, punto.z - aqui.z) < largo + BARRE)
+    .filter((punto) => !toca(aqui, punto));
+  if (puntos.length === 0) return Number.POSITIVE_INFINITY;
+  for (let metros = BARRIDO; metros <= BARRE; metros += BARRIDO) {
+    const pose = dondeVa(red, ruta, avance + metros, adelanta);
+    if (puntos.some((punto) => toca(pose, punto))) return metros - BARRIDO;
   }
   return Number.POSITIVE_INFINITY;
 }

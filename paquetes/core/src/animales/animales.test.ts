@@ -339,6 +339,27 @@ test('entre dos pasos se dibuja en el medio', () => {
   expect(entreAnimales(a, b, 0.5).palomas?.reloj).toBeCloseTo(PASO / 2);
 });
 
+test('ante un carro que se le viene el perro se para y sale, aunque esté echado', () => {
+  const { andanza } = perro;
+  const dormido = 60;
+  expect(cuantoEchado(andanza, dormido)).toBe(1);
+  let estados = { ...animales.inicio, perro: { reloj: dormido, marcha: 1, vuelo: 0, espera: 0 } };
+  const { x, z } = andar(andanza, dormido);
+  const reloj = () => estados.perro.reloj;
+  for (let i = 0; i < 60; i++) {
+    const ahora = { x: x - 9 + i * PASO * 6, z };
+    const vehiculo = {
+      ...{ ...ahora, rumbo: Math.PI / 2, largo: 2, ancho: 0.8 },
+      ...{ velocidad: 6, curva: 0, arriba: false },
+    };
+    const visita = { ahora, vehiculo, radio: 1, segundos: PASO, quietos: false, hora: 12 };
+    estados = { ...estados, ...moverAnimales(animales, estados, visita) };
+  }
+  expect(cuantoEchado(andanza, reloj())).toBeLessThan(1);
+  const sale = andar(andanza, reloj());
+  expect(Math.hypot(sale.x - x, sale.z - z)).toBeLessThan(andanza.radio * 2);
+});
+
 test('un perro con horario entra de noche y sale de día, si nadie lo mira', () => {
   const [casero] = ciudad.animales.filter((grupo) => grupo.especie === 'perro');
   if (!casero) throw new Error('Falta el perro');

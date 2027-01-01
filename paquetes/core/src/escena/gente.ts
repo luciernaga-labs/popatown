@@ -18,7 +18,14 @@ import { crearCercanos } from '../gente/cercanos.ts';
 import { esPeaton, sacarPeatones, segundosCaminando } from '../gente/cruzar.ts';
 import { type Encuentro, esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
-import { type Atencion, crearAtencion, desatender, notar, type Turno } from '../gente/notar.ts';
+import {
+  type Atencion,
+  crearAtencion,
+  desatender,
+  notar,
+  sobresaltar,
+  type Turno,
+} from '../gente/notar.ts';
 import { type Caminante, dondeEsta, type Lugar, limitar, poblar } from '../gente/persona.ts';
 import { type CuantaGente, crearPresencia } from '../gente/presencia.ts';
 import { quedarse } from '../gente/quedarse.ts';
@@ -26,13 +33,22 @@ import { crearRelevo } from '../gente/relevo.ts';
 import { type Ruta, trazarRutas } from '../gente/rutas.ts';
 import { A_LOS_PIES, type Ocupante, ocupar, pararEnSuPiso } from '../gente/sitio.ts';
 import { cuantoAbre, llevaSombrilla, sostener } from '../gente/sombrilla.ts';
+import {
+  asustar,
+  crearSusto,
+  estaCorrido,
+  quitarse,
+  type Susto,
+  saltar,
+  sigueMirando,
+} from '../gente/susto.ts';
 import type { Vector } from '../malla/malla.ts';
+import { type Bulto, lejosDelBulto, type VehiculoCerca } from '../mapa/bulto.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import type { Vista } from '../mapa/vista.ts';
 import { armar } from '../objetos/modelo.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import { LLUVIA_FUERTE } from '../tiempo/tiempo.ts';
-import { type Bulto, lejosDelBulto } from '../transito/esquivar.ts';
 import { escogerOpciones } from './arcilla.ts';
 import { crearCompras, lugarDePapel, type Papel, posarPapel } from './compras.ts';
 import { crearCopia, crearCopias, crearMaterialDeGente } from './copias.ts';
@@ -72,8 +88,14 @@ const EN_LA_CARA = 0.5;
 const CONTRA_EL_CARRO = 0.1;
 /** Metros a los que alguien empieza a fijarse en un carro. */
 const VE_EL_CARRO = 16;
-/** Metros. La calzada queda más abajo que el resto del piso: así se sabe quién está cruzando. */
+/** Metros. Quien baja más que esto se bajó del andén. */
 const BAJO_EL_ANDEN = 0.05;
+/** Metros a los que alguien se mueve en todos los cuadros por si el vehículo se le viene, aunque nadie lo vea. */
+const PENDIENTE = 20;
+/** Metros por segundo con que los pies bajan o suben del andén al quitarse. */
+const SUBE_EL_ANDEN = 1.4;
+/** Metros del piso a donde mira quien se asusta. */
+const ALTO_DEL_VEHICULO = 1;
 /** Desde esos metros, alguien se mueve en uno de cada tantos cuadros: de lejos no se nota. */
 const TURNOS = [
   { desde: 55, cada: 3 },
@@ -96,8 +118,12 @@ export interface Mirada {
   readonly companero?: (Punto & { readonly arriba?: true }) | undefined;
   /** El de los carros, en segundos: con él pasan quienes cruzan una calle. */
   readonly reloj?: number;
-  /** El carro del jugador y los que ha dejado cerca: se apartan de ellos antes que de él. */
+  /** Los carros que el jugador ha dejado cerca: se apartan de ellos antes que de él. */
   readonly carros?: readonly Bulto[];
+  /** El que maneja ahora. De él se asustan. */
+  readonly vehiculo?: VehiculoCerca | undefined;
+  /** Si alguien cabe de pie ahí, por el suelo o por un puente. Solo hace falta con carros. */
+  readonly cabe?: (en: Punto, arriba: boolean) => boolean;
 }
 
 export interface GenteEnEscena {
@@ -123,8 +149,10 @@ export interface GenteEnEscena {
   readonly presentes: Presentes;
   /** Pone a cada quien donde va en ese segundo. Quietos, no se mueven de ahí. */
   mover(segundos: number, quietos: boolean, mirada?: Mirada): void;
-  /** Dónde van los que cruzan la calzada a menos de esos metros. */
-  enLaCalzada(cerca: Punto, metros: number): Punto[];
+  /** Dónde van los que caminan a menos de esos metros, por el suelo o por un puente. */
+  losQueAndan(cerca: Punto, metros: number, arriba: boolean): Punto[];
+  /** El último que se asustó. `numero` cambia con cada susto. */
+  readonly susto: (Punto & { readonly numero: number }) | undefined;
   /** Si la cámara alcanza a ver a alguien. No sabe si un edificio lo tapa. */
   seVe(camara: PerspectiveCamera): boolean;
 }
@@ -155,7 +183,8 @@ export function crearGente(
     ajustar: () => false,
     presentes: { quietos: new Set<string>(), cebras: new Set<string>() },
     mover() {},
-    enLaCalzada: () => [],
+    losQueAndan: () => [],
+    susto: undefined,
     seVe: () => false,
   };
   if (!ciudad.gente) return vacio;
@@ -267,8 +296,13 @@ export function crearGente(
       },
       /** Metros que va apartado de su ruta. */
       apartado: 0,
-      /** Lo mismo, en el mapa. */
+      /** Lo mismo, en el mapa, con lo que se ha quitado de un vehículo. */
       corrido: SIN_CORRERSE,
+      susto: crearSusto(),
+      /** Metros que bajan sus pies por haberse salido de su ruta. */
+      baja: 0,
+      /** Dónde quedó. Falta si no se ha calculado. */
+      en: undefined as Punto | undefined,
       /** El segundo de la última vez que se calculó. */
       puesto: undefined as number | undefined,
       seDibuja: true,
@@ -387,6 +421,36 @@ export function crearGente(
   const estaEnVista = ({ esfera }: Alguien, camara: PerspectiveCamera) =>
     esfera.center.distanceTo(camara.position) < LEJOS && cono.intersectsSphere(esfera);
 
+  let ultimoSusto: GenteEnEscena['susto'];
+  /** Se asusta o se quita del vehículo que tenga cerca. */
+  const atenderAlVehiculo = (
+    alguien: Alguien,
+    { vehiculo, cabe }: Mirada,
+    lugar: Punto,
+    segundos: number,
+    pasaron: number,
+    quietos: boolean,
+  ) => {
+    const { persona, susto } = alguien;
+    const enPuente = 'enPuente' in persona.recorrido;
+    const suyo = vehiculo?.arriba === enPuente ? vehiculo : undefined;
+    const en = { x: lugar.x + susto.x, z: lugar.z + susto.z };
+    if (suyo && !quietos && asustar(susto, en, suyo, segundos)) {
+      ultimoSusto = { ...en, numero: (ultimoSusto?.numero ?? 0) + 1 };
+    }
+    if (!('velocidad' in persona) || (!suyo && !estaCorrido(susto))) return;
+    const suNivel = relieve.alturaEn(lugar, enPuente);
+    quitarse(
+      susto,
+      lugar,
+      suyo,
+      quietos ? Number.POSITIVE_INFINITY : pasaron,
+      (punto, sinBajar) =>
+        (cabe?.(punto, enPuente) ?? true) &&
+        (!sinBajar || relieve.alturaEn(punto, enPuente) > suNivel - BAJO_EL_ANDEN),
+    );
+  };
+
   const poner = (
     alguien: Alguien,
     segundos: number,
@@ -395,8 +459,9 @@ export function crearGente(
     lugar: Lugar,
     quietos: boolean,
     lejos: number,
-    { jugador, rapidez, carros, ojos: suyosDelJugador, companero }: Mirada,
+    mirada: Mirada,
   ) => {
+    const { jugador, vehiculo, ojos: suyosDelJugador, companero } = mirada;
     const { persona, aspecto, esfera, sombrilla, atencion, papel } = alguien;
     const { rumbo } = lugar;
     if (atencion) {
@@ -408,6 +473,11 @@ export function crearGente(
       const perro = companero && delPerro;
       if (!quietos)
         notar(atencion, segundos, desdeEntonces, ojos, rumbo, suyosDelJugador, perro, turno);
+      if (vehiculo && !quietos && sigueMirando(alguien.susto, segundos)) {
+        const alto = y + ALTO_DEL_VEHICULO - ALTO_DE_LA_CADERA;
+        const aQue = { x: vehiculo.x, y: alto, z: vehiculo.z };
+        sobresaltar(atencion, ojos, rumbo, aQue, desdeEntonces);
+      }
     }
     const comoSiempre = () =>
       posar(persona, aspecto, suyos, quietos, lluvia < LLUVIA_FUERTE, atencion);
@@ -423,13 +493,28 @@ export function crearGente(
     const [x, y, z] = postura.tronco.origen;
     const { frente } = postura.tronco;
     const apartado = jugador
-      ? correrse(alguien, papel && lugar, jugador, pasaron, frente, rapidez, carros)
+      ? correrse(alguien, papel && lugar, jugador, pasaron, frente, mirada, (punto) =>
+          atenderAlVehiculo(alguien, mirada, punto, segundos, pasaron, quietos),
+        )
       : SIN_CORRERSE;
-    if (!jugador) alguien.apartado = 0;
+    if (!jugador) {
+      alguien.apartado = 0;
+      alguien.susto = crearSusto();
+    }
     alguien.corrido = apartado ?? SIN_CORRERSE;
     alguien.seDibuja = apartado !== undefined;
     if (!apartado) return;
-    const piso = pisoDe(persona, { x: x + apartado.x, z: z + apartado.z });
+    const queda = { x: x + apartado.x, z: z + apartado.z };
+    alguien.en = queda;
+    const suPiso = pisoDe(persona, queda);
+    // Su ruta va por el andén: si se salió de ella, lo que tiene debajo puede ser la calle.
+    const debajo =
+      'velocidad' in persona && !esPeaton(persona) && apartado !== SIN_CORRERSE
+        ? relieve.alturaEn(queda, 'enPuente' in persona.recorrido) - suPiso - lugar.y
+        : 0;
+    const tope = quietos ? Number.POSITIVE_INFINITY : SUBE_EL_ANDEN * pasaron;
+    alguien.baja += Math.min(Math.max(debajo - alguien.baja, -tope), tope);
+    const piso = suPiso + alguien.baja + (quietos ? 0 : saltar(alguien.susto, segundos));
     const corrido = { ...apartado, y: piso };
     const tamano = Math.min(Math.max((LEJOS - lejos) / (LEJOS - SE_ENCOGE), 0), 1);
     const alPie = { x: x + corrido.x, y: piso + persona.recorrido.nivel, z: z + corrido.z };
@@ -578,7 +663,7 @@ export function crearGente(
       quietosAntes = quietos;
       if (camara) enfocar(camara);
       if (mirada.camara) escogidoDesde.copy(mirada.camara.position);
-      const { companero } = mirada;
+      const { companero, vehiculo } = mirada;
       if (companero) {
         const piso = relieve.alturaEn(companero, companero.arriba);
         delPerro.set(companero.x, piso + CABEZA_DEL_PERRO, companero.z);
@@ -592,14 +677,15 @@ export function crearGente(
         const { persona, esfera } = alguien;
         const { lugar, suyos } = enDondeVa(persona, segundos, mirada.reloj ?? 0);
         esfera.center.copy(centroDe(persona, lugar));
-        if (camara && !estaEnVista(alguien, camara)) {
+        const pendiente = vehiculo !== undefined && estaCerca(esfera.center, vehiculo);
+        if (camara && !pendiente && !estaEnVista(alguien, camara)) {
           alguien.puesto = undefined;
           return [];
         }
         const metros = mirada.camara
           ? esfera.center.distanceTo(mirada.camara.position)
           : Number.POSITIVE_INFINITY;
-        return [{ alguien, suyos, lugar, metros, suTurno: cuadro + i }];
+        return [{ alguien, suyos, lugar, metros, suTurno: pendiente ? 0 : cuadro + i }];
       });
       const otroNivel = repartirDetalle(enVista);
       const vistos = enVista.flatMap(({ alguien, suyos, lugar, metros, suTurno }) => {
@@ -640,14 +726,19 @@ export function crearGente(
       }
       manchas.instanceMatrix.needsUpdate = true;
     },
-    enLaCalzada: (cerca, metros) =>
+    get susto() {
+      return ultimoSusto;
+    },
+    losQueAndan: (cerca, metros, arriba) =>
       gente.flatMap((alguien) => {
-        const { x, z } = alguien.esfera.center;
-        if (Math.hypot(x - cerca.x, z - cerca.z) > metros || falta(alguien)) return [];
+        const { persona, esfera } = alguien;
+        if (!('velocidad' in persona) || falta(alguien)) return [];
+        if ('enPuente' in persona.recorrido !== arriba) return [];
+        const { x, z } = (alguien.puesto !== undefined && alguien.en) || esfera.center;
+        if (Math.hypot(x - cerca.x, z - cerca.z) > metros) return [];
         // A quien ya quedó contra un carro no se le espera: se quedarían los dos ahí.
         if (alguien.puesto !== undefined && !alguien.seDibuja) return [];
-        const en = { x: x + alguien.corrido.x, z: z + alguien.corrido.z };
-        return relieve.alturaEn(en) < terrenoEn(en) - BAJO_EL_ANDEN ? [en] : [];
+        return [{ x, z }];
       }),
     seVe(camara) {
       enfocar(camara);
@@ -657,6 +748,11 @@ export function crearGente(
 }
 
 const BLANCO = 0xffffff;
+
+const estaCerca = (uno: Punto, otro: Punto) =>
+  Math.hypot(uno.x - otro.x, uno.z - otro.z) < PENDIENTE;
+/** Tan lejos que nadie se aparta de él. */
+const NADIE: Punto = { x: 1e6, z: 1e6 };
 
 type ConCarrito = Caminante & { readonly empuja: string };
 const llevaCarrito = (persona: Caminante | Ocupante): persona is ConCarrito =>
@@ -695,36 +791,56 @@ const CABEZA_DEL_PERRO = 0.45;
 
 /** A dónde se corre alguien para dejar pasar. Si aun así queda en la cara, falta. */
 function correrse(
-  alguien: { readonly persona: Caminante | Ocupante; apartado: number; readonly esfera: Sphere },
+  alguien: {
+    readonly persona: Caminante | Ocupante;
+    apartado: number;
+    readonly esfera: Sphere;
+    readonly susto: Susto;
+  },
   /** Por dónde va quien está comprando: no tiene una ruta recta. */
   lugar: Lugar | undefined,
   jugador: Punto,
   pasaron: number,
   [fx, , fz]: Vector,
-  rapidez?: number,
-  carros: readonly Bulto[] = [],
+  { rapidez, carros = [], vehiculo, cabe }: Mirada,
+  /** Lo que hace ante el vehículo del jugador, desde por donde iría. */
+  atenderAlVehiculo: (va: Punto) => void,
 ): Punto | undefined {
   const recorrido = lugar ? haciaAdelante(lugar) : alguien.persona.recorrido;
   const { x, z } = alguien.esfera.center;
   let corrido = SIN_CORRERSE;
   if (recorrido.tipo === 'ruta') {
-    const { desde, hasta, largo } = recorrido;
+    const { desde, hasta, largo, enPuente = false } = recorrido;
+    const aUnLado = (metros: number): Punto => ({
+      x: ((desde.z - hasta.z) / largo) * metros,
+      z: ((hasta.x - desde.x) / largo) * metros,
+    });
     const metros = esquivar(
       recorrido,
       { x, z },
-      carroCercano({ x, z }, carros) ?? jugador,
+      carroCercano({ x, z }, carros) ?? (vehiculo ? NADIE : jugador),
       alguien.apartado,
       pasaron,
       rapidez,
+      cabe &&
+        ((lejos) => {
+          const lado = aUnLado(lejos);
+          return cabe({ x: x + lado.x, z: z + lado.z }, enPuente);
+        }),
     );
     alguien.apartado = metros;
-    corrido = {
-      x: ((desde.z - hasta.z) / largo) * metros,
-      z: ((hasta.x - desde.x) / largo) * metros,
-    };
+    if (metros !== 0) corrido = aUnLado(metros);
+  }
+  if (vehiculo || estaCorrido(alguien.susto)) {
+    atenderAlVehiculo({ x: x + corrido.x, z: z + corrido.z });
+    const { susto } = alguien;
+    if (estaCorrido(susto)) corrido = { x: corrido.x + susto.x, z: corrido.z + susto.z };
   }
   const queda = { x: x + corrido.x, z: z + corrido.z };
-  if (carros.some((carro) => lejosDelBulto(queda, carro) < CONTRA_EL_CARRO)) return undefined;
+  const contra = (carro: Bulto) => lejosDelBulto(queda, carro) < CONTRA_EL_CARRO;
+  if (carros.some(contra)) return undefined;
+  const enPuente = 'enPuente' in alguien.persona.recorrido;
+  if (vehiculo?.arriba === enPuente && contra(vehiculo)) return undefined;
   const lejos = Math.hypot(x + corrido.x - jugador.x, z + corrido.z - jugador.z);
   const { adelante } = SOMBRA_DE_CARRITO;
   const alCarrito = llevaCarrito(alguien.persona)

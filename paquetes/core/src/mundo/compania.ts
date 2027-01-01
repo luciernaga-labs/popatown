@@ -1,8 +1,9 @@
 import type { Calle } from '../animales/companero.ts';
+import { type Bulto, lejosDelBulto } from '../mapa/bulto.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
 import type { Calles } from '../transito/calles.ts';
-import { type Bulto, bultosCerca, lejosDelBulto, rodear } from '../transito/esquivar.ts';
+import { bultosCerca, rodear } from '../transito/esquivar.ts';
 import { metrosAlCarril, type Parqueado, parqueadosCerca } from '../transito/parqueados.ts';
 
 /** Metros a los que se mira si un carro le estorba, y a los que se le busca puesto. */

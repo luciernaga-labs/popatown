@@ -41,7 +41,7 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | `M` | Quitar o poner el sonido |
 | `Esc` | Soltar el ratón |
 
-Hay un monopatín a la vista de donde se entra y otros en el Humilladero, San Francisco, el Museo Negret, la Casa Mosquera y la Ermita. Cada vehículo queda donde uno lo deja, y ahí se puede volver a tomar. Los carros y las motos no salen de la calzada; el monopatín va por donde se camina.
+Hay un monopatín a la vista de donde se entra y otros en el Humilladero, San Francisco, el Museo Negret, la Casa Mosquera y la Ermita. Cada vehículo queda donde uno lo deja, y ahí se puede volver a tomar. Todos andan por donde se camina: andenes, plazas y pasto. La gente se asusta y se quita.
 
 ## Ver una hora
 

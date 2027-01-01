@@ -34,6 +34,8 @@ export function esquivar(
   segundos: number,
   /** Metros por segundo del jugador, si va en monopatín o en carro. */
   rapidez = 0,
+  /** Ante un carro, si cabe corrido esos metros aunque se salga del andén. */
+  cabe?: (metros: number) => boolean,
 ): number {
   const [ux, uz] = [(hasta.x - desde.x) / largo, (hasta.z - desde.z) / largo];
   const { otraPunta = jugador, radio = 0 } = jugador;
@@ -52,15 +54,28 @@ export function esquivar(
   const [izquierda, derecha] = [primero - espacio, ultimo + espacio];
   const estorba = ganas > 0 && izquierda < 0 && derecha > 0;
   const porIzquierda = Math.abs(izquierda - apartado) < Math.abs(derecha - apartado);
-  const cerca = margen
-    ? caber(izquierda, derecha, porIzquierda, espacio, margen)
-    : porIzquierda
-      ? izquierda
-      : derecha;
+  const [prefiere, otro] = porIzquierda ? [izquierda, derecha] : [derecha, izquierda];
+  const libre =
+    radio > 0 && estorba && cabe ? [prefiere, otro].find((metros) => cabe(metros)) : undefined;
+  const cerca = libre ?? alMargen(izquierda, derecha, porIzquierda, espacio, margen);
   const falta = (estorba ? cerca * ganas : 0) - apartado;
   const tope = (empieza > EMPIEZA || radio > 0 ? DE_UN_SALTO : RAPIDEZ) * segundos;
   return apartado + Math.min(Math.max(falta, -tope), tope);
 }
+
+/** Hasta donde lo deja el andén, si tiene orilla. */
+const alMargen = (
+  izquierda: number,
+  derecha: number,
+  porIzquierda: boolean,
+  espacio: number,
+  margen: Ruta['margen'],
+) =>
+  margen
+    ? caber(izquierda, derecha, porIzquierda, espacio, margen)
+    : porIzquierda
+      ? izquierda
+      : derecha;
 
 /** Si no cabe por el lado que prefiere, prueba el otro; si no cabe por ninguno, va por donde quede más lejos. */
 function caber(

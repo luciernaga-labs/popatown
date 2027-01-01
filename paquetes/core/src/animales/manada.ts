@@ -1,19 +1,21 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad, GrupoDeAnimales, HorasDeAves, Pelaje } from '../ciudad/contrato.ts';
 import { enHoras } from '../ciudad/horario.ts';
+import { seLeViene } from '../gente/susto.ts';
+import type { VehiculoCerca } from '../mapa/bulto.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
-import type { Andanza } from './andanza.ts';
+import { type Andanza, andar } from './andanza.ts';
 import { ARRIBA, BAJADA, type Paloma, type Percha } from './paloma.ts';
-import { bultosDe } from './perro.ts';
+import { bultosDe, despertar } from './perro.ts';
 import { prisa } from './prisa.ts';
 
 /** Lo único que se guarda de un grupo. Son solo datos, y con ellos se calcula dónde va cada uno. */
 export interface EstadoAnimal {
   /** Segundos de su propio tiempo. El de un perro se detiene mientras espera que alguien pase. */
   readonly reloj: number;
-  /** Qué tan rápido corre: en un perro, el reloj, de 0 a 1; en unas palomas, el vuelo, de -1 a 1. */
+  /** Qué tan rápido corre: en un perro, el reloj, de 0 a 1 y más si huye; en unas palomas, el vuelo, de -1 a 1. */
   readonly marcha: number;
   /** Segundos de vuelo: 0 es en el piso y `ARRIBA`, en la cornisa. */
   readonly vuelo: number;
@@ -33,6 +35,8 @@ export interface Visita {
   readonly radio: number;
   /** Metros por segundo. Si va rápido, las aves se van desde más lejos. */
   readonly rapidez?: number;
+  /** El carro o la moto que maneja, si va por el piso. Un perro se le quita. */
+  readonly vehiculo?: VehiculoCerca | undefined;
   /** El perro que lo acompaña, si anda por el piso. Solo espanta a las palomas. */
   readonly companero?: Punto | undefined;
   /** Las que empiezan a sonar en este paso. Solo espantan a las palomas. */
@@ -95,6 +99,9 @@ const DEVOLVERSE = { bajo: 8, alto: 2 };
 const BAJO = 1.5;
 /** Por segundo: cuánto cambia la marcha de un perro. */
 const FRENAR = 3;
+/** Cuántas veces más rápido va un perro que huye, y cuánto le cambia la marcha por segundo. */
+const HUIR = 3;
+const SALIR_HUYENDO = 12;
 /** Un perro mira estos segundos adelante para no llegar hasta los pies de nadie. */
 const PREVER = 0.6;
 /** Metros que deja entre él y quien camina. */
@@ -321,13 +328,19 @@ function moverPerro(perro: Perro, antes: EstadoAnimal, visita: Visita): EstadoAn
   const { andanza, talla } = perro;
   const estado = perro.horario ? saleOEntra(perro, antes, visita) : antes;
   if (estado.adentro) return estado;
-  const { ahora, radio, segundos, quietos } = visita;
+  const { ahora, radio, segundos, quietos, vehiculo } = visita;
   if (quietos) return { ...estado, marcha: 0 };
   const estorba = (reloj: number, espacio: number) =>
     bultosDe(andanza, reloj, talla).some(
       ({ centro, radio: suyo }) =>
         Math.hypot(centro.x - ahora.x, centro.z - ahora.z) < suyo + radio + espacio,
     );
+  if (vehiculo && seLeViene(vehiculo, andar(andanza, estado.reloj))) {
+    const marcha = Math.min(estado.marcha + SALIR_HUYENDO * segundos, HUIR);
+    const reloj = despertar(andanza, estado.reloj) + marcha * segundos;
+    // Si no tiene para dónde, se queda y es el vehículo el que frena.
+    return estorba(reloj, 0) ? { ...estado, marcha: 0 } : { ...estado, reloj, marcha };
+  }
   const frena =
     estorba(estado.reloj + PREVER, RESPETO) || estorba(estado.reloj + PREVER / 2, RESPETO);
   const marcha = Math.min(Math.max(estado.marcha + (frena ? -FRENAR : FRENAR) * segundos, 0), 1);

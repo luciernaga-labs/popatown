@@ -1,6 +1,7 @@
 import { InstancedMesh, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { expect, test } from 'vitest';
 import type { Ciudad } from '../ciudad/contrato.ts';
+import { lejosDelBulto } from '../mapa/bulto.ts';
 import { crearCiudad, en, proyeccion } from '../pruebas/ciudad.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { crearGente } from './gente.ts';
@@ -366,4 +367,38 @@ test('de noche queda menos gente y cuesta menos, pero nadie se va mientras lo mi
   vista.enfocar();
   expect(gente.ajustar({ gente: 1, quietos: 1, andenes: 1 }, 5, 0, vista.ve)).toBe(false);
   expect(cuantos()).toBe(pocos);
+});
+
+test('de un carro que se mete por donde caminan se quitan todos: nadie queda atravesado ni desaparece', () => {
+  if (!ciudad.gente) throw new Error('Falta la gente');
+  const llena = { ...ciudad, gente: { ...ciudad.gente, densidad: 14 } };
+  const gente = crear(llena);
+  const camara = mirar(new Vector3(0, 30, 50), new Vector3(0, 0, 0));
+  const [tronco] = gente.grupo.children;
+  if (!(tronco instanceof InstancedMesh)) throw new Error('Falta la malla del tronco');
+  const PASO = 1 / 60;
+  const matriz = new Matrix4();
+  const puestos = () =>
+    Array.from({ length: tronco.count }, (_, i) => {
+      tronco.getMatrixAt(i, matriz);
+      const { x, z } = new Vector3().setFromMatrixPosition(matriz);
+      return { x, z };
+    });
+  const jugador = { x: 500, z: 500 };
+  gente.mover(100, false, { camara, jugador });
+  const eran = tronco.count;
+  expect(eran).toBeGreaterThan(8);
+  let cerca = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < 60 * 8; i++) {
+    const vehiculo = {
+      ...{ x: -38 + i * PASO * 9, z: 0, rumbo: Math.PI / 2, largo: 4, ancho: 1.7 },
+      ...{ velocidad: 9, curva: 0, arriba: false },
+    };
+    gente.mover(100 + i * PASO, false, { camara, jugador: vehiculo, vehiculo, cabe: () => true });
+    expect(tronco.count).toBe(eran);
+    for (const en of puestos()) cerca = Math.min(cerca, lejosDelBulto(en, vehiculo));
+  }
+  expect(cerca).toBeGreaterThan(0);
+  expect(gente.susto?.numero).toBeGreaterThan(2);
+  expect(gente.losQueAndan({ x: 0, z: 0 }, 100, true)).toEqual([]);
 });

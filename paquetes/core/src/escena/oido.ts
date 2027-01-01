@@ -7,6 +7,7 @@ import { parteEn } from '../suelo/nivel.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import type { Calles } from '../transito/calles.ts';
 import { dondeVa } from '../transito/carro.ts';
+import type { GenteEnEscena } from './gente.ts';
 import type { Paseo } from './paseo.ts';
 
 interface Alrededor {
@@ -15,11 +16,12 @@ interface Alrededor {
   readonly aves: Aves;
   readonly animales: Animales;
   readonly calles?: Calles | undefined;
+  readonly gente: Pick<GenteEnEscena, 'susto'>;
 }
 
 /** Junta en un solo dato lo que suena alrededor de quien juega. `bailando` son los segundos que lleva la gente. */
 export function crearOido(
-  { paseo, relieve, aves, animales, calles }: Alrededor,
+  { paseo, relieve, aves, animales, calles, gente }: Alrededor,
   bailando: () => number,
 ): () => Oido {
   const pisoEn = (): Superficie => {
@@ -68,6 +70,7 @@ export function crearOido(
           subido: companero.subido === true,
         },
       }),
+      ...(gente.susto && { susto: gente.susto }),
       bailando: bailando(),
     };
   };

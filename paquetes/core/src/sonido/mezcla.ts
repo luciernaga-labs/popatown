@@ -54,6 +54,7 @@ const VOLUMEN = {
   unas: 0.05,
   jadeo: 0.07,
   ladrido: 0.28,
+  uy: 0.2,
   arrullo: 0.13,
   aleteo: 0.3,
   canto: 0.26,
@@ -76,6 +77,7 @@ const ALCANCES = {
   ave: [8, 80],
   paloma: [3, 25],
   perro: [2, 20],
+  uy: [3, 30],
 } as const;
 /** Una campana suena desde lo alto: baja menos con la distancia. */
 const CAMPANA_CERCA = 45;
@@ -133,6 +135,8 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
   let sonaban: ReadonlySet<string> = new Set();
   let carrosAntes = new Map<string, Andar & { readonly metros: number }>();
   let volaban = new Set<string>();
+  let sustos = 0;
+  let sinSusto = ENTRE_SUSTOS;
 
   const ambientar = (oido: Oido): Voz[] => {
     const { en, hora, carros, tiempo } = oido;
@@ -296,6 +300,18 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
     return golpes;
   };
 
+  /** Cada voz con su tono. Si son varios a la vez, solo se oye a uno. */
+  const asustarse = (oido: Oido, segundos: number): Golpe[] => {
+    const { susto } = oido;
+    sinSusto += segundos;
+    if (!susto || susto.numero === sustos) return [];
+    sustos = susto.numero;
+    if (sinSusto < ENTRE_SUSTOS) return [];
+    sinSusto = 0;
+    const llega = escalar(llegar(susto, oido, ...ALCANCES.uy), VOLUMEN.uy);
+    return [{ ...llega, onda: 'uy', tono: 0.68 + azar() * 0.5, en: 0 }];
+  };
+
   return {
     mezclar: (oido, tapado, segundos) => ({
       voces: [
@@ -308,12 +324,15 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
         ...andar(oido, segundos),
         ...acompanar(oido, segundos),
         ...oirAnimales(oido, segundos),
+        ...asustarse(oido, segundos),
         ...tocarCampanas(oido, segundos),
       ].filter(({ fuerza }) => fuerza > CALLADO),
     }),
   };
 }
 
+/** Segundos entre un «¡uy!» y otro. */
+const ENTRE_SUSTOS = 0.9;
 /** Segundos entre un arrullo y otro. */
 const ARRULLOS = [5, 13] as const;
 

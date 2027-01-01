@@ -8,7 +8,8 @@ import {
   crearAzar,
   crearCalles,
   crearChoques,
-  crearChoquesDeCarro,
+  crearChoquesDeCalzada,
+  crearFirme,
   crearMundo,
   crearProyeccion,
   crearRelieve,
@@ -179,9 +180,10 @@ describe('en carro', () => {
   const { trafico } = popayan;
   if (!calles || !trafico) throw new Error('Popayán se quedó sin carros');
   const { red, vehiculos } = calles;
-  const deCarro = crearChoquesDeCarro(relieve, choques);
+  const deCarro = crearChoquesDeCalzada(relieve, choques);
+  const firme = crearFirme(relieve);
   const inicio = parquear(calles, trafico, deCarro);
-  const conCarros = { ...entorno, calles, manejo: { choques: deCarro, inicio } };
+  const conCarros = { ...entorno, calles, manejo: { firme, inicio } };
   const quieto = { adelante: 0, lado: 0, rumbo: 0, correr: false };
   const montar = (mundo: Mundo, id: number) => {
     const cual = alAlcance(mundo, conCarros).find((uno) => uno.id === id);

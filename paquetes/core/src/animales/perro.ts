@@ -81,6 +81,15 @@ export function cuantoEchado(andanza: Andanza, segundos: number): number {
   return suavizar(Math.min(lleva / ECHARSE, falta / ECHARSE, 1));
 }
 
+/** El segundo desde donde se ve igual pero ya se va a parar. Si no está echado, el mismo. */
+export function despertar(andanza: Andanza, segundos: number): number {
+  const { turno: largo, ciclo } = andanza;
+  const turno = Math.floor(segundos / largo);
+  const lugar = lugarEnElCiclo(andanza, turno);
+  if (lugar < ciclo[1]) return segundos;
+  return Math.max(segundos, (turno + ciclo[0] - lugar) * largo - ECHARSE);
+}
+
 /** Lo que hace en un instante, sin importar quién lo decide. */
 export interface GestoDePerro extends Punto {
   /** Radianes: 0 es el norte y crece hacia el oriente. */
