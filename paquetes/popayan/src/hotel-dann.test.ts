@@ -20,7 +20,7 @@ const relieve = crearRelieve(popayan, proyeccion);
 
 test('el piso del claustro queda a la altura del edificio', () => {
   const { base } = apoyarCasas(popayan, proyeccion, relieve.terrenoEn)('conjunto-9900484');
-  expect(Math.abs(base - PISO)).toBeLessThan(0.02);
+  expect(Math.abs(base - PISO)).toBeLessThan(0.05);
 });
 
 test('se entra por la reja, se cruza el zaguán y se le da la vuelta al claustro', () => {

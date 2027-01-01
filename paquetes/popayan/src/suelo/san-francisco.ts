@@ -1,4 +1,4 @@
-import type { Revestimiento, Suelo } from '@popatown/core';
+import { crearProyeccion, crearTerreno, type Revestimiento, type Suelo } from '@popatown/core';
 import { PORTADA } from '../fachadas/convento-planta.ts';
 import { LARGO_DEL_MURO } from '../fachadas/portada-del-convento.ts';
 import {
@@ -7,6 +7,8 @@ import {
   lote,
   rectangulo,
 } from '../fachadas/san-francisco-planta.ts';
+import { ORIGEN } from '../origen.ts';
+import { terreno } from '../terreno.ts';
 
 // La plazoleta de San Francisco, el antejardín del convento y la piedra del costado de la iglesia. Lo que hay es lo
 // que se ve en un video de Alejandro (31-12-2026); antes se habían mirado fotos de Bernard Gagnon (19-01-2020) y
@@ -144,8 +146,11 @@ const pano = (
   color: ARENISCA,
   dibujo: 'sillar',
 });
-/** Metros sobre el origen a los que se para la iglesia. */
-const PIE = -0.04;
+const proyeccion = crearProyeccion(ORIGEN);
+const { terrenoEn } = crearTerreno(terreno, proyeccion);
+const enElAnden = (hondo: number) => terrenoEn(proyeccion.aMetros(enSanFrancisco(0, hondo)));
+/** Metros sobre el origen a los que se para la iglesia: los de su esquina, que es lo más alto de la calle 4. */
+const PIE = enElAnden(0);
 /** Las gradas en que sube la piedra hacia la esquina: hasta dónde llega cada una y su altura. */
 const GRADAS = [
   [4.6, 1.72],
@@ -160,9 +165,12 @@ const TRAMOS = [
   [14.2, 56.5],
 ] as const;
 
+/** La calle baja hacia el occidente: la piedra llega hasta donde termina la iglesia, y un poco se entierra. */
+const BAJO_EL_ANDEN = enElAnden(TRAMOS[1][1]) - PIE - 0.3;
+
 export const revestimientosDeSanFrancisco: readonly Revestimiento[] = [
   ...TRAMOS.map((tramo, i) =>
-    pano(`zocalo-${i + 1}`, tramo, [-0.4, ALTO_DEL_ZOCALO - 0.08], 0.106),
+    pano(`zocalo-${i + 1}`, tramo, [BAJO_EL_ANDEN, ALTO_DEL_ZOCALO - 0.08], 0.106),
   ),
   ...GRADAS.map(([hasta, alto], i) =>
     pano(

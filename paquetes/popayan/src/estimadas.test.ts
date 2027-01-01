@@ -56,6 +56,8 @@ test('las recetas quedan como estaban, y a la misma altura', () => {
       frentes.filter(({ estimado }) => !estimado),
       id,
     ).toEqual(fachada?.frentes);
+    // Si la receta no trae puertas, las estimadas son las que dicen a qué altura se para.
+    if (!fachada?.frentes.length) continue;
     expect(despues?.(id), id).toEqual(antes?.(id));
   }
 });

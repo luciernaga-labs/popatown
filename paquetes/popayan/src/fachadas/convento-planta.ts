@@ -1,4 +1,6 @@
-import type { Coordenada } from '@popatown/core';
+import { type Coordenada, crearProyeccion, crearTerreno } from '@popatown/core';
+import { ORIGEN } from '../origen.ts';
+import { terreno } from '../terreno.ts';
 import { enSanFrancisco, lote } from './san-francisco-planta.ts';
 
 // Medidas que comparten las partes del antiguo convento de San Francisco. El borde es el de OpenStreetMap. El retiro
@@ -106,7 +108,10 @@ export const AZUL_NOCHE = 0x1f2a42;
 /** Hasta donde suben los muros. Después sigue la teja. */
 export const ALTO = 8;
 /**
- * Metros sobre el origen a los que queda el piso de adentro. Es donde se para el edificio: el terreno del mapa baja
- * tres metros hasta el fondo del patio, y con él los arcos quedarían en escalera.
+ * Metros sobre el origen a los que queda el piso de adentro: los de la calle frente a la puerta. Es donde se para el
+ * edificio. El terreno sigue bajando hasta el fondo del patio, y con él los arcos quedarían en escalera.
  */
-export const PISO = -0.4;
+const proyeccion = crearProyeccion(ORIGEN);
+export const PISO = crearTerreno(terreno, proyeccion).terrenoEn(
+  proyeccion.aMetros(enElHotel(MURO - 0.9, MEDIO_ZAGUAN)),
+);

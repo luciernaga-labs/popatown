@@ -56,6 +56,17 @@ describe('las bajadas al río', () => {
     }
   });
 
+  test.each(['carrera8', 'carrera9', 'carrera10', 'carrera11', 'carrera12'])(
+    '%s no sube de la calle 4 a la 2',
+    (cual) => {
+      const esquinas = (bajadas[cual] ?? []).filter(([, z]) => z > -403);
+      expect(esquinas.length).toBeGreaterThan(2);
+      for (const [i, [, , altura]] of esquinas.slice(1).entries()) {
+        expect(altura).toBeLessThanOrEqual(esquinas[i]?.[2] ?? 0);
+      }
+    },
+  );
+
   test('se baja por la carrera 8, se cruza el puente y se sube por la 7 sin escalones', () => {
     const { llega, alturas, donde } = caminar([...CARRERA_8, ...CARRERA_7]);
     expect({ llega, donde }).toMatchObject({ llega: true });

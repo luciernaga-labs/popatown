@@ -55,10 +55,12 @@ export const calles: Readonly<Record<string, readonly Cota[]>> = {
 
 /** Metros entre los puntos de la cuadrícula. */
 const PASO = 20;
-/** El parque y las casas que lo rodean, en metros: ahí todo queda en cero. */
-const PLANO = { oriente: 160, sur: 112, norte: -107 };
+/** Metros al oriente hasta donde manda la ladera. De ahí a dos pasos, las alturas de `calles`. */
+const AL_ORIENTE = 160;
 /** Metros por fuera de donde se camina en los que el terreno vuelve a cero. */
 const DESVANECE = 170;
+/** Metros por fuera en los que la ladera todavía va completa: la carrera 13 corre por ahí y se ve desde la 12. */
+const FIRME = 80;
 
 const { aMetros, aCoordenada } = crearProyeccion(ORIGEN);
 interface Tramo {
@@ -71,9 +73,59 @@ const enTramos = (cotas: readonly { readonly en: Punto; readonly metros: number 
     const desde = cotas[i];
     return desde ? [{ a: desde.en, b: hasta.en, alturas: [desde.metros, hasta.metros] }] : [];
   });
-const tramos = Object.values(calles).flatMap((cotas) =>
+type Esquina = readonly [x: number, z: number, metros: number];
+const enMetros = ([x, z, metros]: Esquina) => ({ en: { x, z }, metros });
+const conTramos = (calles: Readonly<Record<string, readonly Esquina[]>>) =>
+  Object.values(calles).flatMap((una) => enTramos(una.map(enMetros)));
+
+/**
+ * Cuánto baja la ciudad por cada metro que marca Copernicus GLO-30. Es el número que se cambia si en la calle se ve
+ * que baja más o menos: mueve todas las esquinas de `segunElModelo` a la vez. El modelo cuenta techos y árboles, y en
+ * el valle del Molino, que se hizo con fotos, la ciudad baja de 0,5 a 0,6. Entre 0,5 y 0,65 basta con cambiarlo y correr
+ * `pnpm piso`; con otro hay que mover también las esquinas puestas a mano junto al río.
+ */
+export const ESCALA = 0.55;
+/** Una esquina con la altura que le pone el modelo, en metros desde el parque. */
+const segunElModelo = (x: number, z: number, modelo: number): Esquina => [x, z, modelo * ESCALA];
+
+/**
+ * Las calles al sur del parque. Donde Copernicus y SRTM no coinciden va el que menos baja, y en la calle 6 con
+ * carrera 3, que es donde más se apartan, un número entre los dos.
+ */
+export const alSur: Readonly<Record<string, readonly Esquina[]>> = {
+  calle6: [
+    segunElModelo(-3, 159, -1.7),
+    segunElModelo(92, 188, -1.3),
+    segunElModelo(192, 221, -3),
+    segunElModelo(291, 252, -2.5),
+    [371, 272, 1.7],
+  ],
+  calle7: [
+    segunElModelo(-35, 244, -4.6),
+    segunElModelo(55, 282, -5),
+    segunElModelo(155, 322, -6.4),
+    segunElModelo(250, 358, -7.5),
+  ],
+  carrera5: [
+    [129, 92, 0],
+    segunElModelo(92, 188, -1.3),
+    segunElModelo(55, 282, -5),
+    segunElModelo(19, 376, -7.9),
+  ],
+  carrera4: [
+    [227, 122, 0],
+    segunElModelo(192, 221, -3),
+    segunElModelo(155, 322, -6.4),
+    segunElModelo(121, 413, -9.2),
+  ],
+  carrera3: [[326, 153, -1], segunElModelo(291, 252, -2.5), segunElModelo(250, 358, -7.5)],
+};
+const delOriente = Object.values(calles).flatMap((cotas) =>
   enTramos(cotas.map(({ en, metros }) => ({ en: aMetros(en), metros }))),
 );
+const conElSur = [...delOriente, ...conTramos(alSur)];
+/** De la calle 5 al norte las del sur no cuentan: moverían unos centímetros las puertas del Palacio Nacional. */
+const tramosDe = ({ x, z }: Punto) => (z > 92 + (x - 129) * 0.315 ? conElSur : delOriente);
 const limite = (paseo.limite ?? []).map(aMetros);
 
 /** Qué tan lejos queda un punto de un tramo y por dónde va, de 0 a 1. */
@@ -101,20 +153,19 @@ const suavizar = (parte: number) => {
   return t * t * (3 - 2 * t);
 };
 
-function alturaEn(punto: Punto): number {
-  const { x } = punto;
-  // La primera cuadra al oriente del marco del parque también es casi plana: por ahí empieza a subir.
-  const alOriente = suavizar((x - PLANO.oriente) / (PASO * 2));
-  const fuera = rodea(limite, punto)
-    ? 0
-    : Math.min(
-        ...limite.map((a, i) => acercar(punto, a, limite[(i + 1) % limite.length] ?? a).lejos),
-      );
-  return alturaDeCalles(punto, tramos) * alOriente * suavizar(1 - fuera / DESVANECE);
+/** Qué tanto pesa el terreno: completo hasta esos metros por fuera de donde se camina, y de ahí se acaba poco a poco. */
+function alcance(punto: Punto, firme: number): number {
+  if (rodea(limite, punto)) return 1;
+  const fuera = Math.min(
+    ...limite.map((a, i) => acercar(punto, a, limite[(i + 1) % limite.length] ?? a).lejos),
+  );
+  return suavizar(1 - (fuera - firme) / DESVANECE);
 }
+/** Cuánto manda cada lado: 0 es la ladera y 1, las calles del oriente. */
+const alOriente = ({ x }: Punto) => suavizar((x - AL_ORIENTE) / (PASO * 2));
 
 /** Hasta aquí llega el relieve de las calles. En su borde ya es cero. */
-const CALLES = { x0: PLANO.oriente, x1: 1060, z0: -240, z1: 460 };
+const CALLES = { x0: AL_ORIENTE, x1: 1060, z0: -240, z1: 600 };
 
 /**
  * El valle del río Molino, al norte de la biblioteca: metros que baja, cada `PASO` desde su esquina. Nadie ha
@@ -145,17 +196,14 @@ const VALLE = {
 const alturaDelValle = ({ x, z }: Punto) =>
   -(VALLE.bajan[(z - VALLE.z) / PASO]?.[(x - VALLE.x) / PASO] ?? 0);
 
-type Esquina = readonly [x: number, z: number, metros: number];
-
 /**
- * Las calles que bajan al río Molino, con la altura de sus esquinas en metros desde el parque. Salen de Copernicus
- * GLO-30 y bajan unos dos tercios de lo que él marca: el valle del Humilladero ya estaba menos hondo que en el
- * modelo, y el agua tiene que seguir de uno a otro. Donde la calle ya estaba publicada queda en cero.
+ * Las calles de la ladera: de la carrera 7 hacia el occidente y las que bajan al río Molino. Las esquinas con su altura
+ * puesta salen de fotos o ya estaban junto al puente y su plaza, y no siguen la `ESCALA`.
  */
 export const bajadas: Readonly<Record<string, readonly Esquina[]>> = {
   carrera8: [
-    [-128, -99, 0],
-    [-93, -194, -3.3],
+    segunElModelo(-127, -99, -2.9),
+    segunElModelo(-92, -194, -8.2),
     [-69, -262, -8],
     [-50, -317, -8.7],
     [-42, -340, -9.2],
@@ -171,30 +219,38 @@ export const bajadas: Readonly<Record<string, readonly Esquina[]>> = {
     [32, -430, -2.2],
   ],
   carrera9: [
-    [-223, -134, 0],
-    [-188, -229, -5.2],
-    [-162, -304, -9],
-    [-147, -342, -9.6],
-    [-127, -406, -9.1],
-    [-109, -463, -7],
+    segunElModelo(-223, -133, -5.2),
+    segunElModelo(-188, -229, -13.8),
+    segunElModelo(-161, -304, -16.8),
+    segunElModelo(-147, -342, -17.4),
+    segunElModelo(-126, -405, -17),
+    segunElModelo(-107, -462, -14.5),
   ],
   carrera10: [
-    [-236, -264, -5.7],
-    [-213, -339, -9],
+    segunElModelo(-320, -164, -8.1),
+    // En la mitad de la cuadra no hay paso: son los patios del convento.
+    segunElModelo(-241, -244, -13.9),
+    segunElModelo(-213, -338, -17.7),
   ],
   carrera11: [
-    [-415, -194, 0],
-    [-388, -264, -3.6],
-    [-373, -304, -5.7],
-    [-349, -364, -8.5],
-    [-332, -407, -9.4],
-    [-300, -500, -9.6],
+    segunElModelo(-415, -194, -11.3),
+    segunElModelo(-371, -302, -16.8),
+    segunElModelo(-347, -364, -18.7),
+    segunElModelo(-333, -402, -18.7),
+    segunElModelo(-301, -499, -19),
   ],
   carrera12: [
-    [-513, -230, 0],
-    [-469, -342, -5.8],
-    [-449, -402, -8.5],
-    [-432, -446, -9.8],
+    segunElModelo(-514, -229, -12.9),
+    segunElModelo(-472, -340, -18.8),
+    segunElModelo(-448, -402, -18.9),
+    segunElModelo(-429, -453, -19.2),
+  ],
+  carrera13: [
+    segunElModelo(-518, -489, -20.7),
+    segunElModelo(-536, -435, -20.1),
+    segunElModelo(-561, -372, -19),
+    segunElModelo(-606, -261, -14.7),
+    segunElModelo(-632, -196, -13.8),
   ],
   carrera8Norte: [
     [-42, -340, -9.2],
@@ -204,25 +260,19 @@ export const bajadas: Readonly<Record<string, readonly Esquina[]>> = {
   ],
   calle3: [
     [4, -161, 0],
-    [-93, -194, -3.3],
-    [-188, -229, -5.2],
-    [-242, -245, -5],
+    segunElModelo(-92, -194, -8.2),
+    segunElModelo(-188, -229, -13.8),
+    segunElModelo(-241, -244, -13.9),
   ],
-  calle3Occidente: [
-    [-373, -304, -5.7],
-    [-469, -342, -5.8],
-  ],
+  calle3Occidente: [segunElModelo(-371, -302, -16.8), segunElModelo(-472, -340, -18.8)],
   calle2: [
     [-69, -262, -8],
     [-82, -266, -8.75],
-    [-162, -304, -9],
-    [-213, -339, -9],
-    [-332, -407, -9.4],
+    segunElModelo(-161, -304, -16.8),
+    segunElModelo(-213, -338, -17.7),
+    segunElModelo(-333, -402, -18.7),
   ],
-  calle2Occidente: [
-    [-349, -364, -8.5],
-    [-449, -402, -8.5],
-  ],
+  calle2Occidente: [segunElModelo(-347, -364, -18.7), segunElModelo(-448, -402, -18.9)],
   /** El jardín del Reloj de Sol es casi plano. */
   jardin: [
     [47, -247, -4.7],
@@ -233,67 +283,145 @@ export const bajadas: Readonly<Record<string, readonly Esquina[]>> = {
     [59, -331, -4.6],
     [-42, -346, -9.2],
     [-87, -386, -9.4],
-    [-127, -406, -9.1],
+    segunElModelo(-126, -405, -17),
   ],
   calle1Bis: [
     [-14, -412, -5.9],
     [-40, -421, -6.5],
-    [-89, -414, -8.3],
-    [-106, -424, -8.3],
+    segunElModelo(-89, -414, -15.2),
+    segunElModelo(-106, -424, -16),
   ],
   /** La avenida, al otro lado del río: de la glorieta hacia el occidente. */
   calle1Avenida: [
     [48, -440, -2],
     [30, -443, -2.3],
-    [-109, -463, -7],
-    [-204, -476, -9],
-    [-300, -496, -9.6],
-    [-432, -490, -9.8],
+    segunElModelo(-107, -462, -14.5),
+    segunElModelo(-204, -476, -17.5),
+    segunElModelo(-301, -499, -19),
+    segunElModelo(-432, -490, -19.4),
+  ],
+  calle4: [
+    [-77, -82, 0],
+    segunElModelo(-127, -99, -2.9),
+    segunElModelo(-223, -133, -5.2),
+    segunElModelo(-320, -164, -8.1),
+    segunElModelo(-415, -194, -11.3),
+    segunElModelo(-514, -229, -12.9),
+    segunElModelo(-606, -261, -14.7),
+  ],
+  calle5: [
+    [-100, 18, 0],
+    segunElModelo(-163, -3, -3.7),
+    segunElModelo(-259, -35, -5.5),
+    segunElModelo(-356, -66, -9.1),
+    segunElModelo(-439, -93, -10.7),
+    segunElModelo(-517, -149, -11.6),
+    segunElModelo(-632, -196, -13.8),
+  ],
+  calle6: [
+    segunElModelo(-3, 159, -1.7),
+    segunElModelo(-103, 127, -3.2),
+    segunElModelo(-200, 95, -6.9),
+    segunElModelo(-296, 63, -8.8),
+    segunElModelo(-393, 29, -10.2),
+    segunElModelo(-495, -4, -11.9),
+    segunElModelo(-563, -28, -12.3),
+  ],
+  calle7: [
+    segunElModelo(-35, 244, -4.6),
+    segunElModelo(-133, 209, -6.5),
+    segunElModelo(-231, 179, -8.5),
+    segunElModelo(-329, 146, -10.5),
+    segunElModelo(-425, 112, -10.9),
+    segunElModelo(-516, 79, -11.9),
+    segunElModelo(-578, 58, -12.4),
+  ],
+  carrera6Sur: [
+    [18, 110, 0],
+    segunElModelo(-3, 159, -1.7),
+    segunElModelo(-35, 244, -4.6),
+    segunElModelo(-72, 343, -7.2),
+  ],
+  carrera7Sur: [
+    [-80, 68, 0],
+    segunElModelo(-103, 127, -3.2),
+    segunElModelo(-133, 209, -6.5),
+    segunElModelo(-170, 309, -9),
+  ],
+  carrera8Sur: [
+    segunElModelo(-127, -99, -2.9),
+    segunElModelo(-163, -3, -3.7),
+    segunElModelo(-200, 95, -6.9),
+    segunElModelo(-231, 179, -8.5),
+    segunElModelo(-266, 276, -10.6),
+  ],
+  carrera9Sur: [
+    segunElModelo(-223, -133, -5.2),
+    segunElModelo(-259, -35, -5.5),
+    segunElModelo(-296, 63, -8.8),
+    segunElModelo(-329, 146, -10.5),
+    segunElModelo(-365, 242, -11.7),
+  ],
+  carrera10Sur: [
+    segunElModelo(-320, -164, -8.1),
+    segunElModelo(-356, -66, -9.1),
+    segunElModelo(-393, 29, -10.2),
+    segunElModelo(-425, 112, -10.9),
+  ],
+  carrera11Sur: [
+    segunElModelo(-514, -229, -12.9),
+    segunElModelo(-517, -149, -11.6),
+    segunElModelo(-563, -28, -12.3),
+    segunElModelo(-578, 58, -12.4),
   ],
 };
-/** Lo que ya estaba publicado y no se mueve: la calle 4, el teatro y la biblioteca. */
-const QUIETO: readonly Esquina[] = [
-  [-603, -262, 0],
-  [-513, -230, 0],
-  [-415, -192, 0],
-  [-223, -134, 0],
-  [-128, -99, 0],
-  [-30, -66, 0],
-  [4, -161, 0],
-  [62, -145, 0],
-  [80, -200, 0],
-  [80, -245, 0],
-];
-const enMetros = ([x, z, metros]: Esquina) => ({ en: { x, z }, metros });
-const delRio = [QUIETO, ...Object.values(bajadas)].flatMap((una) => enTramos(una.map(enMetros)));
-/** Al sur de esta línea, que deja adentro las casas de la calle 4 y del marco del parque, no hay ladera. */
-const AL_SUR = [
-  [-1000, 1000],
-  [-1000, -423],
-  [-603, -276],
-  [-513, -243],
-  [-415, -206],
-  [-223, -148],
-  [-128, -113],
-  [-62, -125],
+/**
+ * Lo que no se mueve, en cero: el parque y las casas de su marco, el teatro y la biblioteca. Va pegado a las casas, en
+ * puntos de la cuadrícula: si uno de los de una casa bajara, la casa quedaría inclinada.
+ */
+const QUIETO = [
+  [-60, -125],
   [-8, -128],
   [4, -161],
   [62, -145],
   [80, -200],
-  [1000, -200],
-  [1000, 1000],
+  [80, -245],
+  [200, -245],
+  [200, 100],
+  [60, 100],
+  [60, 120],
+  [-60, 120],
+  [-60, 80],
+  [-80, 80],
+  [-100, 60],
+  [-100, -60],
+  [-80, -80],
+  [-60, -125],
 ].map(([x = 0, z = 0]): Punto => ({ x, z }));
+const quietos: readonly Tramo[] = QUIETO.slice(1).flatMap((b, i) => {
+  const a = QUIETO[i];
+  return a ? [{ a, b, alturas: [0, 0] as const }] : [];
+});
+const deLaLadera = [...quietos, ...conTramos(bajadas), ...conTramos(alSur)];
 
-/** La ladera de las carreras 12 a 7. Al occidente y al norte vuelve a cero, donde ya no se camina. */
-const LADERA = { x0: -760, x1: 60, z0: -680 };
-const alturaDeLaLadera = (punto: Punto) =>
-  (punto.x > LADERA.x1 && punto.z >= VALLE.z) || rodea(AL_SUR, punto)
-    ? 0
-    : alturaDeCalles(punto, delRio) *
-      suavizar((punto.x - LADERA.x0) / 220) *
-      // Al oriente de la glorieta, más allá del valle, se acaba poco a poco.
-      suavizar(1 - (punto.x - LADERA.x1) / 140) *
-      suavizar((punto.z - LADERA.z0) / 160);
+const LADERA = { x0: -860, x1: 60, z0: -780 };
+function alturaDeLaLadera(punto: Punto): number {
+  const { x, z } = punto;
+  // Ahí manda el valle.
+  const enElValle = x > LADERA.x1 && z >= VALLE.z && z < -100;
+  if (enElValle || rodea(QUIETO, punto)) return 0;
+  // Al oriente de la glorieta, más allá del valle, se acaba poco a poco.
+  const alNorte = z < VALLE.z ? suavizar(1 - (x - LADERA.x1) / 140) : 1;
+  return alturaDeCalles(punto, deLaLadera) * alNorte;
+}
+
+/** Un solo terreno: la ladera al occidente y al sur del parque, y las calles al oriente. */
+function alturaEn(punto: Punto): number {
+  const parte = alOriente(punto);
+  const ladera = parte < 1 ? alturaDeLaLadera(punto) * (1 - parte) : 0;
+  const oriente = enLasCalles(punto) ? alturaDeCalles(punto, tramosDe(punto)) * parte : 0;
+  return ladera || oriente ? (ladera + oriente) * alcance(punto, FIRME * (1 - parte)) : 0;
+}
 
 /**
  * La hondonada de la calle 2, de la carrera 5 a la 3: la calle queda abajo, casi plana, y las carreras suben a la
@@ -358,7 +486,7 @@ export const hondonada: Readonly<Record<string, readonly Esquina[]>> = {
     [240, -377, -1],
   ],
 };
-const deLaHondonada = Object.values(hondonada).flatMap((una) => enTramos(una.map(enMetros)));
+const deLaHondonada = conTramos(hondonada);
 /** Dónde empieza, al oriente del puente, y dónde vuelve a cero, fuera de donde se camina. */
 const HONDONADA = { x0: 160, x1: 560, z0: -440 };
 /** De la calle 3 al sur nada cambia. */
@@ -388,10 +516,7 @@ export const terreno: Terreno = {
   alturas: Array.from({ length: FILAS }, (_, j) =>
     Array.from({ length: COLUMNAS }, (_, i) => {
       const punto = { x: ESQUINA.x + i * PASO, z: ESQUINA.z + j * PASO };
-      const altura =
-        (enLasCalles(punto) ? alturaEn(punto) : 0) +
-        alturaDelValle(punto) +
-        alturaDeLaLadera(punto);
+      const altura = alturaEn(punto) + alturaDelValle(punto);
       // Al centímetro: así lo casi plano queda plano, y el piso no se corta de más.
       return Math.round(conLaHondonada(punto, altura) * 100) / 100;
     }),
