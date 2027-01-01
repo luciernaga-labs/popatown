@@ -1637,6 +1637,24 @@ export interface Afluencia {
 }
 
 /** Todo lo que el core necesita saber de una ciudad. */
+/**
+ * El piso de una ciudad ya repartido, para no repartirlo en cada visita. Lo arma `recortarPiso`: no se escribe a mano.
+ * Guarda solo las formas: el color, la altura y el dibujo de cada zona siguen saliendo de la ciudad.
+ */
+export interface PisoRecortado {
+  /** De dónde sale cada parte y cuántos anillos tiene. Un número es el puesto de la zona en `Ciudad.suelos`. */
+  readonly partes: readonly (readonly [de: OrigenDeParte, anillos: number])[];
+  /**
+   * De cada anillo, cuántas puntas tiene y cuál es cada una: lo que se corre en la lista de puntos desde la anterior,
+   * o cero si es la que sigue sin usar. Las partes vecinas comparten puntas.
+   */
+  readonly anillos: readonly number[];
+  /** De dos en dos: milímetros al oriente y al sur desde la punta de antes. */
+  readonly puntos: readonly number[];
+}
+
+export type OrigenDeParte = number | 'baldios' | Superficie | 'bordillo' | 'base';
+
 export interface Ciudad {
   readonly id: string;
   readonly nombre: string;
@@ -1664,6 +1682,11 @@ export interface Ciudad {
   readonly suelos?: readonly Suelo[];
   /** Lo que cubre los lotes grandes sin construir y el campo de alrededor. Si falta, quedan pelados. */
   readonly baldios?: Pick<Suelo, 'superficie' | 'color' | 'dibujo'>;
+  /**
+   * Sale de `origen`, `edificios`, `vias`, `suelos` y `baldios`: si alguno cambia, hay que volver a recortarlo. Si falta,
+   * el piso se reparte al abrir, que en una ciudad grande es lento.
+   */
+  readonly piso?: PisoRecortado;
   readonly puentes?: readonly Puente[];
   readonly revestimientos?: readonly Revestimiento[];
   /** Los dibujos de piso. */

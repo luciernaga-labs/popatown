@@ -22,6 +22,7 @@
     "pruebas": "vitest run",
     "revisar": "pnpm run \"/^(lint|tipos|pruebas|build)$/\"",
     "calles": "node paquetes/popayan/herramientas/medir-calles.ts",
+    "piso": "node paquetes/popayan/herramientas/recortar-piso.ts",
     "fachadas": "node apps/juego/herramientas/fachadas.ts",
     "portada": "node apps/juego/herramientas/portada.ts",
     "publicar": "pnpm --filter @popatown/juego exec cf deploy --prebuilt",

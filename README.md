@@ -62,6 +62,7 @@ Para ver otro tiempo se agrega a la dirección: `?tiempo=nublado`, `llovizna`, `
 | `pnpm formato` | Arregla el formato |
 | `pnpm portada` | Con el juego abierto, repite la imagen de arriba, que también sale al compartir el enlace |
 | `pnpm calles` | Mide calzada, andenes y cruces cuadra por cuadra, de la peor a la mejor |
+| `pnpm piso` | Vuelve a recortar el piso. Hace falta después de cambiar calles, andenes, zonas o contornos de casas |
 | `pnpm fachadas` | Mide edificios, compara mallas y toma capturas de las fachadas |
 | `pnpm --filter @popatown/popayan datos centro` | Baja de nuevo una zona de OpenStreetMap: `centro`, `oriente`, `norte` u `occidente` |
 

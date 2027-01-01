@@ -75,6 +75,7 @@ export type {
   PiezasDeCerca,
   PiezasDeVehiculo,
   Piso,
+  PisoRecortado,
   Porte,
   Posadero,
   Prenda,
@@ -155,8 +156,9 @@ export { ponerEn, solidosDe } from './objetos/solidos.ts';
 export { abrirCalles } from './suelo/abrir-calles.ts';
 export { enderezarCalles } from './suelo/enderezar.ts';
 export { nivelEn } from './suelo/nivel.ts';
+export { abrirPiso, recortarPiso } from './suelo/recortado.ts';
 export { crearRelieve, pieDeArbol } from './suelo/relieve.ts';
-export { repartirSuelo } from './suelo/repartir.ts';
+export { type ParteDeSuelo, repartirSuelo } from './suelo/repartir.ts';
 export { crearTerreno } from './suelo/terreno.ts';
 export type { Tiempo } from './tiempo/tiempo.ts';
 export { avanzarTrafico, crearCirculacion } from './transito/avanzar.ts';

@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./lugar": "./src/lugar.ts"
+    "./lugar": "./src/lugar.ts",
+    "./piso": "./src/piso.ts"
   },
   "scripts": {
     "datos": "node herramientas/descargar.ts",

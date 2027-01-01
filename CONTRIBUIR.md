@@ -2,7 +2,7 @@
 
 1. Haz un fork y clónalo.
 2. Crea una rama: `git switch -c feat/lo-que-vas-a-hacer`.
-3. Haz el cambio y corre `pnpm revisar`.
+3. Haz el cambio y corre `pnpm revisar`. Si cambió el piso, te pedirá correr `pnpm piso`: guarda también el archivo que escribe.
 4. Abre el pull request y llena la plantilla.
 
 ## Adopta un edificio

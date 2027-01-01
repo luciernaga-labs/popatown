@@ -1,0 +1,2 @@
+# Lo escribe `pnpm piso`. Al unir ramas no se mezcla línea por línea: se vuelve a generar.
+paquetes/popayan/datos/piso.json -diff -merge linguist-generated
