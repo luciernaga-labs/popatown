@@ -13,6 +13,8 @@ export const cruz = (a: Vector, b: Vector): Vector => [
   a[0] * b[1] - a[1] * b[0],
 ];
 
+export const punto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
 /** Junta triángulos con su color en listas planas, listas para la tarjeta gráfica. */
 export class Malla {
   readonly posiciones: number[] = [];
@@ -152,5 +154,3 @@ function normalDe(a: Vector, b: Vector, c: Vector): Vector | undefined {
   const largo = Math.sqrt(x * x + y * y + z * z);
   return largo > 1e-9 ? [x / largo, y / largo, z / largo] : undefined;
 }
-
-const punto = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

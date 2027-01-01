@@ -4,14 +4,12 @@ import { reunirAves } from '../animales/aves.ts';
 import { INVENTADA } from '../animales/inventada.ts';
 import { reunirAnimales } from '../animales/manada.ts';
 import { crearChoques } from '../choques/choques.ts';
-import type { Ave, Ciudad, Coordenada } from '../ciudad/contrato.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import type { Ave, Ciudad } from '../ciudad/contrato.ts';
+import { en, proyeccion } from '../pruebas/ciudad.ts';
 import { crearAnimales } from './animales.ts';
 import type { Entrada } from './entrada.ts';
 import { crearPaseo } from './paseo.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
 const ciudad = {
   origen: [0, 0],
   paseo: { desde: en(0, 40), giro: 0 },

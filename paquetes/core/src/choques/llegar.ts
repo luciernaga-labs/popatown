@@ -1,5 +1,6 @@
 import type { Ciudad, Paseo } from '../ciudad/contrato.ts';
 import { rodea } from '../malla/poligonos.ts';
+import { masCerca, metrosEntre } from '../mapa/medir.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import type { Arriba } from './arriba.ts';
 import type { Choques } from './choques.ts';
@@ -160,11 +161,8 @@ function alBorde(en: Punto, limite: readonly Punto[]): Punto {
   let a = limite.at(-1);
   for (const b of limite) {
     if (a) {
-      const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const parte = ((en.x - a.x) * dx + (en.z - a.z) * dz) / (dx * dx + dz * dz || 1);
-      const t = Math.min(Math.max(parte, 0), 1);
-      const punto = { x: a.x + dx * t, z: a.z + dz * t };
-      const lejos = Math.hypot(punto.x - en.x, punto.z - en.z);
+      const punto = masCerca(en, [a, b]);
+      const lejos = metrosEntre(punto, en);
       if (lejos < menor) [menor, mejor] = [lejos, punto];
     }
     a = b;

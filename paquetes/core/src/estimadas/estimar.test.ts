@@ -3,6 +3,7 @@ import type { Ciudad, Edificio, Frente, ReglasDeFachada } from '../ciudad/contra
 import { ponerEdificio } from '../edificio/edificio.ts';
 import { Malla } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { crearCiudad, SIN_COLOR } from '../pruebas/ciudad.ts';
 import { estimarFachadas } from './estimar.ts';
 
 const proyeccion = crearProyeccion([0, 0]);
@@ -41,23 +42,11 @@ const [primera, medio, tercera, trasera] = [
   { id: 'trasera', contorno: caja(15, 12, 30, 24) },
 ] as const satisfies readonly Edificio[];
 
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
+const ciudad = crearCiudad({
   estilo: {
     pisosPorDefecto: 2,
     alturaPiso: 3.6,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0xffffff,
-      techo: 1,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 0,
-    },
+    colores: { ...SIN_COLOR, muro: 0xffffff, techo: 1 },
   },
   edificios: [primera, medio, tercera, trasera],
   fachadasEstimadas: reglas,
@@ -71,8 +60,7 @@ const ciudad: Ciudad = {
       ancho: 6,
     },
   ],
-  creditos: [],
-};
+});
 
 const PLANO = () => 0;
 const estimar = (cambio: Partial<Ciudad> = {}, terrenoEn: (p: { x: number }) => number = PLANO) =>

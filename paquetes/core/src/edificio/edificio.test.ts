@@ -3,6 +3,7 @@ import type { Edificio, Estilo, Frente } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { type Anillo, desplazar, orientar, triangular } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { SIN_COLOR } from '../pruebas/ciudad.ts';
 import { ponerEdificio } from './edificio.ts';
 import { ponerPisos, repartir } from './fachada.ts';
 import { buscarTramos } from './tramo.ts';
@@ -64,16 +65,7 @@ describe('detalles del frente', () => {
   const estilo: Estilo = {
     pisosPorDefecto: 2,
     alturaPiso: 4,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0,
-      techo: 0,
-      carpinteria: NEGRO,
-      hierro: 0,
-      piedra: 0,
-    },
+    colores: { ...SIN_COLOR, carpinteria: NEGRO },
   };
   /** Los puntos de un color en el frente norte. `x` crece hacia la izquierda de quien lo mira. */
   const puntosDe = (frente: Omit<Frente, 'mira'>, color: number) => {
@@ -100,16 +92,7 @@ test('un edificio completo no genera números inválidos y respeta su altura', (
   const estilo: Estilo = {
     pisosPorDefecto: 2,
     alturaPiso: 4,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0,
-      techo: 0,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 0,
-    },
+    colores: SIN_COLOR,
   };
   const edificio: Edificio = {
     id: 'casa',
@@ -143,16 +126,7 @@ test('un edificio completo no genera números inválidos y respeta su altura', (
 });
 
 test('una casa con receta simple se sigue dibujando igual', () => {
-  const colores = {
-    cielo: 0,
-    suelo: 0,
-    via: 0,
-    muro: 1,
-    techo: 2,
-    carpinteria: 3,
-    hierro: 4,
-    piedra: 5,
-  };
+  const colores = { ...SIN_COLOR, muro: 1, techo: 2, carpinteria: 3, hierro: 4, piedra: 5 };
   const casa: Edificio = {
     id: 'casa',
     contorno: [
@@ -191,16 +165,7 @@ test('una casa con receta simple se sigue dibujando igual', () => {
 });
 
 describe('un muro con huecos', () => {
-  const colores = {
-    cielo: 0,
-    suelo: 0,
-    via: 0,
-    muro: 1,
-    techo: 2,
-    carpinteria: 3,
-    hierro: 4,
-    piedra: 5,
-  };
+  const colores = { ...SIN_COLOR, muro: 1, techo: 2, carpinteria: 3, hierro: 4, piedra: 5 };
   /** Cuántas caras cruza una línea recta de norte a sur por el centro de una torre, a esa altura. */
   const cruces = (caras: readonly { mira: 'norte' | 'sur'; vano: object }[], y: number) => {
     const malla = new Malla();

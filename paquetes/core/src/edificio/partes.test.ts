@@ -3,6 +3,7 @@ import type { Edificio, Estilo, Fachada } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { type Anillo, giro } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { SIN_COLOR } from '../pruebas/ciudad.ts';
 import { ponerEdificio } from './edificio.ts';
 import { frentesDe, partir, tramoDe } from './partes.ts';
 
@@ -10,16 +11,7 @@ const TEJA = 0x000005;
 const estilo: Estilo = {
   pisosPorDefecto: 2,
   alturaPiso: 4,
-  colores: {
-    cielo: 0,
-    suelo: 0,
-    via: 0,
-    muro: 0x000001,
-    techo: TEJA,
-    carpinteria: 0,
-    hierro: 0,
-    piedra: 0,
-  },
+  colores: { ...SIN_COLOR, muro: 0x000001, techo: TEJA },
 };
 const proyeccion = crearProyeccion([0, 0]);
 /** Un rectángulo en metros: x hacia el oriente y z hacia el sur. */

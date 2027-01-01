@@ -1,5 +1,6 @@
 import type { Fuerzas } from '../ciudad/contrato.ts';
 import { entreHoras } from '../luz/horas.ts';
+import { masCerca, metrosEntre, rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 
 /** Cómo llega algo a los oídos. */
@@ -11,8 +12,6 @@ export interface Llega {
   /** Hz: lo más agudo que alcanza a pasar. */
   readonly brillo: number;
 }
-
-export const distancia = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** De 1 a 0. Hasta `cerca` se oye completo; de ahí baja a la mitad cada vez que se dobla, y en `alcance` ya es cero. */
 export function atenuar(metros: number, cerca: number, alcance: number): number {
@@ -40,8 +39,8 @@ export function llegar(
   alcance: number,
   tapado = false,
 ): Llega {
-  const metros = distancia(de, en);
-  const angulo = Math.atan2(de.x - en.x, en.z - de.z) - mira;
+  const metros = metrosEntre(de, en);
+  const angulo = rumboA(en, de) - mira;
   const encima = metros / (metros + ENCIMA);
   const detras = Math.max(0, -Math.cos(angulo)) * encima;
   const brillo = (TODO / (1 + metros / AIRE)) * (1 - DETRAS * detras);
@@ -57,11 +56,8 @@ export function masCercano(trazado: readonly Punto[], en: Punto): Punto {
   let mejor = trazado[0] ?? en;
   for (const [i, b] of trazado.entries()) {
     const a = trazado[i - 1] ?? b;
-    const [dx, dz] = [b.x - a.x, b.z - a.z];
-    const parte = ((en.x - a.x) * dx + (en.z - a.z) * dz) / (dx * dx + dz * dz || 1);
-    const t = Math.min(Math.max(parte, 0), 1);
-    const punto = { x: a.x + dx * t, z: a.z + dz * t };
-    if (distancia(punto, en) < distancia(mejor, en)) mejor = punto;
+    const punto = masCerca(en, [a, b]);
+    if (metrosEntre(punto, en) < metrosEntre(mejor, en)) mejor = punto;
   }
   return mejor;
 }

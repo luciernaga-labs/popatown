@@ -1,23 +1,12 @@
 import { expect, test } from 'vitest';
-import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import type { Ciudad } from '../ciudad/contrato.ts';
+import { crearCiudad, cuadrado, en, proyeccion } from '../pruebas/ciudad.ts';
 import { abrirPiso, recortarPiso } from './recortado.ts';
 import { crearRelieve } from './relieve.ts';
 import { type ParteDeSuelo, repartirSuelo } from './repartir.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
-const cuadrado = (x0: number, z0: number, x1: number, z1: number) => [
-  en(x0, z0),
-  en(x1, z0),
-  en(x1, z1),
-  en(x0, z1),
-];
 /** Una de cada cosa que puede traer una parte: altura, rampa, color, dibujo, calle y lote. */
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
+const ciudad = crearCiudad({
   estilo: {
     pisosPorDefecto: 2,
     alturaPiso: 3,
@@ -43,8 +32,7 @@ const ciudad: Ciudad = {
     },
   ],
   baldios: { superficie: 'pasto', color: 7, dibujo: { cual: 'matas' } },
-  creditos: [],
-};
+});
 const piso = recortarPiso(ciudad, proyeccion);
 /** La altura es una función: se compara por lo que responde en cada punta. */
 const describir = ({ cota, ...parte }: ParteDeSuelo) => ({

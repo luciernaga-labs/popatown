@@ -1,5 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
-import { giroCorto, suavizar } from './persona.ts';
+import { giroCorto } from '../mapa/medir.ts';
+import { suavizar } from './persona.ts';
 
 /** Un punto en metros, con su altura. */
 interface Lugar {

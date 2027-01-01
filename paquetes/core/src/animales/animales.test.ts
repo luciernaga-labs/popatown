@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
-import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
+import type { Ciudad } from '../ciudad/contrato.ts';
+import type { Punto } from '../mapa/proyeccion.ts';
+import { en, proyeccion } from '../pruebas/ciudad.ts';
 import { type Andanza, andar } from './andanza.ts';
 import {
   type EstadoAnimal,
@@ -13,8 +14,6 @@ import { ARRIBA, posarPaloma } from './paloma.ts';
 import { bultosDe, cuantoEchado, posarPerro } from './perro.ts';
 
 const PASO = 1 / 60;
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
 const ciudad = {
   animales: [
     {

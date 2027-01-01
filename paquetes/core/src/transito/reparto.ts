@@ -1,4 +1,5 @@
 import { type Azar, crearAzar } from '../azar/azar.ts';
+import { metrosEntre } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Calles } from './calles.ts';
 import { type Carro, pasosEntre, trazarViaje, type Vehiculos } from './carro.ts';
@@ -47,7 +48,7 @@ const PRONTO = 260;
 /** Uno de cada tantos no pasa al frente: si no, las otras calles quedarían vacías. */
 const POR_OTRO_LADO = 0.05;
 
-export const haySalto = (antes: Punto, ahora: Punto) => distancia(antes, ahora) > SALTO;
+export const haySalto = (antes: Punto, ahora: Punto) => metrosEntre(antes, ahora) > SALTO;
 
 /** Reparte los carros alrededor del foco, a la vista o no. */
 export function sembrar(
@@ -61,7 +62,7 @@ export function sembrar(
 ): readonly Carro[] {
   const { red, vehiculos } = calles;
   const sitios = red.sitios.filter((sitio) => {
-    const lejos = distancia(sitio, foco);
+    const lejos = metrosEntre(sitio, foco);
     return lejos < AFUERA && lejos > AL_LADO && estaLibre(sitio, ocupados);
   });
   const cuantos = cuantosCaben(sitios, densidad, parte);
@@ -99,7 +100,7 @@ export function reubicar(
     !foco.desdeElAire && (tapa?.({ x: foco.x, z: foco.z }, sitio) ?? false);
   /** Si un carro entero puede aparecer o irse de ahí sin que se note. */
   const nadieVe = (sitio: Punto & { readonly tramo: number }) => {
-    const lejos = distancia(sitio, foco);
+    const lejos = metrosEntre(sitio, foco);
     if (lejos > ALCANCE + MEDIO_CARRO) return true;
     const rumbo = red.tramos[sitio.tramo]?.rumbo;
     if (lejos < MUY_CERCA || !rumbo) return false;
@@ -123,14 +124,14 @@ export function reubicar(
     const en = enSuTramo(red, carro);
     if (!en) return afuera(carro);
     const sobra =
-      distancia(en, foco) > AFUERA ||
-      (carro.quieto > TRANCADO && distancia(en, foco) > MUY_CERCA && tapado(en));
+      metrosEntre(en, foco) > AFUERA ||
+      (carro.quieto > TRANCADO && metrosEntre(en, foco) > MUY_CERCA && tapado(en));
     return sobra ? afuera(carro) : carro;
   });
   const andan = quedan.filter(({ espera }) => espera <= 0).length;
   if (!quedan.some(tocaPonerlo) && andan <= CUPO * parte) return quedan;
 
-  const cerca = red.sitios.filter((sitio) => distancia(sitio, foco) < AFUERA);
+  const cerca = red.sitios.filter((sitio) => metrosEntre(sitio, foco) < AFUERA);
   // Con filas largas no se meten más: cada uno que lleva rato quieto cuenta por varios.
   const caben = cuantosCaben(cerca, densidad, parte);
   if (parte < 1 && andan >= caben) return retirar(quedan, andan - caben);
@@ -140,13 +141,13 @@ export function reubicar(
   }
   if (faltan <= 0) return quedan;
   const escondido = (sitio: Sitio) =>
-    sitio.avance === 0 ? distancia(sitio, foco) > AL_LADO : nadieVe(sitio);
+    sitio.avance === 0 ? metrosEntre(sitio, foco) > AL_LADO : nadieVe(sitio);
   const aLaVista = new Set(
     cerca
-      .filter((sitio) => distancia(sitio, foco) < AL_FRENTE && !tapado(sitio))
+      .filter((sitio) => metrosEntre(sitio, foco) < AL_FRENTE && !tapado(sitio))
       .map(({ tramo }) => tramo),
   );
-  const puntas = puntasDe(red).filter((punta) => distancia(punta, foco) < AFUERA);
+  const puntas = puntasDe(red).filter((punta) => metrosEntre(punta, foco) < AFUERA);
   const puestos = [...cerca, ...puntas].filter((sitio) => estaLibre(sitio, ocupados));
   const cuerpos = ubicarCuerpos(red, vehiculos, quedan);
   return quedan.map((carro) => {
@@ -185,9 +186,7 @@ export const afuera = ({ id, viaje }: Pick<Carro, 'id' | 'viaje'>, espera = 1e-6
 });
 
 const estaLibre = (sitio: Punto, ocupados: readonly Punto[]) =>
-  ocupados.every((otro) => distancia(sitio, otro) > JUNTO_A_OTRO);
-
-const distancia = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
+  ocupados.every((otro) => metrosEntre(sitio, otro) > JUNTO_A_OTRO);
 
 /** Sobre el eje de la calle: para saber si está lejos no hace falta más. */
 function enSuTramo(

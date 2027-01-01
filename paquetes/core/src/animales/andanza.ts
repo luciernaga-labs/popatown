@@ -1,5 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
-import { giroCorto, suavizar } from '../gente/persona.ts';
+import { suavizar } from '../gente/persona.ts';
+import { giroCorto, rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 
 /** Alguien que da vueltas por un círculo: va a un punto, se queda un rato y sale para otro. */
@@ -85,8 +86,7 @@ function puntoDe(andanza: Andanza, turno: number): Punto {
 
 function rumboDe(andanza: Andanza, turno: number): number {
   const salida = salidaDe(andanza, turno);
-  const [desde, hasta] = [puntoDe(andanza, salida), puntoDe(andanza, salida + 1)];
-  return Math.atan2(hasta.x - desde.x, desde.z - hasta.z);
+  return rumboA(puntoDe(andanza, salida), puntoDe(andanza, salida + 1));
 }
 
 /** Metros recorridos si arranca y frena parejo. */

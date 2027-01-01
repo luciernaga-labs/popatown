@@ -3,6 +3,7 @@ import type { Edificio, Estilo } from '../ciudad/contrato.ts';
 import { estorbosDe } from '../edificio/estorbos.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
+import { SIN_COLOR } from '../pruebas/ciudad.ts';
 import { crearChoques } from './choques.ts';
 
 const RADIO = 0.35;
@@ -77,16 +78,7 @@ describe('estorbos de un edificio', () => {
   const estilo: Estilo = {
     pisosPorDefecto: 2,
     alturaPiso: 3,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0,
-      techo: 0,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 0,
-    },
+    colores: SIN_COLOR,
   };
   const casa: Edificio = {
     id: 'casa',

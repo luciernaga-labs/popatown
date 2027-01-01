@@ -1,4 +1,5 @@
 import { crearAzar } from '../azar/azar.ts';
+import { metrosEntre } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { Parqueado } from './parqueados.ts';
 
@@ -24,7 +25,7 @@ export function turnarParqueados(todos: readonly Parqueado[], semilla: number): 
   const fijos: Parqueado[] = [];
   const turnos = new Map<number, number>();
   for (const { carro, turno } of enOrden) {
-    const sobra = fijos.some((otro) => distancia(otro, carro) < SIEMPRE_CERCA);
+    const sobra = fijos.some((otro) => metrosEntre(otro, carro) < SIEMPRE_CERCA);
     if (!sobra) fijos.push(carro);
     turnos.set(carro.id, sobra ? turno : -1);
   }
@@ -47,7 +48,7 @@ export function ajustarParqueados(
   const usados = new Set([...suyos, ...(propio ? [propio] : [])].map(({ id }) => id));
   const quietos = new Set(estan.filter(({ movido }) => !movido).map(({ id }) => id));
   const estorba = (carro: Punto) =>
-    [...suyos, ...(propio ? [propio] : [])].some((otro) => distancia(otro, carro) < LIBRE);
+    [...suyos, ...(propio ? [propio] : [])].some((otro) => metrosEntre(otro, carro) < LIBRE);
   let cambio = false;
   const nuevos = todos.filter((carro) => {
     if (usados.has(carro.id)) return false;
@@ -59,5 +60,3 @@ export function ajustarParqueados(
   });
   return cambio ? [...nuevos, ...suyos] : estan;
 }
-
-const distancia = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);

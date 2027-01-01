@@ -9,9 +9,10 @@ import type {
   Rumbo,
 } from '../ciudad/contrato.ts';
 import { cajaDe } from '../malla/cajas.ts';
-import { type Lado, ladosDe } from '../malla/planos.ts';
+import { ladosDe } from '../malla/planos.ts';
 import { type Anillo, cruzar, desplazar, giro, orientar, restar } from '../malla/poligonos.ts';
-import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
+import { masCerca, metrosEntre } from '../mapa/medir.ts';
+import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { buscarTramos, elMasLargo, type Tramo } from './tramo.ts';
 
 /** Un volumen con altura y acabado propios: el edificio, o lo que queda de él, y cada uno de sus cuerpos. */
@@ -89,7 +90,7 @@ export function frentesDe(parte: Parte, mira: Rumbo): Tramo[] {
   const muros = ladosDe(entero);
   return tramos.filter(({ origen, u, largo }) => {
     const mitad = { x: origen.x + (u.x * largo) / 2, z: origen.z + (u.z * largo) / 2 };
-    return muros.some((muro) => distancia(mitad, muro) < MISMO_MURO);
+    return muros.some((muro) => metrosEntre(mitad, masCerca(mitad, muro)) < MISMO_MURO);
   });
 }
 
@@ -121,16 +122,9 @@ export function delanteDe(
   const muros = ladosDe(entero);
   return cuerpos.flatMap(ladosDe).flatMap(([a, b]): Anillo[] => {
     const mitad = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-    if (!muros.some((muro) => distancia(mitad, muro) < MISMO_MURO)) return [];
+    if (!muros.some((muro) => metrosEntre(mitad, masCerca(mitad, muro)) < MISMO_MURO)) return [];
     const largo = Math.hypot(b.x - a.x, b.z - a.z);
     const [x, z] = [((b.z - a.z) / largo) * ancho, ((a.x - b.x) / largo) * ancho];
     return orientar([[a, b, { x: b.x + x, z: b.z + z }, { x: a.x + x, z: a.z + z }]]);
   });
-}
-
-function distancia({ x, z }: Punto, [a, b]: Lado): number {
-  const [dx, dz] = [b.x - a.x, b.z - a.z];
-  const parte = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
-  const t = Math.min(Math.max(parte, 0), 1);
-  return Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
 }

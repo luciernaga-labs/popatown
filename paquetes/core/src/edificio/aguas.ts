@@ -1,3 +1,4 @@
+import { type Caja, cajaDe } from '../malla/cajas.ts';
 import { type Anillo, desplazar, giro, restar } from '../malla/poligonos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 
@@ -21,13 +22,6 @@ interface Borde {
   /** Metros en planta desde la recta del borde hacia adentro. */
   readonly distancia: Plano;
   readonly caja: Caja;
-}
-
-interface Caja {
-  readonly minX: number;
-  readonly maxX: number;
-  readonly minZ: number;
-  readonly maxZ: number;
 }
 
 /** En metros. Un borde más corto no alcanza a dar una dirección confiable. */
@@ -106,7 +100,7 @@ function levantarBordes(anillo: Anillo, tope: number): Borde[] {
       b: adentro.z,
       c: -(adentro.x * desde.x + adentro.z * desde.z),
     };
-    return { zona, distancia, caja: medir(zona) };
+    return { zona, distancia, caja: cajaDe(zona) };
   });
 }
 
@@ -147,27 +141,16 @@ function cortar(anillo: Anillo, plano: Plano): Anillo {
   });
 }
 
-function medir(puntos: readonly Punto[]): Caja {
-  const xs = puntos.map(({ x }) => x);
-  const zs = puntos.map(({ z }) => z);
-  return {
-    minX: Math.min(...xs),
-    maxX: Math.max(...xs),
-    minZ: Math.min(...zs),
-    maxZ: Math.max(...zs),
-  };
-}
-
 const seCruzan = (uno: Caja, otro: Caja) =>
-  uno.minX < otro.maxX && otro.minX < uno.maxX && uno.minZ < otro.maxZ && otro.minZ < uno.maxZ;
+  uno.x0 < otro.x1 && otro.x0 < uno.x1 && uno.z0 < otro.z1 && otro.z0 < uno.z1;
 
 function rodear(puntos: readonly Punto[]): Anillo {
-  const { minX, maxX, minZ, maxZ } = medir(puntos);
+  const { x0, x1, z0, z1 } = cajaDe(puntos);
   return [
-    { x: minX - 1, z: minZ - 1 },
-    { x: maxX + 1, z: minZ - 1 },
-    { x: maxX + 1, z: maxZ + 1 },
-    { x: minX - 1, z: maxZ + 1 },
+    { x: x0 - 1, z: z0 - 1 },
+    { x: x1 + 1, z: z0 - 1 },
+    { x: x1 + 1, z: z1 + 1 },
+    { x: x0 - 1, z: z1 + 1 },
   ];
 }
 

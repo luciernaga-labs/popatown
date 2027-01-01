@@ -4,7 +4,7 @@ import { alinear } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { type Hueco, muradaEn, muradasDe } from './pared.ts';
 import { conDetalles, type Parte, partir } from './partes.ts';
-import { type Tramo, ubicar } from './tramo.ts';
+import { enPlanta, type Tramo } from './tramo.ts';
 
 /** Un círculo que no deja pasar. */
 export interface Poste {
@@ -55,12 +55,12 @@ function murosDe(parte: Parte): Lado[] {
       if (!murada || portales.length === 0) return [lado];
       const { tramo } = murada;
       const puntos = portales.flatMap(({ centro, vano: { ancho, fondo = 0 } }) => [
-        enTramo(tramo, centro - ancho / 2, 0),
-        enTramo(tramo, centro - ancho / 2, -fondo),
-        enTramo(tramo, centro + ancho / 2, -fondo),
-        enTramo(tramo, centro + ancho / 2, 0),
+        enPlanta(tramo, centro - ancho / 2, 0),
+        enPlanta(tramo, centro - ancho / 2, -fondo),
+        enPlanta(tramo, centro + ancho / 2, -fondo),
+        enPlanta(tramo, centro + ancho / 2, 0),
       ]);
-      return seguidos([enTramo(tramo, 0, 0), ...puntos, enTramo(tramo, tramo.largo, 0)]);
+      return seguidos([enPlanta(tramo, 0, 0), ...puntos, enPlanta(tramo, tramo.largo, 0)]);
     }),
   );
 }
@@ -80,10 +80,10 @@ const salientes = (tramo: Tramo, detalles: readonly Detalle[]): Lado[] =>
       const centro = tramo.largo / 2 - puesto;
       const [desde, hasta] = [centro - ancho / 2, centro + ancho / 2];
       return seguidos([
-        enTramo(tramo, desde, 0),
-        enTramo(tramo, desde, vuelo),
-        enTramo(tramo, hasta, vuelo),
-        enTramo(tramo, hasta, 0),
+        enPlanta(tramo, desde, 0),
+        enPlanta(tramo, desde, vuelo),
+        enPlanta(tramo, hasta, vuelo),
+        enPlanta(tramo, hasta, 0),
       ]);
     });
   });
@@ -93,15 +93,10 @@ const columnas = (tramo: Tramo, detalles: readonly Detalle[]): Poste[] =>
     if (detalle.tipo !== 'columna' || detalle.base >= SOBRE_LA_CABEZA) return [];
     const { en, ancho, separacion, pedestal } = detalle;
     return en.map((puesto) => ({
-      centro: enTramo(tramo, tramo.largo / 2 - puesto, separacion),
+      centro: enPlanta(tramo, tramo.largo / 2 - puesto, separacion),
       radio: (ancho / 2) * (pedestal ? ANCHO_CON_PEDESTAL : 1),
     }));
   });
-
-function enTramo(tramo: Tramo, largo: number, fuera: number): Punto {
-  const [x, , z] = ubicar(tramo, largo, 0, fuera);
-  return { x, z };
-}
 
 const seguidos = (puntos: readonly Punto[]): Lado[] =>
   puntos.slice(1).flatMap((b, i): Lado[] => {

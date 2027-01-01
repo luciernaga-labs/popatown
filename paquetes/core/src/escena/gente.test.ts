@@ -1,32 +1,12 @@
 import { InstancedMesh, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { expect, test } from 'vitest';
-import type { Ciudad, Coordenada } from '../ciudad/contrato.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import type { Ciudad } from '../ciudad/contrato.ts';
+import { crearCiudad, en, proyeccion } from '../pruebas/ciudad.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
 import { crearGente } from './gente.ts';
 import { crearVista } from './vista.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
-const en = (x: number, z: number): Coordenada => proyeccion.aCoordenada({ x, z });
-const ciudad: Ciudad = {
-  id: 'prueba',
-  nombre: 'Prueba',
-  origen: [0, 0],
-  estilo: {
-    pisosPorDefecto: 2,
-    alturaPiso: 3,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0,
-      techo: 0,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 0,
-    },
-  },
-  edificios: [],
+const ciudad = crearCiudad({
   vias: [{ id: 'sendero', trazado: [en(-40, 0), en(40, 0)], ancho: 3, superficie: 'piedra' }],
   gente: {
     personajes: {
@@ -36,8 +16,7 @@ const ciudad: Ciudad = {
     alcance: 100,
     semilla: 3,
   },
-  creditos: [],
-};
+});
 const crear = (otra: Ciudad, tactil = false) =>
   crearGente(otra, crearRelieve(otra, proyeccion), proyeccion, tactil);
 const mirar = (desde: Vector3, hacia: Vector3) => {

@@ -1,8 +1,8 @@
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { rodea } from '../malla/poligonos.ts';
+import { type Linea, metrosALinea } from '../mapa/medir.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { partirCuadras } from './cuadras.ts';
-import { type Linea, metrosALinea } from './medir.ts';
 
 /** En qué lugar conocido se está o, si no hay ninguno, en qué calle. */
 export interface Donde {

@@ -1,6 +1,7 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ave, SePosa } from '../ciudad/contrato.ts';
-import { giroCorto, suavizar } from '../gente/persona.ts';
+import { suavizar } from '../gente/persona.ts';
+import { giroCorto, rumboA } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { aletear, COLA_QUIETA, type PosturaDeAve } from './ave.ts';
 import { type Percha, posada, viajar } from './paloma.ts';
@@ -133,7 +134,7 @@ export function posarAve(
   };
   const [antes, ahora, despues] = [en(va - 0.04), en(va), en(va + 0.04)];
   const plano = Math.hypot(despues.x - antes.x, despues.z - antes.z);
-  const viaje = Math.atan2(a.x - de.x, de.z - a.z);
+  const viaje = rumboA(de, a);
   const saliendo = 1 - Math.min(va / GIRAR, 1);
   const llegando = 1 - Math.min((dura - va) / GIRAR, 1);
   const alas = Math.min(Math.min(va, dura - va) / ABRIRSE, 1);

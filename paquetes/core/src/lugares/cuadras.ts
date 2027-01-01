@@ -1,6 +1,6 @@
 import type { Ciudad } from '../ciudad/contrato.ts';
+import { entrePuntos, type Linea, metrosEntre, parteDe, pedazosDe } from '../mapa/medir.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
-import { entrePuntos, type Linea, metrosEntre, parteDe, pedazosDe } from './medir.ts';
 
 /** Un tramo de calle con nombre, de un cruce al otro. */
 export interface Cuadra {

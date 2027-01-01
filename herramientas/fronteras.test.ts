@@ -43,6 +43,7 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
     ...['ciudad', 'mapa', 'choques', 'luz', 'calendario', 'afluencia'],
     ...['animales', 'negocios', 'tiempo', 'transito'],
   ],
+  pruebas: ['ciudad', 'mapa'],
 };
 
 const leerCodigo = (carpeta: string) =>
@@ -137,6 +138,15 @@ describe('core', () => {
         leerImportaciones(codigo).some((de) => de.startsWith('../audio/')),
     );
     expect(cargan.map(({ ruta }) => ruta)).toEqual([]);
+  });
+
+  test('solo las pruebas usan la ciudad de prueba', () => {
+    const usan = archivos.filter(
+      ({ ruta, codigo }) =>
+        !ruta.endsWith('.test.ts') &&
+        leerImportaciones(codigo).some((de) => /(^|\/)pruebas\//.test(de)),
+    );
+    expect(usan.map(({ ruta }) => ruta)).toEqual([]);
   });
 
   test('solo la escena hace pausas', () => {

@@ -14,6 +14,7 @@ import {
   revisarCiudad,
   type Suelo,
 } from './index.ts';
+import { SIN_COLOR, SIN_LUZ } from './pruebas/ciudad.ts';
 
 const ciudad: Ciudad = {
   id: 'prueba',
@@ -22,16 +23,7 @@ const ciudad: Ciudad = {
   estilo: {
     pisosPorDefecto: 2,
     alturaPiso: 3,
-    colores: {
-      cielo: 0,
-      suelo: 0,
-      via: 0,
-      muro: 0,
-      techo: 0,
-      carpinteria: 0,
-      hierro: 0,
-      piedra: 0,
-    },
+    colores: SIN_COLOR,
   },
   edificios: [
     {
@@ -573,22 +565,7 @@ describe('revisión de la ciudad', () => {
   test('revisa el alumbrado', () => {
     const horario = { prende: 18, apaga: 6, demora: 0.5 };
     const luz: Luz = {
-      utc: 0,
-      diaDelAno: 1,
-      entrada: 9,
-      ritmo: [{ desde: 0, segundosPorHora: 60 }],
-      nubes: { vueltas: [0, 0], inicio: [0, 0] },
-      ambientes: [
-        {
-          hora: 0,
-          sol: { color: 0, intensidad: 0 },
-          relleno: { cielo: 0, piso: 0, intensidad: 0 },
-          cielo: { alto: 0, medio: 0, horizonte: 0 },
-          nubes: { borde: 0, centro: 0, cantidad: 0 },
-          niebla: { color: 0, densidad: 0 },
-          exposicion: 1,
-        },
-      ],
+      ...SIN_LUZ,
       alumbrado: {
         grupos: {
           calle: { color: 0xffffff, intensidad: 1, horario, alturas: [-1, 0, 4, 8] },

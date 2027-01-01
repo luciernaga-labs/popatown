@@ -2,22 +2,14 @@ import { expect, test } from 'vitest';
 import type { Edificio, Estilo, Medida, Pieza } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { SIN_COLOR } from '../pruebas/ciudad.ts';
 import { ponerEdificio } from './edificio.ts';
 import { ponerTelas } from './telas.ts';
 
 const estilo: Estilo = {
   pisosPorDefecto: 1,
   alturaPiso: 3,
-  colores: {
-    cielo: 0,
-    suelo: 0,
-    via: 0,
-    muro: 0,
-    techo: 0,
-    carpinteria: 0,
-    hierro: 0,
-    piedra: 0,
-  },
+  colores: SIN_COLOR,
 };
 const proyeccion = crearProyeccion([0, 0]);
 const esquina = (x: number, z: number) => proyeccion.aCoordenada({ x, z });

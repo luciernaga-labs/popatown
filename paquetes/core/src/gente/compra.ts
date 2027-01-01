@@ -1,5 +1,6 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ciudad, Venta } from '../ciudad/contrato.ts';
+import { rumboA } from '../mapa/medir.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
@@ -93,8 +94,6 @@ const PARADA = 50;
 /** Segundos que quien acaba de comprar alcanza a alejarse antes de que el carrito arranque. */
 const SE_ALEJA = 4;
 const VELOCIDAD = { minima: 1, mas: 0.2 };
-
-const rumboA = (desde: Punto, hasta: Punto) => Math.atan2(hasta.x - desde.x, desde.z - hasta.z);
 
 /** Quienes compran, en el sitio donde descansan. Empiezan y terminan ahí cada compra. */
 export function sacarCompradores(
