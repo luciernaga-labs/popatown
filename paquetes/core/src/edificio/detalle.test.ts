@@ -147,6 +147,15 @@ describe('vanos hondos', () => {
     expect(promedio(puntos.map(({ x }) => x))).toBeCloseTo(-3);
   });
 
+  test('el piso de un vano con marco no parpadea con el peldaño que tiene a su altura', () => {
+    const conMarco = { ...vano, base: 0.15, fondo: 0.3, marco: { ancho: 0.3 } } as const;
+    const afuera = dibujar('norte', [conMarco]).filter(({ z }) => z < -5.05);
+    const adentro = dibujar('norte', [conMarco]).filter(({ z }) => z > -4.95);
+    const estaEn = (alto: number) => (punto: { y: number }) => Math.abs(punto.y - alto) < 1e-4;
+    expect(afuera.some(estaEn(0.16))).toBe(true);
+    expect(adentro.some(estaEn(0.16))).toBe(true);
+  });
+
   test('una moldura corrida no cruza una puerta honda, pero sí una a ras', () => {
     const zocalo = { tipo: 'relieve', base: 0, alto: 0.5, vuelo: 0.05 } as const;
     const puerta = { tipo: 'vano', en: [0], ancho: 2, base: 0, alto: 3 } as const;
