@@ -11,6 +11,7 @@ import { arbolesDelMolino } from './arboles/molino.ts';
 import { arboles, especies } from './arboles/parque-caldas.ts';
 import { arbolesDeLaPlaza } from './arboles/plaza-de-la-biblioteca.ts';
 import { palmaDelHotel, palmasDeSanFrancisco } from './arboles/san-francisco.ts';
+import { arbolesDelUlloa, especiesDelUlloa } from './arboles/ulloa.ts';
 import { aves } from './aves.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
 import { basurita } from './basurita.ts';
@@ -22,7 +23,10 @@ import { hojas } from './fachadas/hojas.ts';
 import { lotesDeLaCalle5 } from './fachadas/lotes-de-la-calle-5.ts';
 import { lotesDeLaCalle6 } from './fachadas/lotes-de-la-calle-6.ts';
 import { lotesDeLaCalle7 } from './fachadas/lotes-de-la-calle-7.ts';
+import { lotesDeLaCalle7A } from './fachadas/lotes-de-la-calle-7-a.ts';
+import { lotesDeLaCalle7B } from './fachadas/lotes-de-la-calle-7-b.ts';
 import { lotesDeLaCalle7C } from './fachadas/lotes-de-la-calle-7-c.ts';
+import { lotesDeLaCalle7D } from './fachadas/lotes-de-la-calle-7-d.ts';
 import { lotesDeLaCarrera6 } from './fachadas/lotes-de-la-carrera-6.ts';
 import { lotesDeLaCarrera9 } from './fachadas/lotes-de-la-carrera-9.ts';
 import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
@@ -153,6 +157,9 @@ const casas = alinearCasas(
         ...lotesDeLaCalle6,
         ...lotesDeLaCalle7,
         ...lotesDeLaCalle7C,
+        ...lotesDeLaCalle7D,
+        ...lotesDeLaCalle7B,
+        ...lotesDeLaCalle7A,
         ...lotesSinMapa,
         ...lotesDeLaCarrera9,
         ...lotesDeLaCarrera6,
@@ -273,7 +280,7 @@ export const popayan: Ciudad = {
   semaforos,
   cebras,
   dibujos,
-  especies: { ...especies, ...especiesDeLaCarrera11 },
+  especies: { ...especies, ...especiesDeLaCarrera11, ...especiesDelUlloa },
   arboles: [
     ...arboles,
     ...arbolesDelMolino,
@@ -283,6 +290,7 @@ export const popayan: Ciudad = {
     palmaDelHotel,
     ...arbolesDelNegret,
     ...arbolesDeLaHerreria,
+    ...arbolesDelUlloa,
   ],
   modelos: {
     ...modelos,

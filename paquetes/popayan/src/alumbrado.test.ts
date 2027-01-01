@@ -29,7 +29,7 @@ describe('la noche', () => {
       /-(norte|sur|oriente|occidente)(-\d+)+$/.test(id),
     );
     // Si cambia, alguien puso o quitó un farol, o `conFocos` dejó de reconocer su vidrio.
-    expect(dePared).toHaveLength(611);
+    expect(dePared).toHaveLength(652);
   });
 
   test.each([

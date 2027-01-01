@@ -3,10 +3,10 @@ import { popayan } from '@popatown/popayan';
 import { expect, test } from 'vitest';
 
 /**
- * Lo que puede pesar la ciudad. El 31 de diciembre de 2026 tenía 1.192.000 triángulos y 73,3 MB. El margen es lo que
+ * Lo que puede pesar la ciudad. El 1 de enero de 2027 tenía 1.108.000 triángulos y 73,5 MB. El margen es lo que
  * pesan los dos edificios más cargados, el teatro y San Francisco: cabe trabajo normal, y lo grande se decide antes.
  */
-const TOPES: Peso = { triangulos: 1_223_000, megas: 75.8 };
+const TOPES: Peso = { triangulos: 1_139_000, megas: 75.8 };
 const CUANTOS = 10;
 
 const escribir = (valor: number, decimales = 0) =>
