@@ -32,11 +32,16 @@ import { calle6Carrera7 } from './calle-6-carrera-7.ts';
 import { calle6Carrera8 } from './calle-6-carrera-8.ts';
 import { calle6Carrera9 } from './calle-6-carrera-9.ts';
 import { calle6Carrera10A } from './calle-6-carrera-10a.ts';
+import { calle7Carrera2 } from './calle-7-carrera-2.ts';
+import { calle7Carrera3 } from './calle-7-carrera-3.ts';
 import { calle7Carrera4 } from './calle-7-carrera-4.ts';
 import { calle7Carrera5 } from './calle-7-carrera-5.ts';
 import { calle7Carrera6 } from './calle-7-carrera-6.ts';
 import { calle7Carrera7 } from './calle-7-carrera-7.ts';
 import { calle7Carrera8 } from './calle-7-carrera-8.ts';
+import { calle7Carrera9 } from './calle-7-carrera-9.ts';
+import { calle7Carrera10 } from './calle-7-carrera-10.ts';
+import { calle7Carrera10A } from './calle-7-carrera-10a.ts';
 import { carrera2Norte } from './carrera-2-norte.ts';
 import { carrera3 } from './carrera-3.ts';
 import { carrera4 } from './carrera-4.ts';
@@ -110,8 +115,12 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   calle6Carrera8,
   calle6Carrera9,
   calle6Carrera10A,
+  calle7Carrera2,
+  calle7Carrera3,
   calle7Carrera7,
   calle7Carrera8,
+  calle7Carrera10,
+  calle7Carrera10A,
   carrera2Norte,
   carrera3,
   carrera4,
@@ -145,6 +154,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera6Sur,
   calle7Carrera4,
   calle7Carrera5,
+  calle7Carrera9,
 ];
 
 /** Triángulos que puede tener un edificio, para celular. */

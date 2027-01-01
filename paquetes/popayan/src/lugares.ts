@@ -54,6 +54,7 @@ export const lugares: readonly LugarConocido[] = [
   { nombre: 'Iglesia de San Agustín', partes: ['edificio-558023042'] },
   { nombre: 'Iglesia de La Encarnación', partes: ['edificio-558082364'] },
   { nombre: 'Colegio Mayor del Cauca', partes: ['conjunto-7969313'] },
+  { nombre: 'Teatro Bolívar', partes: ['calle-7-sur-k3-1'] },
   { nombre: 'Casa de la Cultura', partes: ['conjunto-10303008'] },
   {
     nombre: 'Iglesia de Santo Domingo',

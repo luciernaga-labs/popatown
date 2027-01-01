@@ -124,7 +124,7 @@ describe('los lugares', () => {
   test('todos se alcanzan a oír desde algún sitio de la ciudad', () => {
     const oidos = new Set<string | undefined>();
     for (let x = -440; x <= 800; x += 4) {
-      for (let z = -510; z <= 330; z += 4) {
+      for (let z = -510; z <= 380; z += 4) {
         if (choques.cabe({ x, z }, RADIO_JUGADOR)) oidos.add(nombre(x, z));
       }
     }
