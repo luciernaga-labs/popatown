@@ -37,6 +37,7 @@ import { escogerOpciones } from './arcilla.ts';
 import { crearCompras, lugarDePapel, type Papel, posarPapel } from './compras.ts';
 import { crearCopia, crearCopias, crearMaterialDeGente } from './copias.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
+import { orientarHueso } from './huesos.ts';
 import { ALTO_MANCHA, crearManchas } from './manchas.ts';
 import { crearModelos, type Escala, type Nivel } from './piezas.ts';
 import { crearSombrillas } from './sombrillas.ts';
@@ -789,9 +790,6 @@ function encoger(matriz: Matrix4, tamano: number, { x, y, z }: Vector3Like): Mat
 
 const SIN_ESTIRAR: Escala = [1, 1, 1];
 const estirar = new Vector3();
-const arriba = new Vector3();
-const lado = new Vector3();
-const frente = new Vector3();
 
 function acomodar(
   matriz: Matrix4,
@@ -800,11 +798,7 @@ function acomodar(
   [ancho, alto, fondo]: Escala,
   corrido: Punto & { readonly y: number },
 ): Matrix4 {
-  arriba.set(...hueso.arriba);
-  lado.crossVectors(arriba, frente.set(...hueso.frente)).normalize();
-  frente.crossVectors(lado, arriba);
-  matriz.makeBasis(lado, arriba, frente);
-  matriz.scale(estirar.set(altura * ancho, altura * alto, altura * fondo));
+  orientarHueso(matriz, hueso).scale(estirar.set(altura * ancho, altura * alto, altura * fondo));
   const [x, y, z] = hueso.origen;
   return matriz.setPosition(x + corrido.x, y + corrido.y, z + corrido.z);
 }
