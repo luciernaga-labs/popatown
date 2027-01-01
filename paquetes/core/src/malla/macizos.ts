@@ -24,18 +24,22 @@ const PASOS_MAXIMOS = 8;
 /**
  * Quita de la malla, desde ese número de `posiciones`, los triángulos que quedaron metidos en un bloque suyo o en uno de
  * los `otros`: el extremo de una viga dentro del muro, la tapa de un zócalo bajo la pilastra. Devuelve a dónde fue a dar
- * cada vértice.
+ * cada vértice. Con `porLosDosLados`, solo los que tienen tapada también la espalda.
  */
 export function quitarTapadas(
   { posiciones, normales, colores, bloques }: Malla,
   desde = 0,
   otros: readonly Macizo[] = [],
+  porLosDosLados = false,
 ): (vertice: number) => number {
   const estaAdentro = buscador(bloques.map(aMacizo), otros);
   const quitados: number[] = [];
   let queda = desde;
   for (let i = desde; i < posiciones.length; i += 9) {
-    if (estaTapado(posiciones, i, estaAdentro)) {
+    const tapado =
+      estaTapado(posiciones, i, estaAdentro, AL_FRENTE) &&
+      (!porLosDosLados || estaTapado(posiciones, i, estaAdentro, -AL_FRENTE));
+    if (tapado) {
       quitados.push(i / 3);
       continue;
     }
@@ -86,8 +90,13 @@ function buscador(bloques: readonly Macizo[], otros: readonly Macizo[]): Buscado
   };
 }
 
-/** Si todo lo que la cara tiene justo al frente queda dentro de algún macizo. */
-function estaTapado(posiciones: readonly number[], i: number, estaAdentro: Buscador): boolean {
+/** Si todo lo que la cara tiene a esos metros hacia el frente queda dentro de algún macizo. */
+function estaTapado(
+  posiciones: readonly number[],
+  i: number,
+  estaAdentro: Buscador,
+  metros: number,
+): boolean {
   // Sin listas de paso: esto corre en cada triángulo de la ciudad, y casi todos salen en la primera pregunta.
   const ax = posiciones[i] ?? 0;
   const ay = posiciones[i + 1] ?? 0;
@@ -101,7 +110,7 @@ function estaTapado(posiciones: readonly number[], i: number, estaAdentro: Busca
   const nx = uy * vz - uz * vy;
   const ny = uz * vx - ux * vz;
   const nz = ux * vy - uy * vx;
-  const frente = AL_FRENTE / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+  const frente = metros / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
   const x = ax + nx * frente;
   const y = ay + ny * frente;
   const z = az + nz * frente;

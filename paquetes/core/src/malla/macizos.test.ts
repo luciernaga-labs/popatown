@@ -95,3 +95,24 @@ test('tapa también lo que viene de afuera, y respeta lo que ya estaba', () => {
   quitarTapadas(malla, antes, [piso]);
   expect(caras(malla)).toBe(12 + 10);
 });
+
+test('lo que se ve por los dos lados se queda si uno está al aire', () => {
+  const pegada = (z: number, porLosDosLados: boolean) => {
+    const malla = new Malla();
+    ponerCubo(malla, [0, 0, 0]);
+    const antes = malla.posiciones.length;
+    malla.trianguloSuave(
+      [
+        { en: [0.2, 0.2, z], hacia: [0, 0, 1], color: 0 },
+        { en: [0.8, 0.2, z], hacia: [0, 0, 1], color: 0 },
+        { en: [0.5, 0.8, z], hacia: [0, 0, 1], color: 0 },
+      ],
+      0,
+    );
+    quitarTapadas(malla, antes, [], porLosDosLados);
+    return caras(malla) - 12;
+  };
+  expect(pegada(0, false)).toBe(0);
+  expect(pegada(0, true)).toBe(1);
+  expect(pegada(0.5, true)).toBe(0);
+});

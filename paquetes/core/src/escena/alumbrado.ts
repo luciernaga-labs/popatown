@@ -179,11 +179,25 @@ function uniformesDe({ grupos }: Alumbrado) {
 const VERTICES = {
   common: `
     varying vec4 vLuz;
+    #ifdef CON_REVES
+      varying vec4 vLuzDelReves;
+    #endif
     uniform float nivelDeLuz;
     uniform sampler2D pisosDeLuz;
-    uniform vec4 sitioDePisos;`,
-  // Un muro lee el mapa 1,2 m hacia afuera: así solo alumbra la cara que mira al farol. Lo que está
-  // más alto que un farol y mira al cielo recibe muy poco, y lo que mira al piso, la mitad.
+    uniform vec4 sitioDePisos;
+    // Un muro lee el mapa 1,2 m hacia afuera: así solo alumbra la cara que mira al farol. Lo que está
+    // más alto que un farol y mira al cielo recibe muy poco, y lo que mira al piso, la mitad.
+    vec4 luzHacia(vec3 cara, vec3 enMundo) {
+      vec2 dondeLee = enMundo.xz + cara.xz * 1.2;
+      // De día nadie lo usa, y así no se lee la textura.
+      float sobreElPiso = nivelDeLuz > 0.0
+        ? enMundo.y - texture2D(pisosDeLuz, (dondeLee - sitioDePisos.xy) * sitioDePisos.zw).r
+        : 0.0;
+      float recibe = cara.y > 0.0
+        ? mix(1.0, 0.15, smoothstep(0.3, 0.8, cara.y) * step(3.0, sobreElPiso))
+        : mix(1.0, 0.5, smoothstep(0.3, 0.8, -cara.y));
+      return vec4(dondeLee, sobreElPiso, recibe);
+    }`,
   project_vertex: `
     vec4 enMundo = vec4(transformed, 1.0);
     #ifdef USE_BATCHING
@@ -194,15 +208,10 @@ const VERTICES = {
     #endif
     enMundo = modelMatrix * enMundo;
     vec3 cara = transformDirectionByInverseViewMatrix(transformedNormal, viewMatrix);
-    vec2 dondeLee = enMundo.xz + cara.xz * 1.2;
-    // De día nadie lo usa, y así no se lee la textura.
-    float sobreElPiso = nivelDeLuz > 0.0
-      ? enMundo.y - texture2D(pisosDeLuz, (dondeLee - sitioDePisos.xy) * sitioDePisos.zw).r
-      : 0.0;
-    float recibe = cara.y > 0.0
-      ? mix(1.0, 0.15, smoothstep(0.3, 0.8, cara.y) * step(3.0, sobreElPiso))
-      : mix(1.0, 0.5, smoothstep(0.3, 0.8, -cara.y));
-    vLuz = vec4(dondeLee, sobreElPiso, recibe);`,
+    vLuz = luzHacia(cara, enMundo.xyz);
+    #ifdef CON_REVES
+      vLuzDelReves = luzHacia(-cara, enMundo.xyz);
+    #endif`,
 };
 
 const PIXELES = {
@@ -210,6 +219,9 @@ const PIXELES = {
   common: `
     #define CON_ALUMBRADO
     varying vec4 vLuz;
+    #ifdef CON_REVES
+      varying vec4 vLuzDelReves;
+    #endif
     uniform sampler2D mapaDeLuz;
     uniform vec4 sitioDeLuz;
     uniform float nivelDeLuz;
@@ -220,10 +232,14 @@ const PIXELES = {
     }`,
   emissivemap_fragment: `
     if (nivelDeLuz > 0.0) {
-      vec4 luz = leerLuz(vLuz.xy);
-      vec4 altura = vec4(vLuz.z);
+      vec4 suya = vLuz;
+      #ifdef CON_REVES
+        if (!gl_FrontFacing) suya = vLuzDelReves;
+      #endif
+      vec4 luz = leerLuz(suya.xy);
+      vec4 altura = vec4(suya.z);
       luz *= luz * smoothstep(desdeLuz, llenoLuz, altura) * (1.0 - smoothstep(bajaLuz, hastaLuz, altura));
-      totalEmissiveRadiance += diffuseColor.rgb * vLuz.w
+      totalEmissiveRadiance += diffuseColor.rgb * suya.w
         * (coloresDeLuz[0] * luz.r + coloresDeLuz[1] * luz.g + coloresDeLuz[2] * luz.b + coloresDeLuz[3] * luz.a);
       #ifdef USE_COLOR
         totalEmissiveRadiance += diffuseColor.rgb * (1.0 - vColor.a) * nivelDeLuz;

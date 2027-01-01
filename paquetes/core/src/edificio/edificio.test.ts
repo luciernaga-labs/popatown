@@ -159,7 +159,7 @@ test('una casa con receta simple se sigue dibujando igual', () => {
     valores.reduce((total, valor, i) => total + valor * ((i % 97) + 1), 0);
   // Eran 676 antes de quitar las caras que quedan dentro del muro o de otra pieza.
   expect(malla.posiciones.length / 9).toBe(588);
-  expect(suma(malla.posiciones)).toBeCloseTo(-545205.35823, 3);
+  expect(suma(malla.posiciones)).toBeCloseTo(-546761.43423, 3);
   expect(suma(malla.normales)).toBeCloseTo(-6776.39017, 3);
   expect(suma(malla.colores)).toBeCloseTo(1213.24706, 3);
 });

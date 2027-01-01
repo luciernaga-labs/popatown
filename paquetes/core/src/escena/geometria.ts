@@ -4,7 +4,9 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
+  FrontSide,
   MeshLambertMaterial,
+  type Side,
   SRGBColorSpace,
 } from 'three';
 import type { Malla } from '../malla/malla.ts';
@@ -22,8 +24,8 @@ export function aGeometria(malla: Malla): BufferGeometry {
 }
 
 /** Si solo diera sombra una cara, la luz se colaría en una línea entre el alero y el muro. */
-export const crearMaterial = () =>
-  new MeshLambertMaterial({ vertexColors: true, shadowSide: DoubleSide });
+export const crearMaterial = (side: Side = FrontSide) =>
+  new MeshLambertMaterial({ vertexColors: true, shadowSide: DoubleSide, side });
 
 /**
  * En 16 bits: con 8, la luz de los muros cambiaría de tono. Llevan cuatro números por vértice porque con

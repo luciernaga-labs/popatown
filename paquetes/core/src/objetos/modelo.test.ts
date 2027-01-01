@@ -109,6 +109,10 @@ describe('armar', () => {
     const frentes = ternas(armar([lamina]).normales).map(([, , z]) => Math.round(z));
     expect(frentes.filter((z) => z === 1)).toHaveLength(6);
     expect(frentes.filter((z) => z === -1)).toHaveLength(6);
+    const caras = (pieza: Pieza) => armar([pieza], true).posiciones.length / 9;
+    expect(caras(lamina)).toBe(2);
+    // Cada lado lleva su color: con una sola cara se perdería uno.
+    expect(caras({ ...lamina, tonos: { arriba: 0xffffff, abajo: 0 } })).toBe(4);
   });
 });
 

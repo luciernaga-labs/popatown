@@ -54,7 +54,10 @@ export async function inventariar(ciudad: Ciudad): Promise<Inventario> {
   const poner = (
     objetos: NonNullable<Ciudad['objetos']>,
     agujas?: ReturnType<typeof reunirManecillas>,
-  ) => pesar(crearObjetos({ ...ciudad, objetos }, relieve, proyeccion, true, agujas)?.malla);
+  ) => {
+    const suyos = crearObjetos({ ...ciudad, objetos }, relieve, proyeccion, true, agujas);
+    return pesar(new Group().add(...(suyos?.mallas ?? [])));
+  };
   const sembrar = (arboles: NonNullable<Ciudad['arboles']>) =>
     pesar(crearArboles({ ...ciudad, arboles }, relieve, proyeccion, true, brisa));
 

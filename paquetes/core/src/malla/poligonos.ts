@@ -21,6 +21,8 @@ import { type Caja, cajaDe, seTocan } from './cajas.ts';
 export type Anillo = readonly Punto[];
 
 const DECIMALES = 3;
+/** Metros cuadrados. Un doblez menor es solo el redondeo de los números. */
+const DERECHO = 1e-9;
 /** En metros. Debe ser menor que lo que sobresalen los vanos, o el muro los taparía. */
 const TOLERANCIA_RECTA = 0.02;
 /** Metros que una curva puede apartarse del círculo: más fino solo suma triángulos. */
@@ -36,6 +38,25 @@ export function giro(anillo: Anillo): number {
     return suma + a.x * b.z - b.x * a.z;
   }, 0);
 }
+
+/** Si no tiene entradas y gira como los contornos del core. */
+export const esConvexo = (anillo: Anillo) =>
+  giro(anillo) > 0 && dobleces(anillo).every((uno) => uno >= 0);
+
+/** Sin los puntos repetidos y seguidos, a menos de esos metros. */
+export const sinRepetir = (anillo: Anillo, metros = 0): Anillo =>
+  anillo.filter((p, i) => {
+    const antes = anillo.at(i - 1) ?? p;
+    return Math.hypot(p.x - antes.x, p.z - antes.z) > metros;
+  });
+
+/** Cuánto dobla en cada punto: positivo si sale, cero si sigue derecho y negativo si es una entrada. */
+const dobleces = (anillo: Anillo): number[] =>
+  anillo.map((b, i) => {
+    const [a, c] = [anillo.at(i - 1) ?? b, anillo[(i + 1) % anillo.length] ?? b];
+    const doblez = (b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x);
+    return Math.abs(doblez) < DERECHO ? 0 : doblez;
+  });
 
 /** Pone el contorno en un sentido y los patios en el contrario, para que "afuera" sea siempre el mismo lado. */
 export function orientar([contorno = [], ...patios]: readonly Anillo[]): Anillo[] {
@@ -185,8 +206,9 @@ export function recortarACaja(anillos: readonly Anillo[], { x0, x1, z0, z1 }: Ca
 export function triangular(mayor: readonly Anillo[], menor: readonly Anillo[]): Punto[][] {
   const [unico = []] = mayor;
   if (mayor.length === 1 && menor.length === 0 && unico.length === 3) return [unico.map(redondear)];
-  const rectangulo = mayor.length === 1 && menor.length === 0 && partirRectangulo(unico);
-  if (rectangulo) return rectangulo;
+  const entero = mayor.length === 1 && menor.length === 0;
+  const sencillo = entero && (partirRectangulo(unico) ?? partirConvexo(unico));
+  if (sencillo) return sencillo;
   // El árbol ya dice de qué borde es cada hueco; buscarlo comparándolos todos es muy lento en el suelo.
   const arbol = new PolyTreeD();
   booleanOpDWithPolyTree(
@@ -220,6 +242,19 @@ function partirRectangulo(anillo: Anillo): Punto[][] | undefined {
     [a, b, c],
     [a, c, d],
   ];
+}
+
+/** Sin entradas basta un abanico desde la primera punta. */
+function partirConvexo(anillo: Anillo): Punto[][] | undefined {
+  const puntos = sinRepetir(anillo.map(redondear));
+  const dobla = dobleces(puntos);
+  const puntas = puntos.filter((_, i) => dobla[i] !== 0);
+  const [primera] = puntas;
+  if (!primera || !esConvexo(puntos)) return undefined;
+  return puntas.slice(1, -1).flatMap((punta, i) => {
+    const otra = puntas[i + 2];
+    return otra ? [[primera, punta, otra]] : [];
+  });
 }
 
 /** Un borde con sus huecos, y las islas que haya dentro de esos huecos. */
