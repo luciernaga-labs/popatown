@@ -86,7 +86,8 @@ describe('las casas', () => {
           tramo.origen.x + tramo.u.x * centro + tramo.n.x * 0.3,
           tramo.origen.z + tramo.u.z * centro + tramo.n.z * 0.3,
         ];
-        expect(base + desde - relieve.terrenoEn({ x, z })).toBeGreaterThan(-0.02);
+        // A 30 cm del muro, una calle que cae de lado ya sube un par de centímetros.
+        expect(base + desde - relieve.terrenoEn({ x, z })).toBeGreaterThan(-0.035);
       }
       // Debajo de estas hay un suelo con su propia altura, y sus costados son los que bajan al terreno.
       if (

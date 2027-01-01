@@ -7,7 +7,7 @@ import {
   type Via,
 } from '@popatown/core';
 import { ORIGEN } from '../origen.ts';
-import { terreno } from '../terreno.ts';
+import { ESCALA, terreno } from '../terreno.ts';
 import { AGUA, coordenada, type Metros, orillas, prado, zona } from './humilladero.ts';
 
 // El río Molino entre la carrera 9 y la calle 1, y el lote vacío al sur de la Casa de la Moneda. El curso del río y
@@ -16,7 +16,7 @@ import { AGUA, coordenada, type Metros, orillas, prado, zona } from './humillade
 
 const { terrenoEn } = crearTerreno(terreno, crearProyeccion(ORIGEN));
 
-/** El agua se corta en cada puente: por encima pasa la calle. */
+/** El agua se corta en cada puente: por encima pasa la calle. Si la `ESCALA` sube, baja con las calles de la orilla. */
 export const RIO: readonly { readonly eje: readonly Metros[]; readonly cota: number }[] = [
   {
     eje: [
@@ -32,7 +32,7 @@ export const RIO: readonly { readonly eje: readonly Metros[]; readonly cota: num
       [-306.3, -437],
       [-314.6, -440],
     ],
-    cota: -11.8,
+    cota: Math.min(-11.8, -21.4 * ESCALA),
   },
   {
     eje: [
@@ -42,7 +42,7 @@ export const RIO: readonly { readonly eje: readonly Metros[]; readonly cota: num
       [-384.5, -466.1],
       [-412, -472.9],
     ],
-    cota: -12.6,
+    cota: Math.min(-12.6, -22.9 * ESCALA),
   },
 ];
 const ANCHO_DEL_RIO = 5.4;
