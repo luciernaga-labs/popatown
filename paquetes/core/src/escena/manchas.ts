@@ -22,7 +22,11 @@ function redonda(): BufferGeometry {
   const { count } = circulo.getAttribute('position');
   // El primer punto es el centro; los demás van en el borde.
   const colores = Array.from({ length: count }, (_, i) => [0, 0, 0, i === 0 ? 0.5 : 0]).flat();
-  return circulo.setAttribute('color', new Float32BufferAttribute(colores, 4));
+  // Sin lo que no usa: así comparte programa con la sombra de los carros, que tampoco lo trae.
+  return circulo
+    .deleteAttribute('normal')
+    .deleteAttribute('uv')
+    .setAttribute('color', new Float32BufferAttribute(colores, 4));
 }
 
 /** Cada anillo de la sombra de un carro, en partes de su medio ancho y su medio largo, y qué tan oscuro va. */

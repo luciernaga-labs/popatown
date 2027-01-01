@@ -1,9 +1,10 @@
-import { BufferGeometry, Group, Mesh } from 'three';
+import { Group, Mesh } from 'three';
 import type { Ciudad, Edificio } from '../ciudad/contrato.ts';
 import type { Apoyos } from '../edificio/apoyo.ts';
 import { empezarCuadro } from '../edificio/cuadro.ts';
 import type { Estimar } from '../estimadas/estimar.ts';
 import { type Caja, cajaDe } from '../malla/cajas.ts';
+import { Malla } from '../malla/malla.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
@@ -43,10 +44,14 @@ export function crearEdificios(
   const hojas = estilo.desgaste && modelos.length > 0 ? crearHojas(modelos) : undefined;
   if (estilo.desgaste) envejecer(material, estilo.desgaste, hojas);
   const grupo = new Group();
+  // Vacía, pero con los mismos datos que tendrán: de eso depende el programa que arma la tarjeta.
+  const vacia = aGeometria(new Malla());
+  if (estilo.desgaste) ponerGasto(vacia, { largo: [], alto: [], parte: [] });
   const faltan = new Set(
     repartirEnCuadros(edificios, proyeccion).map((vecinos) => {
-      const mesh = new Mesh(new BufferGeometry(), material);
+      const mesh = new Mesh(vacia, material);
       mesh.visible = false;
+      mesh.castShadow = mesh.receiveShadow = true;
       grupo.add(mesh);
       const caja = cajaDe(vecinos.flatMap(({ contorno }) => contorno.map(proyeccion.aMetros)));
       return { vecinos, mesh, caja };

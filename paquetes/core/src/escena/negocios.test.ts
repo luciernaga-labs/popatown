@@ -42,12 +42,14 @@ test('la escala agranda el objeto y le quita neblina en la misma medida', () => 
     expect.closeTo(3),
     expect.closeTo(3),
   ]);
-  const programa = { vertexShader: ShaderLib.lambert.vertexShader };
+  const { vertexShader, fragmentShader } = ShaderLib.lambert;
+  const programa = { vertexShader, fragmentShader, uniforms: {} };
   const { material } = objetos.malla;
   if (Array.isArray(material)) throw new Error('Es un solo material');
   material.onBeforeCompile(
     programa as Parameters<typeof material.onBeforeCompile>[0],
     {} as WebGLRenderer,
   );
-  expect(programa.vertexShader).toContain('vFogDepth /= length(batchingMatrix[0].xyz)');
+  expect(programa.vertexShader).toContain('length(batchingMatrix[0].xyz), nieblaPorTamano)');
+  expect(programa.uniforms).toMatchObject({ nieblaPorTamano: { value: 1 } });
 });

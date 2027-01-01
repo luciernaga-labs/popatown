@@ -3,7 +3,6 @@ import {
   CustomBlending,
   DataTexture,
   DataUtils,
-  Group,
   HalfFloatType,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
@@ -29,7 +28,6 @@ import { MAXIMO_DE_GRUPOS as CANALES } from '../ciudad/limites.ts';
 import type { Apoyos } from '../edificio/apoyo.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import type { Relieve } from '../suelo/relieve.ts';
-import { crearEstreno } from './estreno.ts';
 import { aGeometria } from './geometria.ts';
 import { agregar } from './programa.ts';
 
@@ -45,8 +43,8 @@ const PUNTO_DE_LUZ = 1;
 const PUNTO_DE_PISO = 4;
 
 export interface LucesDeNoche {
-  /** Los halos de los faroles y las ventanas encendidas. */
-  readonly grupo: Group;
+  /** Los halos de los faroles y las ventanas encendidas. Solo se ven cuando alguno está prendido. */
+  readonly mallas: readonly Mesh[];
   /** Hace que un material reciba la luz. Va después de cualquier otro cambio a su programa. */
   alumbrar(material: Material): void;
   /** Prende y apaga lo que toque a esa hora. */
@@ -82,14 +80,10 @@ export function crearLucesDeNoche(
   };
   const halos = crearHalos(focos, alumbrado);
   const ventanas = crearVidrios(ciudad, proyeccion, apoyos);
-  const grupo = new Group();
-  grupo.add(halos.malla, ventanas.malla);
-  const estrenar = crearEstreno([halos.malla.material, ventanas.malla.material]);
 
   let vez: number | undefined;
-  let lista = false;
   return {
-    grupo,
+    mallas: [halos.malla, ventanas.malla],
     alumbrar(material) {
       const [antes, clave] = [material.onBeforeCompile, material.customProgramCacheKey()];
       material.onBeforeCompile = (programa, pintor) => {
@@ -102,10 +96,6 @@ export function crearLucesDeNoche(
       material.customProgramCacheKey = () => `${clave}|alumbrado`;
     },
     poner(hora) {
-      if (!lista) {
-        lista = estrenar();
-        if (lista) vez = undefined;
-      }
       const ahora = Math.floor(hora * VECES_POR_HORA);
       if (ahora === vez) return;
       vez = ahora;
@@ -130,8 +120,8 @@ export function crearLucesDeNoche(
       );
       const hayFocos = uniformes.nivelDeLuz.value > 0;
       const prendidas = ventanas.poner(horaDeLuz);
-      halos.malla.visible = hayFocos || !lista;
-      ventanas.malla.visible = prendidas || !lista;
+      halos.malla.visible = hayFocos;
+      ventanas.malla.visible = prendidas;
     },
     nivel: () => uniformes.nivelDeLuz.value,
   };
@@ -319,6 +309,8 @@ function crearVidrios(ciudad: Ciudad, proyeccion: Proyeccion, apoyos: Apoyos) {
   const { color = 0, horario } = ciudad.luz?.alumbrado?.ventanas ?? {};
   const geometria = aGeometria(vidrios);
   const malla = new Mesh(geometria, new MeshBasicMaterial({ color }));
+  // Después del muro: van tan pegadas a él que de lejos quedan a la misma profundidad, y gana la última.
+  malla.renderOrder = 1;
   return {
     malla,
     /** Van en orden, así que basta con decir hasta dónde se dibuja. Dice si alguna está prendida. */

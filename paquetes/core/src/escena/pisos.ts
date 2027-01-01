@@ -9,7 +9,7 @@ import {
   Vector4,
 } from 'three';
 import type { Dibujo } from '../ciudad/contrato.ts';
-import { type Muestra, NEUTRO, pintarDibujo } from '../suelo/dibujos.ts';
+import { NEUTRO, pintarDibujo } from '../suelo/dibujos.ts';
 import { agregar } from './programa.ts';
 import { pedirManchas } from './ruido.ts';
 
@@ -20,34 +20,31 @@ const LECTURAS_DE_LADO = 4;
 /** Metros a los que se repiten las manchas y las calvas. */
 const REPETIR_MANCHAS = 13;
 
+export interface PisosPintados {
+  /** Le da a un material los dibujos del piso. La geometría debe traer en `piso` lo que anota `ponerSuelo`. */
+  vestir(material: MeshLambertMaterial): void;
+  /**
+   * Pinta los que falten, o solo los que estén en `cuales`. Entre un dibujo y otro llama a `ceder`, con la parte
+   * que lleva.
+   */
+  pintar(ceder: (parte: number) => Promise<void>, cuales?: ReadonlySet<number>): Promise<void>;
+}
+
 /**
- * Pinta los dibujos del piso en esos materiales, sin sumar triángulos ni llamadas: una textura con una capa por dibujo y
- * dos lecturas por píxel. La geometría debe traer en `piso` lo que anota `ponerSuelo`. Entre un dibujo y otro
- * llama a `ceder`, con la parte que lleva.
+ * Los dibujos del piso, sin sumar triángulos ni llamadas: una textura con una capa por dibujo y dos lecturas por
+ * píxel. Los materiales se pueden vestir antes de pintarlos.
  */
-export async function pintarPisos(
-  materiales: readonly MeshLambertMaterial[],
-  dibujos: readonly Dibujo[],
-  ceder: (parte: number) => Promise<void>,
-): Promise<void> {
-  if (dibujos.length === 0) return;
-  const muestras: Muestra[] = [];
-  for (const dibujo of dibujos) {
-    muestras.push(pintarDibujo(dibujo, LADO));
-    await ceder(muestras.length / dibujos.length);
-  }
+export function crearPisos(dibujos: readonly Dibujo[]): PisosPintados | undefined {
+  if (dibujos.length === 0) return undefined;
   const manchas = pedirManchas();
+  const puntos = new Uint8Array(LADO * LADO * 2 * dibujos.length);
+  const textura = apilar(puntos, dibujos.length);
+  const medidas = dibujos.map(() => new Vector4());
   const uniformes = {
-    dibujos: { value: apilar(muestras.map(({ datos }) => datos)) },
+    dibujos: { value: textura },
     manchas: { value: manchas },
     /** Largo y ancho de cada dibujo, dónde queda su eje (-1 si se repite) y desde qué mancha hay calvas. */
-    medidas: {
-      value: muestras.map(({ largo, ancho, eje = -1 }, i) => {
-        const dibujo = dibujos[i];
-        const calvas = dibujo?.tipo === 'cesped' ? dibujo.calvas : 0;
-        return new Vector4(1 / largo, 1 / ancho, eje, umbral(manchas.image.data, calvas));
-      }),
-    },
+    medidas: { value: medidas },
     otros: {
       value: dibujos.map((dibujo) => {
         if (dibujo.tipo === 'losetas') return new Color(dibujo.cinta);
@@ -92,7 +89,26 @@ export async function pintarPisos(
         diffuseColor.rgb = mix(diffuseColor.rgb, pintado, step(-0.5, vPiso.z));`,
     });
   };
-  for (const material of materiales) material.onBeforeCompile = alCompilar;
+  const faltan = new Map(dibujos.entries());
+  return {
+    vestir(material) {
+      material.onBeforeCompile = alCompilar;
+      // Cuántos son va escrito en el código: con otra cantidad es otro programa.
+      material.customProgramCacheKey = () => `pisos|${dibujos.length}`;
+    },
+    async pintar(ceder, cuales) {
+      const ahora = [...faltan].filter(([capa]) => cuales?.has(capa) ?? true);
+      for (const [i, [capa, dibujo]] of ahora.entries()) {
+        const { datos, largo, ancho, eje = -1 } = pintarDibujo(dibujo, LADO);
+        puntos.set(datos, capa * LADO * LADO * 2);
+        const calvas = dibujo.tipo === 'cesped' ? dibujo.calvas : 0;
+        medidas[capa]?.set(1 / largo, 1 / ancho, eje, umbral(manchas.image.data, calvas));
+        faltan.delete(capa);
+        await ceder((i + 1) / ahora.length);
+      }
+      if (ahora.length > 0) textura.needsUpdate = true;
+    },
+  };
 }
 
 /** Desde qué valor de mancha queda por encima esa parte del total. Con cero, ninguna llega. */
@@ -102,10 +118,8 @@ function umbral(manchas: ArrayLike<number> | null, parte: number): number {
   return (orden[Math.floor((1 - parte) * (orden.length - 1))] ?? 0) / 255;
 }
 
-function apilar(capas: readonly Uint8Array[]): DataArrayTexture {
-  const datos = new Uint8Array(LADO * LADO * 2 * capas.length);
-  for (const [i, capa] of capas.entries()) datos.set(capa, i * capa.length);
-  const textura = new DataArrayTexture(datos, LADO, LADO, capas.length);
+function apilar(datos: Uint8Array<ArrayBuffer>, capas: number): DataArrayTexture {
+  const textura = new DataArrayTexture(datos, LADO, LADO, capas);
   textura.format = RGFormat;
   textura.wrapS = textura.wrapT = RepeatWrapping;
   textura.magFilter = LinearFilter;
@@ -113,6 +127,5 @@ function apilar(capas: readonly Uint8Array[]): DataArrayTexture {
   textura.minFilter = LinearMipmapLinearFilter;
   textura.generateMipmaps = true;
   textura.anisotropy = LECTURAS_DE_LADO;
-  textura.needsUpdate = true;
   return textura;
 }

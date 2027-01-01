@@ -109,6 +109,7 @@ export function redactar(medicion: Medicion): string {
           ...repartirCarga(medicion, lienzo.carga),
           `Generar la ciudad: ${Math.round(lienzo.carga.generar)} ms`,
           `Lienzo: ${lienzo.ancho} × ${lienzo.alto}, densidad ${decimal(lienzo.densidad)}`,
+          `Programas de la tarjeta: ${lienzo.carga.alEntrar} para el primer cuadro, ${lienzo.programas} en total`,
           `Geometrías: ${lienzo.geometrias}; texturas: ${lienzo.texturas}`,
           `Peso de las mallas: ${decimal(lienzo.peso)} MB`,
         ]
@@ -130,7 +131,7 @@ function repartirCarga(
     ['leer y correr el código', evaluado - bajado],
     ['generar la ciudad', generar],
     ['pausas para la página', pausas],
-    ['armar los programas de la tarjeta', programas],
+    ['esperar los programas de la tarjeta', programas],
     ['subir todo y pintar el primer cuadro', subir],
   ];
   const explicado = partes.reduce((suma, [, ms]) => suma + ms, 0);
