@@ -26,7 +26,13 @@ const junto = ({ en, giro }: Objeto, desde: readonly [x: number, z: number]): Co
   aCoordenada(ponerEn(aMetros(en), giro, desde));
 
 /** Las horas son supuestas: solo se sabe a qué hora abren los chuzos. */
-const DE_VENTA: Negocio = { abre: 8.5, cierra: 18.5 };
+const DE_VENTA: Negocio = {
+  abre: 8.5,
+  cierra: 18.5,
+  domingos: { abre: 9.5, cierra: 17.5 },
+};
+/** Cuáles descansan y a qué horas van los demás en domingos y festivos también es supuesto. */
+const ENTRE_SEMANA: Negocio = { ...DE_VENTA, domingos: false };
 
 const silla: Objeto = {
   id: 'lustrabotas-1',
@@ -219,6 +225,7 @@ const ventas: readonly Venta[] = [
       ['mujer-falda', [0.35, 0.95]],
       ['estudiante', [1.05, 0.8]],
     ],
+    horas: ENTRE_SEMANA,
   },
   {
     id: 'sombrilla-3',
@@ -257,6 +264,7 @@ const ventas: readonly Venta[] = [
       ['mayor', [-0.35, 0.9]],
       ['mujer-falda', [0.35, 0.9]],
     ],
+    horas: ENTRE_SEMANA,
   },
   {
     id: 'sombrilla-6',
@@ -293,6 +301,7 @@ const ventas: readonly Venta[] = [
       ['estudiante', [-0.35, 0.9]],
       ['mujer-jean', [0.4, 0.95]],
     ],
+    horas: ENTRE_SEMANA,
   },
   {
     id: 'sombrilla-9',
@@ -362,7 +371,7 @@ export const negocios: NonNullable<Ciudad['negocios']> = {
   // Alejandro contó que abre «casi a las 5», del lado de la Catedral. El cierre, el punto exacto y los
   // clientes son supuestos.
   chuzos: { abre: 17, cierra: 21 },
-  lustrabotas: { abre: 7, cierra: 18 },
+  lustrabotas: { abre: 7, cierra: 18, domingos: { abre: 8, cierra: 14 } },
   maiz: { abre: 8, cierra: 17.5 },
   tinto: { abre: 6, cierra: 19 },
   ...Object.fromEntries(ventas.map(({ id, horas = DE_VENTA }) => [id, horas])),

@@ -10,8 +10,9 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
-import type { Ciudad, Coordenada, Luz } from '../ciudad/contrato.ts';
+import type { Ciudad, Coordenada, Fecha, Luz } from '../ciudad/contrato.ts';
 import { fuerzaDelSol, mezclarAmbientes, repartirSol } from '../luz/dia.ts';
+import { ubicarLuna } from '../luz/luna.ts';
 import { nublar } from '../luz/nublar.ts';
 import { ubicarSol } from '../luz/sol.ts';
 import type { Tiempo } from '../tiempo/tiempo.ts';
@@ -35,12 +36,12 @@ interface Piezas {
   readonly paradasDelSol: number;
 }
 
-/** Lleva el cielo, el sol y las sombras a una hora. Sin tiempo, está despejado. */
-type PonerLuz = (hora: number, tiempo?: Tiempo) => void;
+/** Lleva el cielo, el sol y las sombras a una hora. Sin tiempo, está despejado; sin fecha, no hay luna. */
+type PonerLuz = (hora: number, tiempo?: Tiempo, fecha?: Fecha) => void;
 
 /** Pone el cielo, el sol y las sombras. */
 export function iluminar(ciudad: Ciudad, piezas: Piezas): PonerLuz {
-  if (ciudad.luz) return iluminarPorHoras(ciudad.origen, ciudad.luz, piezas);
+  if (ciudad.luz) return iluminarPorHoras(ciudad, ciudad.luz, piezas);
   const { mundo } = piezas;
   const { cielo, suelo } = ciudad.estilo.colores;
   const sol = new DirectionalLight(0xffffff, 2);
@@ -51,7 +52,7 @@ export function iluminar(ciudad: Ciudad, piezas: Piezas): PonerLuz {
 }
 
 function iluminarPorHoras(
-  origen: Coordenada,
+  { origen, fecha: entrada }: { readonly origen: Coordenada; readonly fecha?: Fecha },
   luz: Luz,
   { mundo, pintor, suelo, edificios, ladoSombra, paradasDelSol }: Piezas,
 ): PonerLuz {
@@ -60,7 +61,7 @@ function iluminarPorHoras(
   const relleno = new HemisphereLight();
   const reflejo = new DirectionalLight(0xffffff, 0);
   const niebla = new FogExp2(0xffffff);
-  const cielo = crearCielo(luz.nubes);
+  const cielo = crearCielo(luz.nubes, entrada !== undefined);
   // Dos soles seguidos se reparten la luz: mientras uno alumbra, el otro prepara la sombra que sigue.
   const soles = [crearSol(ladoSombra), crearSol(ladoSombra)] as const;
   mundo.fog = niebla;
@@ -87,7 +88,7 @@ function iluminarPorHoras(
   let tiempoPuesto: Tiempo | undefined;
   let lista = false;
   const haciaElSol = new Vector3();
-  return (hora, tiempo) => {
+  return (hora, tiempo, fecha) => {
     if (!lista && puesta !== undefined) {
       // Three.js arma otros programas al rehacer la sombra por primera vez: que sea al cargar y no a mitad del paseo.
       lista = true;
@@ -111,7 +112,13 @@ function iluminarPorHoras(
     niebla.color.setHex(ambiente.niebla.color);
     niebla.density = ambiente.niebla.densidad;
     const sol = ubicarSol(origen, luz, hora);
-    cielo.poner(ambiente, haciaElSol.set(...sol.hacia), fuerzaDelSol(sol.altura) * (1 - nublado));
+    const [deDia, despejado] = [fuerzaDelSol(sol.altura), 1 - nublado];
+    const luna = fecha !== undefined && {
+      ...ubicarLuna(origen, luz.utc, fecha, hora),
+      deDia,
+      despejado,
+    };
+    cielo.poner(ambiente, haciaElSol.set(...sol.hacia), deDia * despejado, luna || undefined);
 
     for (const [i, parada] of repartirSol(hora, paradasDelSol).entries()) {
       const uno = soles[i];

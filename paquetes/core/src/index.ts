@@ -1,4 +1,3 @@
-export { DIAS } from './afluencia/afluencia.ts';
 export { reunirFocos } from './alumbrado/focos.ts';
 export { encendido } from './alumbrado/horario.ts';
 export { crearVentanas } from './alumbrado/ventanas.ts';
@@ -10,6 +9,8 @@ export { bultosDe } from './animales/perro.ts';
 export { articulaciones } from './animales/plumaje.ts';
 export { cuantas, duracionDelSalto, posarAve } from './animales/posarse.ts';
 export { type Azar, crearAzar } from './azar/azar.ts';
+export { type Calendario, crearCalendario } from './calendario/calendario.ts';
+export { aFecha, DIAS, diaDeLaSemana } from './calendario/fecha.ts';
 export { crearArriba } from './choques/arriba.ts';
 export { crearChoquesDeCarro } from './choques/calzada.ts';
 export { crearChoques } from './choques/choques.ts';
@@ -40,6 +41,8 @@ export type {
   Especie,
   Estilo,
   Fachada,
+  Fecha,
+  Festivo,
   Foco,
   FocoDeModelo,
   FocoSuelto,
@@ -48,6 +51,7 @@ export type {
   FuenteDeHumo,
   Gente,
   GrupoDeAnimales,
+  Hoja,
   Livianas,
   Luz,
   Medida,
@@ -62,6 +66,7 @@ export type {
   Peinado,
   Personaje,
   Pieza,
+  PiezaDeHoja,
   PiezasDeCerca,
   PiezasDeVehiculo,
   Piso,

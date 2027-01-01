@@ -1,11 +1,11 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Ave, SePosa } from '../ciudad/contrato.ts';
-import { suavizar } from '../gente/persona.ts';
+import { giroCorto, suavizar } from '../gente/persona.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
-import { giroCorto } from './andanza.ts';
 import { aletear, COLA_QUIETA, type PosturaDeAve } from './ave.ts';
 import { type Percha, posada, viajar } from './paloma.ts';
 import { alzadaDe } from './plumaje.ts';
+import { prisa } from './prisa.ts';
 
 /** Un ave, o unas pocas, que van de una parada a la otra, con los puestos en metros. */
 export interface Posadas extends Omit<Ave, 'rutina'> {
@@ -33,6 +33,8 @@ const ONDA = 0.16;
 const ASOMO = 0.5;
 /** Segundos de cada rato moviendo la cola, y qué parte de él la mueve. */
 const COLEO = { dura: 9, parte: 0.65 };
+/** Metros que se suman al susto, a lo sumo, si quien juega va rápido. Están en lo alto: menos que las del piso. */
+const DE_AFAN = 2;
 
 export const cuantas = ({ rutina }: Posadas) => rutina.paradas[0]?.puestos.length ?? 0;
 
@@ -62,10 +64,11 @@ export const duracionDelSalto = (posadas: Posadas, numero: number): number =>
   );
 
 /** Si alguien quedó tan cerca que se van. */
-export const hayAlguien = (posadas: Posadas, numero: number, { x, z }: Punto) =>
+export const hayAlguien = (posadas: Posadas, numero: number, { x, z }: Punto, rapidez = 0) =>
   !seEsconden(posadas, numero) &&
   (paradaDe(posadas, numero)?.puestos ?? []).some(
-    (percha) => Math.hypot(percha.x - x, percha.z - z) < posadas.rutina.susto,
+    (percha) =>
+      Math.hypot(percha.x - x, percha.z - z) < posadas.rutina.susto + prisa(rapidez, DE_AFAN),
   );
 
 /** Mueve la cola un rato y descansa. */

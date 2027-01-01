@@ -7,6 +7,7 @@ import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import type { Andanza } from './andanza.ts';
 import { ARRIBA, BAJADA, type Paloma, type Percha } from './paloma.ts';
 import { bultosDe } from './perro.ts';
+import { prisa } from './prisa.ts';
 
 /** Lo único que se guarda de un grupo. Son solo datos, y con ellos se calcula dónde va cada uno. */
 export interface EstadoAnimal {
@@ -30,6 +31,10 @@ export type EstadoDeAnimales = Readonly<Record<string, EstadoAnimal>>;
 export interface Visita {
   readonly ahora: Punto;
   readonly radio: number;
+  /** Metros por segundo. Si va rápido, las aves se van desde más lejos. */
+  readonly rapidez?: number;
+  /** El perro que lo acompaña, si anda por el piso. Solo espanta a las palomas. */
+  readonly companero?: Punto | undefined;
   readonly segundos: number;
   /** El equipo pide menos movimiento: pasan de un sitio a otro sin volar ni caminar. */
   readonly quietos: boolean;
@@ -76,6 +81,8 @@ const GIRASOL = Math.PI * (3 - Math.sqrt(5));
 
 /** Metros del borde del grupo a los que se espantan. Quien corre alcanza a verlas salir sin tocarlas. */
 const SUSTO = 3;
+/** Metros que se suman, a lo sumo, si quien juega va rápido. Con más que `RECELO`, al frenar bajarían y volverían a subir. */
+const DE_AFAN = 4;
 /** Segundos en la cornisa. */
 const ESPERA = { minima: 18, mas: 12 };
 /** Metros que se suman cuando no están en el piso: al bajar necesitan tiempo para devolverse. */
@@ -232,20 +239,27 @@ function moverBandada(
   estado: EstadoAnimal,
   visita: Visita,
 ) {
-  const { ahora, segundos, quietos, hora } = visita;
+  const { segundos, quietos, hora, companero, rapidez } = visita;
   const reloj = estado.reloj + (quietos ? 0 : segundos);
   if (!sitio || !seEspanta) return { ...estado, reloj };
   const { centro, radio } = sitio;
-  const lejos = Math.hypot(ahora.x - centro.x, ahora.z - centro.z) - radio;
+  // Con menos movimiento cambian de sitio de golpe: si contara la prisa, parpadearían.
+  const afan = quietos ? 0 : prisa(rapidez, DE_AFAN);
+  const deQuien = Math.hypot(visita.ahora.x - centro.x, visita.ahora.z - centro.z) - radio - afan;
+  const delPerro = companero
+    ? Math.hypot(companero.x - centro.x, companero.z - centro.z) - radio
+    : Number.POSITIVE_INFINITY;
+  const lejos = Math.min(deQuien, delPerro);
   const { vuelo, marcha, espera } = estado;
   const susto = SUSTO + (vuelo > 0 ? RECELO : 0);
+  const ahora = companero && delPerro < Math.min(susto, deQuien) ? companero : visita.ahora;
   // Al anochecer se van a la cornisa como si alguien las espantara, y no bajan hasta que amanece.
   const asusta = lejos < susto || (horario !== undefined && !enHoras(horario, hora));
   if (quietos) return { ...estado, vuelo: asusta ? ARRIBA : 0, marcha: 0, espera: 0 };
 
   if (vuelo === 0 && marcha === 0) {
     if (!asusta) return { ...estado, reloj };
-    return { reloj, vuelo: segundos, marcha: 1, espera: esperar(id, reloj), desde: ahora };
+    return { reloj, vuelo: segundos, marcha: 1, espera: esperar(id, reloj), desde: puntoDe(ahora) };
   }
   if (vuelo === ARRIBA) {
     const falta = asusta ? Math.max(espera, ESPERA.minima / 3) : espera - segundos;
@@ -256,7 +270,7 @@ function moverBandada(
       marcha: BAJADA,
       vuelo: ARRIBA + BAJADA * segundos,
       espera: 0,
-      desde: ahora,
+      desde: puntoDe(ahora),
     };
   }
   const huye = asusta || marcha > 0;
@@ -271,6 +285,8 @@ function moverBandada(
     espera: huye && espera === 0 ? esperar(id, reloj) : espera,
   };
 }
+
+const puntoDe = ({ x, z }: Punto): Punto => ({ x, z });
 
 const esperar = (id: string, reloj: number) =>
   ESPERA.minima + crearAzar(Math.floor(reloj), 'espera', id)() * ESPERA.mas;

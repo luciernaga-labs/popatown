@@ -1,4 +1,4 @@
-import { DIAS, type Dia } from '@popatown/core';
+import { aFecha, type Calendario, DIAS, diaDeLaSemana, type Fecha } from '@popatown/core';
 
 /** Lee una hora escrita como `17:30` o `17`. Si no se entiende, no hay hora. */
 export function leerHora(texto: string | null): number | undefined {
@@ -14,15 +14,35 @@ export function horaLocal(ahora: Date, utc: number): number {
   return (universal + utc + 24) % 24;
 }
 
-/** Lee un día escrito como `sabado` o `Sábado`. Si no se entiende, no hay día. */
-export function leerDia(texto: string | null): Dia | undefined {
-  const limpio = texto?.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  return DIAS.find((dia) => dia === limpio);
-}
+/** La fecha que es ahora donde el reloj va así de corrido de la hora universal. */
+export const fechaLocal = (ahora: Date, utc: number): Fecha =>
+  Math.floor((ahora.getTime() / 3_600_000 + utc) / 24);
 
-/** El día de la semana que es ahora donde el reloj va así de corrido de la hora universal. */
-export function diaLocal(ahora: Date, utc: number): Dia {
-  const alla = new Date(ahora.getTime() + utc * 3_600_000);
-  // En `Date` la semana empieza el domingo.
-  return DIAS[(alla.getUTCDay() + 6) % 7] ?? 'lunes';
+/** Más lejos que esto siempre hubo ya un festivo y un día hábil de cada uno. */
+const BUSCAR_HASTA = 366;
+
+/**
+ * Lee `2027-03-25`, `Sábado` o `festivo`. Un día de la semana es el próximo que no sea festivo, y `festivo`, el
+ * próximo que no caiga domingo; los dos cuentan desde hoy. Si no se entiende, no hay fecha.
+ */
+export function leerFecha(
+  texto: string | null,
+  hoy: Fecha,
+  calendario: Calendario,
+): Fecha | undefined {
+  const limpio = texto?.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const partes = limpio?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (partes) {
+    const fecha = aFecha(Number(partes[1]), Number(partes[2]), Number(partes[3]));
+    // Un 31 de febrero pasaría por el 3 de marzo.
+    return new Date(fecha * 86_400_000).toISOString().startsWith(partes[0]) ? fecha : undefined;
+  }
+  const pedido = limpio === 'festivo' ? limpio : DIAS.find((dia) => dia === limpio);
+  if (!pedido) return undefined;
+  for (let fecha = hoy; fecha < hoy + BUSCAR_HASTA; fecha++) {
+    const cae = diaDeLaSemana(fecha);
+    const descansa = calendario(fecha) !== cae;
+    if (pedido === 'festivo' ? descansa : cae === pedido && !descansa) return fecha;
+  }
+  return undefined;
 }

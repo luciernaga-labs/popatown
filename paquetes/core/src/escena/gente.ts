@@ -17,6 +17,7 @@ import { crearCercanos } from '../gente/cercanos.ts';
 import { esPeaton, sacarPeatones, segundosCaminando } from '../gente/cruzar.ts';
 import { type Encuentro, esquivar } from '../gente/esquivar.ts';
 import { EN_REPOSO, gestoDe } from '../gente/gesto.ts';
+import { type Atencion, crearAtencion, desatender, notar, type Turno } from '../gente/notar.ts';
 import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
 import { type CuantaGente, crearPresencia } from '../gente/presencia.ts';
 import { quedarse } from '../gente/quedarse.ts';
@@ -85,6 +86,10 @@ export interface Mirada {
   readonly jugador?: Punto;
   /** Metros por segundo del jugador si va en monopatín: se le quitan desde más lejos. */
   readonly rapidez?: number | undefined;
+  /** Los ojos de quien juega: algunos voltean a mirarlo. Falta si va en un carro cerrado. */
+  readonly ojos?: Vector3Like | undefined;
+  /** El perro que lo acompaña. También lo miran. */
+  readonly companero?: (Punto & { readonly arriba?: true }) | undefined;
   /** El de los carros, en segundos: con él pasan quienes cruzan una calle. */
   readonly reloj?: number;
   /** El carro del jugador y los que ha dejado cerca: se apartan de ellos antes que de él. */
@@ -225,6 +230,15 @@ export function crearGente(
       apartado: 0,
       /** Lo mismo, en el mapa. */
       corrido: SIN_CORRERSE,
+      /** Quien baila está en lo suyo. */
+      atencion:
+        'baile' in persona && persona.baile
+          ? undefined
+          : crearAtencion({
+              id: persona.id,
+              altura: aspecto.altura,
+              distraido: aspecto.celular === true || ('charla' in persona && !!persona.charla),
+            }),
       /** El segundo de la última vez que se calculó. */
       puesto: undefined as number | undefined,
       seDibuja: true,
@@ -302,6 +316,9 @@ export function crearGente(
   const cono = new Frustum();
   const vista = new Matrix4();
   const matriz = new Matrix4();
+  const ojos = new Vector3();
+  const delPerro = new Vector3();
+  const turno: Turno = { desde: 0 };
   const enfocar = (camara: PerspectiveCamera) => {
     camara.updateMatrixWorld();
     cono.setFromProjectionMatrix(
@@ -316,12 +333,23 @@ export function crearGente(
     segundos: number,
     /** Lo que lleva moviéndose. Es distinto en quien espera para cruzar. */
     suyos: number,
+    rumbo: number,
     quietos: boolean,
     lejos: number,
-    { jugador, rapidez, carros }: Mirada,
+    { jugador, rapidez, carros, ojos: suyosDelJugador, companero }: Mirada,
   ) => {
-    const { persona, aspecto, esfera, sombrilla } = alguien;
-    const suelta = posar(persona, aspecto, suyos, quietos, lluvia < LLUVIA_FUERTE);
+    const { persona, aspecto, esfera, sombrilla, atencion } = alguien;
+    if (atencion) {
+      if (alguien.puesto === undefined || quietos) desatender(atencion, segundos);
+      const { x, y, z } = esfera.center;
+      const { corrido } = alguien;
+      ojos.set(x + corrido.x, y + OJOS * aspecto.altura, z + corrido.z);
+      const desdeEntonces = segundos - (alguien.puesto ?? segundos);
+      const perro = companero && delPerro;
+      if (!quietos)
+        notar(atencion, segundos, desdeEntonces, ojos, rumbo, suyosDelJugador, perro, turno);
+    }
+    const suelta = posar(persona, aspecto, suyos, quietos, lluvia < LLUVIA_FUERTE, atencion);
     const abre = sombrilla ? cuantoAbre(sombrilla, lluvia) : 0;
     const sostiene = abre > 0 ? sostener(suelta, aspecto.altura, abre) : undefined;
     const postura = sostiene?.postura ?? suelta;
@@ -385,8 +413,9 @@ export function crearGente(
   /** Dónde va alguien, sin contar lo que se aparta. */
   const lugarDe = (persona: Caminante | Ocupante, segundos: number, reloj: number) => {
     const suyos = esPeaton(persona) ? segundosCaminando(persona, reloj) : segundos;
-    const { x, y, z } = 'velocidad' in persona ? dondeEsta(persona, suyos) : enSitio(persona);
-    return { x, y: pisoDe(persona, { x, z }) + y + ALTO_DE_LA_CADERA, z, suyos };
+    const { x, y, z, rumbo } =
+      'velocidad' in persona ? dondeEsta(persona, suyos) : enSitio(persona);
+    return { x, y: pisoDe(persona, { x, z }) + y + ALTO_DE_LA_CADERA, z, rumbo, suyos };
   };
 
   /** Les da detalle a los más cercanos. Dice quiénes cambiaron. */
@@ -459,13 +488,18 @@ export function crearGente(
       quietosAntes = quietos;
       if (camara) enfocar(camara);
       if (mirada.camara) escogidoDesde.copy(mirada.camara.position);
+      const { companero } = mirada;
+      if (companero) {
+        const piso = relieve.alturaEn(companero, companero.arriba);
+        delPerro.set(companero.x, piso + CABEZA_DEL_PERRO, companero.z);
+      }
       const enVista = gente.flatMap((alguien, i) => {
         if (falta(alguien)) {
           alguien.puesto = undefined;
           return [];
         }
         const { persona, esfera } = alguien;
-        const { x, y, z, suyos } = lugarDe(persona, segundos, mirada.reloj ?? 0);
+        const { x, y, z, rumbo, suyos } = lugarDe(persona, segundos, mirada.reloj ?? 0);
         esfera.center.set(x, y, z);
         if (camara && !estaEnVista(alguien, camara)) {
           alguien.puesto = undefined;
@@ -474,15 +508,15 @@ export function crearGente(
         const metros = mirada.camara
           ? esfera.center.distanceTo(mirada.camara.position)
           : Number.POSITIVE_INFINITY;
-        return [{ alguien, suyos, metros, turno: cuadro + i }];
+        return [{ alguien, suyos, rumbo, metros, suTurno: cuadro + i }];
       });
       const otroNivel = repartirDetalle(enVista);
-      const vistos = enVista.flatMap(({ alguien, suyos, metros, turno }) => {
+      const vistos = enVista.flatMap(({ alguien, suyos, rumbo, metros, suTurno }) => {
         const lejos = camara ? metros : 0;
         const cada = TURNOS.find(({ desde }) => lejos > desde)?.cada ?? 1;
         const leToca =
-          alguien.puesto === undefined || cambio || otroNivel.has(alguien) || turno % cada === 0;
-        if (leToca) poner(alguien, segundos, suyos, quietos, lejos, mirada);
+          alguien.puesto === undefined || cambio || otroNivel.has(alguien) || suTurno % cada === 0;
+        if (leToca) poner(alguien, segundos, suyos, rumbo, quietos, lejos, mirada);
         return alguien.seDibuja ? [alguien] : [];
       });
       const abiertas = vistos.filter(
@@ -551,7 +585,11 @@ function crearCarritos({ modelos = {} }: Ciudad, personas: readonly (Caminante |
 
 /** Metros. Más o menos: solo ubica la esfera de quien todavía no se ha calculado. */
 const ALTO_DE_LA_CADERA = 0.8;
-const enSitio = ({ recorrido: { x, z, nivel } }: Ocupante) => ({ x, y: nivel, z });
+const enSitio = ({ recorrido: { x, z, nivel, rumbo } }: Ocupante) => ({ x, y: nivel, z, rumbo });
+/** De la cadera a los ojos, en partes de la altura. */
+const OJOS = 0.42;
+/** Metros del piso a la cabeza de un perro. */
+const CABEZA_DEL_PERRO = 0.45;
 
 /** A dónde se corre alguien para dejar pasar. Si aun así queda en la cara, falta. */
 function correrse(
@@ -616,13 +654,16 @@ function posar(
   segundos: number,
   quietos: boolean,
   bailan: boolean,
+  atencion?: Atencion,
 ): Postura {
   if (!('velocidad' in persona)) {
     if (persona.baile && bailan && !quietos)
       return bailar(persona.recorrido, persona.baile, aspecto, segundos);
-    return quedarse(persona, aspecto, quietos ? EN_REPOSO : gestoDe(persona, segundos));
+    return quedarse(persona, aspecto, quietos ? EN_REPOSO : gestoDe(persona, segundos), atencion);
   }
-  return quietos ? pararse(persona, aspecto, segundos) : caminar(persona, aspecto, segundos);
+  return quietos
+    ? pararse(persona, aspecto, segundos)
+    : caminar(persona, aspecto, segundos, atencion);
 }
 
 /** Encoge hacia los pies algo ya puesto. */

@@ -1,5 +1,4 @@
-import type { Ciudad, Negocio } from '../ciudad/contrato.ts';
-import { enHoras } from '../ciudad/horario.ts';
+import type { Ciudad, Dia, HorasDeNegocio, Negocio } from '../ciudad/contrato.ts';
 import type { Poste } from '../edificio/estorbos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { LLUVIA_FUERTE } from '../tiempo/tiempo.ts';
@@ -35,9 +34,23 @@ export function repartirPostes(
   };
 }
 
-/** Abre en punto y cierra en punto. La noche puede cruzar las 24. */
-export const enHorario = ({ abre, cierra }: Negocio, hora: number): boolean =>
-  enHoras({ desde: abre, hasta: cierra }, hora);
+export interface Momento {
+  readonly hora: number;
+  /** Si faltan, no es domingo. */
+  readonly hoy?: Dia;
+  readonly ayer?: Dia;
+}
+
+/** Abre en punto y cierra en punto. La noche puede cruzar las 24, y sigue siendo del día en que abrió. */
+export function enHorario(negocio: Negocio, { hora, hoy, ayer }: Momento): boolean {
+  const suyas = (dia?: Dia): HorasDeNegocio | false =>
+    dia === 'domingo' ? (negocio.domingos ?? negocio) : negocio;
+  const [deHoy, deAnoche] = [suyas(hoy), suyas(ayer)];
+  return (
+    (deHoy !== false && hora >= deHoy.abre && (hora < deHoy.cierra || deHoy.cierra < deHoy.abre)) ||
+    (deAnoche !== false && deAnoche.cierra < deAnoche.abre && hora < deAnoche.cierra)
+  );
+}
 
 /**
  * Las claves de los que quedan abiertos. El que va a abrir espera a que no haya nadie en su sitio:
@@ -47,7 +60,7 @@ export const enHorario = ({ abre, cierra }: Negocio, hora: number): boolean =>
 export function abrirNegocios(
   negocios: readonly NegocioPuesto[],
   abiertos: readonly string[],
-  hora: number,
+  momento: Momento,
   jugador: Punto & { readonly radio: number },
   seVe: (centro: Punto, radio: number) => boolean = () => false,
   lluvia = 0,
@@ -60,7 +73,7 @@ export function abrirNegocios(
     .filter((negocio) => {
       const abierto = abiertos.includes(negocio.clave);
       const seMoja = negocio.alDescubierto === true && lluvia >= LLUVIA_FUERTE;
-      const toca = enHorario(negocio, hora) && !seMoja;
+      const toca = enHorario(negocio, momento) && !seMoja;
       if (toca === abierto) return abierto;
       if (toca && ocupaElSitio(negocio.postes, jugador)) return false;
       return loVen(negocio) ? abierto : toca;

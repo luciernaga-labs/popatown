@@ -7,6 +7,7 @@ import { type Caja, cajaDe } from '../malla/cajas.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import type { Relieve } from '../suelo/relieve.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
+import { crearHojas } from './hojas.ts';
 import { envejecer, ponerGasto } from './muros.ts';
 import { compartirPuntas } from './puntas.ts';
 
@@ -38,7 +39,9 @@ export function crearEdificios(
   estimar: Estimar = (edificio) => edificio,
 ): Edificios {
   const material = crearMaterial();
-  if (estilo.desgaste) envejecer(material, estilo.desgaste);
+  const modelos = Object.values(estilo.hojas ?? {});
+  const hojas = estilo.desgaste && modelos.length > 0 ? crearHojas(modelos) : undefined;
+  if (estilo.desgaste) envejecer(material, estilo.desgaste, hojas);
   const grupo = new Group();
   const faltan = new Set(
     repartirEnCuadros(edificios, proyeccion).map((vecinos) => {
@@ -52,6 +55,7 @@ export function crearEdificios(
   return {
     grupo,
     async levantar(ceder, cuales = () => true) {
+      await hojas?.pintar(() => ceder(0));
       const ahora = [...faltan].filter(({ caja }) => cuales(caja));
       for (const [i, cuadro] of ahora.entries()) {
         const { vecinos, mesh } = cuadro;

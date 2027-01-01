@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
-import type { Afluencia, Franja } from '../ciudad/contrato.ts';
-import { afluenciaEn, conLluvia, correrDia, DIAS } from './afluencia.ts';
+import { crearCalendario } from '../calendario/calendario.ts';
+import { DIAS } from '../calendario/fecha.ts';
+import type { Afluencia, Dia, Franja } from '../ciudad/contrato.ts';
+import { afluenciaEn, conLluvia } from './afluencia.ts';
 
 const franja = (desde: number, parte: number): Franja => ({
   desde,
@@ -11,7 +13,6 @@ const franja = (desde: number, parte: number): Franja => ({
 });
 const habil = [franja(0, 0), franja(8, 1), franja(20, 0.4)] as const;
 const afluencia: Afluencia = {
-  entrada: 'lunes',
   cambio: 2,
   dias: {
     lunes: habil,
@@ -23,10 +24,14 @@ const afluencia: Afluencia = {
     domingo: [franja(0, 0.2)],
   },
 };
-const gente = (dia: (typeof DIAS)[number], hora: number) => afluenciaEn(afluencia, dia, hora).gente;
+const calendario = crearCalendario();
+/** El 5 de enero de 1970 fue lunes. */
+const en = (dia: Dia, hora: number) =>
+  afluenciaEn(afluencia, calendario, 4 + DIAS.indexOf(dia), hora);
+const gente = (dia: Dia, hora: number) => en(dia, hora).gente;
 
 test('en medio de una franja hay lo que ella dice, en cada cosa', () => {
-  expect(afluenciaEn(afluencia, 'lunes', 12)).toEqual({
+  expect(en('lunes', 12)).toEqual({
     gente: 1,
     quietos: 1,
     andenes: 0.5,
@@ -53,14 +58,16 @@ test('en toda la semana nunca salta, tampoco a medianoche', () => {
   }
 });
 
-test('los días dan la vuelta', () => {
-  expect(correrDia('lunes', 1)).toBe('martes');
-  expect(correrDia('domingo', 1)).toBe('lunes');
-  expect(correrDia('lunes', -1)).toBe('domingo');
+test('un festivo es como un domingo, y la víspera baja hacia él', () => {
+  // El martes 6 de enero de 1970.
+  const conFestivo = crearCalendario([{ mes: 1, dia: 6 }]);
+  expect(afluenciaEn(afluencia, conFestivo, 5, 12).gente).toBe(0.2);
+  expect(afluenciaEn(afluencia, conFestivo, 4, 23.999).gente).toBeCloseTo(0.3);
+  expect(afluenciaEn(afluencia, conFestivo, 6, 12).gente).toBe(1);
 });
 
 test('si llueve queda menos gente, y primero se van los que estaban quietos', () => {
-  const lleno = afluenciaEn(afluencia, 'lunes', 12);
+  const lleno = en('lunes', 12);
   expect(conLluvia(lleno, 0)).toBe(lleno);
   const [llovizna, aguacero] = [conLluvia(lleno, 0.3), conLluvia(lleno, 1)];
   expect(llovizna.quietos).toBeLessThan(llovizna.gente);

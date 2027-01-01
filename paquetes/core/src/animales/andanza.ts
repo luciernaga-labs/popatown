@@ -1,5 +1,5 @@
 import { crearAzar } from '../azar/azar.ts';
-import { suavizar } from '../gente/persona.ts';
+import { giroCorto, suavizar } from '../gente/persona.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 
 /** Alguien que da vueltas por un círculo: va a un punto, se queda un rato y sale para otro. */
@@ -63,8 +63,6 @@ export function andar(andanza: Andanza, segundos: number): Andar {
 /** En qué turno del ciclo va. Desde `andando` en adelante se queda quieto. */
 export const lugarEnElCiclo = ({ ciclo: [turnos] }: Andanza, turno: number) =>
   ((turno % turnos) + turnos) % turnos;
-
-export const giroCorto = (angulo: number) => Math.atan2(Math.sin(angulo), Math.cos(angulo));
 
 /** El último turno en que salió. */
 const salidaDe = (andanza: Andanza, turno: number) =>

@@ -5,7 +5,7 @@ import { type EstadoDeCompanero, entreCompanero } from '../animales/companero.ts
 import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
 import { crearDetras, DESDE_LA_SILLA, type Detras, seguirAlCarro } from '../camara/detras.ts';
 import { crearOjos } from '../camara/ojos.ts';
-import type { Ciudad, Vehiculo } from '../ciudad/contrato.ts';
+import type { Ciudad, Fecha, Vehiculo } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { doblarManubrio, girarHacia } from '../mundo/monopatin.ts';
 import {
@@ -52,6 +52,8 @@ export interface Paseo {
   readonly mira: number;
   /** Qué hora es en la ciudad. */
   readonly hora: number;
+  /** Falta si la ciudad es igual todos los días. */
+  readonly fecha: Fecha | undefined;
   /** Qué parte de la gente y de los vehículos debe haber ahora. */
   readonly partes: Partes;
   ponerHora(hora: number): void;
@@ -64,6 +66,8 @@ export interface Paseo {
   readonly aves: EstadoDeAves;
   /** Falta si nadie acompaña a quien camina. */
   readonly companero: EstadoDeCompanero | undefined;
+  /** Dónde quedó en el último paso, sin afinar para dibujarlo. Falta también si va subido en el carro. */
+  readonly dondeCompanero: EstadoDeCompanero | undefined;
   /** Claves de los negocios abiertos. Mientras no cambie, es la misma lista. */
   readonly abiertos: readonly string[];
   /** Los carros antes y después de su último paso, y cuánto va de uno a otro, de 0 a 1. */
@@ -220,8 +224,11 @@ export function crearPaseo(
     get hora() {
       return mundo.hora;
     },
+    get fecha() {
+      return mundo.fecha;
+    },
     get partes() {
-      return partesDe(mundo, entorno.afluencia);
+      return partesDe(mundo, entorno);
     },
     get comoVa() {
       const { carro, monopatin } = mundo.jugador;
@@ -279,7 +286,7 @@ export function crearPaseo(
       antes = acompanar(antes, entorno, false);
     },
     ponerHora(hora) {
-      mundo = ponerHora(mundo, hora, entorno.negocios);
+      mundo = ponerHora(mundo, hora, entorno.negocios, undefined, entorno.calendario);
     },
     get tiempo() {
       return mundo.tiempo;
@@ -296,6 +303,9 @@ export function crearPaseo(
     get companero() {
       const { companero } = mundo;
       return companero && entreCompanero(antes.companero ?? companero, companero, guardado / PASO);
+    },
+    get dondeCompanero() {
+      return mundo.companero?.subido ? undefined : mundo.companero;
     },
     get abiertos() {
       return mundo.abiertos;

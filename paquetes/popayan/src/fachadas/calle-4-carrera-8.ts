@@ -4,6 +4,7 @@ import { costadoDeLaRegistraduria } from './carrera-9-calle-3.ts';
 import { costadoDeLaCasaBaja } from './carrera-9-calle-4.ts';
 import { alSur, balcones, barandas, casona, portada, puertas, rejas, ventanas } from './casona.ts';
 import { FLORES, HIERRO, TEJA } from './colores.ts';
+import { conHoja, MADERA_CLARA, MADERA_OSCURA } from './hojas.ts';
 import { enElMapa } from './lotes-del-molino.ts';
 import {
   balconesConMarco,
@@ -38,19 +39,24 @@ const enLaEsquina = alSur(0, 30.4);
 const DE_LA_ESQUINA = enLaEsquina([2.8, 7.8, 10.7, 13.6, 16.5, 19.5, 22.5, 25.5, 28.4]);
 /** El frente de la casa de ladrillo: su receta está en `carrera-8-calle-4.ts`. Los balcones cuarto a octavo son estimados. */
 export const costadoSurDeLaDeLadrillo: readonly Detalle[] = [
-  ...balconesDeLadrillo(DE_LA_ESQUINA),
+  ...conHoja('balcon', balconesDeLadrillo(DE_LA_ESQUINA), MADERA_CLARA),
   relieve([0], 30.36, PISO - 0.35, 0.18, 0.08, LADRILLO),
   zocalo(LADRILLO_CLARO, 1.15),
   // El ladrillo de la esquina, más angosto arriba.
   ...[1.5, 0.85].map((ancho, i) =>
     relieve(enLaEsquina([ancho / 2 + 0.02]), ancho, 0, i === 0 ? 2.3 : 3.5, 0.09, LADRILLO_CLARO),
   ),
-  puertas(enLaEsquina([2.8, 7.2, 17.4, 21.6]), 1.25, MADERA),
-  puertas(enLaEsquina([27.2]), 2.2, MADERA),
-  ventanas(enLaEsquina([5.1]), 1.15, 1.7, 1.6),
-  ventanas(enLaEsquina([10]), 1.15, 2.1, 1.1),
+  ...conHoja('dos-hojas', [puertas(enLaEsquina([2.8, 7.2, 17.4, 21.6]), 1.25, MADERA_CLARA)]),
+  ...conHoja('porton', [puertas(enLaEsquina([27.2]), 2.2, MADERA_OSCURA)]),
+  ...conHoja(
+    'contraventana',
+    [ventanas(enLaEsquina([5.1]), 1.15, 1.7, 1.6), ventanas(enLaEsquina([10]), 1.15, 2.1, 1.1)],
+    MADERA_OSCURA,
+  ),
   rejas(enLaEsquina([10]), 1.15, 2.1, 1.1),
-  ...enLaEsquina([13.2]).flatMap((en) => portada(en, { piedra: 0x6f5a48, hoja: MADERA })),
+  ...enLaEsquina([13.2]).flatMap((en) =>
+    conHoja('porton', portada(en, { piedra: 0x6f5a48, hoja: MADERA_OSCURA })),
+  ),
   // Los dinteles de madera a la vista.
   relieve(enLaEsquina([2.8, 5.1, 7.2]), 1.9, 2.85, 0.16, 0.08, MADERA),
   faroles(enLaEsquina([8.6, 19.4, 29.4]), 2.6, 0.75),
@@ -70,10 +76,16 @@ const casaDeMarcosCrema: Receta = casona(
   {
     sur: [
       relieve([0], 42.26, PISO - 0.37, 0.2, 0.1, CREMA),
-      ...balconesConMarco(SUELTOS, { ...EN_CREMA, ancho: 1.8, barrotes: 9 }).map((detalle) =>
-        detalle.tipo === 'baranda' ? { ...detalle, mensula: true } : detalle,
+      ...conHoja(
+        'balcon',
+        [
+          ...balconesConMarco(SUELTOS, { ...EN_CREMA, ancho: 1.8, barrotes: 9 }).map((detalle) =>
+            detalle.tipo === 'baranda' ? { ...detalle, mensula: true } : detalle,
+          ),
+          conMarco(CORRIDO, { ancho: 1.05, base: PISO, alto: 2.4, marco: 0.2, piedra: CREMA }),
+        ],
+        MADERA_CLARA,
       ),
-      conMarco(CORRIDO, { ancho: 1.05, base: PISO, alto: 2.4, marco: 0.2, piedra: CREMA }),
       { ...barandas(SOBRE_EL_PORTAL, 8.6, PISO, 1, 0.55), mensula: true, cantidad: 32 },
       materas(enLaDeCrema([5.2, 11.2, 16.9, 21.6, 26.2, 30.8, 35.4]), PISO + 1, FLORES),
       {
@@ -85,35 +97,72 @@ const casaDeMarcosCrema: Receta = casona(
         fondo: 1.6,
         marco: { ancho: 0.22, color: CREMA },
         color: 0xdcd8cd,
-        dentro: [puertas([1.2], 1.9, MADERA), relieve([-1.7], 1.9, 1.1, 1.4, 0.05, 0xc9c4b6)],
+        dentro: [
+          ...conHoja('porton', [puertas([1.2], 1.9, MADERA_OSCURA)]),
+          relieve([-1.7], 1.9, 1.1, 1.4, 0.05, 0xc9c4b6),
+        ],
       },
-      ventanas(enLaDeCrema([1.9]), 0.95, 2.2, 1.2),
+      ...conHoja('contraventana', [ventanas(enLaDeCrema([1.9]), 0.95, 2.2, 1.2)], MADERA_OSCURA),
       rejas(enLaDeCrema([1.9]), 0.95, 2.2, 1.2),
-      conMarco(enLaDeCrema([14.5]), { ancho: 1.9, base: 0, alto: 2.8, marco: 0.2, piedra: CREMA }),
-      conMarco(enLaDeCrema([20.4]), {
-        ancho: 1.3,
-        base: 0,
-        alto: 2.75,
-        marco: 0.2,
-        piedra: 0xa9a294,
-      }),
-      conMarco(enLaDeCrema([24.5]), {
-        ancho: 1.5,
-        base: 0,
-        alto: 2.85,
-        marco: 0.3,
-        piedra: 0x9a8a72,
-        forma: 'arco',
-      }),
-      ...deBarriga(enLaDeCrema([29.1, 33.4]), { ancho: 1.3, alto: 2.2, madera: 0x2a2624 }),
-      conMarco(enLaDeCrema([37.4]), {
-        ancho: 1.2,
-        base: 0,
-        alto: 2.6,
-        marco: 0.28,
-        piedra: LADRILLO,
-        forma: 'rebajado',
-      }),
+      ...conHoja(
+        'porton',
+        [
+          conMarco(enLaDeCrema([14.5]), {
+            ancho: 1.9,
+            base: 0,
+            alto: 2.8,
+            marco: 0.2,
+            piedra: CREMA,
+          }),
+        ],
+        MADERA_OSCURA,
+      ),
+      ...conHoja(
+        'metalica',
+        [
+          conMarco(enLaDeCrema([20.4]), {
+            ancho: 1.3,
+            base: 0,
+            alto: 2.75,
+            marco: 0.2,
+            piedra: 0xa9a294,
+          }),
+        ],
+        0x9aa09d,
+      ),
+      ...conHoja(
+        'dos-hojas',
+        [
+          conMarco(enLaDeCrema([24.5]), {
+            ancho: 1.5,
+            base: 0,
+            alto: 2.85,
+            marco: 0.3,
+            piedra: 0x9a8a72,
+            forma: 'arco',
+          }),
+        ],
+        MADERA_OSCURA,
+      ),
+      ...conHoja(
+        'contraventana',
+        deBarriga(enLaDeCrema([29.1, 33.4]), { ancho: 1.3, alto: 2.2, madera: 0x2a2624 }),
+        MADERA_OSCURA,
+      ),
+      ...conHoja(
+        'dos-hojas',
+        [
+          conMarco(enLaDeCrema([37.4]), {
+            ancho: 1.2,
+            base: 0,
+            alto: 2.6,
+            marco: 0.28,
+            piedra: LADRILLO,
+            forma: 'rebajado',
+          }),
+        ],
+        MADERA_CLARA,
+      ),
       faroles(enLaDeCrema([13, 22.6, 36]), 2.55, 0.75),
       canal(42.3, DOS_PISOS),
       bajantes(enLaDeCrema([0.3]), DOS_PISOS),
@@ -257,7 +306,8 @@ const registraduria: Receta = {
                 forma: 'arco',
                 fondo: 0.45,
                 marco: { ancho: 0.34, color: PIEDRA_GRIS },
-                color: 0x2b2724,
+                color: MADERA_OSCURA,
+                hoja: 'porton',
               },
               // Lisas y del mismo gris de la portada: la columna corriente sale del color del muro.
               relieve([PORTADA - 2.25, PORTADA + 2.25], 1.35, 0, 0.9, 0.58, PIEDRA_GRIS),
@@ -293,6 +343,8 @@ const registraduria: Receta = {
                 forma: 'arco',
                 fondo: 0.35,
                 marco: { ancho: 0.24, color: PIEDRA_GRIS },
+                color: MADERA_CLARA,
+                hoja: 'balcon',
               },
               // El adorno tallado sobre la ventana, apenas en bulto.
               {
@@ -312,31 +364,49 @@ const registraduria: Receta = {
                 fondo: 0,
                 color: PIEDRA_GRIS,
               },
-              conMarco(VENTANAS_DE_PIEDRA, {
-                ancho: 1.15,
-                base: 5.2,
-                alto: 1.75,
-                marco: 0.18,
-                piedra: PIEDRA_GRIS,
-              }),
+              ...conHoja(
+                'contraventana',
+                [
+                  conMarco(VENTANAS_DE_PIEDRA, {
+                    ancho: 1.15,
+                    base: 5.2,
+                    alto: 1.75,
+                    marco: 0.18,
+                    piedra: PIEDRA_GRIS,
+                  }),
+                ],
+                MADERA_OSCURA,
+              ),
               { ...barandas(VENTANAS_DE_PIEDRA, 1.15, 5.2, 1.75, 0), cantidad: 3 },
               relieve(VENTANAS_DE_PIEDRA, 1.9, 7.1, 0.14, 0.24, PIEDRA_GRIS),
               relieve(VENTANAS_DE_PIEDRA, 1.9, 4.88, 0.16, 0.22, PIEDRA_GRIS),
               relieve(VENTANAS_DE_PIEDRA, 0.6, 4.6, 0.28, 0.14, PIEDRA_GRIS),
-              ...deBarriga(VENTANAS_DE_PIEDRA, {
-                ancho: 1.5,
-                base: 0.8,
-                alto: 2.6,
-                madera: 0x2a2624,
-              }),
+              ...conHoja(
+                'contraventana',
+                deBarriga(VENTANAS_DE_PIEDRA, {
+                  ancho: 1.5,
+                  base: 0.8,
+                  alto: 2.6,
+                  madera: 0x2a2624,
+                }),
+                MADERA_OSCURA,
+              ),
               // El paño angosto de la punta oriental: portón, ventana alta y tragaluz.
-              puertas(enLaPortada([1.7]), 2.1, 0x23211f),
-              ventanas(enLaPortada([3.4]), 4.6, 2.1, 1.05),
+              ...conHoja('porton', [puertas(enLaPortada([1.7]), 2.1, 0x23211f)], MADERA_OSCURA),
+              ...conHoja(
+                'contraventana',
+                [ventanas(enLaPortada([3.4]), 4.6, 2.1, 1.05)],
+                MADERA_OSCURA,
+              ),
               { ...barandas(enLaPortada([3.4]), 1.05, 4.6, 2.1, 0), cantidad: 3 },
               ventanas(enLaPortada([3.4]), 7.05, 0.5, 1.05),
               faroles(enLaPortada([7.8]), 2.6, 0.7),
               // El balcón de madera de la esquina con la carrera 9.
-              ...balcones(enLaPortada([19.3]), { ancho: 1.8, barrotes: 8 }),
+              ...conHoja(
+                'balcon',
+                balcones(enLaPortada([19.3]), { ancho: 1.8, barrotes: 8 }),
+                MADERA_CLARA,
+              ),
             ],
           },
         ],
@@ -356,21 +426,33 @@ const casaBaja: Receta = casona(
   { muro: BLANCO, techo: TEJA, hierro: HIERRO },
   {
     norte: [
-      conMarco(enLaBaja([2.6, 6.2, 9.4, 19, 22.4, 26, 29.8]), {
-        ancho: 1.2,
-        base: 0,
-        alto: 2.65,
-        marco: 0.2,
-        piedra: OCRE,
-        hoja: MADERA,
-      }),
-      conMarco(enLaBaja([12.6, 15.8]), {
-        ancho: 1.2,
-        base: 0.75,
-        alto: 1.95,
-        marco: 0.2,
-        piedra: OCRE,
-      }),
+      ...conHoja(
+        'dos-hojas',
+        [
+          conMarco(enLaBaja([2.6, 6.2, 9.4, 19, 22.4, 26, 29.8]), {
+            ancho: 1.2,
+            base: 0,
+            alto: 2.65,
+            marco: 0.2,
+            piedra: OCRE,
+            hoja: MADERA,
+          }),
+        ],
+        MADERA_OSCURA,
+      ),
+      ...conHoja(
+        'contraventana',
+        [
+          conMarco(enLaBaja([12.6, 15.8]), {
+            ancho: 1.2,
+            base: 0.75,
+            alto: 1.95,
+            marco: 0.2,
+            piedra: OCRE,
+          }),
+        ],
+        MADERA_OSCURA,
+      ),
       rejas(enLaBaja([12.6, 15.8]), 0.75, 1.95, 1.2),
       faroles(enLaBaja([8, 11.1]), 2.3, 0.7),
       canal(LARGO_DE_LA_BAJA, UN_PISO),

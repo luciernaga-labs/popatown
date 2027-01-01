@@ -20,7 +20,8 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   estimadas: ['ciudad', 'mapa', 'malla', 'azar', 'edificio', 'objetos'],
   suelo: ['ciudad', 'mapa', 'malla', 'azar'],
   luz: ['ciudad', 'azar'],
-  afluencia: ['ciudad'],
+  calendario: ['ciudad'],
+  afluencia: ['ciudad', 'calendario'],
   alumbrado: ['ciudad', 'mapa', 'malla', 'azar', 'edificio', 'objetos', 'suelo'],
   tiempo: [],
   viento: ['ciudad', 'luz'],
@@ -38,7 +39,7 @@ const CAPAS: Readonly<Record<string, readonly string[]>> = {
   choques: ['ciudad', 'mapa', 'malla', 'edificio', 'objetos', 'suelo', 'gente', 'negocios'],
   transito: ['ciudad', 'mapa', 'azar', 'choques'],
   mundo: [
-    ...['ciudad', 'mapa', 'choques', 'luz', 'afluencia'],
+    ...['ciudad', 'mapa', 'choques', 'luz', 'calendario', 'afluencia'],
     ...['animales', 'negocios', 'tiempo', 'transito'],
   ],
 };

@@ -3,6 +3,7 @@ import type { Malla, Vector } from '../malla/malla.ts';
 import { ladosDe } from '../malla/planos.ts';
 import { ponerAdorno } from './adorno.ts';
 import { ponerBaranda } from './baranda.ts';
+import { anotarHoja, type HojaPuesta } from './hojas.ts';
 import { esHondo, GROSOR_MURO, type Hueco, huecoEn, huecosDe, ponerPared } from './pared.ts';
 import { HACIA, ponerAbanico, ponerCaja, type Rango, type Tramo, ubicar } from './tramo.ts';
 import { type De, ladosDelArco, ponerAro, ponerTrazo, trazarVano } from './trazo.ts';
@@ -28,6 +29,7 @@ export function ponerDetalles(
   detalles: readonly Detalle[],
   miras: readonly Rumbo[],
   estilo: Estilo,
+  hojas?: HojaPuesta[],
 ): void {
   const { colores } = estilo;
   for (const detalle of detalles) {
@@ -42,8 +44,12 @@ export function ponerDetalles(
     for (const en of detalle.en) {
       const centro = centroDe(tramo, en);
       if (detalle.tipo === 'vano') {
-        if (esHondo(detalle)) ponerHueco(malla, tramo, huecoEn(centro, detalle), estilo);
-        else ponerVano(malla, tramo, centro, detalle, colores);
+        if (esHondo(detalle)) ponerHueco(malla, tramo, huecoEn(centro, detalle), estilo, hojas);
+        else {
+          const desde = malla.posiciones.length / 3;
+          ponerVano(malla, tramo, centro, detalle, colores);
+          anotarHoja(hojas, malla, desde, tramo, centro, detalle);
+        }
       } else if (detalle.tipo === 'silueta') ponerRemate(malla, tramo, centro, detalle, colores);
       else if (detalle.tipo === 'columna') ponerColumna(malla, tramo, centro, detalle, colores);
       else if (detalle.tipo === 'torneado') ponerTorneado(malla, tramo, centro, detalle);
@@ -156,6 +162,7 @@ function ponerHueco(
   tramo: Tramo,
   { vano, centro, borde }: Hueco,
   estilo: Estilo,
+  hojas?: HojaPuesta[],
 ): void {
   const {
     ancho,
@@ -199,9 +206,11 @@ function ponerHueco(
   const atras: Tramo = { ...tramo, origen: { x, z }, largo: ancho };
   if (!vano.abierto) {
     const pared = borde.map((punto) => ({ x: punto.x - inicio, z: punto.z }));
+    const desde = malla.posiciones.length / 3;
     ponerPared(malla, atras, pared, huecosDe(atras, dentro), color ?? carpinteria);
+    anotarHoja(hojas, malla, desde, atras, ancho / 2, vano);
   }
-  ponerDetalles(malla, atras, dentro, [], estilo);
+  ponerDetalles(malla, atras, dentro, [], estilo, hojas);
 }
 
 function ponerRelieve(

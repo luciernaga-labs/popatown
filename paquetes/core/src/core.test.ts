@@ -8,6 +8,7 @@ import {
   crearProyeccion,
   type Detalle,
   type Fachada,
+  type Hoja,
   type Luz,
   type Pieza,
   revisarCiudad,
@@ -191,6 +192,52 @@ describe('revisión de la ciudad', () => {
       revisarCiudad({ ...ciudad, estilo: { ...ciudad.estilo, desgaste } });
     expect(con({ color: 0xe0d3bf, alto: 1, fuerza: 1 })).toEqual([]);
     expect(con({ color: -1, alto: 0, fuerza: 2 })).toHaveLength(3);
+  });
+
+  describe('hojas con dibujo', () => {
+    const hoja: Hoja = {
+      ancho: 1,
+      alto: 2,
+      otro: 0,
+      piezas: [{ tipo: 'tablero', en: [0.1, 0.1, 0.8, 1.8] }],
+    };
+    const vano = { tipo: 'vano', en: [0], ancho: 1, base: 0, alto: 2, hoja: 'puerta' } as const;
+    const con = (
+      detalle: Detalle = vano,
+      hojas: Ciudad['estilo']['hojas'] = { puerta: hoja },
+      desgaste: Ciudad['estilo']['desgaste'] | null = { color: 0xe0d3bf, alto: 1, fuerza: 1 },
+    ) => {
+      const [primero, ...otros] = ciudad.edificios;
+      if (!primero) throw new Error('La ciudad de prueba no tiene casas');
+      const fachada: Fachada = {
+        techo: 'teja',
+        vidrios: [0x112233],
+        frentes: [{ mira: 'norte', pisos: [], detalles: [detalle] }],
+      };
+      return revisarCiudad({
+        ...ciudad,
+        estilo: { ...ciudad.estilo, hojas, ...(desgaste && { desgaste }) },
+        edificios: [{ ...primero, fachada }, ...otros],
+      });
+    };
+
+    test('una bien puesta pasa', () => expect(con()).toEqual([]));
+
+    test.each([
+      ['no existe', con({ ...vano, hoja: 'otra' })],
+      [
+        'no existe, dentro de un portal',
+        con({ ...vano, fondo: 1, dentro: [{ ...vano, hoja: 'otra' }] }),
+      ],
+      ['va en un vano abierto', con({ ...vano, abierto: true })],
+      ['tiene el color de un vidrio', con({ ...vano, color: 0x112233 })],
+      ['no hay desgaste', con(vano, { puerta: hoja }, null)],
+      [
+        'una pieza se sale',
+        con(vano, { puerta: { ...hoja, piezas: [{ tipo: 'otro', en: [0.5, 0, 0.6, 1] }] } }),
+      ],
+      ['refleja de más', con(vano, { puerta: { ...hoja, refleja: 2 } })],
+    ])('avisa si %s', (_, problemas) => expect(problemas).toHaveLength(1));
   });
 
   describe('fachadas por cuerpos', () => {

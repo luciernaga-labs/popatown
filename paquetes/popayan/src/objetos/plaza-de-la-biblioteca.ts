@@ -743,7 +743,9 @@ const AL_SUR = 196;
 
 const NEGOCIO = 'libros-y-artesanias';
 /** Los puestos están todo el año, según contó Alejandro (30-12-2026). El horario es estimado. */
-export const horariosDeLaPlaza = { [NEGOCIO]: { abre: 9, cierra: 19 } } as const;
+export const horariosDeLaPlaza = {
+  [NEGOCIO]: { abre: 9, cierra: 19, domingos: { abre: 10, cierra: 17 } },
+} as const;
 const mientrasAbre = (objetos: readonly Objeto[]): Objeto[] =>
   objetos.map((objeto) => ({ ...objeto, negocio: NEGOCIO }));
 

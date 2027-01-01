@@ -13,6 +13,7 @@ import {
   type Postura,
 } from './andar.ts';
 import type { Gesto } from './gesto.ts';
+import { type Atencion, atender } from './notar.ts';
 import type { Ocupante, Sitio } from './sitio.ts';
 
 /** Metros del asiento a los pies. Si el asiento es más alto, los pies quedan en un apoyo y no en el piso. */
@@ -44,6 +45,7 @@ export function quedarse(
   { recorrido, charla, rutina }: Ocupante,
   cuerpo: Cuerpo,
   gesto: Gesto,
+  atencion?: Atencion,
 ): Postura {
   const { altura, ancho, encorvado = 0, manera = 0.5, celular = false } = cuerpo;
   const { asiento } = recorrido;
@@ -81,8 +83,12 @@ export function quedarse(
     bracear,
     sentada,
     inclinacion,
-    mirada: celular ? mirada * 0.25 : mirada,
-    agacha: agachar(gesto, { conversa: charla !== undefined, celular }),
+    mirada: atender(celular ? mirada * 0.25 : mirada, atencion?.giro, atencion),
+    agacha: atender(
+      agachar(gesto, { conversa: charla !== undefined, celular }),
+      atencion?.baja,
+      atencion,
+    ),
     ladeo: sentada ? 0 : enUnPie * (trabaja ? 0.4 : 1),
     ...(ladoPie === undefined ? {} : { ladoPie }),
   });

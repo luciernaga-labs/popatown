@@ -2,7 +2,7 @@ import { crearAzar } from '../azar/azar.ts';
 import type { Paso } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { pasear } from './andar.ts';
-import { suavizar } from './persona.ts';
+import { giroCorto, suavizar } from './persona.ts';
 import type { Charla, Ocupante } from './sitio.ts';
 
 /** Qué hace alguien quieto en un momento. */
@@ -74,7 +74,7 @@ function aQuienMira(charla: Charla, turno: number): Punto | undefined {
 function haciaDonde(desde: Punto, rumbo: number, hasta: Punto | undefined): number {
   if (!hasta) return 0;
   const giro = Math.atan2(hasta.x - desde.x, desde.z - hasta.z) - rumbo;
-  const corto = Math.atan2(Math.sin(giro), Math.cos(giro));
+  const corto = giroCorto(giro);
   return Math.max(-GIRO_MAXIMO, Math.min(GIRO_MAXIMO, corto));
 }
 

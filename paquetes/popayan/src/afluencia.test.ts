@@ -1,4 +1,5 @@
 import {
+  aFecha,
   crearCalles,
   crearChoques,
   crearChoquesDeCarro,
@@ -14,6 +15,9 @@ import { describe, expect, test } from 'vitest';
 import { popayan } from './index.ts';
 
 const { afluencia, luz, trafico } = popayan;
+const MIERCOLES = aFecha(2027, 1, 13);
+/** El lunes de Reyes. */
+const FESTIVO = aFecha(2027, 1, 11);
 const calles = crearCalles(popayan, crearProyeccion(popayan.origen));
 if (!afluencia || !luz || !calles || !trafico) throw new Error('Popayán se quedó sin horarios');
 const franjaDe = (dia: Dia, hora: number) => {
@@ -79,6 +83,18 @@ describe('los puestos', () => {
     expect(abiertosA(9)).toHaveLength(Object.keys(popayan.negocios ?? {}).length - 3);
     expect(abiertosA(3)).toEqual([]);
   });
+
+  test('en festivo abren menos que un día hábil, pero el parque no queda solo', () => {
+    const negocios = Object.entries(popayan.negocios ?? {}).map(([clave, negocio]) => ({
+      ...negocio,
+      clave,
+      postes: [],
+    }));
+    const abiertosEl = (fecha: number) =>
+      crearMundo({ ...popayan, fecha, luz: { ...luz, entrada: 11 } }, { negocios }).abiertos;
+    expect(abiertosEl(FESTIVO).length).toBeLessThan(abiertosEl(MIERCOLES).length);
+    expect(abiertosEl(FESTIVO).length).toBeGreaterThan(abiertosEl(MIERCOLES).length / 2);
+  });
 });
 
 test('de madrugada hay muchos menos parqueados, pero siempre uno cerca de donde había', () => {
@@ -91,7 +107,7 @@ test('de madrugada hay muchos menos parqueados, pero siempre uno cerca de donde 
   const inicio = parquear(calles, trafico, choques);
   const manejo = { choques, inicio, parqueo: turnarParqueados(inicio, trafico.semilla) };
   const a = (entrada: number) =>
-    crearMundo({ ...popayan, luz: { ...luz, entrada } }, { calles, manejo });
+    crearMundo({ ...popayan, fecha: MIERCOLES, luz: { ...luz, entrada } }, { calles, manejo });
   const [madrugada, mediodia] = [a(3), a(13)];
   expect(mediodia.parqueados).toHaveLength(inicio.length);
   expect(madrugada.parqueados.length).toBeLessThan(inicio.length * 0.6);

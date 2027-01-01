@@ -6,7 +6,7 @@ import { entreAves, moverAves, reunirAves } from './aves.ts';
 import { duracionDelCruce, posarCruce } from './cruce.ts';
 import { INVENTADA } from './inventada.ts';
 import { articulaciones, emplumar } from './plumaje.ts';
-import { duracionDelSalto, posarAve } from './posarse.ts';
+import { duracionDelSalto, hayAlguien, posarAve } from './posarse.ts';
 
 const PASO = 1 / 30;
 const proyeccion = crearProyeccion([0, 0]);
@@ -124,6 +124,18 @@ test('pasan por el sitio más cercano a quien juega', () => {
 });
 
 describe('las que se posan', () => {
+  test('ven venir desde más lejos a quien llega rápido, hasta dos metros más', () => {
+    const percha = posada.rutina.paradas[0]?.puestos[0];
+    if (!percha) throw new Error('Falta la percha');
+    const sola = { ...posada, rutina: { ...posada.rutina, paradas: [{ puestos: [percha] }] } };
+    const seVa = (deMas: number, rapidez?: number) =>
+      hayAlguien(sola, 0, { x: percha.x + posada.rutina.susto + deMas, z: percha.z }, rapidez);
+    expect(seVa(-0.1)).toBe(true);
+    expect(seVa(0.1, 1.7)).toBe(false);
+    expect(seVa(1.9, 6)).toBe(true);
+    expect(seVa(2.1, 30)).toBe(false);
+  });
+
   const { id } = INVENTADA;
   const enElPoste = { ...aves.inicio, [id]: { numero: 1, reloj: -15, sitio: 0 } };
   const seguir = (desde: typeof aves.inicio, segundos: number, cambio: Partial<typeof visita>) => {

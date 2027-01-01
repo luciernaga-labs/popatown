@@ -1,5 +1,7 @@
+import { aFecha, crearCalendario } from '@popatown/core';
+import { popayan } from '@popatown/popayan';
 import { expect, test } from 'vitest';
-import { diaLocal, horaLocal, leerDia, leerHora } from './hora.ts';
+import { fechaLocal, horaLocal, leerFecha, leerHora } from './hora.ts';
 
 test('lee la hora de la dirección', () => {
   expect(leerHora('17:30')).toBe(17.5);
@@ -17,17 +19,36 @@ test('sabe qué hora es en Popayán', () => {
   expect(enPopayan('2026-12-31T05:00:00Z')).toBe(0);
 });
 
+const calendario = crearCalendario(popayan.festivos);
+/** El jueves 31 de diciembre de 2026. */
+const HOY = aFecha(2026, 12, 31);
+const leer = (texto: string | null, hoy = HOY) => leerFecha(texto, hoy, calendario);
+
 test('lee el día de la dirección, con tilde o sin ella', () => {
-  expect(leerDia('domingo')).toBe('domingo');
-  expect(leerDia('Sábado')).toBe('sabado');
-  expect(leerDia('MIERCOLES')).toBe('miercoles');
-  for (const malo of [null, '', 'sab', 'sunday', '3']) expect(leerDia(malo)).toBeUndefined();
+  expect(leer('jueves')).toBe(HOY);
+  expect(leer('Sábado')).toBe(aFecha(2027, 1, 2));
+  expect(leer('DOMINGO')).toBe(aFecha(2027, 1, 3));
+  for (const malo of [null, '', 'sab', 'sunday', '3']) expect(leer(malo)).toBeUndefined();
 });
 
-test('sabe qué día es en Popayán', () => {
-  const enPopayan = (fecha: string) => diaLocal(new Date(fecha), -5);
-  expect(enPopayan('2026-12-30T19:30:00Z')).toBe('miercoles');
-  // Allá todavía es domingo aunque en la hora universal ya sea lunes.
-  expect(enPopayan('2027-01-04T04:59:00Z')).toBe('domingo');
-  expect(enPopayan('2027-01-04T05:00:00Z')).toBe('lunes');
+test('un día de la semana no cae en festivo, y «festivo» no cae domingo', () => {
+  expect(leer('festivo')).toBe(aFecha(2027, 1, 1));
+  expect(leer('viernes')).toBe(aFecha(2027, 1, 8));
+  // El 8 de diciembre de 2024 fue domingo.
+  expect(leer('festivo', aFecha(2024, 12, 1))).toBe(aFecha(2024, 12, 25));
+});
+
+test('lee una fecha completa, si existe', () => {
+  expect(leer('2027-03-25')).toBe(aFecha(2027, 3, 25));
+  for (const mala of ['2027-02-31', '2027-13-01', '27-3-25', '0000-00-00']) {
+    expect(leer(mala)).toBeUndefined();
+  }
+});
+
+test('sabe qué fecha es en Popayán', () => {
+  const enPopayan = (fecha: string) => fechaLocal(new Date(fecha), -5);
+  expect(enPopayan('2026-12-30T19:30:00Z')).toBe(aFecha(2026, 12, 30));
+  // Allá todavía es 31 de diciembre aunque en la hora universal ya sea enero.
+  expect(enPopayan('2027-01-01T04:59:00Z')).toBe(HOY);
+  expect(enPopayan('2027-01-01T05:00:00Z')).toBe(aFecha(2027, 1, 1));
 });

@@ -10,9 +10,11 @@ import type {
   Detalle,
   Dibujo,
   DibujoPuesto,
+  Festivo,
   Foco,
   FuenteDeHumo,
   Gente,
+  Hoja,
   Horario,
   HorasDeAves,
   Livianas,
@@ -69,7 +71,11 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarPuntos('terreno', [ciudad.terreno.esquina], 1);
     revisarTerreno(ciudad.terreno, problemas);
   }
-  const { desgaste } = ciudad.estilo;
+  const { desgaste, hojas = {} } = ciudad.estilo;
+  if (!desgaste && Object.keys(hojas).length > 0) {
+    problemas.push('estilo: las hojas necesitan desgaste.');
+  }
+  for (const [clave, hoja] of Object.entries(hojas)) revisarHoja(clave, hoja, problemas);
   if (desgaste) {
     const { color, alto, fuerza } = desgaste;
     if (!(Number.isInteger(color) && color >= 0 && color <= 0xffffff)) {
@@ -162,6 +168,13 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       revisarCupula(id, cupula, problemas);
     }
     revisarAcabado(id, fachada, problemas);
+    for (const { hoja, color, abierto } of vanosConHoja([fachada, ...cuerpos])) {
+      if (!Object.hasOwn(hojas, hoja)) problemas.push(`${id}: la hoja ${hoja} no existe.`);
+      if (abierto) problemas.push(`${id}: un vano abierto no lleva hoja.`);
+      if (color !== undefined && fachada.vidrios?.includes(color)) {
+        problemas.push(`${id}: la hoja ${hoja} tiene el color de un vidrio.`);
+      }
+    }
     for (const [i, cuerpo] of cuerpos.entries()) {
       const nombre = `${id}, cuerpo ${i + 1}`;
       revisarPuntos(nombre, cuerpo.contorno, 3);
@@ -276,8 +289,9 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
     revisarMedida(id, 'radio del tronco', radioTronco);
     if (alturaLibre >= altura) problemas.push(`${id}: la copa empieza más arriba que la punta.`);
   }
-  for (const [clave, { abre, cierra }] of Object.entries(ciudad.negocios ?? {})) {
-    if (!sonDosHoras(abre, cierra)) {
+  for (const [clave, negocio] of Object.entries(ciudad.negocios ?? {})) {
+    const suyas = [negocio, negocio.domingos || negocio];
+    if (!suyas.every(({ abre, cierra }) => sonDosHoras(abre, cierra))) {
       problemas.push(`${clave}: abre y cierra deben ser dos horas distintas, entre 0 y 24.`);
     }
   }
@@ -365,6 +379,12 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
         problemas.push(`${id}: el modelo ${modelo} no existe.`);
       }
     }
+  }
+  for (const [i, festivo] of (ciudad.festivos ?? []).entries()) {
+    if (!existe(festivo)) problemas.push(`festivos: el ${i + 1} no existe.`);
+  }
+  if (ciudad.fecha !== undefined && !Number.isInteger(ciudad.fecha)) {
+    problemas.push('fecha: debe ser un número entero de días.');
   }
   if (ciudad.afluencia) revisarAfluencia(ciudad.afluencia, problemas);
   for (const grupo of ciudad.animales ?? []) {
@@ -557,6 +577,38 @@ function revisarCupula(id: string, cupula: Cupula, problemas: string[]): void {
         ? `${id}: una cúpula con linterna necesita su tope.`
         : `${id}: las alturas de la cúpula no van de abajo hacia arriba.`,
     );
+  }
+}
+
+/** Los vanos con dibujo, también los que van dentro de otro. */
+function vanosConHoja(acabados: readonly Acabado[]) {
+  const buscar = (detalles: readonly Detalle[]): (VanoPuesto & { readonly hoja: string })[] =>
+    detalles.flatMap((detalle) => {
+      if (detalle.tipo !== 'vano') return [];
+      const { hoja, dentro = [] } = detalle;
+      return [...(hoja === undefined ? [] : [{ ...detalle, hoja }]), ...buscar(dentro)];
+    });
+  return acabados.flatMap(({ frentes }) =>
+    frentes.flatMap(({ detalles = [] }) => buscar(detalles)),
+  );
+}
+
+type VanoPuesto = Extract<Detalle, { readonly tipo: 'vano' }>;
+
+function revisarHoja(clave: string, hoja: Hoja, problemas: string[]): void {
+  const revisarMedida = crearRevisor(problemas);
+  const { ancho, alto, otro, refleja = 0, piezas } = hoja;
+  const nombre = `hoja ${clave}`;
+  revisarMedida(nombre, 'ancho', ancho);
+  revisarMedida(nombre, 'alto', alto);
+  if (colorMalo(otro)) problemas.push(`${nombre}: su segundo color no está entre 0 y 0xffffff.`);
+  if (!(refleja >= 0 && refleja <= 1)) problemas.push(`${nombre}: el reflejo va de 0 a 1.`);
+  const holgura = 0.001;
+  for (const { en } of piezas) {
+    const [x, y, suAncho, suAlto] = en;
+    const empieza = x >= -holgura && y >= -holgura && suAncho > 0 && suAlto > 0;
+    const termina = x + suAncho <= ancho + holgura && y + suAlto <= alto + holgura;
+    if (!(empieza && termina)) problemas.push(`${nombre}: una pieza en ${en} se sale de la hoja.`);
   }
 }
 
@@ -972,6 +1024,14 @@ function revisarGrupos({ grupos, ventanas }: Alumbrado, ciudad: Ciudad, problema
   for (const id of edificios) {
     if (!conocidos.has(id)) problemas.push(`ventanas: el edificio ${id} no existe.`);
   }
+}
+
+/** El 29 de febrero vale: los años que no lo tienen pasan al otro día. */
+function existe(festivo: Festivo): boolean {
+  if ('trasPascua' in festivo) return Number.isInteger(festivo.trasPascua);
+  const { mes, dia } = festivo;
+  const bisiesto = new Date(Date.UTC(2024, mes - 1, dia));
+  return bisiesto.getUTCMonth() === mes - 1 && bisiesto.getUTCDate() === dia;
 }
 
 const sonDosHoras = (una: number, otra: number) =>

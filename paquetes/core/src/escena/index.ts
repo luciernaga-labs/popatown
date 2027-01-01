@@ -2,6 +2,7 @@ import { type Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { reunirAves } from '../animales/aves.ts';
 import { reunirCompanero } from '../animales/companero.ts';
 import { reunirAnimales } from '../animales/manada.ts';
+import { crearCalendario } from '../calendario/calendario.ts';
 import { aberturaAPie, campoAPie, campoDeToma } from '../camara/lente.ts';
 import { crearArriba } from '../choques/arriba.ts';
 import { crearChoquesDeCarro } from '../choques/calzada.ts';
@@ -239,7 +240,8 @@ export async function crearEscena(
   await ceder('objetos');
   let viene = avisos.tiempo;
   const inicial = viene && asentar(viene);
-  const alEntrar = partesDe(crearMundo(ciudad, {}, inicial), ciudad.afluencia);
+  const calendario = crearCalendario(ciudad.festivos);
+  const alEntrar = partesDe(crearMundo(ciudad, { calendario }, inicial), { ...ciudad, calendario });
   const conClima = inicial !== undefined;
   const gente = crearGente(ciudad, relieve, proyeccion, tactil, alEntrar, conClima);
   await ceder('gente');
@@ -387,7 +389,10 @@ export async function crearEscena(
     if (toma) return {};
     const { carro, en, montura: suya } = paseo;
     const carros = paseo.bultos;
-    if (!carro || suya) return { jugador: en, rapidez: suya?.rapidez, carros };
+    if (!carro || suya) {
+      const companero = paseo.dondeCompanero;
+      return { jugador: en, rapidez: suya?.rapidez, carros, ojos: camara.position, companero };
+    }
     // Los ojos van atrás del carro: que nadie los tape.
     return { jugador: camara.position, rapidez: carro.rapidez, carros };
   };
@@ -423,7 +428,7 @@ export async function crearEscena(
     const otros = gente.acercar(camara);
     vista.enfocar();
     const llegaron = gente.ajustar(paseo.partes, segundos, reloj, vista.ve) || otros;
-    ponerLuz(paseo.hora, tiempo);
+    ponerLuz(paseo.hora, tiempo, paseo.fecha);
     animales.mover(paseo, quietos ? 0 : paseo.segundos);
     const vistos = animales.seVe(camara);
     lucesDeNoche?.poner(paseo.hora);
@@ -507,6 +512,7 @@ export async function crearEscena(
       negocios: estorbos.negocios,
       personas: estorbos.personas,
       afluencia,
+      calendario,
       calles,
       manejo,
     },

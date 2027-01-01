@@ -1,5 +1,7 @@
 // Adaptado de Bogotown (dist/vida.js), © 2026 Julián Núñez y colaboradores. MIT: apps/juego/public/licencias/bogotown.txt
+
 import { cruz, sumar, type Vector } from '../malla/malla.ts';
+import { type Atencion, atender } from './notar.ts';
 import { type Caminante, dondeEsta, type Lugar, suavizar } from './persona.ts';
 
 /** Lo que cambia de un cuerpo a otro y se nota al caminar. */
@@ -91,7 +93,12 @@ export function medirZancada({ altura, soltura }: Cuerpo, velocidad: number): nu
 }
 
 /** Cómo se ve alguien en ese segundo. Igual que `dondeEsta`, no guarda nada. */
-export function caminar(persona: Caminante, cuerpo: Cuerpo, segundos: number): Postura {
+export function caminar(
+  persona: Caminante,
+  cuerpo: Cuerpo,
+  segundos: number,
+  atencion?: Atencion,
+): Postura {
   const { velocidad, recorrido, fase } = persona;
   const zancada = medirZancada(cuerpo, velocidad);
   const ciclo = (segundos * velocidad + fase * recorrido.largo) / zancada;
@@ -127,7 +134,8 @@ export function caminar(persona: Caminante, cuerpo: Cuerpo, segundos: number): P
       ? 0
       : GIRO.hombros * cuerpo.braceo * Math.sin(2 * Math.PI * ciclo) * lugar.ritmo,
     inclinacion: ERGUIDO + ENCORVADO * (cuerpo.encorvado ?? 0),
-    mirada: pasear(segundos, fase * 40),
+    mirada: atender(pasear(segundos, fase * 40), atencion?.giro, atencion),
+    agacha: atender(0, atencion?.baja, atencion),
     bracear: persona.empuja
       ? empujar(lugar, cuerpo.altura)
       : colgar((lado) => {
