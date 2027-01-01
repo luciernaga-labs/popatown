@@ -185,8 +185,8 @@ export const sonidos: Sonidos = {
   ],
   /**
    * Estimado: ninguna fuente dice si la Catedral toca hoy ni a qué horas. Se le pusieron las tres del ángelus, y el
-   * tono sale del tamaño de la campana. La Torre del Reloj no suena: lo único que se encontró, un blog de 2014, decía
-   * que su reloj no funcionaba.
+   * tono sale del tamaño de la campana. La Torre del Reloj no suena: su reloj da bien la
+   * hora en tres fotos, pero nadie ha confirmado que toque.
    */
   campanas: [
     {
@@ -194,6 +194,8 @@ export const sonidos: Sonidos = {
       en: en(-31, 93),
       tono: 415,
       alcance: 380,
+      // Alcanza a las que comen maíz en el parque, a unos 85 m. Estimado.
+      espanta: 110,
       toques: [{ horas: [6, 12, 18], golpes: 3, cada: 2.6 }],
     },
   ],

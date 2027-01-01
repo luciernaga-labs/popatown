@@ -3,6 +3,7 @@ import { reunirAves } from '../animales/aves.ts';
 import { reunirAnimales } from '../animales/manada.ts';
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { apoyarCasas } from '../edificio/apoyo.ts';
+import { reunirManecillas } from '../edificio/manecillas.ts';
 import { crearEstimador } from '../estimadas/estimar.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
@@ -50,8 +51,10 @@ export async function inventariar(ciudad: Ciudad): Promise<Inventario> {
     await casas.levantar(sinPausas);
     return pesar(casas.grupo);
   };
-  const poner = (objetos: NonNullable<Ciudad['objetos']>) =>
-    pesar(crearObjetos({ ...ciudad, objetos }, relieve, proyeccion, true)?.malla);
+  const poner = (
+    objetos: NonNullable<Ciudad['objetos']>,
+    agujas?: ReturnType<typeof reunirManecillas>,
+  ) => pesar(crearObjetos({ ...ciudad, objetos }, relieve, proyeccion, true, agujas)?.malla);
   const sembrar = (arboles: NonNullable<Ciudad['arboles']>) =>
     pesar(crearArboles({ ...ciudad, arboles }, relieve, proyeccion, true, brisa));
 
@@ -70,7 +73,7 @@ export async function inventariar(ciudad: Ciudad): Promise<Inventario> {
     edificios: await levantar(edificios),
     árboles: sembrar(arboles),
     suelo: pesar(new Group().add(suelo.grupo, suelo.calzada)),
-    objetos: poner(objetos),
+    objetos: poner(objetos, reunirManecillas(ciudad, proyeccion, apoyos)),
     telas: pesar(crearTelas(ciudad, proyeccion, brisa, apoyos)?.malla),
     tránsito: sinTriangulos(calles && crearTransito(ciudad, calles, relieve).grupo),
     gente: sinTriangulos(crearGente(ciudad, relieve, proyeccion, true, undefined, true).grupo),

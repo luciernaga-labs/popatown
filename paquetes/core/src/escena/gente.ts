@@ -7,6 +7,7 @@ import {
   Vector3,
   type Vector3Like,
 } from 'three';
+import type { Quienes } from '../afluencia/afluencia.ts';
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { GIRO_DE_CARRITO, sacarAmbulantes } from '../gente/ambulantes.ts';
 import { caminar, type Hueso, type Postura, pararse } from '../gente/andar.ts';
@@ -21,6 +22,7 @@ import { type Atencion, crearAtencion, desatender, notar, type Turno } from '../
 import { type Caminante, dondeEsta, limitar, poblar } from '../gente/persona.ts';
 import { type CuantaGente, crearPresencia } from '../gente/presencia.ts';
 import { quedarse } from '../gente/quedarse.ts';
+import { crearRelevo } from '../gente/relevo.ts';
 import { trazarRutas } from '../gente/rutas.ts';
 import { A_LOS_PIES, type Ocupante, ocupar, pararEnSuPiso } from '../gente/sitio.ts';
 import { cuantoAbre, llevaSombrilla, sostener } from '../gente/sombrilla.ts';
@@ -104,8 +106,17 @@ export interface GenteEnEscena {
   mojar(lluvia: number): boolean;
   /** Deja listos a los de los andenes que queden cerca. Dice si son otros. */
   acercar(camara: PerspectiveCamera): boolean;
-  /** Acerca la gente que hay a esas partes. Con `ve`, solo llegan y se van donde nadie los ve. Dice si cambió alguien. */
-  ajustar(cuanta: CuantaGente, segundos: number, reloj: number, ve?: Vista): boolean;
+  /**
+   * Acerca la gente que hay a esas partes y a quienes deben salir. Con `ve`, solo llegan, se van o cambian donde
+   * nadie los ve. Dice si cambió alguien.
+   */
+  ajustar(
+    cuanta: CuantaGente,
+    segundos: number,
+    reloj: number,
+    ve?: Vista,
+    quienes?: Quienes,
+  ): boolean;
   /** Quiénes de los quietos están, y en qué cebras hay quien cruce. */
   readonly presentes: Presentes;
   /** Pone a cada quien donde va en ese segundo. Quietos, no se mueven de ahí. */
@@ -130,6 +141,8 @@ export function crearGente(
   cuanta: CuantaGente = { gente: 1, quietos: 1, andenes: 1 },
   /** Si en la ciudad puede llover. */
   conClima = false,
+  /** Si falta, son siempre los mismos. */
+  quienes?: Quienes,
 ): GenteEnEscena {
   const grupo = new Group();
   const vacio = {
@@ -162,7 +175,8 @@ export function crearGente(
   const cupo = ciudad.gente.andenes ? CUPO_EN_ANDENES : 0;
   if (fijos.length + cupo === 0) return vacio;
   const { gente: datos } = ciudad;
-  const aspectos = vestir(datos, fijos);
+  const relevo = quienes && crearRelevo(datos, quienes);
+  const aspectos = vestir(datos, relevo?.agregar(fijos) ?? fijos);
 
   const modelos = crearModelos();
   const deCerca = DE_CERCA[tactil ? 'tactil' : 'computador'];
@@ -172,7 +186,8 @@ export function crearGente(
     const { partes, piezas } = modelos[nivel];
     const cupos = new Map<string, number>();
     for (const { parte, par, lleva = () => true } of piezas) {
-      const todos = aspectos.filter(lleva).length + cupo;
+      // Si cambian, a cualquiera le puede tocar cualquier cosa.
+      const todos = (relevo ? fijos : aspectos.filter(lleva)).length + cupo;
       const personas = nivel === 'cerca' ? Math.min(todos, deCerca.cupo) : todos;
       if (personas > 0) cupos.set(parte, (cupos.get(parte) ?? 0) + personas * (par ? 2 : 1));
     }
@@ -198,6 +213,7 @@ export function crearGente(
       });
     return { mallas: [...mallas.values()], armar };
   };
+  type Piezas = ReturnType<ReturnType<typeof crearNivel>['armar']>;
   const niveles = { lejos: crearNivel('lejos'), cerca: crearNivel('cerca') };
   const carritos = crearCarritos(ciudad, fijos);
   const sombrillaDe = (persona: Caminante | Ocupante) => llevaSombrilla(persona, semilla);
@@ -212,13 +228,31 @@ export function crearGente(
   ];
   grupo.add(...mallas.map(({ malla }) => malla), manchas);
 
+  /** Lo que depende de quién es, y no de dónde está. */
+  const encarnar = (persona: Caminante | Ocupante, aspecto: Aspecto) => ({
+    aspecto,
+    // De cerca se ven muy pocos: cada quien arma su detalle la primera vez que lo necesita.
+    piezas: { lejos: niveles.lejos.armar(aspecto) } as Partial<Record<Nivel, Piezas>>,
+    /** Quien baila está en lo suyo. */
+    atencion:
+      'baile' in persona && persona.baile
+        ? undefined
+        : crearAtencion({
+            id: persona.id,
+            altura: aspecto.altura,
+            distraido: aspecto.celular === true || ('charla' in persona && !!persona.charla),
+          }),
+  });
+  const piezasDe = ({ piezas, nivel, aspecto }: Pick<Alguien, 'piezas' | 'nivel' | 'aspecto'>) => {
+    piezas[nivel] ??= niveles[nivel].armar(aspecto);
+    return piezas[nivel];
+  };
   const crearAlguien = (persona: Caminante | Ocupante, aspecto: Aspecto) => {
     const sombrilla = sombrillas && sombrillaDe(persona);
     return {
       persona,
-      aspecto,
+      ...encarnar(persona, aspecto),
       esfera: new Sphere(new Vector3(), llevaCarrito(persona) ? GIRO_DE_CARRITO + 0.5 : ALCANCE),
-      piezas: { lejos: niveles.lejos.armar(aspecto), cerca: niveles.cerca.armar(aspecto) },
       nivel: 'lejos' as Nivel,
       carrito: llevaCarrito(persona) ? carritos.get(persona.empuja) : undefined,
       carritoPuesto: crearCopia(1, [BLANCO, BLANCO, BLANCO]),
@@ -230,15 +264,6 @@ export function crearGente(
       apartado: 0,
       /** Lo mismo, en el mapa. */
       corrido: SIN_CORRERSE,
-      /** Quien baila está en lo suyo. */
-      atencion:
-        'baile' in persona && persona.baile
-          ? undefined
-          : crearAtencion({
-              id: persona.id,
-              altura: aspecto.altura,
-              distraido: aspecto.celular === true || ('charla' in persona && !!persona.charla),
-            }),
       /** El segundo de la última vez que se calculó. */
       puesto: undefined as number | undefined,
       seDibuja: true,
@@ -286,11 +311,39 @@ export function crearGente(
     };
   };
   let presentes = verPresentes();
+  /** Si alguien cambió desde el último `mover`: sus colores ya no son los de la malla. */
+  let otraRopa = false;
+  const deSiempre = new Map(siempre.map((alguien) => [alguien.persona, alguien]));
+  const buscar = (persona: Caminante | Ocupante) =>
+    deSiempre.get(persona) ?? ('velocidad' in persona ? deAndenes.get(persona) : undefined);
+  const relevar = (nuevos: Quienes, seVe: (persona: Caminante | Ocupante) => boolean) => {
+    const cambios = relevo?.pasar(nuevos, (uno) => presencia.esta(uno) && seVe(uno)) ?? [];
+    for (const juntos of cambios) {
+      const cambian = new Set(juntos.map(({ persona }) => persona));
+      const suyos = cercanos.flatMap((persona) => deAndenes.get(persona) ?? []);
+      const otros = [...siempre, ...suyos].filter((uno) => !cambian.has(uno.persona));
+      const ropa = vestir(
+        datos,
+        juntos.map(({ ahora }) => ahora),
+        otros,
+      );
+      for (const [i, { persona, ahora }] of juntos.entries()) {
+        const [alguien, aspecto] = [buscar(persona), ropa[i]];
+        if (alguien && aspecto)
+          Object.assign(alguien, encarnar(ahora, aspecto), { puesto: undefined });
+      }
+      otraRopa = true;
+    }
+    return cambios.length > 0;
+  };
   /** Cambia de lista solo si cambió alguien. */
   const acercarA = (punto: Punto): boolean => {
     const llegan = llenarAndenes(punto);
     if (llegan.length > 0) {
-      const ropa = vestir(datos, llegan, [...siempre, ...deAndenes.values()]);
+      const ropa = vestir(datos, relevo?.agregar(llegan) ?? llegan, [
+        ...siempre,
+        ...deAndenes.values(),
+      ]);
       for (const [i, aspecto] of ropa.entries()) {
         const persona = llegan[i];
         if (persona) deAndenes.set(persona, crearAlguien(persona, aspecto));
@@ -369,7 +422,7 @@ export function crearGente(
     const tamano = Math.min(Math.max((LEJOS - lejos) / (LEJOS - SE_ENCOGE), 0), 1);
     const alPie = { x: x + corrido.x, y: piso + persona.recorrido.nivel, z: z + corrido.z };
     esfera.center.set(x + corrido.x, y + piso, z + corrido.z);
-    for (const { huesos, escala, copia } of alguien.piezas[alguien.nivel]) {
+    for (const { huesos, escala, copia } of piezasDe(alguien)) {
       const estirada = escala(aspecto, postura);
       for (const [j, hueso] of huesos(postura).entries()) {
         acomodar(matriz, hueso, aspecto.altura, estirada, corrido);
@@ -465,14 +518,16 @@ export function crearGente(
       const lejos = position.distanceTo(escogidoDesde) > VUELVE_A_ESCOGER;
       return son || (quietosAntes === true && lejos);
     },
-    ajustar(cuantos, segundos, reloj, ve) {
+    ajustar(cuantos, segundos, reloj, ve, nuevos) {
       const seVe = (persona: Caminante | Ocupante) => {
         const { negocio } = persona;
         if (negocio !== undefined && !abiertos.includes(negocio)) return false;
         const radio = llevaCarrito(persona) ? GIRO_DE_CARRITO : ALCANCE;
         return ve?.(lugarDe(persona, segundos, reloj), radio, LEJOS) ?? false;
       };
-      if (!presencia.ajustar(cuantos, ve && seVe)) return false;
+      // Primero, para que quien llega ya sea de esa hora.
+      const cambiaron = nuevos !== undefined && relevar(nuevos, seVe);
+      if (!presencia.ajustar(cuantos, ve && seVe)) return cambiaron;
       contar();
       presentes = verPresentes();
       return true;
@@ -523,15 +578,18 @@ export function crearGente(
         ({ sombrilla }) => sombrilla && cuantoAbre(sombrilla, lluvia) > 0,
       );
       const mismos =
+        !otraRopa &&
         otroNivel.size === 0 &&
         abiertas.length === abiertasAntes &&
         vistos.length === dibujados.length &&
         vistos.every((uno, i) => uno === dibujados[i]);
       dibujados = vistos;
+      otraRopa = false;
       abiertasAntes = abiertas.length;
       for (const malla of mallas) malla.empezar();
-      for (const { piezas, nivel, carrito, carritoPuesto } of vistos) {
-        for (const { copias, copia } of piezas[nivel]) copias.agregar(copia, !mismos);
+      for (const alguien of vistos) {
+        const { carrito, carritoPuesto } = alguien;
+        for (const { copias, copia } of piezasDe(alguien)) copias.agregar(copia, !mismos);
         carrito?.agregar(carritoPuesto, !mismos);
       }
       for (const { sombrilla } of abiertas) {

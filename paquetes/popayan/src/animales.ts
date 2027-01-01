@@ -11,8 +11,11 @@ const AL_PARQUE = 19.2;
 /** Metros. Es la cornisa de su receta: 9,2 de base y 0,35 de alto. */
 const CORNISA = 9.55;
 
-/** Aclara a las 5:45 y a las 6:15 de la tarde se va la luz. */
-const DE_DIA = { desde: 5.9, hasta: 18.3 } as const;
+/**
+ * Aclara a las 5:45 y a las 6:15 de la tarde se va la luz. Bajar les toma un cuarto de hora de la ciudad: salen antes
+ * para que la campana de las 6 ya las encuentre en el piso.
+ */
+const DE_DIA = { desde: 5.7, hasta: 18.3 } as const;
 
 /** De noche duerme adentro. Las horas son supuestas. */
 const EN_LA_PUERTA = { desde: 8, hasta: 20 } as const;

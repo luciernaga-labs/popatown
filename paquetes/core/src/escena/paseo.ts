@@ -1,5 +1,5 @@
 import type { PerspectiveCamera } from 'three';
-import type { Partes } from '../afluencia/afluencia.ts';
+import type { Partes, Quienes } from '../afluencia/afluencia.ts';
 import { type EstadoDeAves, entreAves } from '../animales/aves.ts';
 import { type EstadoDeCompanero, entreCompanero } from '../animales/companero.ts';
 import { type EstadoDeAnimales, entreAnimales } from '../animales/manada.ts';
@@ -21,6 +21,7 @@ import {
   PASOS_POR_CARRO,
   partesDe,
   ponerHora,
+  quienesDe,
   repartirTiempo,
   seMueve,
 } from '../mundo/mundo.ts';
@@ -56,6 +57,8 @@ export interface Paseo {
   readonly fecha: Fecha | undefined;
   /** Qué parte de la gente y de los vehículos debe haber ahora. */
   readonly partes: Partes;
+  /** Quiénes deben salir ahora. Falta si son siempre los mismos. */
+  readonly quienes: Quienes | undefined;
   ponerHora(hora: number): void;
   /** Falta si la ciudad no tiene clima. Mientras no cambie, es el mismo. */
   readonly tiempo: EstadoDelTiempo | undefined;
@@ -157,8 +160,8 @@ export function crearPaseo(
   let guardado = 0;
   let arranco = false;
   let en: Punto = mundo.jugador;
-  const ojos = crearOjos(alturaEn(en), conVaiven);
-  let altura = ojos.mover(alturaEn(en), 0, 0);
+  const ojos = crearOjos(alturaEn(en, mundo.jugador.arriba), conVaiven);
+  let altura = ojos.mover(alturaEn(en, mundo.jugador.arriba), 0, 0);
 
   /** Solo al manejar un carro. */
   let detras: Detras | undefined;
@@ -229,6 +232,9 @@ export function crearPaseo(
     },
     get partes() {
       return partesDe(mundo, entorno);
+    },
+    get quienes() {
+      return quienesDe(mundo, entorno);
     },
     get comoVa() {
       const { carro, monopatin } = mundo.jugador;

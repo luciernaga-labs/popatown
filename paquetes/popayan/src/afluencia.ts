@@ -1,4 +1,5 @@
 import type { Afluencia, Franja } from '@popatown/core';
+import { mezcla } from './mezcla.ts';
 
 /**
  * Cuánta gente y cuántos vehículos hay según la hora. 1 es la ciudad llena, como dicen `gente.ts` y
@@ -59,4 +60,5 @@ export const afluencia: Afluencia = {
     sabado: todasLasFilas(comoSabado),
     domingo: todasLasFilas(comoDomingo),
   },
+  mezcla,
 };

@@ -66,11 +66,10 @@ interface AvisosDeEntrada {
 /** Vuelve teclas, ratón y dedos una `Orden`. Avisa cuando algo cambia. */
 export function crearEntrada(
   lienzo: HTMLCanvasElement,
-  rumboInicial: number,
+  mirada: Mirada,
   { alCambiar, alMoverPalanca, comoVa, subirseOBajarse, tocar }: AvisosDeEntrada,
 ): Entrada {
-  let rumbo = rumboInicial;
-  let inclinacion = 0;
+  let { rumbo, inclinacion } = mirada;
   let arrastra = false;
   let sinMirar = 0;
   const abajo = new Set<string>();
@@ -204,8 +203,8 @@ export function crearEntrada(
       };
     },
     inclinacion: () => inclinacion,
-    ponerMirada(mirada) {
-      ({ rumbo, inclinacion } = mirada);
+    ponerMirada(nueva) {
+      ({ rumbo, inclinacion } = nueva);
     },
     sinMirar: () => sinMirar,
   };

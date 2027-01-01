@@ -2,8 +2,10 @@ import { type Ciudad, crearCalendario } from '@popatown/core';
 import { crearEscena, type Palanca, type VehiculoALaMano } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
 import type { Clima } from '../servidor/clima.ts';
+import { escribirAqui, leerAqui } from './aqui.ts';
 import { CREDITOS_DEL_CLIMA, seguirClima } from './clima.ts';
 import { fechaLocal, horaLocal, leerFecha, leerHora } from './hora.ts';
+import { crearLetrero } from './lugar.ts';
 import { medir } from './medir.ts';
 import { llegadaAlPuente } from './puente.ts';
 import { eligio, recordar } from './recuerdo.ts';
@@ -32,6 +34,9 @@ const sinLluvia = buscar<HTMLButtonElement>('#sin-lluvia');
 const creditoDelClima = buscar<HTMLAnchorElement>('#credito-clima');
 const sonido = buscar<HTMLButtonElement>('#sonido');
 const pito = buscar<HTMLButtonElement>('#pito');
+const letrero = buscar('#lugar');
+const compartir = buscar<HTMLButtonElement>('#compartir');
+const comoQuedo = buscar('#como-quedo');
 const portada = buscar('#portada');
 const barra = buscar<HTMLProgressElement>('#portada progress');
 
@@ -46,6 +51,7 @@ for (const { aviso, enlace } of Object.values(CREDITOS_DEL_CLIMA)) anotar(aviso,
 const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
+const llegada = mide ? undefined : leerAqui(pedido.get('aqui'));
 /** Al medir siempre está seco, para que las medidas se puedan comparar. */
 const [pedidoAMano, ...siguen] = mide ? [] : leerTiempos(pedido.get('tiempo'));
 /** Se entra en seco y sin esperar: el clima de ahora llega después, y el cielo cambia de a poco. */
@@ -53,10 +59,12 @@ const tiempo = mide ? undefined : (pedidoAMano ?? SECO);
 const ciudad = mide ? paraMedir() : deHoy(new Date());
 let conSirio = mide || !eligio('sin-sirio');
 let aparecio = 0;
+const lugar = mide ? undefined : crearLetrero(mostrarLugar);
 const escena = await crearEscena(lienzo, ciudad, {
   cronometrar: mide,
   sinCompanero: !conSirio,
   tiempo,
+  llegada,
   alPintar: () => {
     aparecio = performance.now();
     mostrar();
@@ -66,9 +74,11 @@ const escena = await crearEscena(lienzo, ciudad, {
   },
   alArrancar: () => {
     ayuda.hidden = true;
+    lugar?.empezar();
   },
   alMoverPalanca: dibujarPalanca,
   alCambiarVehiculo: mostrarVehiculo,
+  ...(lugar && { alCambiarLugar: lugar.llegar }),
 }).catch((error: unknown) => {
   barra.replaceWith('No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.');
   throw error;
@@ -81,7 +91,10 @@ companero.addEventListener('click', () => {
   nombrarCompanero();
   recordar('sin-sirio', !conSirio);
 });
-if (hora !== undefined && !mide) escena.fijarHora();
+// Quien abre un enlace de «Estoy aquí» sigue la tarde desde ahí; quien pide una hora a mano la quiere quieta.
+if (hora !== undefined && !mide && !llegada) escena.fijarHora();
+compartir.addEventListener('click', compartirAqui);
+compartir.disabled = false;
 for (const [i, sigue] of siguen.entries()) {
   setTimeout(() => escena.ponerTiempo(sigue), i * ENTRE_TIEMPOS * 1000);
 }
@@ -115,6 +128,37 @@ function ponerClima(): void {
     clima = nuevo;
     mostrarClima();
   });
+}
+
+function mostrarLugar(texto: string | undefined): void {
+  // Al irse no se borra: un lector de pantalla todavía puede estar leyéndolo.
+  if (texto !== undefined) letrero.textContent = texto;
+  // En celular los créditos van arriba y ocupan uno o dos renglones.
+  const debajo = matchMedia('(pointer: coarse)').matches
+    ? creditos.getBoundingClientRect().bottom
+    : 0;
+  letrero.style.setProperty('--debajo-de', `${debajo}px`);
+  letrero.classList.toggle('se-ve', texto !== undefined);
+}
+
+/** Con dedos abre el menú de compartir del celular; si no hay, copia. Si tampoco se puede, deja el enlace a la vista. */
+async function compartirAqui(): Promise<void> {
+  const url = escribirAqui(location.origin, escena.dondeEsta());
+  if (matchMedia('(pointer: coarse)').matches && navigator.share) {
+    try {
+      await navigator.share({ title: 'Popatown', url });
+      return;
+    } catch (error) {
+      // Cerró el menú sin escoger a nadie.
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    comoQuedo.textContent = 'Enlace copiado. Abre en este sitio, mirando igual y a esta hora.';
+  } catch {
+    comoQuedo.replaceChildren('No se pudo copiar. El enlace es: ', enlazar(url, url));
+  }
 }
 
 function anotar(aviso: string, enlace: string): void {

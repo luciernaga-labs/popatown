@@ -137,11 +137,12 @@ test('la silueta de solo cara es plana y no lleva cantos', () => {
   for (const { z } of cara) expect(z).toBeCloseTo(-5.2);
 });
 
-test('el reloj marca las 3, no las 9', () => {
-  const reloj = dibujar('norte', [{ tipo: 'reloj', en: [0], base: 5, radio: 1 }]);
-  // Las agujas van por delante de los números, y la de la hora carga el promedio hacia un lado.
-  const x = reloj.filter(({ color, z }) => color === HIERRO && z < -5.17).map((punto) => punto.x);
-  expect(promedio(x)).toBeLessThan(-0.001);
+test('la esfera va sin agujas, y la de una sola marca las medias horas', () => {
+  const reloj = { tipo: 'reloj', en: [0], base: 5, radio: 1 } as const;
+  const dos = dibujar('norte', [reloj]);
+  expect(Math.min(...dos.map(({ z }) => z))).toBeCloseTo(-5.16);
+  // Doce marcas de dos triángulos.
+  expect(dibujar('norte', [{ ...reloj, agujas: 1 }])).toHaveLength(dos.length + 12 * 6);
 });
 
 describe('vanos hondos', () => {

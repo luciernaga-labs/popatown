@@ -28,6 +28,7 @@ import { conVidrios } from './fachadas/vidrios.ts';
 import { festivos } from './festivos.ts';
 import { poblarCalles } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
+import { lugares } from './lugares.ts';
 import { luz } from './luz.ts';
 import { norte } from './norte.ts';
 import { arboleda, modelosDeLaArboleda } from './objetos/arboleda.ts';
@@ -185,6 +186,7 @@ export const popayan: Ciudad = {
   humo,
   edificios: conFocos(conVidrios(conCiegos(casas))),
   fachadasEstimadas,
+  lugares,
   livianas: basurita,
   vias: [...viasRectas, ...caminos],
   // Gana la última: el jardín tapa la explanada y el trazado tapa el jardín.

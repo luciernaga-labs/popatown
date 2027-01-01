@@ -1,5 +1,6 @@
 import { type Azar, crearAzar } from '../azar/azar.ts';
-import type { Campana, Ciudad, Motor, Superficie } from '../ciudad/contrato.ts';
+import type { Ciudad, Motor, Superficie } from '../ciudad/contrato.ts';
+import { type CampanaPuesta, toquesEntre, ubicarCampanas } from '../mapa/campanas.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { LLUVIA_FUERTE } from '../tiempo/tiempo.ts';
 import { fuerzaDelViento } from '../viento/viento.ts';
@@ -98,8 +99,6 @@ const QUIETO = 0.3;
 
 /** Segundos de desfase entre la música y quienes bailan que ya se notan. */
 const DESFASE = 0.12;
-/** Horas. Un cambio más grande no es el paso del tiempo: alguien movió el reloj. */
-const SALTO_DE_HORA = 0.2;
 
 export interface Mezclador {
   /** Qué suena después de esos segundos. */
@@ -109,12 +108,12 @@ export interface Mezclador {
 /** Decide qué se oye, sin tocar el navegador. `motores` es cuántos suenan a la vez. */
 export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
   const { sonidos = {}, viento, arboles = [], aves = [] } = ciudad;
-  const { aMetros } = crearProyeccion(ciudad.origen);
+  const proyeccion = crearProyeccion(ciudad.origen);
+  const { aMetros } = proyeccion;
   const fondos = (sonidos.fondos ?? []).map((uno) => ({
     ...uno,
     trazado: uno.trazado.map(aMetros),
   }));
-  const campanas = (sonidos.campanas ?? []).map((una) => ({ ...una, punto: aMetros(una.en) }));
   const copas = arboles.map(({ en }) => aMetros(en));
   const bailes = (ciudad.gente?.bailes ?? []).flatMap((baile) => {
     const compases = sonidos.ritmos?.[baile.id];
@@ -128,7 +127,7 @@ export function crearMezclador(ciudad: Ciudad, motores: number): Mezclador {
   const cadaTanto = crearTurnos(azar);
   const andar = crearPasos(azar);
   const acompanar = crearCompanero(azar);
-  const tocarCampanas = crearCampanas(campanas);
+  const tocarCampanas = crearCampanas(ubicarCampanas(sonidos, proyeccion));
   const musica = crearMusica();
   let sonaban: ReadonlySet<string> = new Set();
   let carrosAntes = new Map<string, Andar & { readonly metros: number }>();
@@ -483,20 +482,14 @@ function crearCompanero(azar: Azar) {
 }
 
 /** Guarda los toques que faltan: entre uno y otro la persona sigue caminando. */
-function crearCampanas(campanas: readonly (Campana & { readonly punto: Punto })[]) {
+function crearCampanas(campanas: readonly CampanaPuesta[]) {
   let antes: number | undefined;
-  let pendientes: { readonly campana: (typeof campanas)[number]; readonly falta: number }[] = [];
+  let pendientes: { readonly campana: CampanaPuesta; readonly falta: number }[] = [];
   return (oido: Oido, segundos: number): Golpe[] => {
     const { hora } = oido;
-    const paso = antes === undefined ? 0 : (hora - antes + 24) % 24;
-    const sonada = Math.floor(hora);
-    if (paso > 0 && paso < SALTO_DE_HORA && sonada !== Math.floor(antes ?? hora)) {
-      for (const campana of campanas) {
-        for (const { horas, golpes, cada } of campana.toques) {
-          if (!horas.includes(sonada)) continue;
-          for (let i = 0; i < golpes; i++) pendientes.push({ campana, falta: i * cada });
-        }
-      }
+    for (const { campana, toque } of toquesEntre(campanas, antes ?? hora, hora)) {
+      const { golpes, cada } = toque;
+      for (let i = 0; i < golpes; i++) pendientes.push({ campana, falta: i * cada });
     }
     antes = hora;
     const yaTocan = pendientes.filter(({ falta }) => falta < segundos);

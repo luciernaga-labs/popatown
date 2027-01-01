@@ -54,6 +54,8 @@ const CONTEXTURAS: readonly {
 const ALTO_DE_NINO = 1.4;
 const CABEZA_DE_NINO = 1.24;
 
+export const esNino = ({ altura }: Pick<Personaje, 'altura'>) => altura < ALTO_DE_NINO;
+
 const ZAPATOS = [0x2a2725];
 const MEDIAS = [0xf0efea];
 /** Unos zapatos claros o de color son tenis, y llevan suela blanca. */

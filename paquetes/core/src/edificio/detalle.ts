@@ -388,12 +388,12 @@ const LETRAS: Readonly<Record<string, { ancho: number; palos: readonly Rango[] }
   },
 };
 
-/** Marca las 3 en punto. Los números van con la cabeza hacia afuera. */
+/** La esfera, sin agujas: esas giran y van en `manecillas.ts`. Los números van con la cabeza hacia afuera. */
 function ponerReloj(
   malla: Malla,
   tramo: Tramo,
   centro: number,
-  { base, radio }: De<'reloj'>,
+  { base, radio, agujas }: De<'reloj'>,
   { hierro, muro }: Colores,
 ): void {
   const { n } = tramo;
@@ -434,6 +434,8 @@ function ponerReloj(
       lado += ancho / 2;
     }
   }
-  palo(0, [-0.12, 0.6], [0, 0], 0.03, 0.18);
-  palo(Math.PI / 2, [-0.12, 0.44], [0, 0], 0.045, 0.18);
+  if (agujas !== 1) return;
+  for (let i = 0; i < 12; i++) {
+    palo(((i + 0.5) / 12) * Math.PI * 2, [0.58, 0.63], [0, 0], 0.025, 0.16);
+  }
 }

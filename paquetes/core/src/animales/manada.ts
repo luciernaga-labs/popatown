@@ -35,6 +35,8 @@ export interface Visita {
   readonly rapidez?: number;
   /** El perro que lo acompaña, si anda por el piso. Solo espanta a las palomas. */
   readonly companero?: Punto | undefined;
+  /** Las que empiezan a sonar en este paso. Solo espantan a las palomas. */
+  readonly campanas?: readonly { readonly punto: Punto; readonly espanta?: number }[];
   readonly segundos: number;
   /** El equipo pide menos movimiento: pasan de un sitio a otro sin volar ni caminar. */
   readonly quietos: boolean;
@@ -239,7 +241,7 @@ function moverBandada(
   estado: EstadoAnimal,
   visita: Visita,
 ) {
-  const { segundos, quietos, hora, companero, rapidez } = visita;
+  const { segundos, quietos, hora, companero, rapidez, campanas = [] } = visita;
   const reloj = estado.reloj + (quietos ? 0 : segundos);
   if (!sitio || !seEspanta) return { ...estado, reloj };
   const { centro, radio } = sitio;
@@ -252,9 +254,20 @@ function moverBandada(
   const lejos = Math.min(deQuien, delPerro);
   const { vuelo, marcha, espera } = estado;
   const susto = SUSTO + (vuelo > 0 ? RECELO : 0);
-  const ahora = companero && delPerro < Math.min(susto, deQuien) ? companero : visita.ahora;
+  // Con menos movimiento no hay vuelo: subirían y bajarían de golpe.
+  const campana = quietos
+    ? undefined
+    : campanas.find(
+        ({ punto, espanta = 0 }) =>
+          Math.hypot(punto.x - centro.x, punto.z - centro.z) - radio < espanta,
+      );
+  const ahora =
+    companero && delPerro < Math.min(susto, deQuien)
+      ? companero
+      : (lejos >= susto && campana?.punto) || visita.ahora;
   // Al anochecer se van a la cornisa como si alguien las espantara, y no bajan hasta que amanece.
-  const asusta = lejos < susto || (horario !== undefined && !enHoras(horario, hora));
+  const duermen = horario !== undefined && !enHoras(horario, hora);
+  const asusta = lejos < susto || campana !== undefined || duermen;
   if (quietos) return { ...estado, vuelo: asusta ? ARRIBA : 0, marcha: 0, espera: 0 };
 
   if (vuelo === 0 && marcha === 0) {
@@ -262,7 +275,9 @@ function moverBandada(
     return { reloj, vuelo: segundos, marcha: 1, espera: esperar(id, reloj), desde: puntoDe(ahora) };
   }
   if (vuelo === ARRIBA) {
-    const falta = asusta ? Math.max(espera, ESPERA.minima / 3) : espera - segundos;
+    // Durmiendo también pasa la espera: si no, tendrían que cumplirla entera al amanecer.
+    const queda = duermen || !asusta ? espera - segundos : espera;
+    const falta = asusta ? Math.max(queda, ESPERA.minima / 3) : queda;
     if (falta > 0) return { ...estado, reloj, marcha: 0, espera: falta };
     return {
       ...estado,

@@ -186,7 +186,42 @@ const enElParque: Gente = {
       morral: { parte: 0.9, colores: morrales },
       peso: 0.4,
     },
-    // Quienes siguen solo salen en su puesto. Los niños siempre van junto a un adulto.
+    // Quienes siguen solo salen en su puesto, o a la hora que diga `mezcla.ts`. Los niños siempre van junto a un
+    // adulto. La gente de oficina no lleva el uniforme de nadie.
+    oficinista: {
+      altura: 1.7,
+      peinados: deHombre,
+      ropa: ['camisa', 'camisa', 'saco'],
+      zapatos,
+      gafas: 0.3,
+      bigote: 0.15,
+      barba: 0.15,
+      colores: {
+        piel,
+        pelo,
+        arriba: [0xf0efea, 0xa9b8c4, 0x5b7aa6, 0xe4e8ee, 0x4a4d54],
+        abajo: [0x23272e, 0x2b3442, 0x4a4038, 0x55585e],
+      },
+      morral: { parte: 0.2, colores: [0x25272b, 0x5a5f68] },
+      bolso: { parte: 0.25, colores: [0x3a2c24, 0x25272b] },
+      peso: 0,
+    },
+    'mujer-oficinista': {
+      altura: 1.6,
+      peinados: ['medio', 'mono', 'cola', 'largo'],
+      ropa: ['camisa', 'saco', 'camisa'],
+      zapatos,
+      gafas: 0.3,
+      curvas: 0.8,
+      colores: {
+        piel,
+        pelo,
+        arriba: [0xf0efea, 0xb06a8c, 0xa9b8c4, 0x23252a, 0x8a5a50],
+        abajo: [0x23272e, 0x2b3442, 0x4a4d54],
+      },
+      bolso: { parte: 0.7, colores: bolsos },
+      peso: 0,
+    },
     nino: {
       altura: 1.17,
       peinados: deHombre,
