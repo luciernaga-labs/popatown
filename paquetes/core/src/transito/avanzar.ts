@@ -230,6 +230,13 @@ function topeDe(
 /** Metros por segundo al cuadrado: quien tendría que frenar más duro sigue de largo. */
 const FRENADO_EN_LA_CEBRA = 5;
 
+/**
+ * Dónde queda la cola del de adelante, en metros de la ruta. Si todavía no deja la cebra, se cuenta lo que andaría
+ * frenando sin afán: quien viene pegado a él, si espera a verlo del otro lado, ya no alcanza a parar.
+ */
+const dondeQueda = ({ trasera, marcha }: DeAdelante, cebra: number) =>
+  trasera > cebra ? trasera : trasera + marcha ** 2 / (2 * FRENADO_SUAVE);
+
 /** Metros hasta la cebra ante la que debe parar: alguien cruza, o quedaría encima porque adelante no hay campo. */
 function hastaLaCebra(
   red: Red,
@@ -251,8 +258,7 @@ function hastaLaCebra(
       const cebra = cebras[pedazo.cual];
       const sinCampo =
         adelante !== undefined &&
-        adelante.trasera > inicio + pedazo.empieza &&
-        adelante.trasera - HUECO - largo < inicio + pedazo.termina;
+        dondeQueda(adelante, inicio + pedazo.empieza) - HUECO - largo < inicio + pedazo.termina;
       if (sinCampo || (cebra && usada(cebra.id) && estaOcupada(cebra, pedazo, reloj)))
         return Math.max(0, falta);
     }
