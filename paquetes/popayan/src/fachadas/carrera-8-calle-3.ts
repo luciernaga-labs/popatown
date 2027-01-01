@@ -116,11 +116,13 @@ const deArco = (en: readonly number[]): readonly Detalle[] => [
   rejas(en, 0.95, 2.3, 1.2),
 ];
 const ALTO_DE_LA_ESQUINA = 5.2;
+/** Lo que el andén ya ha bajado frente a la puerta del fondo, que llega hasta él. */
+const BAJA_LA_PUERTA = 1.26;
 const casaDeLosArcos: Receta = casona(ALTO_DE_LA_ESQUINA, COLORES, {
   occidente: [
     ...deArco(enLaAlta([3, 6.6, 10.2, 13.8])),
     ventanas(enLaAlta([16.8]), 2, 1, 0.6),
-    puertas(enLaAlta([19]), 1.3, MADERA),
+    ventanas(enLaAlta([19]), 0, 2.7 - BAJA_LA_PUERTA, 1.3, MADERA),
     faroles(enLaAlta([8.4]), 2.6, 0.8),
     canal(21.2, ALTO_DE_LA_ESQUINA),
     desagues(enLaAlta([1, 12, 20.4]), ALTO_DE_LA_ESQUINA),
