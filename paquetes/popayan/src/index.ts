@@ -92,7 +92,7 @@ import {
 } from './suelo/herreria.ts';
 import { suelosDelHotel } from './suelo/hotel-dann.ts';
 import { CESPED, laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
-import { suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
+import { rellanoDeLaCalle2, suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
 import { revestimientosDelHumilladero } from './suelo/ladrillo.ts';
 import { suelosDeLaLoteria } from './suelo/loteria.ts';
 import { murales } from './suelo/murales.ts';
@@ -210,6 +210,7 @@ export const popayan: Ciudad = {
     ...senalesDeLaCarrera6(viasRectas),
     ...suelosDeLaLoteria,
     ...suelosDelHumilladero,
+    ...rellanoDeLaCalle2(viasRectas),
     ...suelosDeLaLadera,
     ...suelosDelOccidente,
     ...andenDeLaMoneda(viasRectas),
