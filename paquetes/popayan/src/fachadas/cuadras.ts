@@ -1,3 +1,4 @@
+import { avenida } from './avenida.ts';
 import { biblioteca } from './biblioteca.ts';
 import { calle1 } from './calle-1.ts';
 import { calle2Oriente } from './calle-2-oriente.ts';
@@ -141,6 +142,7 @@ export const cuadras: readonly Readonly<Record<string, Receta>>[] = [
   carrera11Calle3,
   carrera11Calle2,
   calle1,
+  avenida,
   loteria,
   edificioNegret,
   herreria,
