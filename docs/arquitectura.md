@@ -13,7 +13,7 @@ apps/juego ──▶ paquetes/popayan ──▶ paquetes/core
 
 ## Cómo se conectan
 
-El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`. Son solo datos: origen, estilo, luz, viento, humo, terreno, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, negocios, vehículos y tráfico, gente, animales, sonidos, lugares con nombre, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
+El core recibe una `Ciudad`, definida en `paquetes/core/src/ciudad/contrato.ts`, con los tipos de cada tema en la carpeta `contrato`. Son solo datos: origen, estilo, luz, viento, humo, terreno, edificios, vías, suelos y sus dibujos, árboles, modelos y objetos, negocios, vehículos y tráfico, gente, animales, sonidos, lugares con nombre, paseo y créditos. Otra ciudad sería otro paquete que entrega ese mismo objeto, sin tocar el core.
 
 El core tiene tres entradas:
 

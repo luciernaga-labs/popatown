@@ -121,11 +121,14 @@ describe('core', () => {
     const cruces = archivos
       .filter(({ ruta }) => !ruta.endsWith('.test.ts'))
       .flatMap(({ ruta, codigo }) => {
-        const permitidas = CAPAS[carpetaDe(resolve(RAIZ, ruta))];
+        const suya = carpetaDe(resolve(RAIZ, ruta));
+        const permitidas = CAPAS[suya];
         if (!permitidas) return [];
         return leerImportaciones(codigo)
           .filter((de) => de.startsWith('../'))
-          .filter((de) => !permitidas.includes(carpetaDe(resolve(RAIZ, dirname(ruta), de))))
+          .filter(
+            (de) => ![suya, ...permitidas].includes(carpetaDe(resolve(RAIZ, dirname(ruta), de))),
+          )
           .map((de) => `${ruta} importa ${de}`);
       });
     expect(cruces).toEqual([]);

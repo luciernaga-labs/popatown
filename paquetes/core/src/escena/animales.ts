@@ -29,6 +29,7 @@ import { NIVEL_CALZADA } from '../suelo/repartir.ts';
 import type { Pose } from '../transito/carro.ts';
 import { BICHOS, type Bicho, PALOMA } from './bichos.ts';
 import { aGeometria } from './geometria.ts';
+import { orientarHueso } from './huesos.ts';
 import { crearMaterialDeLote } from './lotes.ts';
 import { ALTO_MANCHA, crearManchas, RADIO_MANCHA, SIN_DIBUJAR } from './manchas.ts';
 
@@ -401,16 +402,9 @@ const BLANCO = new Color(0xffffff);
 const enGeometria = (piezas: readonly Pieza[]) => aGeometria(armar(piezas));
 const esferaDe = ({ x, y, z }: PosturaDeAve) => new Sphere(new Vector3(x, y, z), 0.8);
 
-const lado = new Vector3();
-const arriba = new Vector3();
-const frente = new Vector3();
-
 function acomodarHueso(matriz: Matrix4, hueso: Hueso, piso: number): Matrix4 {
-  arriba.set(...hueso.arriba);
-  lado.crossVectors(arriba, frente.set(...hueso.frente)).normalize();
-  frente.crossVectors(lado, arriba);
   const [x, y, z] = hueso.origen;
-  return matriz.makeBasis(lado, arriba, frente).setPosition(x, piso + y, z);
+  return orientarHueso(matriz, hueso).setPosition(x, piso + y, z);
 }
 
 const cuerpo = new Matrix4();

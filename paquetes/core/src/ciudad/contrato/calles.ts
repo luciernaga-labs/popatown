@@ -1,0 +1,158 @@
+import type { Coordenada, Medida } from './medidas.ts';
+import type { Pieza } from './objetos.ts';
+import type { Superficie } from './suelo.ts';
+
+export interface Via {
+  readonly id: string;
+  readonly nombre?: string;
+  readonly trazado: readonly Coordenada[];
+  /** En metros. */
+  readonly ancho: number;
+  /** Si falta, es calzada: va hundida y con bordillo. Con otra superficie queda a ras del andén. */
+  readonly superficie?: Superficie;
+  /** De qué está hecha la calzada. Si falta, de asfalto. */
+  readonly pavimento?: 'asfalto' | 'concreto';
+  /** Si falta, no pasan carros. */
+  readonly transito?: Transito;
+}
+
+export interface Transito {
+  /** `ida` sigue el orden del trazado. */
+  readonly sentido: 'ida' | 'vuelta' | 'ambos';
+  /** En metros por segundo. */
+  readonly velocidad: number;
+  /** Filas de carros a la par en una calle de un solo sentido. Si falta, va una y las motos la adelantan. */
+  readonly filas?: 2;
+  /** En una glorieta sin semáforos: quien ya va por ella pasa primero. Si falta, los cruces van por turnos. */
+  readonly prioridad?: true;
+}
+
+/**
+ * Por donde la gente cruza una calle. Los carros que vienen la dejan pasar y no se quedan parados encima. Aquí no
+ * va la pintura: esa es un suelo con dibujo.
+ */
+export interface Cebra {
+  readonly id: string;
+  /** Donde espera la gente, en un andén y en el otro. */
+  readonly desde: Coordenada;
+  readonly hasta: Coordenada;
+  /** En metros. */
+  readonly ancho: number;
+  /** En segundos: cada cuánto se cruza y cuándo. Si hay semáforo, su mismo ciclo, con la calle en rojo. */
+  readonly turno: { readonly ciclo: number; readonly desde: number };
+  /** Cuántas personas la usan. */
+  readonly gente: number;
+}
+
+/** Un tipo de carro o de moto. */
+export interface Vehiculo {
+  /** Medidas en metros. */
+  readonly largo: number;
+  readonly ancho: number;
+  /** Metros por segundo, y metros por segundo al cuadrado. */
+  readonly velocidad: number;
+  readonly aceleracion: number;
+  readonly frenado: number;
+  /** Pasa por la izquierda de la fila donde la calle da el ancho, sin respetar su velocidad. */
+  readonly adelanta?: boolean;
+  /** Qué tan seguido aparece frente a los demás. Con 0 no anda por las calles: solo está parqueado. */
+  readonly peso: number;
+  /** Cómo se va en él al subirse. Si falta, como en un carro. Los que solo andan en el tráfico no la necesitan. */
+  readonly clase?: 'moto' | 'monopatin';
+  /** Por dónde se asoma un perro que va de copiloto: el borde de abajo de la ventana. Si falta, no se ve. */
+  readonly ventana?: { readonly derecha: number; readonly alto: number; readonly adelante: number };
+  readonly modelo: ModeloDeVehiculo;
+}
+
+/** Cómo se ve un vehículo, con el pie en el piso, el centro en el origen y el frente hacia +z. */
+export interface ModeloDeVehiculo {
+  readonly cerca: PiezasDeCerca;
+  readonly lejos: PiezasDeVehiculo;
+  /** Colores sRGB. Cada carro toma uno al azar. */
+  readonly pinturas: readonly number[];
+}
+
+export interface PiezasDeVehiculo {
+  readonly fijas: readonly Pieza[];
+  /** Reflejan el cielo. Si faltan, no hay. */
+  readonly vidrios?: readonly Pieza[];
+  /** Su color se multiplica por el de la pintura: en blanco, sale tal cual. */
+  readonly pintadas: readonly Pieza[];
+  /** Brillan de noche con su propio color. */
+  readonly luces: readonly Pieza[];
+}
+
+/** Lo que se mueve o se prende, que de lejos no se nota. */
+export interface PiezasDeCerca extends PiezasDeVehiculo {
+  /** Las luces que se avivan al frenar. */
+  readonly stops?: readonly Pieza[];
+  /** Si faltan, las llantas van entre las fijas y no giran. */
+  readonly rodaje?: Rodaje;
+}
+
+export interface Rodaje {
+  /** Metros, a la banda de caucho. */
+  readonly radio: number;
+  /** Cuántas veces se repite el dibujo del rin en una vuelta. */
+  readonly brazos: number;
+  /** Hasta cuatro. Las que comparten `piezas` se guardan una sola vez. */
+  readonly ruedas: readonly Rueda[];
+}
+
+export interface Rueda {
+  readonly centro: Medida;
+  /** Voltea con el timón. */
+  readonly dobla?: boolean;
+  /** Con el eje en el origen, a lo ancho, y la cara de afuera hacia +x. En el otro lado se da la vuelta. */
+  readonly piezas: readonly Pieza[];
+}
+
+/** Cuántos vehículos andan por las calles, alrededor de quien juega. */
+export interface Trafico {
+  /** Por kilómetro de calle. Hay un tope: ver `transito/reparto.ts`. */
+  readonly densidad: number;
+  readonly semilla: number;
+  /**
+   * Los que están quietos junto al andén, donde la calle da el ancho. Si falta, no hay. Cada grupo se reparte
+   * en lo que dejó libre el anterior.
+   */
+  readonly parqueados?: readonly Parqueadero[];
+  /** Los que esperan en un sitio escogido, aunque no sea una calle, y nunca se van. */
+  readonly aLaMano?: readonly ALaMano[];
+}
+
+export interface ALaMano {
+  /** Clave en `Ciudad.vehiculos`. */
+  readonly vehiculo: string;
+  readonly en: Coordenada;
+  /** Grados desde el norte, hacia el oriente. */
+  readonly giro: number;
+}
+
+export interface Parqueadero {
+  /** De 0 a 1: qué parte de los sitios donde cabe uno está ocupada. */
+  readonly ocupacion: number;
+  /** Claves en `Ciudad.vehiculos`. A todos se puede subir quien juega. */
+  readonly vehiculos: readonly string[];
+}
+
+/** El semáforo de una calle. Los que comparten un cruce se turnan porque sus verdes no se juntan. */
+export interface Semaforo {
+  readonly id: string;
+  /** Un punto de la calle a la que manda, antes del cruce. */
+  readonly en: Coordenada;
+  /** Todo en segundos: cuánto tarda en repetirse, cuándo se pone en verde y cuánto dura cada luz. */
+  readonly ciclo: number;
+  readonly verde: { readonly desde: number; readonly dura: number };
+  /** Lo que no es verde ni ámbar es rojo. */
+  readonly ambar: number;
+  readonly poste: {
+    readonly en: Coordenada;
+    /** Hacia dónde miran las luces, en grados: 0 es el norte y 90 el oriente. */
+    readonly giro: number;
+    /** Dónde va cada luz, desde el pie del poste y con el frente hacia +z. El poste es un objeto. */
+    readonly luces: { readonly [color in ColorDeSemaforo]: Medida };
+  };
+}
+
+export type ColorDeSemaforo = 'rojo' | 'ambar' | 'verde';

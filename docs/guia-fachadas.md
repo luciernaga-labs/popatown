@@ -6,7 +6,7 @@ Una fachada es una **receta**: datos, no dibujo. Va en `paquetes/popayan/src/fac
 
 ## Antes de empezar
 
-- El contrato de los detalles está en `paquetes/core/src/ciudad/contrato.ts`, desde `Frente` hasta `Fachada`. Es lo único del motor que hay que leer.
+- El contrato de los detalles está en `paquetes/core/src/ciudad/contrato/edificio.ts`, desde `Frente` hasta `Fachada`. Es lo único del motor que hay que leer.
 - `pnpm dev` abre la ciudad. `pnpm revisar` revisa todo.
 - `pnpm fachadas` mide edificios, compara mallas y toma capturas. Sin nada más, muestra sus órdenes. Las fotos piden Chrome y el juego abierto. `JUEGO` es la dirección que muestra `pnpm dev`; si Chrome no está en su sitio de siempre, se indica con `CHROME`.
 
