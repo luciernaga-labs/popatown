@@ -30,6 +30,7 @@ const CURVAS = new Set([
   'via-32405482', // Calle 5, al occidente
   'via-32405490', // Carrera 7, hacia el río
   'via-65583228', // Calle 1
+  'via-37055303', // Calle 1, al oriente de la carrera 2
   'via-95912873', // Calle 1A
   'via-673991134-norte', // Carrera 4, más al norte de la calle 1
   'via-1199580596', // Carrera 6, en la calle 1

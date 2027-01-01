@@ -6,7 +6,9 @@ import {
   balcones,
   casona,
   desdeLaIzquierda,
+  loQueBaja,
   puertas,
+  puertasEnBajada,
   rejas,
   ventanas,
 } from './casona.ts';
@@ -123,6 +125,8 @@ const FLORIDOS = enLaAlta([14.2, 18]);
 const DE_CUATRO = enLaAlta([25.3, 28.3, 30.9, 33.5]);
 
 /** El frente de las dos casas altas: la de la esquina, de rejas arriba y abajo, y la de cuatro balcones. */
+/** La calle 3 baja 2 m a lo largo de las tres casas, que están en un solo piso. */
+const HACIA_LA_9 = { alta: -31.2, caida: 0.0365 } as const;
 export const frenteDeLasAltas: readonly Detalle[] = [
   ...deHierro(enLaAlta([7.1]), { base: 4.7, alto: 2.1, ancho: 1.7, barriga: 0 }),
   ...deHierro(enLaAlta([10.8]), { base: 4.7, alto: 2.1, barriga: 0 }),
@@ -131,7 +135,7 @@ export const frenteDeLasAltas: readonly Detalle[] = [
   ventanas(enLaAlta([21.4]), 4.8, 2, 1),
   rejas(enLaAlta([21.4]), 4.8, 2, 1),
   ventanas(enLaAlta([7.2, 9.4]), 1.1, 1.6, 0.7),
-  puertas(enLaAlta([12]), 1.1),
+  ...puertasEnBajada(HACIA_LA_9, enLaAlta([12]), 1.1),
   ...deHierro(enLaAlta([15, 18.7, 22])),
   faroles(enLaAlta([16.8]), 2.7, 0.8),
   bajantes(enLaAlta([23.3]), DOS_PISOS),
@@ -141,7 +145,7 @@ export const frenteDeLasAltas: readonly Detalle[] = [
   relieve(enLaAlta([29.5]), 12, PISO - 0.32, 0.2, 0.3),
   ...deHierro(enLaAlta([25.9])),
   faroles(enLaAlta([27.1]), 2.7, 0.8),
-  puertas(enLaAlta([29.4, 32, 34.3]), 1.15),
+  ...puertasEnBajada(HACIA_LA_9, enLaAlta([29.4, 32, 34.3]), 1.15),
   canal(DONDE_BAJA - ESQUINA, DOS_PISOS),
 ];
 
@@ -150,13 +154,17 @@ const enLaBaja = enElSur(DONDE_BAJA, FIN_DE_LA_PRIMERA);
 const REJAS_DE_LA_BAJA = enLaBaja([38.7, 43.4, 47.7, 50.5, 53.3]);
 const ARCOS_DE_LA_BAJA = enLaBaja([41.2, 45.6]);
 
+const DE_LA_BAJA = { alta: -4.3, caida: 0.0295, desde: 1.86 } as const;
+
 /** La tercera, de un piso. Rodea el patio, que queda en la parte alta. */
 export const casaBajaDeRejas: Cuerpo = {
   ...casona(ALTO_DE_LA_BAJA, COLORES, {
     norte: [
       ...deHierro(REJAS_DE_LA_BAJA),
       relieve(REJAS_DE_LA_BAJA, 1.4, 0.82, 0.08, 0.1),
-      enArco(ARCOS_DE_LA_BAJA, 1.15, 2.9),
+      ...ARCOS_DE_LA_BAJA.map((puesto) =>
+        enArco([puesto], 1.15, 2.8 - loQueBaja(DE_LA_BAJA, puesto)),
+      ),
       faroles(enLaBaja([37.1, 54.6]), 2.6, 0.8),
       // La cornisa bajo el alero.
       relieve([0], FIN_DE_LA_PRIMERA - DONDE_BAJA, 4.2, 0.16, 0.12),

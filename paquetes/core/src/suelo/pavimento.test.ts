@@ -3,7 +3,13 @@ import type { Ciudad, Coordenada, Estilo, Transito, Via } from '../ciudad/contra
 import { Malla } from '../malla/malla.ts';
 import { type Anillo, giro } from '../malla/poligonos.ts';
 import { en, proyeccion } from '../pruebas/ciudad.ts';
-import { franjasDeCalzada, POR_SEMILLA, repartirEnFranjas, SIN_RUMBO } from './pavimento.ts';
+import {
+  franjasDeCalzada,
+  POR_GASTO,
+  POR_SEMILLA,
+  repartirEnFranjas,
+  SIN_RUMBO,
+} from './pavimento.ts';
 import { repartirSuelo } from './repartir.ts';
 import { type CalzadaPuesta, empezarSuelo, ponerSuelo } from './suelo.ts';
 
@@ -73,6 +79,21 @@ test('el concreto va marcado, y en el cruce manda el asfalto', () => {
   ];
   expect(medirEn(vias, 0, 40)[2]).toBeLessThan(0);
   expect(medirEn(vias, 0, 0)[2]).toBeGreaterThan(0);
+});
+
+test('el gasto viaja con la semilla sin cambiarla, y solo en su cuadra', () => {
+  const seccion = (gasto?: Via['gasto']) => {
+    const vias = [
+      via('una', [en(-100, 0), en(0, 0)], gasto && { gasto }),
+      via('otra', [en(0, 0), en(100, 0)]),
+      via('cruza', [en(0, -80), en(0, 80)]),
+    ];
+    return [-50, 50].map((x) => medirEn(vias, x, 0)[2]);
+  };
+  const [normal = 0, vecina] = seccion();
+  expect(normal).toBeLessThan(POR_GASTO);
+  expect(seccion('gastado')).toEqual([normal + POR_GASTO, vecina]);
+  expect(seccion('roto')).toEqual([normal + POR_GASTO * 2, vecina]);
 });
 
 test('repartir la calzada no le quita ni le suma área, ni en una curva cerrada', () => {

@@ -1,5 +1,6 @@
 import type { Detalle } from '@popatown/core';
 import { desagues, faroles } from './adornos.ts';
+import { frenteDeLasCasasBajas } from './calle-5-carrera-10.ts';
 import {
   alNorte,
   alSur,
@@ -183,6 +184,7 @@ const casasBajas: Receta = casona(
       canal(38.1, UN_PISO),
       desagues(enLasBajas([14, 21.4, 30]), UN_PISO),
     ],
+    sur: frenteDeLasCasasBajas,
     occidente: [
       // La reja de la esquina sale del muro. Después van una puerta, una ventana angosta y dos puertas.
       ventanas(enLaEsquina([5.2]), 0.8, 2.3, 1.7, VIDRIO),

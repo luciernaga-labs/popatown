@@ -128,6 +128,31 @@ export const orejas = (
 export const puertas = (en: readonly number[], ancho = 1.2, color?: number) =>
   ventanas(en, 0, 2.7, ancho, color);
 
+interface Bajada {
+  /** Dónde está la puerta más alta, en metros desde el centro del frente. */
+  readonly alta: number;
+  /** Lo que baja la calle en cada metro. */
+  readonly caida: number;
+  /** Lo que el andén ya está por debajo del piso de la casa en ese sitio. */
+  readonly desde?: number;
+}
+
+/** Metros entre el piso de la casa y el andén en un puesto del frente. */
+export const loQueBaja = ({ alta, caida, desde = 0 }: Bajada, puesto: number) =>
+  desde + Math.abs(puesto - alta) * caida;
+
+/**
+ * Puertas de una casa larga en una calle que baja. La casa tiene un solo piso, así que la hoja se alarga hasta el andén:
+ * el dintel baja lo mismo y todas quedan de alto normal.
+ */
+export const puertasEnBajada = (
+  bajada: Bajada,
+  en: readonly number[],
+  ancho = 1.2,
+  color?: number,
+): readonly Detalle[] =>
+  en.map((puesto) => ventanas([puesto], 0, 2.7 - loQueBaja(bajada, puesto), ancho, color));
+
 export function ventanas(
   en: readonly number[],
   base: number,

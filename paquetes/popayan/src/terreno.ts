@@ -105,6 +105,20 @@ export const alSur: Readonly<Record<string, readonly Esquina[]>> = {
     segunElModelo(55, 282, -5),
     segunElModelo(155, 322, -6.4),
     segunElModelo(250, 358, -7.5),
+    // Sin modelo. En las fotos la calle deja de verse pasada la carrera 3: no vuelve a subir.
+    [350, 390, -4.4],
+    [402, 403, -4.4],
+  ],
+  // Estimadas: bajan parejo de una calle a la otra.
+  carrera2Sur: [
+    [371, 272, 1.7],
+    [382, 311, 0.1],
+    [393, 352, -1.6],
+  ],
+  calle6A: [
+    [393, 352, -1.6],
+    [325, 343, -3.2],
+    [312, 375, -4.3],
   ],
   carrera5: [
     [129, 92, 0],
@@ -165,7 +179,7 @@ function alcance(punto: Punto, firme: number): number {
 const alOriente = ({ x }: Punto) => suavizar((x - AL_ORIENTE) / (PASO * 2));
 
 /** Hasta aquí llega el relieve de las calles. En su borde ya es cero. */
-const CALLES = { x0: AL_ORIENTE, x1: 1060, z0: -240, z1: 600 };
+const CALLES = { x0: AL_ORIENTE, x1: 1060, z0: -240, z1: 640 };
 
 /**
  * El valle del río Molino, al norte de la biblioteca: metros que baja, cada `PASO` desde su esquina. Nadie ha

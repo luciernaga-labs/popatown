@@ -114,6 +114,9 @@ function revisarMedidasDeDibujo(clave: string, dibujo: Dibujo, problemas: string
       for (const hilada of dibujo.hiladas) revisarMedida(clave, 'hilada', hilada);
       revisarMedida(clave, 'largo', dibujo.largo);
       revisarJunta(dibujo.junta, Math.min(dibujo.largo, ...dibujo.hiladas));
+      if (!((dibujo.rotas ?? 0) >= 0 && (dibujo.rotas ?? 0) <= 1)) {
+        problemas.push(`${clave}: las rotas van de 0 a 1.`);
+      }
       return;
     case 'losetas': {
       const { franjas, cruzada, lado, cinta } = dibujo;

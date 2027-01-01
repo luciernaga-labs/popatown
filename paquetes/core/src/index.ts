@@ -138,6 +138,7 @@ export { ubicarSol } from './luz/sol.ts';
 export { Malla, sumar, type Vector } from './malla/malla.ts';
 export { engrosar, restar, rodea } from './malla/poligonos.ts';
 export { ubicarCampanas } from './mapa/campanas.ts';
+export { type Dato, escribirMapa, leerMapa, type MapaLiviano } from './mapa/liviano.ts';
 export { ALCANCE_DE_LA_VISTA } from './mapa/mirada.ts';
 export { crearProyeccion, type Punto } from './mapa/proyeccion.ts';
 export {

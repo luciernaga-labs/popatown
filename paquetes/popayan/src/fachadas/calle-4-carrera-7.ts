@@ -12,6 +12,7 @@ import {
   franja,
   portada,
   puertas,
+  puertasEnBajada,
   rejas,
   ventanas,
 } from './casona.ts';
@@ -469,7 +470,10 @@ const casaDeLaEsquina: Receta = {
       sur: [
         franja(),
         ...balcones(DE_LA_ESQUINA, { ancho: 1.6, barrotes: 7 }),
-        puertas(enLaDeLaEsquina([77.6, 80.6, 84.6, 90, 93.4, 96.8]), 1.2),
+        ...puertasEnBajada(
+          { alta: 9.1, caida: 0.0382 },
+          enLaDeLaEsquina([77.6, 80.6, 84.6, 90, 93.4, 96.8]),
+        ),
         faroles(enLaDeLaEsquina([87.4]), 2.5),
         canal(23, 7.6),
         bajantes(enLaDeLaEsquina([82.7]), 7.6),

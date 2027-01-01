@@ -2,6 +2,7 @@ import { alcaldia } from './alcaldia.ts';
 import { bancoDeOccidente, bancolombia } from './bancos.ts';
 import { conCasaLarga } from './calle-4-carrera-6.ts';
 import { gobernacionConCarrera6, secretariaConCarrera6 } from './carrera-6.ts';
+import { esquinaDelParqueConCarrera6 } from './carrera-6-sur.ts';
 import { catedral } from './catedral.ts';
 import { conDesgaste } from './desgaste.ts';
 import { esquinaNoroccidental } from './esquina-noroccidental.ts';
@@ -24,6 +25,7 @@ const CON_OTRA_CALLE: Readonly<Record<string, (receta: Receta) => Receta>> = {
   'conjunto-7969079': conCasaLarga,
   'conjunto-9900472': gobernacionConCarrera6,
   'conjunto-9900473': secretariaConCarrera6,
+  'conjunto-9820280': esquinaDelParqueConCarrera6,
 };
 
 /**

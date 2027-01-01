@@ -40,6 +40,16 @@ const VIDRIOS: Readonly<Record<string, readonly number[]>> = {
   'edificio-750591211': [0x4d5a60],
   'edificio-754717502': [0x4d5a60, 0x59605f],
   'edificio-754717576': [0x7fae9d],
+  // Carrera 6, al sur.
+  'edificio-706175550': [0x46525a],
+  'edificio-706175551': [0x46525a],
+  'edificio-706175552': [0x46525a],
+  'edificio-750591219': [0x46525a],
+  'carrera-6-edificio-comercial': [0x46525a],
+  'carrera-6-edificio-comercial-sur': [0x46525a],
+  // Calle 7, de la carrera 6 a la 5.
+  'calle-7-sur-k5-1': [0x46525a],
+  'calle-7-sur-k5-6': [0x46525a],
   // Carrera 11.
   'conjunto-10400558': [0x39393a],
   'edificio-681691518': [0x39393a], // Hogar Madre de Dios

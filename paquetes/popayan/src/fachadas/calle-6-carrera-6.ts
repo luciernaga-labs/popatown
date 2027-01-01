@@ -1,6 +1,7 @@
 import type { Detalle } from '@popatown/core';
 import { faroles } from './adornos.ts';
 import { balconEsquinero } from './balcon-esquinero.ts';
+import { costadoDeLaBotica, costadoDeLaNororiental } from './carrera-6-sur.ts';
 import {
   alNorte,
   alSur,
@@ -21,7 +22,7 @@ import type { Receta } from './receta.ts';
 // fotos seguidas de augusto_ibarra (2-10-2016), ajustadas entre sí y con los linderos de OpenStreetMap: ±1 m.
 // Las alturas salen de las mismas fotos, ±0,5 m; los vuelos y los fondos son estimados. Los letreros de esas
 // fotos no van: nadie ha confirmado que esos locales sigan. Los frentes de estas casas sobre las carreras 6 y 7
-// no tienen receta, menos el de la esquina del balcón: los llenan las estimadas.
+// no tienen receta, menos los tres que dan a la carrera 6: los demás los llenan las estimadas.
 
 /** Metros desde la carrera 9 hacia el oriente, y metros hacia el sur desde el eje de la calle. */
 const punto = sobreLaCalle([-76.60898042, 2.44130406], [-76.60634597, 2.4404327]);
@@ -48,6 +49,7 @@ const nororiental: Receta = casona(
       faroles(enLaNororiental([320.6]), 2.6, 0.7),
       canal(21.2, 7.8),
     ],
+    occidente: costadoDeLaNororiental,
   },
 );
 
@@ -176,6 +178,7 @@ const suroccidental: Receta = {
           canal(12, 7.5),
         ],
       },
+      { mira: 'oriente', pisos: [], detalles: costadoDeLaBotica },
     ],
   },
 };

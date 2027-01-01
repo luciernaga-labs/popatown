@@ -2,7 +2,17 @@ import type { Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles } from './adornos.ts';
 import { casaBajaDeRejas, frenteDeLasAltas } from './calle-3-carrera-8.ts';
 import { costadoSurDeLaDeLadrillo } from './calle-4-carrera-8.ts';
-import { alNorte, alSur, balcones, casona, franja, puertas, rejas, ventanas } from './casona.ts';
+import {
+  alNorte,
+  alSur,
+  balcones,
+  casona,
+  franja,
+  puertas,
+  puertasEnBajada,
+  rejas,
+  ventanas,
+} from './casona.ts';
 import { HIERRO, TEJA } from './colores.ts';
 import { ESQUINA_DE_LA_CALLE_4 } from './lotes-del-molino.ts';
 import {
@@ -35,7 +45,12 @@ const DEL_FONDO = enLaEsquina([22.6, 26.4, 30.2]);
 export const costadoNorteDeLaCarrera8: readonly Detalle[] = [
   ...balcones(DE_LA_ESQUINA, { ancho: 1.7, ovalos: true }),
   ...balcones(DEL_FONDO, { ancho: 1.5, barrotes: 6 }),
-  puertas(enLaEsquina([4.8, 12, 16.4, 24.6]), 1.2, MADERA),
+  ...puertasEnBajada(
+    { alta: 46.6, caida: 0.0258 },
+    enLaEsquina([4.8, 12, 16.4, 24.6]),
+    1.2,
+    MADERA,
+  ),
   ventanas(enLaEsquina([8.4, 20.2, 28.4]), 1.2, 1.3, 0.8),
   faroles(enLaEsquina([6.6, 21.4]), 2.6, 0.75),
   canal(33.8, DOS_PISOS),

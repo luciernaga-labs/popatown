@@ -1,5 +1,5 @@
 import type { MeshLambertMaterial } from 'three';
-import { POR_SEMILLA } from '../suelo/pavimento.ts';
+import { POR_GASTO, POR_SEMILLA } from '../suelo/pavimento.ts';
 import { agregar } from './programa.ts';
 import { pedirManchas, promediar } from './ruido.ts';
 
@@ -37,6 +37,8 @@ const DESGASTE = `
     highp float v = vVia.y;
     highp float faltan = vVia.w;
     highp float seccion = abs(vVia.z);
+    highp float gasto = floor(seccion / ${POR_GASTO.toFixed(1)});
+    seccion -= gasto * ${POR_GASTO.toFixed(1)};
     highp float semilla = floor(seccion / ${POR_SEMILLA.toFixed(1)});
     float media = seccion - semilla * ${POR_SEMILLA.toFixed(1)};
     vec2 pixel = max(fwidth(vVia.xy), vec2(0.0005));
@@ -76,13 +78,20 @@ const DESGASTE = `
       vec2 parche = vec2(0.5 + 1.6 * suerte.y, 0.35 + 0.75 * suerte.z);
       vec2 alParche = abs(vec2(enCelda - (suerte.w - 0.5) * 4.0, v - (suerte.z - 0.5) * media)) - parche;
       vec2 enParche = clamp(0.5 - (alParche + grande * 0.12) / pixel, 0.0, 1.0);
-      float hayParche = cabe * step(suerte.x, 0.34) * enParche.x * enParche.y;
+      float hayParche = cabe * step(suerte.x, 0.34 + 0.13 * gasto) * enParche.x * enParche.y;
       tono += hayParche * (suerte.y < 0.7 ? -0.1 : 0.06) - hayParche * grano * 0.12;
 
       highp float vaiven = grande * 1.3 + grano * 0.12 + (suerte.y - 0.5) * 0.35 * enCelda;
-      float grieta = trazo(abs(v - (suerte.w - 0.5) * media * 1.2 - vaiven), 0.03, pixel.y);
-      grieta *= smoothstep(4.3, 3.2, abs(enCelda)) * step(0.62, suerte.x) * cabe;
+      float grieta = trazo(abs(v - (suerte.w - 0.5) * media * 1.2 - vaiven), 0.03 + 0.012 * gasto, pixel.y);
+      grieta *= smoothstep(4.3, 3.2, abs(enCelda)) * step(0.62 - 0.28 * gasto, suerte.x) * cabe;
       tono -= grieta * 0.17;
+
+      // La piel de cocodrilo: el borde de las manchas del ruido ya leído, donde la mancha grande dice.
+      if (gasto > 0.5) {
+        float cansado = smoothstep(0.0, 0.1, grande + 0.07 * gasto - 0.1) * enLaCuadra;
+        float red = 1.0 - smoothstep(0.012, 0.045, abs(grano));
+        tono -= cansado * (0.05 + red * 0.2 * alcanza(0.1, pixelMayor)) + enLaCuadra * 0.03;
+      }
 
       // Los carros parquean junto al bordillo y gotean casi siempre en el mismo sitio.
       highp float puesto = floor(u / 5.5);

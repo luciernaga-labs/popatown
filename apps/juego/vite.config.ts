@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { defineConfig, type Plugin } from 'vite';
 import { cuidarDescarga } from './herramientas/descarga.ts';
+import { aligerarMapas } from './herramientas/mapas.ts';
 import { ARCHIVOS, ponerSitio } from './sitio/sitio.ts';
 
 /** Pone la dirección pública en la página y en los archivos que leen los buscadores. */
@@ -28,6 +29,7 @@ const TOPE_DE_DESCARGA = 760;
 export default defineConfig({
   plugins: [
     sitio,
+    aligerarMapas(),
     cuidarDescarga(TOPE_DE_DESCARGA),
     cloudflare({ viteEnvironment: { name: 'servidor' } }),
   ],

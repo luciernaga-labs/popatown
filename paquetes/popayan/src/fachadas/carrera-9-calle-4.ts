@@ -1,5 +1,6 @@
 import type { Cuerpo, Detalle } from '@popatown/core';
 import { bajantes, desagues, faroles, matas } from './adornos.ts';
+import { frenteDeLaPuertaRoja } from './calle-5-carrera-9.ts';
 import {
   alNorte,
   alSur,
@@ -13,6 +14,7 @@ import {
   ventanas,
 } from './casona.ts';
 import { FLORES, HIERRO, TEJA } from './colores.ts';
+import { ESQUINA_DE_LA_CARRERA_9 } from './lotes-de-la-calle-5.ts';
 import { enElMapa } from './lotes-del-molino.ts';
 import {
   asomar,
@@ -264,6 +266,7 @@ const casaDelFronton: Cuerpo = {
 const GRANATE = 0x5c2a26;
 const enLaDeSieteRejas = alSur(DEL_FRONTON, LARGO_DEL_CONJUNTO);
 const casaDeSieteRejas: Receta = {
+  ...ESQUINA_DE_LA_CARRERA_9,
   altura: 7.6,
   fachada: {
     ...casona(7.6, COLORES, {
@@ -279,6 +282,7 @@ const casaDeSieteRejas: Receta = {
         bajantes(enLaDeSieteRejas([25, 34.4]), 7.6, PISO, GRANATE),
         canal(LARGO_DEL_CONJUNTO - DEL_FRONTON, 7.6, GRANATE),
       ],
+      sur: frenteDeLaPuertaRoja,
     }).fachada,
     cuerpos: [casaDelArco, casaDelFronton],
   },

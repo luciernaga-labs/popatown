@@ -72,6 +72,15 @@ export const dibujos = {
     junta: 0.03,
     variacion: 0.05,
   },
+  // Los andenes viejos de las calles 6 y 7, en fotos de Mapillary de 2020 y 2021. El tamaño del paño es estimado.
+  'concreto-roto': {
+    tipo: 'losas',
+    hiladas: [2.2],
+    largo: 1.6,
+    junta: 0.03,
+    variacion: 0.1,
+    rotas: 0.85,
+  },
   ladrillito: { tipo: 'ladrillos', ancho: 0.1, largo: 0.2, junta: 0.008 },
   // El canto de río de la subida de la Ermita. Tamaños estimados en una foto de cerca, por comparación
   // con la rueda de un carro.
@@ -139,6 +148,14 @@ export const dibujos = {
     rayas: [{ entre: [0.05, 2.95], pinta: 0.5 }],
     pintura: PINTURA,
     gasto: 0.4,
+  },
+  'cebra-borrada': {
+    tipo: 'rayas',
+    ancho: 3,
+    cada: 1,
+    rayas: [{ entre: [0.05, 2.95], pinta: 0.5 }],
+    pintura: 0x92918a,
+    gasto: 0.72,
   },
   // La forma la da la zona, como en una flecha: el dibujo solo pone el desgaste.
   'pintura-blanca': {

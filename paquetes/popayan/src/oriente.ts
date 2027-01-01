@@ -34,6 +34,11 @@ export const EN = {
   calle5k1: [-76.6016669, 2.4399417],
   calle5k1b: [-76.6013135, 2.4397633],
   calle5curva: [-76.6011, 2.439645],
+  // Estas dos van sobre el eje ya enderezado de la carrera 2: el del mapa se corre hasta 3 m.
+  calle2k2: [-76.6016188, 2.4428149],
+  calle1k2: [-76.6013181, 2.4436969],
+  /** Donde la calle 2 se acaba, al oriente de la carrera 2. */
+  calle2fin: [-76.6009423, 2.4426038],
 } as const satisfies Record<string, Coordenada>;
 
 interface Casa {
@@ -46,13 +51,15 @@ interface Casa {
 
 interface Fila {
   readonly calle: readonly [keyof typeof EN, keyof typeof EN];
-  readonly acera: 'norte' | 'sur' | 'oriente';
+  readonly acera: 'norte' | 'sur' | 'oriente' | 'occidente';
   /** Cuántas son o, si se contaron en las fotos, dónde termina cada una. */
   readonly casas: number | readonly Casa[];
   /** Metros de la calle hacia adentro. */
   readonly fondo: number;
   /** Metros libres en cada punta. Si falta, los de la otra calle. Con las casas contadas, solo cuenta el primero. */
   readonly libre?: readonly [number, number];
+  /** Metros que el muro queda más atrás que los de la cuadra. */
+  readonly retiro?: number;
 }
 
 /** Del eje de la calle al muro. En metros, como en la calle 4 occidental. */
@@ -89,7 +96,67 @@ export const filas: Readonly<Record<string, Fila>> = {
     fondo: 18,
     libre: [3.8, 0],
   },
-  'calle-3-sur-k3': { calle: ['calle3k3', 'calle3k2'], acera: 'sur', casas: 6, fondo: 46 },
+  // De la carrera 3 a la 2, contadas en fotos de Mapillary de 2016 y 2020. En la acera sur los números de las puertas
+  // dan los linderos, con ±2 m; en la norte las fotos salieron movidas y tienen ±4 m.
+  'calle-3-sur-k3': {
+    calle: ['calle3k3', 'calle3k2'],
+    acera: 'sur',
+    casas: casas(
+      [14, 1],
+      [20.5, 1],
+      [30, 1],
+      [40, 1],
+      [49, 1],
+      [57, 1],
+      [68.5, 1],
+      [79, 1],
+      [96.2, 1],
+    ),
+    fondo: 46,
+  },
+  'calle-3-norte-k3': {
+    calle: ['calle3k3', 'calle3k2'],
+    acera: 'norte',
+    // La sexta es la tapia del parqueadero.
+    casas: casas([21, 1], [33, 1], [45, 1], [54, 1], [70, 1], [80, 1, MURO], [96.2, 1, 24.3]),
+    fondo: 18,
+  },
+  // La carrera 2, de norte a sur. Las casas se contaron en la serie de kaxtillo en Mapillary (17-10-2015), con ±3 m.
+  'carrera-2-occidente-c1': {
+    calle: ['calle1k2', 'calle2k2'],
+    acera: 'occidente',
+    casas: casas([16, 1], [36, 2], [50, 2], [66, 1], [80, 1], [90, 1], [97.4, 1]),
+    fondo: 20,
+  },
+  'carrera-2-occidente-c2': {
+    calle: ['calle2k2', 'calle3k2'],
+    acera: 'occidente',
+    casas: casas([16, 1], [27, 1], [35, 1], [41, 1], [46, 1], [51.5, 1], [62, 1], [71, 1]),
+    fondo: 24,
+  },
+  'carrera-2-oriente-c2': {
+    calle: ['calle2k2', 'calle3k2'],
+    acera: 'oriente',
+    casas: casas([19, 1], [31, 1], [45, 1], [57, 1], [70, 1], [83, 1], [95.3, 1]),
+    fondo: 24,
+  },
+  // La cerca blanca del museo, entre la calle 1A y la calle 2.
+  'carrera-2-oriente-c1': {
+    calle: ['calle1k2', 'calle2k2'],
+    acera: 'oriente',
+    casas: casas([95, 1]),
+    fondo: MURO,
+    libre: [56, 0],
+    retiro: 3.5,
+  },
+  // Sigue a la panadería de la esquina: en las fotos se ven su techo, tres ventanas pequeñas y un garaje.
+  'calle-2-sur-k2': {
+    calle: ['calle2k2', 'calle2fin'],
+    acera: 'sur',
+    casas: casas([44, 1]),
+    fondo: 14,
+    libre: [29, 0],
+  },
   'calle-3-sur-k2': { calle: ['calle3k2', 'calle3k1'], acera: 'sur', casas: 7, fondo: 46 },
   // En la esquina de la carrera 3 está el SENA.
   'calle-4-norte-k3': {
@@ -174,13 +241,14 @@ export const filas: Readonly<Record<string, Fila>> = {
 const { aMetros, aCoordenada } = crearProyeccion(ORIGEN);
 
 const estimadas = Object.entries(filas).flatMap(([fila, medidas]): Edificio[] => {
-  const { calle, acera, fondo } = medidas;
+  const { calle, acera, fondo, retiro = 0 } = medidas;
   const [a, b] = [aMetros(EN[calle[0]]), aMetros(EN[calle[1]])];
   const largo = Math.hypot(b.x - a.x, b.z - a.z);
   const [x, z] = [(b.x - a.x) / largo, (b.z - a.z) / largo];
-  const lado = acera === 'sur' ? 1 : -1;
+  // Yendo de la primera esquina a la segunda, la calle queda al otro lado.
+  const lado = acera === 'sur' || acera === 'occidente' ? 1 : -1;
   const en = (avance: number, adentro: number) => {
-    const fuera = (AL_MURO + adentro) * lado;
+    const fuera = (AL_MURO + retiro + adentro) * lado;
     return aCoordenada({ x: a.x + x * avance - z * fuera, z: a.z + z * avance + x * fuera });
   };
   let desde = medidas.libre?.[0] ?? AL_MURO;
@@ -214,13 +282,23 @@ export function frenteDe(fila: string, numero: number): readonly [desde: number,
   return [antes, casa.hasta];
 }
 
+/** Filas puestas a partir del eje ya enderezado de su calle, que queda en la mitad de sus dos muros. */
+const DESDE_EL_EJE =
+  /^estimada-(calle-3-norte-k3|carrera-2-(occidente|oriente)-c[12]|calle-2-sur-k2)-/;
+const alEje = estimadas.filter(({ id }) => DESDE_EL_EJE.test(id));
+export const puestasDesdeElEje: readonly string[] = alEje.map(({ id }) => id);
+/** El cruce de la calle 2 con la carrera 2. */
+export const calle2k2 = EN.calle2k2;
+
 /** Lo que hay de la carrera 3 a la Licorera del Cauca. */
 export const oriente = {
   // Hay un callejón entre las manzanas: las casas de esa cuadra terminan donde empieza.
   edificios: [
     ...edificios,
+    // El trazado del mapa se tuerce: a estas, que siguen el eje derecho, les quitaría una cuña.
+    ...alEje,
     ...abrirCalles(
-      estimadas,
+      estimadas.filter((casa) => !alEje.includes(casa)),
       vias.map(({ trazado, ancho }) => ({ trazado, ancho: ancho + 2 })),
       ORIGEN,
     ),
