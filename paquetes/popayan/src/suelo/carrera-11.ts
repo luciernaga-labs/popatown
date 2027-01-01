@@ -206,6 +206,36 @@ export function andenDeLaMoneda(vias: readonly Via[]): Suelo[] {
   ];
 }
 
+/** La cara del colegio Hogar Madre de Dios que mira a la carrera 11: la de la puerta roja. */
+export const FRENTE_DEL_COLEGIO: readonly [Metros, Metros] = [
+  [-415.97, -189.71],
+  [-407.69, -186.64],
+];
+
+/**
+ * La losa de la diagonal, que da la vuelta con la esquina del colegio. El andén de una cuadra se corta a escuadra donde
+ * acaba su eje, y aquí eso caía en la mitad de la puerta. Que siga la misma losa es estimado.
+ */
+export function andenDelColegio(): Suelo {
+  const [a, b] = FRENTE_DEL_COLEGIO;
+  const largo = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [ux, uz] = [(b[0] - a[0]) / largo, (b[1] - a[1]) / largo];
+  const haciaLaCalle = ([x, z]: Metros, metros: number): Metros => [
+    x + uz * metros,
+    z - ux * metros,
+  ];
+  // Entra un poco bajo el muro y se pasa a la calzada, que se abre paso.
+  const contorno = [
+    haciaLaCalle(a, -0.5),
+    haciaLaCalle(b, -0.5),
+    haciaLaCalle(b, 3),
+    haciaLaCalle(a, 3),
+  ];
+  return zona('anden-del-colegio', 'anden', contorno, {
+    dibujo: { cual: 'losa', eje: [a, b].map(coordenada) },
+  });
+}
+
 /** Metros del bordillo a la franja de pasto, y su ancho. */
 const PASTO = { desde: -309, hasta: -331, delBordillo: 0.3, ancho: 0.9 } as const;
 

@@ -16,6 +16,7 @@ import { ponerPuentes } from '../suelo/puentes.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { ANCHO_DE_CARRITO, GIRO_DE_CARRITO } from './ambulantes.ts';
 import { AL_BAILAR, formar } from './formacion.ts';
+import { vueltaDe } from './vuelta.ts';
 
 /** Un pedazo recto por donde alguien va y vuelve. */
 export interface Ruta {
@@ -382,6 +383,11 @@ function prepararZonas(
     ...engrosar(paseos, ANCHO_DE_CARRITO + CUERPO * 2),
     ...paseos.flat().map((punta) => circulo(punta, GIRO_DE_CARRITO + CUERPO)),
   ].map(conCaja);
+  const compras = (ciudad.gente?.ventas ?? []).flatMap((venta) => {
+    const { linea, descansos } = vueltaDe(venta, proyeccion);
+    const sitios = descansos.map((centro) => circulo(centro, CUERPO * 2));
+    return [...engrosar([linea], CUERPO * 4), ...sitios].map(conCaja);
+  });
   // Entre las gradas nadie camina: una ruta es toda de la misma altura sobre el terreno.
   const pisos = new Map<number, ConCaja[]>();
   for (const { superficie, cota, nivel, anillos } of suelo) {
@@ -400,6 +406,7 @@ function prepararZonas(
       ...engrosar(cercanos(carros), PASO_DE_CARRO * 2),
       ...cercanos(objetos),
       ...cercanos(carritos),
+      ...cercanos(compras),
     ]);
     return [...pisos].flatMap(([nivel, partes]) => {
       const suyos = cercanos(partes);

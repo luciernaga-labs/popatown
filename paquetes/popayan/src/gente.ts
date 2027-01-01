@@ -3,7 +3,7 @@ import { bailes, publicoDeBailes } from './bailes.ts';
 import { descansan } from './descansan.ts';
 import { genteDeLaPlaza } from './objetos/plaza-de-la-biblioteca.ts';
 import { ORIGEN } from './origen.ts';
-import { ambulantes, puestos } from './puestos.ts';
+import { ambulantes, compras, puestos } from './puestos.ts';
 import { senderosDelHumilladero } from './suelo/humilladero.ts';
 
 /** Todos los personajes comparten tonos: ninguno queda asociado a un solo grupo. */
@@ -371,6 +371,7 @@ const enElParque: Gente = {
   semilla: 15,
   puestos: [...puestos, ...descansan, ...publicoDeBailes, ...genteDeLaPlaza],
   ambulantes,
+  ventas: compras,
   bailes,
   ocupacion: 0.3,
 };

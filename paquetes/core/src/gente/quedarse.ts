@@ -42,7 +42,7 @@ const { sin, cos, PI } = Math;
 
 /** De pie o sentado en su sitio, con lo que estén haciendo las manos y la cabeza. */
 export function quedarse(
-  { recorrido, charla, rutina }: Ocupante,
+  { recorrido, charla, rutina }: Pick<Ocupante, 'recorrido' | 'charla' | 'rutina'>,
   cuerpo: Cuerpo,
   gesto: Gesto,
   atencion?: Atencion,

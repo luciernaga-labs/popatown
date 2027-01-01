@@ -400,6 +400,15 @@ export function revisarCiudad(ciudad: Ciudad): string[] {
       }
     }
   }
+  for (const { id, negocio, vende, vuelta, fila, clientes } of ciudad.gente?.ventas ?? []) {
+    revisarId(id);
+    revisarSuNegocio(id, negocio);
+    revisarPuntos(id, vuelta, 3);
+    for (const { descansa } of clientes) revisarPuntos(id, [descansa], 1);
+    const venden = [...(ciudad.gente?.puestos ?? []), ...(ciudad.gente?.ambulantes ?? [])];
+    if (!venden.some((uno) => uno.id === vende)) problemas.push(`${id}: no existe ${vende}.`);
+    if (fila < 1) problemas.push(`${id}: en la fila debe caber alguien.`);
+  }
   for (const [i, festivo] of (ciudad.festivos ?? []).entries()) {
     if (!existe(festivo)) problemas.push(`festivos: el ${i + 1} no existe.`);
   }
@@ -763,6 +772,9 @@ function vanosEncimados(detalles: readonly Detalle[]): (readonly [number, number
 
 function revisarGente(gente: Gente, problemas: string[]): void {
   const { personajes, densidad, alcance, puestos = [], ambulantes = [], ocupacion = 0 } = gente;
+  const queCompran = (gente.ventas ?? []).flatMap(({ id, clientes }) =>
+    clientes.map(({ personaje }) => ({ id, personaje })),
+  );
   const { bailes = [] } = gente;
   const { andenes } = gente;
   const revisarMedida = crearRevisor(problemas);
@@ -833,7 +845,7 @@ function revisarGente(gente: Gente, problemas: string[]): void {
   const queBailan = bailes.flatMap(({ id, bailarines }) =>
     bailarines.map(({ personaje }) => ({ id, personaje })),
   );
-  for (const { id, personaje } of [...ambulantes, ...queBailan]) {
+  for (const { id, personaje } of [...ambulantes, ...queBailan, ...queCompran]) {
     if (!Object.hasOwn(personajes, personaje)) {
       problemas.push(`${id}: el personaje ${personaje} no existe.`);
     }

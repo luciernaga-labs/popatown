@@ -882,6 +882,43 @@ export interface Ambulante {
 }
 
 /**
+ * Gente que le compra a un puesto: camina hasta él, hace fila, recibe lo suyo y se va con eso en la mano. Los
+ * demás caminantes no pasan por su vuelta.
+ */
+export interface Venta {
+  readonly id: string;
+  /** Clave en `Ciudad.negocios`: el de quien vende. */
+  readonly negocio: string;
+  /** El `id` del `Puesto` o del `Ambulante` que vende. Un ambulante se para a atender cada vez que llega a `hasta`. */
+  readonly vende: string;
+  /** Lo que hace con las manos quien vende mientras prepara. */
+  readonly prepara: Paso['movimiento'];
+  /**
+   * Por dónde caminan, en un solo sentido. El primer punto es la ventana, y la línea vuelve sola a ella: ese
+   * último lado es la fila y debe medir más que ella.
+   */
+  readonly vuelta: readonly Coordenada[];
+  /** Cuántos caben en la fila, con el que están atendiendo. */
+  readonly fila: number;
+  /** Dónde se queda cada uno entre una compra y otra, a un lado de la vuelta. */
+  readonly clientes: readonly { readonly personaje: string; readonly descansa: Coordenada }[];
+  readonly segundos: {
+    /** En preparar uno. */
+    readonly prepara: number;
+    /** En comérselo o tomárselo. */
+    readonly dura: number;
+  };
+  readonly lleva: {
+    /** Si lo que lleva el vaso llega hasta el borde o se sale, como el hielo raspado. */
+    readonly forma: 'raso' | 'colmado';
+    /** sRGB. */
+    readonly vaso: number;
+    /** sRGB. A cada cliente le toca uno. */
+    readonly contenido: readonly number[];
+  };
+}
+
+/**
  * Un grupo que ensaya una coreografía: todos dan los mismos pasos al tiempo, en formación. Cada uno se
  * aleja de su lugar hasta 36 cm. El parlante es un `Objeto`, y quienes miran son un `Puesto`.
  */
@@ -950,6 +987,7 @@ export interface Gente {
   readonly semilla: number;
   readonly puestos?: readonly Puesto[];
   readonly ambulantes?: readonly Ambulante[];
+  readonly ventas?: readonly Venta[];
   readonly bailes?: readonly Baile[];
   /** Parte de los asientos de los objetos que tienen a alguien, de 0 a 1. Si falta, es 0. */
   readonly ocupacion?: number;

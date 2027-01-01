@@ -100,6 +100,7 @@ export type {
   Transito,
   Vano,
   Vehiculo,
+  Venta,
   Via,
   Viento,
 } from './ciudad/contrato.ts';
@@ -116,6 +117,12 @@ export { ANCHO_DE_CARRITO, GIRO_DE_CARRITO, sacarAmbulantes } from './gente/ambu
 export { crearAndenes } from './gente/andenes.ts';
 export { vestir } from './gente/aspecto.ts';
 export { crearCercanos } from './gente/cercanos.ts';
+export {
+  abrirVenta,
+  avanzarVenta,
+  lugarDeCliente,
+  ponerVentas,
+} from './gente/compra.ts';
 export { sacarPeatones, segundosCaminando } from './gente/cruzar.ts';
 export { gestoDe } from './gente/gesto.ts';
 export { type Caminante, dondeEsta, type Lugar, poblar, poblarAndenes } from './gente/persona.ts';

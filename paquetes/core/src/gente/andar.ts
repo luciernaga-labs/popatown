@@ -99,16 +99,49 @@ export function caminar(
   segundos: number,
   atencion?: Atencion,
 ): Postura {
-  const { velocidad, recorrido, fase } = persona;
+  const { velocidad, recorrido, fase, empuja } = persona;
   const zancada = medirZancada(cuerpo, velocidad);
   const ciclo = (segundos * velocidad + fase * recorrido.largo) / zancada;
-  const lugar = dondeEsta(persona, segundos);
+  return darPasos(
+    cuerpo,
+    {
+      ciclo,
+      enCiclo: (otro) => dondeEsta(persona, segundos + ((otro - ciclo) * zancada) / velocidad),
+      zancada,
+      velocidad,
+      mirada: pasear(segundos, fase * 40),
+      empuja: empuja !== undefined,
+    },
+    atencion,
+  );
+}
+
+/** Un momento de alguien que camina, por la línea que sea. */
+export interface Andando {
+  /** Pasos de a dos que lleva: crece uno cada vez que pisa con los dos pies. */
+  readonly ciclo: number;
+  /** Dónde va en cualquier otro momento, para saber dónde pisó y dónde va a pisar. */
+  readonly enCiclo: (ciclo: number) => Lugar;
+  /** Metros de un ciclo a su paso. */
+  readonly zancada: number;
+  /** En metros por segundo. */
+  readonly velocidad: number;
+  readonly mirada: number;
+  readonly empuja?: boolean;
+}
+
+export function darPasos(
+  cuerpo: Cuerpo,
+  { ciclo, enCiclo, zancada, velocidad, mirada, empuja = false }: Andando,
+  atencion?: Atencion,
+): Postura {
+  const lugar = enCiclo(ciclo);
   // Cada pisada queda fija donde el cuerpo pasa por encima de ella. Así el pie no resbala ni al girar.
   const pie = (desfase: number): Pie => {
     const u = ciclo - desfase;
     const pisada = Math.round(u);
     const s = u - pisada;
-    const pisar = (n: number) => dondeEsta(persona, segundos + ((n - u) * zancada) / velocidad);
+    const pisar = (n: number) => enCiclo(n + desfase);
     if (Math.abs(s) <= APOYO) return { ...pisar(pisada), alzada: 0, cabeceo: cabecear(s / APOYO) };
     const sale = s > 0 ? pisada : pisada - 1;
     return volar(pisar(sale), pisar(sale + 1), (u - sale - APOYO) / (1 - 2 * APOYO));
@@ -130,13 +163,13 @@ export function caminar(
     ladeo: -CARGA * Math.cos(2 * Math.PI * ciclo) * lugar.ritmo,
     giroCadera: -GIRO.cadera * Math.sin(2 * Math.PI * ciclo) * lugar.ritmo,
     // Quien empuja lleva las manos quietas en la manija.
-    giroHombros: persona.empuja
+    giroHombros: empuja
       ? 0
       : GIRO.hombros * cuerpo.braceo * Math.sin(2 * Math.PI * ciclo) * lugar.ritmo,
     inclinacion: ERGUIDO + ENCORVADO * (cuerpo.encorvado ?? 0),
-    mirada: atender(pasear(segundos, fase * 40), atencion?.giro, atencion),
+    mirada: atender(mirada, atencion?.giro, atencion),
     agacha: atender(0, atencion?.baja, atencion),
-    bracear: persona.empuja
+    bracear: empuja
       ? empujar(lugar, cuerpo.altura)
       : colgar((lado) => {
           const angulo = 2 * Math.PI * ciclo - 0.11;

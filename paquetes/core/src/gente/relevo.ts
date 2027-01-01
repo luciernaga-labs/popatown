@@ -25,8 +25,12 @@ export interface Relevado {
 export interface Relevo {
   /** Dice quién es cada uno al llegar. Los de un grupo llegan en la misma llamada. */
   agregar(personas: readonly Alguien[]): Alguien[];
-  /** Los que cambian ahora, por grupos completos. A quien `seVe` no le pasa nada. */
-  pasar(quienes: Quienes, seVe: (persona: Alguien) => boolean): Relevado[][];
+  /** Los que cambian ahora, por grupos completos. A quien `seVe` u `ocupado` no le pasa nada. */
+  pasar(
+    quienes: Quienes,
+    seVe: (persona: Alguien) => boolean,
+    ocupado?: (persona: Alguien) => boolean,
+  ): Relevado[][];
 }
 
 export function crearRelevo(
@@ -87,7 +91,7 @@ export function crearRelevo(
         return unidad ? encarnar(persona, unidad) : persona;
       });
     },
-    pasar(quienes, seVe) {
+    pasar(quienes, seVe, ocupado = () => false) {
       const salto = Math.abs(quienes.horas - ahora.horas) > SALTO;
       ahora = quienes;
       const cambios: Relevado[][] = [];
@@ -104,6 +108,8 @@ export function crearRelevo(
         }
         unidad.desde ??= salto ? Number.NEGATIVE_INFINITY : ahora.horas;
         if (!salto && Math.abs(ahora.horas - unidad.desde) < SIN_VERSE) continue;
+        // Nadie lo ve, pero puede encontrárselo después con lo que compró: cambia apenas termine.
+        if (unidad.quienes.some(ocupado)) continue;
         unidad.vuelta = vuelta;
         unidad.desde = undefined;
         cambios.push(
@@ -119,7 +125,7 @@ export function crearRelevo(
 }
 
 /**
- * Quien trabaja o baila es siempre el mismo. De los clientes y de quienes están con un niño cambia solo la persona,
+ * Quien trabaja o baila es siempre el mismo. De los clientes que no se mueven de su puesto y de quienes están con un niño cambia solo la persona,
  * para que ningún niño quede solo. Los demás pueden ser cualquiera.
  */
 function comoCambia(
@@ -139,5 +145,6 @@ function comoCambia(
     const otro = personajes[personaje];
     return otro !== undefined && esNino(otro);
   });
-  return conNino || persona.negocio !== undefined ? 'ropa' : 'todo';
+  const fijo = persona.negocio !== undefined && !persona.compra;
+  return conNino || fijo ? 'ropa' : 'todo';
 }
