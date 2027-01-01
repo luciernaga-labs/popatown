@@ -1,5 +1,5 @@
 /** Lo que la persona eligió y se respeta en la próxima visita. */
-type Eleccion = 'sin-sirio' | 'en-silencio';
+type Eleccion = 'sin-sirio' | 'en-silencio' | 'sin-lluvia';
 
 /** En una ventana privada el navegador puede negar el almacenamiento: ahí la elección dura la visita. */
 export function eligio(cual: Eleccion): boolean {

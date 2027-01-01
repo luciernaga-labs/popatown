@@ -1,4 +1,5 @@
 import type { Ambiente, Luz } from '@popatown/core';
+import { lugar } from './lugar.ts';
 
 /** Luna alta, para caminar viendo. No está en su sitio real: es una ayuda. */
 const noche: Omit<Ambiente, 'hora'> = {
@@ -16,7 +17,7 @@ const noche: Omit<Ambiente, 'hora'> = {
  * colores son estimados, comparando con fotos. El día dura 18 minutos.
  */
 export const luz: Luz = {
-  utc: -5,
+  utc: lugar.utc,
   diaDelAno: 172,
   entrada: 9,
   // En la tarde las sombras se alargan más rápido: va más despacio para que no corran, y para que

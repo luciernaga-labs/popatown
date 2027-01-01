@@ -1,12 +1,14 @@
 import type { Ciudad } from '@popatown/core';
 import { crearEscena, type Palanca, type VehiculoALaMano } from '@popatown/core/escena';
 import { popayan } from '@popatown/popayan';
+import type { Clima } from '../servidor/clima.ts';
+import { CREDITOS_DEL_CLIMA, seguirClima } from './clima.ts';
 import { diaLocal, horaLocal, leerDia, leerHora } from './hora.ts';
 import { medir } from './medir.ts';
 import { llegadaAlPuente } from './puente.ts';
 import { eligio, recordar } from './recuerdo.ts';
 import { ponerSonido } from './sonido.ts';
-import { leerTiempos } from './tiempo.ts';
+import { leerTiempos, SECO } from './tiempo.ts';
 
 /** Segundos entre un tiempo y otro, si la dirección pide varios. */
 const ENTRE_TIEMPOS = 90;
@@ -26,6 +28,8 @@ const pomo = buscar('#palanca span');
 const ayuda = buscar('#ayuda');
 const avisoDeVehiculo = buscar('#aviso-vehiculo');
 const companero = buscar<HTMLButtonElement>('#companero');
+const sinLluvia = buscar<HTMLButtonElement>('#sin-lluvia');
+const creditoDelClima = buscar<HTMLAnchorElement>('#credito-clima');
 const sonido = buscar<HTMLButtonElement>('#sonido');
 const pito = buscar<HTMLButtonElement>('#pito');
 const portada = buscar('#portada');
@@ -35,16 +39,17 @@ for (const { texto, enlace, aviso = texto, siempreALaVista = false } of popayan.
   const corto = enlazar(texto, enlace);
   corto.classList.toggle('si-cabe', !siempreALaVista);
   creditos.append(corto);
-  const renglon = document.createElement('li');
-  renglon.append(enlazar(aviso, enlace));
-  avisos.append(renglon);
+  anotar(aviso, enlace);
 }
+for (const { aviso, enlace } of Object.values(CREDITOS_DEL_CLIMA)) anotar(aviso, enlace);
 
 const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
 /** Al medir siempre está seco, para que las medidas se puedan comparar. */
-const [tiempo, ...siguen] = mide ? [] : leerTiempos(pedido.get('tiempo'));
+const [pedidoAMano, ...siguen] = mide ? [] : leerTiempos(pedido.get('tiempo'));
+/** Se entra en seco y sin esperar: el clima de ahora llega después, y el cielo cambia de a poco. */
+const tiempo = mide ? undefined : (pedidoAMano ?? SECO);
 const ciudad = mide ? paraMedir() : deHoy(new Date());
 let conSirio = mide || !eligio('sin-sirio');
 let aparecio = 0;
@@ -80,9 +85,43 @@ if (hora !== undefined && !mide) escena.fijarHora();
 for (const [i, sigue] of siguen.entries()) {
   setTimeout(() => escena.ponerTiempo(sigue), i * ENTRE_TIEMPOS * 1000);
 }
+if (!mide && !pedidoAMano) ponerClima();
 // Al medir no suena nada, para que las medidas se puedan comparar con las de antes.
 if (!mide) ponerSonido(escena, ciudad, { sonido, pito });
 if (mide) medir(escena, ciudad, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);
+
+/** Muestra el clima que hace ahora en la ciudad, aunque el reloj del juego vaya en otra hora. */
+function ponerClima(): void {
+  let seco = eligio('sin-lluvia');
+  let clima: Clima | undefined;
+  const mostrarClima = () => {
+    if (!clima) return;
+    const llueve = clima.lluvia > 0;
+    escena.ponerTiempo(llueve && seco ? SECO : clima);
+    sinLluvia.hidden = !llueve;
+    sinLluvia.textContent = seco ? 'Poner la lluvia' : 'Quitar la lluvia';
+    creditoDelClima.hidden = clima.de === 'nadie';
+    if (clima.de === 'nadie') return;
+    const { texto, enlace } = CREDITOS_DEL_CLIMA[clima.de];
+    creditoDelClima.textContent = texto;
+    creditoDelClima.href = enlace;
+  };
+  sinLluvia.addEventListener('click', () => {
+    seco = !seco;
+    recordar('sin-lluvia', seco);
+    mostrarClima();
+  });
+  seguirClima((nuevo) => {
+    clima = nuevo;
+    mostrarClima();
+  });
+}
+
+function anotar(aviso: string, enlace: string): void {
+  const renglon = document.createElement('li');
+  renglon.append(enlazar(aviso, enlace));
+  avisos.append(renglon);
+}
 
 function enlazar(texto: string, enlace: string): HTMLAnchorElement {
   const a = document.createElement('a');

@@ -49,7 +49,9 @@ Se entra a la hora que es en Popayán y desde ahí el día pasa solo, más rápi
 
 ## Ver la lluvia
 
-Por ahora la ciudad siempre está seca. Para ver otro tiempo se agrega a la dirección: `?tiempo=nublado`, `llovizna`, `lluvia` o `aguacero`. Con varios, como `?tiempo=seco,aguacero`, se pasa de uno a otro poco a poco. También se puede juntar: `?tiempo=lluvia&hora=20`. Si el aparato pide menos movimiento, el piso se moja pero no se ven caer las gotas.
+El clima es el que hace en ese momento en Popayán, aunque en el juego sea otra hora: de día sale del reporte del aeropuerto y de noche, de Open-Meteo. Se entra en seco y el cielo cambia de a poco. Si llueve, abajo aparece «Quitar la lluvia» (en celular, arriba), y el juego recuerda lo que se escogió. Si no hay dato, la ciudad queda seca.
+
+Para ver otro tiempo se agrega a la dirección: `?tiempo=nublado`, `llovizna`, `lluvia` o `aguacero`. Con varios, como `?tiempo=seco,aguacero`, se pasa de uno a otro poco a poco. También se puede juntar: `?tiempo=lluvia&hora=20`. Si el aparato pide menos movimiento, el piso se moja pero no se ven caer las gotas.
 
 ## Comandos
 
@@ -72,6 +74,8 @@ Cloudflare publica `main` y crea un link de prueba para las demás ramas del rep
 | Build command | `pnpm revisar` |
 | Deploy command | `pnpm publicar` |
 | Preview command | `pnpm publicar-prueba` |
+
+El sitio es de archivos, menos `/tiempo`: ahí corre el código de `apps/juego/servidor`. El Worker se describe en `apps/juego/cloudflare.config.ts`. `pnpm publicar` sube lo último que se compiló, así que antes va `pnpm revisar`. Para probar en local lo mismo que se publica: `pnpm build` y después `pnpm --filter @popatown/juego exec vite preview`.
 
 La dirección pública se cambia en `apps/juego/sitio/sitio.ts`. De ahí la toman la página y los archivos para buscadores.
 

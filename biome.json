@@ -1,7 +1,13 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["*.{js,json,ts}", "{apps,paquetes,herramientas}/**", "!**/dist", "!**/datos"]
+    "includes": [
+      "*.{js,json,ts}",
+      "{apps,paquetes,herramientas}/**",
+      "!**/dist",
+      "!**/.cloudflare",
+      "!**/datos"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

@@ -24,8 +24,8 @@
     "calles": "node paquetes/popayan/herramientas/medir-calles.ts",
     "fachadas": "node apps/juego/herramientas/fachadas.ts",
     "portada": "node apps/juego/herramientas/portada.ts",
-    "publicar": "pnpm dlx --allow-build=workerd cf@1.4.0 deploy apps/juego/dist",
-    "publicar-prueba": "pnpm dlx --allow-build=workerd cf@1.4.0 previews deploy apps/juego/dist",
+    "publicar": "pnpm --filter @popatown/juego exec cf deploy --prebuilt",
+    "publicar-prueba": "pnpm --filter @popatown/juego exec cf previews deploy",
     "validar-pr": "node herramientas/validar-pr.ts",
     "prepare": "husky"
   },
