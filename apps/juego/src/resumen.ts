@@ -109,7 +109,7 @@ export function redactar(medicion: Medicion): string {
           ...repartirCarga(medicion, lienzo.carga),
           `Generar la ciudad: ${Math.round(lienzo.carga.generar)} ms`,
           `Lienzo: ${lienzo.ancho} × ${lienzo.alto}, densidad ${decimal(lienzo.densidad)}`,
-          `Programas de la tarjeta: ${lienzo.carga.alEntrar} para el primer cuadro, ${lienzo.programas} en total`,
+          `Programas de la tarjeta: ${lienzo.carga.alEntrar} para el primer cuadro, ${lienzo.carga.adelantados} pedidos mientras bajaba la ciudad, ${lienzo.programas} en total`,
           `Geometrías: ${lienzo.geometrias}; texturas: ${lienzo.texturas}`,
           `Peso de las mallas: ${decimal(lienzo.peso)} MB`,
         ]

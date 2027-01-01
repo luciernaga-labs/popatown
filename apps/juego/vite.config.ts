@@ -3,6 +3,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import { defineConfig, type Plugin } from 'vite';
 import { cuidarDescarga } from './herramientas/descarga.ts';
 import { aligerarMapas } from './herramientas/mapas.ts';
+import { pedirCiudad } from './herramientas/pedir-ciudad.ts';
 import { ARCHIVOS, ponerSitio } from './sitio/sitio.ts';
 
 /** Pone la dirección pública en la página y en los archivos que leen los buscadores. */
@@ -30,6 +31,7 @@ export default defineConfig({
   plugins: [
     sitio,
     aligerarMapas(),
+    pedirCiudad(['/src/vehiculos.ts', '/src/casas-y-calles.ts', '/src/ciudad.ts']),
     cuidarDescarga(TOPE_DE_DESCARGA),
     cloudflare({ viteEnvironment: { name: 'servidor' } }),
   ],

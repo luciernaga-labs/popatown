@@ -11,7 +11,7 @@ import { type CalzadaPuesta, empezarSuelo } from '../suelo/suelo.ts';
 import type { Donde } from '../suelo/terreno.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
 import { gastarPavimento } from './pavimento.ts';
-import { crearPisos } from './pisos.ts';
+import { crearPisos, type PisosPintados } from './pisos.ts';
 import { compartirPuntas } from './puntas.ts';
 
 /** Parte del trabajo que se va en armar la malla. Lo demás es pintar los dibujos. */
@@ -44,9 +44,9 @@ export function crearSuelo(
   relieve: Relieve,
   { edificios, estilo, vias, dibujos = {}, revestimientos = [] }: Ciudad,
   proyeccion: Proyeccion,
+  pisos: PisosPintados | undefined = crearPisos(Object.values(dibujos)),
 ): SueloEnEscena {
   const conPavimento = estilo.pavimento !== undefined;
-  const pisos = crearPisos(Object.values(dibujos));
   const crearCalzada = (): CalzadaPuesta | undefined =>
     conPavimento ? { malla: new Malla(), tendido: [], vias: [] } : undefined;
   const geometriaDe = (malla: Malla, tendido: readonly number[], vias?: readonly number[]) => {
