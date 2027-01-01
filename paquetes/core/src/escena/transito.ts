@@ -46,7 +46,7 @@ import {
 import { type Andado, type Chasis, enReposo, type Gesto, gesticular } from '../transito/gesto.ts';
 import type { Parqueado } from '../transito/parqueados.ts';
 import { ALCANCE, CUPO } from '../transito/reparto.ts';
-import { colorDe } from '../transito/semaforos.ts';
+import { colorDe, estaPorCambiar } from '../transito/semaforos.ts';
 import { ponerBrillo } from './brillo.ts';
 import { aGeometria } from './geometria.ts';
 import { crearMaterialDeLote } from './lotes.ts';
@@ -219,7 +219,7 @@ export function crearTransito(
     });
   });
   /** De qué color quedó cada uno: solo se pinta al cambiar. */
-  const encendidos: (ColorDeSemaforo | undefined)[] = [];
+  const encendidos: (ColorDeSemaforo | 'por-cambiar' | undefined)[] = [];
   // Los carros se salen de la caja que Three.js calcula en el primer cuadro.
   malla.frustumCulled = false;
   malla.sortObjects = false;
@@ -437,13 +437,16 @@ export function crearTransito(
     grupo,
     mover(antes, ahora, parte, centro) {
       for (const [i, semaforo] of semaforos.entries()) {
-        const cual = colorDe(semaforo, ahora.reloj);
+        const cual = estaPorCambiar(semaforo, ahora.reloj)
+          ? 'por-cambiar'
+          : colorDe(semaforo, ahora.reloj);
         if (encendidos[i] === cual) continue;
         encendidos[i] = cual;
         for (const { color, copia } of luces[i] ?? []) {
           const { r, g, b } = tono.setHex(PRENDIDO[color]);
-          const fuerza = color === cual ? 1 : APAGADO;
-          pintura.set(r * fuerza, g * fuerza, b * fuerza, color === cual ? 0 : 1);
+          const prendida = cual === 'por-cambiar' ? color !== 'verde' : color === cual;
+          const fuerza = prendida ? 1 : APAGADO;
+          pintura.set(r * fuerza, g * fuerza, b * fuerza, prendida ? 0 : 1);
           malla.setColorAt(copia, pintura);
         }
       }

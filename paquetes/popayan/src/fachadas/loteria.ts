@@ -10,11 +10,12 @@ import type { Receta } from './receta.ts';
 // las ventanitas que abren alternadas, la viga con las letras, la franja de vidrio que baja al piso, las celosías, el
 // volumen retirado, la caja de remate y el muro crema del norte. Los paños se contaron sobre la perspectiva: son unos
 // 29. Las alturas salen de esa misma foto (±1 m). El lado de atrás no se ve en ninguna. No se sabe quién lo diseñó.
+// El vidrio es de espejo, claro y algo verdoso: se ve en un video propio con el cielo nublado (1-ene-2027).
 
 const CREMA = 0xe9dba9;
 /** La sombra bajo la viga y las juntas del muro. */
 const CREMA_OSCURO = 0xc9b985;
-const VIDRIO = 0x4b5863;
+const VIDRIO = 0xb3c1bd;
 const PERFIL = 0x20262b;
 const NEGRO = 0x12161a;
 const CELOSIA = 0x54473d;
@@ -78,7 +79,7 @@ const hojaAbierta = (ancho: number, alto: number): Pieza => ({
       [ancho / 2, alto, 0.06],
     ],
   ],
-  color: 0x8d979d,
+  color: 0xd0d9d6,
 });
 
 /** Un solo vidrio al fondo y, encima, los paños que reflejan otra cosa y los perfiles. */
@@ -137,10 +138,10 @@ function muroDeVidrio({ largo, panos, filas, bandas, abiertas }: MuroDeVidrio): 
 const aleta = (largo: number, desde: number, alto: number): Detalle =>
   relieve([largo / 2 - 0.2], 0.4, desde, alto, 0.45, CREMA);
 
-const CIELO = [0x74828d, 0x64727e, 0x596772] as const;
-const CIELO_BAJO = [0x64727e, 0x55636e] as const;
+const CIELO = [0xc9d5d1, 0xbecbc7, 0xa7b6b2] as const;
+const CIELO_BAJO = [0xc2cfcb, 0xa2b1ac] as const;
 /** Abajo se reflejan las palmas y los árboles de la glorieta. */
-const ARBOLES = [0x39443f, 0x424e50] as const;
+const ARBOLES = [0x75857b, 0x8d9b94] as const;
 
 const enElVidrio = desdeElSur(VIDRIO_DESDE, FRENTE);
 /** Paños de cada tramo, de norte a sur: la entrada, la franja que baja al piso y el muro crema. */
@@ -416,7 +417,7 @@ const edificio: Receta = {
             CREMA_OSCURO,
           ),
           // El vidrio baja hasta el piso junto a la entrada.
-          plano(EN_LA_FRANJA, 0, 0.04, tabla(ANCHO_DE_LA_FRANJA, ALTO.basamento), 0x3c4847),
+          plano(EN_LA_FRANJA, 0, 0.04, tabla(ANCHO_DE_LA_FRANJA, ALTO.basamento), 0x65736f),
           plano(EN_LA_FRANJA, 3.4, 0.05, tabla(PANO, 1.7), ARBOLES[1]),
           plano(
             [-1.5, -0.5, 0.5, 1.5].map((i) => (EN_LA_FRANJA[0] ?? 0) + i * PANO),

@@ -113,6 +113,8 @@ export const modelosDeSemaforo: Readonly<Record<string, Modelo>> = {
 /** Segundos. Un ciclo corto: con más, la fila en rojo da la vuelta a la manzana. Entre el ámbar de una calle y el verde de la otra, el cruce se despeja. */
 const AMBAR = 3;
 const DESPEJE = 1;
+/** Visto en un video propio de la carrera 9 (1-ene-2027): dos segundos de rojo con amarillo antes del verde. */
+const ROJO_CON_AMBAR = 2;
 const VERDES = { calle: 9, carrera: 13 };
 const CICLO = VERDES.calle + VERDES.carrera + 2 * (AMBAR + DESPEJE);
 
@@ -127,6 +129,7 @@ const poner = (
   ciclo: CICLO,
   verde,
   ambar: AMBAR,
+  rojoConAmbar: ROJO_CON_AMBAR,
   poste: {
     ...poste,
     luces: {
@@ -159,6 +162,7 @@ function deLaAvenida(
     ciclo: FASES.ciclo,
     verde,
     ambar: FASES.ambar,
+    rojoConAmbar: ROJO_CON_AMBAR,
     poste: {
       en: coordenada([pare[0] - uz * lado, pare[1] + ux * lado]),
       giro: Math.round((giro + 360) % 360),

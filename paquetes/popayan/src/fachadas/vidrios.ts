@@ -7,8 +7,8 @@ import type { Edificio } from '@popatown/core';
 const VIDRIOS: Readonly<Record<string, readonly number[]>> = {
   // Lotería: el fondo, los paños que pintan cielo y árboles, las ventanitas abiertas y la entrada.
   'edificio-556832996': [
-    0x4b5863, 0x74828d, 0x64727e, 0x596772, 0x55636e, 0x39443f, 0x424e50, 0x8d979d, 0x3c4847,
-    0x2b343a, 0x4d5a64,
+    0xb3c1bd, 0xc9d5d1, 0xbecbc7, 0xa7b6b2, 0xc2cfcb, 0xa2b1ac, 0x75857b, 0x8d9b94, 0xd0d9d6,
+    0x65736f, 0x2b343a, 0x4d5a64,
   ],
   'edificio-556832998': [0x3b444b], // Edgar Negret
   'edificio-556833001': [0x39474a], // Bicentenario

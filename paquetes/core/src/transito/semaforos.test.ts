@@ -4,7 +4,7 @@ import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { avanzarTrafico, crearCirculacion } from './avanzar.ts';
 import { dondeVa } from './carro.ts';
 import { crearRed } from './red.ts';
-import { colorDe } from './semaforos.ts';
+import { colorDe, estaPorCambiar } from './semaforos.ts';
 
 const proyeccion = crearProyeccion([10, 45]);
 const en = (x: number, z: number) => proyeccion.aCoordenada({ x, z });
@@ -46,6 +46,20 @@ test('pasa de verde a ámbar y a rojo, y se repite', () => {
   ]);
   expect(colorDe(sur, 14)).toBe('rojo');
   expect(colorDe(sur, 15)).toBe('verde');
+});
+
+test('el ámbar acompaña al rojo justo antes del verde, y para los carros sigue en rojo', () => {
+  const avisa = { ...sur, rojoConAmbar: 2 };
+  expect([12.9, 13, 14.9, 15, 42.9, 43].map((reloj) => estaPorCambiar(avisa, reloj))).toEqual([
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+  ]);
+  expect(colorDe(avisa, 14)).toBe('rojo');
+  for (let reloj = 0; reloj < 30; reloj += 0.1) expect(estaPorCambiar(sur, reloj)).toBe(false);
 });
 
 test('cada semáforo manda solo en la calle que llega a su cruce', () => {

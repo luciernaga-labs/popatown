@@ -23,6 +23,7 @@ import { modelosDeBailes } from './objetos/bailes.ts';
 import { objetosDeLaCarrera11 } from './objetos/carrera-11.ts';
 import { objetosDelNegret } from './objetos/edificio-negret.ts';
 import { objetosDeLaErmita } from './objetos/ermita.ts';
+import { objetosDeLaGlorieta } from './objetos/glorieta.ts';
 import { objetosDelHotel } from './objetos/hotel-dann.ts';
 import { objetosDelHumilladero } from './objetos/humilladero.ts';
 import { objetosDeLaLadera } from './objetos/ladera-del-reloj.ts';
@@ -260,6 +261,7 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
     ...objetosDeLaPlaza,
     ...objetosDeLaAvenida(popayan.vias),
     ...objetosDeLaLoteria,
+    ...objetosDeLaGlorieta(popayan.vias),
     ...objetosDeLaCarrera11(popayan.vias),
   ].filter(
     // La brasa va dentro del asador, los bombillos en su farol y la luz del Negret detrás de sus vidrios, que ya ocupan su sitio; los pilares son del suelo y
@@ -283,6 +285,8 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
         'globo-de-la-loteria',
         'lampara-de-la-loteria',
         'bordillo-de-la-loteria',
+        'bordillo-de-la-glorieta',
+        'cinta',
         'enredadera',
         'loma-pelada',
         'loma-con-arboles',
