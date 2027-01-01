@@ -1,4 +1,4 @@
-import { engrosar, type Suelo } from '@popatown/core';
+import { engrosar, type Suelo, type Via } from '@popatown/core';
 import {
   AGUA,
   CESPED,
@@ -140,18 +140,38 @@ const jardinDelReloj: readonly Suelo[] = [
   }),
 ];
 
+const CARRERA_8 = 'via-39649708';
+
+/**
+ * Donde la calle 2 deja de ser de carros: el piso va de muro a muro y se parte debajo de las gradas. Lo de arriba es el
+ * andén de la carrera 8, que pasa derecho y llega al muro blanco: lleva su misma losa.
+ */
+export function rellanoDeLaCalle2(vias: readonly Via[]): Suelo[] {
+  const carrera8 = vias.find(({ id }) => id === CARRERA_8);
+  if (!carrera8) throw new Error(`Falta ${CARRERA_8}`);
+  const alNorte: Metros = [-78.7, -259.5];
+  const alSur: Metros = [-76.5, -268];
+  return [
+    zona('rellano-de-la-calle-2', 'anden', [alNorte, [-84.4, -261.6], [-83.6, -270], alSur]),
+    zona(
+      'anden-del-muro-de-la-calle-2',
+      'anden',
+      [
+        [-73.2, -257.5],
+        alNorte,
+        alSur,
+        [-74.4, -267.4],
+        [-64.6, -289.8],
+        [-62.9, -289.6],
+        [-71, -264],
+      ],
+      { dibujo: { cual: 'losa', eje: carrera8.trazado } },
+    ),
+  ];
+}
+
 export const suelosDeLaLadera: readonly Suelo[] = [
   ...jardinDelReloj,
-  // Donde la calle 2 deja de ser de carros: el piso va de muro a muro.
-  zona('rellano-de-la-calle-2', 'anden', [
-    [-73.2, -257.5],
-    [-84.4, -261.6],
-    [-83.6, -270],
-    [-74.4, -267.4],
-    [-64.6, -289.8],
-    [-62.9, -289.6],
-    [-71, -264],
-  ]),
   // El lote que queda detrás del muro blanco, antes del edificio Portal El Molino.
   zona(
     'lote-de-la-calle-2',

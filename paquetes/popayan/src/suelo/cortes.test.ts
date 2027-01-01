@@ -6,8 +6,8 @@ import { FRENTE_DEL_COLEGIO } from './carrera-11.ts';
 const partes = repartirSuelo(popayan, crearProyeccion(popayan.origen));
 type Parte = (typeof partes)[number];
 
-/** Metros. Uno más largo ya no es un corte: es otra cuadra, con su propio andén. */
-const CORTE = 15;
+/** Metros. De ahí para arriba no es un corte sino otra cuadra con su propio andén: la más corta tiene 86. */
+const CORTE = 40;
 const PASO = 0.25;
 /** Metros a los que se mira el andén desde la calzada: pasa el bordillo y cae en la primera baldosa. */
 const ADENTRO = 0.45;

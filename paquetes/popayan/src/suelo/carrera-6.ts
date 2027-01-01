@@ -35,6 +35,14 @@ const TERMINA_LA_LOSA = 20;
 /** Lo que se mete por debajo de los muros: el eje no va paralelo a las casas. */
 const HASTA_EL_MURO = 4.4;
 
+/** En metros desde el parque: el paso entre dos casas que cierra la empalizada amarilla, hasta donde ellas terminan. */
+export const DETRAS_DE_LA_EMPALIZADA: readonly (readonly [x: number, z: number])[] = [
+  [91.2, -84.8],
+  [101.6, -81.3],
+  [104.6, -85.1],
+  [92.4, -89.2],
+];
+
 export function andenDeLaCarrera6(vias: readonly Via[]): Suelo[] {
   const calle = calleDe(vias, CARRERA_6);
   const orilla = calle.ancho / 2 + BORDILLO;
@@ -43,13 +51,13 @@ export function andenDeLaCarrera6(vias: readonly Via[]): Suelo[] {
   /** Metros a lo largo y metros del bordillo hacia la Gobernación. */
   const alOccidente = ([avance, adentro]: EnLaCalle): Punto =>
     calle.en([avance, -orilla - adentro]);
-  const concreto = (id: string, lado: 1 | -1): Suelo => {
+  const concreto = (id: string, lado: 1 | -1) => {
     // La hilada empieza en el bordillo: así su junta larga no queda en la mitad del andén.
     const comienzo = lado * orilla;
     const tramo = [TERMINA_LA_LOSA, fin] as const;
     return {
       id: `anden-carrera-6-${id}`,
-      superficie: 'anden',
+      superficie: 'anden' as const,
       contorno: [
         ...alLado(calle, lado * (orilla - 0.1), tramo),
         ...alLado(calle, lado * (orilla + HASTA_EL_MURO), tramo).toReversed(),
@@ -67,9 +75,17 @@ export function andenDeLaCarrera6(vias: readonly Via[]): Suelo[] {
       color,
     ),
   ];
+  const alOriente = concreto('oriente', 1);
   return [
     concreto('occidente', -1),
-    concreto('oriente', 1),
+    alOriente,
+    // El andén se mete unos metros bajo los muros y aquí no hay muro, sino tablas: se acababa en la mitad del paso. En
+    // ninguna foto se ve qué hay detrás; que siga el concreto es estimado.
+    {
+      ...alOriente,
+      id: 'paso-carrera-6-empalizada',
+      contorno: DETRAS_DE_LA_EMPALIZADA.map(([x, z]) => aCoordenada({ x, z })),
+    },
     ...rampaDespintada(alOccidente),
     ...tapa('1', [8.6, 0.25], 0.7),
     ...tapa('2', [10.2, 0.35], 0.6),
