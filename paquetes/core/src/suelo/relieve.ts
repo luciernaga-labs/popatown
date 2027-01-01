@@ -2,6 +2,7 @@ import type { Ciudad } from '../ciudad/contrato.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { parteEn } from './nivel.ts';
 import { type PuentePuesto, ponerPuentes } from './puentes.ts';
+import { abrirPiso } from './recortado.ts';
 import { type ParteDeSuelo, repartirSuelo } from './repartir.ts';
 import { crearTerreno, type TerrenoPuesto } from './terreno.ts';
 
@@ -17,7 +18,9 @@ export interface Relieve extends TerrenoPuesto {
 }
 
 export function crearRelieve(ciudad: Ciudad, proyeccion: Proyeccion): Relieve {
-  const partes = repartirSuelo(ciudad, proyeccion);
+  const partes = ciudad.piso
+    ? abrirPiso(ciudad.piso, ciudad, proyeccion)
+    : repartirSuelo(ciudad, proyeccion);
   const terreno = crearTerreno(ciudad.terreno, proyeccion);
   const puentes = ponerPuentes(ciudad.puentes ?? [], proyeccion);
   return {

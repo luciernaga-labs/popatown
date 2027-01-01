@@ -1,6 +1,7 @@
 import { type Ciudad, crearCalendario } from '@popatown/core';
 import { crearEscena, type Palanca, type VehiculoALaMano } from '@popatown/core/escena';
-import { popayan } from '@popatown/popayan';
+import { popayan as sinPiso } from '@popatown/popayan';
+import { piso } from '@popatown/popayan/piso';
 import type { Clima } from '../servidor/clima.ts';
 import { escribirAqui, leerAqui } from './aqui.ts';
 import { CREDITOS_DEL_CLIMA, seguirClima } from './clima.ts';
@@ -11,6 +12,9 @@ import { llegadaAlPuente } from './puente.ts';
 import { eligio, recordar } from './recuerdo.ts';
 import { ponerSonido } from './sonido.ts';
 import { leerTiempos, SECO } from './tiempo.ts';
+
+/** Con `pnpm dev` el piso se reparte al abrir: así quien cambia una calle la ve sin correr `pnpm piso`. */
+const popayan: Ciudad = import.meta.env.DEV ? sinPiso : { ...sinPiso, piso };
 
 /** Segundos entre un tiempo y otro, si la dirección pide varios. */
 const ENTRE_TIEMPOS = 90;

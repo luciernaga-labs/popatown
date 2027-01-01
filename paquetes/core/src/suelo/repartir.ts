@@ -1,4 +1,4 @@
-import type { Ciudad, DibujoPuesto, Suelo, Superficie } from '../ciudad/contrato.ts';
+import type { Ciudad, DibujoPuesto, OrigenDeParte, Suelo, Superficie } from '../ciudad/contrato.ts';
 import { type Caja, cajaDe, seTocan } from '../malla/cajas.ts';
 import {
   type Anillo,
@@ -30,11 +30,37 @@ export interface ParteDeSuelo {
   readonly dibujo?: Omit<DibujoPuesto, 'eje'> & { readonly eje: readonly Punto[] };
 }
 
-/** Una zona de la ciudad con el dibujo como llega en los datos. */
-type Zona = Omit<ParteDeSuelo, 'dibujo' | 'cota'> & Pick<Suelo, 'cota' | 'dibujo'>;
+/** Recuerda de dónde salió, para poder guardarla sin lo que ya dice la ciudad. */
+export interface ParteRepartida extends ParteDeSuelo {
+  readonly de: OrigenDeParte;
+}
+
+/** Una zona de la ciudad con la altura y el dibujo como llegan en los datos. */
+type Zona = Omit<ParteRepartida, 'dibujo' | 'cota'> & Pick<Suelo, 'cota' | 'dibujo'>;
 
 const tieneAlturaPropia = ({ nivel, cota }: Zona | ParteDeSuelo) =>
   nivel !== 0 || cota !== undefined;
+
+/** Lo que una zona dice de sí misma, sin sus formas. */
+export const aspectoDe = ({ superficie, nivel = 0, cota, color, dibujo }: Suelo) => ({
+  superficie,
+  nivel,
+  ...(cota === undefined ? {} : { cota }),
+  ...(color === undefined ? {} : { color }),
+  ...(dibujo ? { dibujo } : {}),
+});
+
+/** Pone en metros la altura y el dibujo de una zona. */
+export const ubicar = (
+  { dibujo, cota, ...zona }: Zona,
+  proyeccion: Proyeccion,
+): ParteRepartida => ({
+  ...zona,
+  ...(cota === undefined ? {} : { cota: ponerCota(cota, proyeccion) }),
+  ...(dibujo
+    ? { dibujo: { ...dibujo, eje: dibujo.eje?.map(proyeccion.aMetros) ?? HACIA_EL_ORIENTE } }
+    : {}),
+});
 
 /** Medidas en metros, todas estimadas. */
 export const NIVEL_CALZADA = -0.15;
@@ -81,25 +107,16 @@ const HACIA_EL_ORIENTE: readonly Punto[] = [
 /**
  * Reparte el piso sin que dos partes se monten: así no parpadean. Cada parte toma lo que pide
  * menos lo que ya tomaron las anteriores, y la base se queda con el resto.
+ * Es lento: una ciudad grande lo trae hecho en `Ciudad.piso`, y si esto cambia hay que rehacerlo.
  */
-export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSuelo[] {
+export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteRepartida[] {
   const { edificios, vias, suelos = [], baldios } = ciudad;
   const aAnillo = (puntos: Suelo['contorno']) => puntos.map(proyeccion.aMetros);
   const contornos = edificios.flatMap(({ contorno }) => orientar([aAnillo(contorno)]));
   const cercaDeMuros = desplazar(contornos, LEJOS_DEL_MURO);
-  const ubicar = ({ dibujo, cota, ...zona }: Zona): ParteDeSuelo => ({
-    ...zona,
-    ...(cota === undefined ? {} : { cota: ponerCota(cota, proyeccion) }),
-    ...(dibujo
-      ? {
-          dibujo: {
-            ...dibujo,
-            eje: dibujo.eje?.map(proyeccion.aMetros) ?? HACIA_EL_ORIENTE,
-          },
-        }
-      : {}),
-  });
-  const zonas = repartirZonas(suelos, aAnillo, cercaDeMuros).map(ubicar);
+  const zonas = repartirZonas(suelos, aAnillo, cercaDeMuros).map((zona) =>
+    ubicar(zona, proyeccion),
+  );
   /** Une por ancho y luego todo: `engrosar` recibe un solo ancho. */
   const franjas = (superficie: Superficie) => {
     const propias = vias.filter((via) => (via.superficie ?? 'calzada') === superficie);
@@ -114,10 +131,10 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
     );
   };
 
-  const partes: ParteDeSuelo[] = [];
+  const partes: ParteRepartida[] = [];
   let ocupado: Anillo[] = [];
   /** Varias a la vez solo si no se montan entre ellas, como las zonas: cada unión repasa la ciudad entera. */
-  const poner = (...nuevas: readonly ParteDeSuelo[]) => {
+  const poner = (...nuevas: readonly ParteRepartida[]) => {
     const libres = nuevas.flatMap((parte) => {
       const anillos = restarCercanos(parte.anillos, ocupado);
       return anillos.length > 0 ? [{ ...parte, anillos }] : [];
@@ -140,6 +157,7 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
     reservado,
   ).map((anillo) => alinear(anillo, DETALLE_CALZADA));
   poner({
+    de: 'calzada',
     superficie: 'calzada',
     nivel: NIVEL_CALZADA,
     anillos: cerrarRendijas(calzada, unir(hundidas()), reservado),
@@ -147,14 +165,14 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   // De aquí en adelante todo va a ras: lo hundido ya no cambia.
   const hondo = unir(hundidas());
   const alrededor = (metros: number) => desplazar(hondo, metros);
-  poner({ superficie: 'bordillo', nivel: 0, anillos: alrededor(ANCHO_BORDILLO) });
+  poner({ de: 'bordillo', superficie: 'bordillo', nivel: 0, anillos: alrededor(ANCHO_BORDILLO) });
 
   const aRas = zonas.filter((zona) => !tieneAlturaPropia(zona));
   const esBlanda = ({ superficie }: ParteDeSuelo) =>
     superficie === 'pasto' || superficie === 'tierra';
   poner(...aRas.filter((zona) => !esBlanda(zona)));
   for (const superficie of ['piedra', 'anden', 'tierra', 'pasto'] as const) {
-    poner({ superficie, nivel: 0, anillos: franjas(superficie) });
+    poner({ de: superficie, superficie, nivel: 0, anillos: franjas(superficie) });
   }
   poner(...aRas.filter(esBlanda));
   const andenes = alrededor(ANCHO_BORDILLO + ANCHO_ANDEN);
@@ -165,6 +183,7 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
   // Entre dos casas también cierra huecos, pero esos no son andén.
   const cercaDeLaCalle = alrededor(ANCHO_BORDILLO + ANCHO_ANDEN + HUECO_HASTA_EL_MURO);
   poner({
+    de: 'anden',
     superficie: 'anden',
     nivel: 0,
     anillos: cruzar([...cerrados, ...andenes], cercaDeLaCalle).map((anillo) =>
@@ -179,11 +198,18 @@ export function repartirSuelo(ciudad: Ciudad, proyeccion: Proyeccion): ParteDeSu
       desplazar(espacio, -LOTE_ANGOSTO / 2),
       LOTE_ANGOSTO / 2 + RINCON_DEL_LOTE,
     );
-    poner(ubicar({ ...baldios, nivel: 0, anillos: cruzar(anchos, espacio) }));
+    poner(
+      ubicar({ de: 'baldios', ...baldios, nivel: 0, anillos: cruzar(anchos, espacio) }, proyeccion),
+    );
     // Lo que sobra junto a la calle es muy angosto para ser un lote: ahí también se pisa andén.
-    poner({ superficie: 'anden', nivel: 0, anillos: restar(cercaDeLaCalle, contornos) });
+    poner({
+      de: 'anden',
+      superficie: 'anden',
+      nivel: 0,
+      anillos: restar(cercaDeLaCalle, contornos),
+    });
   }
-  partes.push({ superficie: 'base', nivel: 0, anillos: restar([HORIZONTE], ocupado) });
+  partes.push({ de: 'base', superficie: 'base', nivel: 0, anillos: restar([HORIZONTE], ocupado) });
   return partes;
 }
 
@@ -332,7 +358,8 @@ function repartirZonas(
   cercaDeMuros: Anillo[],
 ): Zona[] {
   const grupos: (Zona & { readonly anillos: Anillo[] })[] = [];
-  for (const { contorno, huecos = [], nivel = 0, cota, superficie, color, dibujo } of suelos) {
+  for (const [de, suelo] of suelos.entries()) {
+    const { contorno, huecos = [], nivel = 0, cota, superficie, color, dibujo } = suelo;
     const anillos = orientar([contorno, ...huecos].map(aAnillo));
     const anterior = grupos.at(-1);
     // Las seguidas que se ven igual van juntas: ahorra tiempo y las líneas entre ellas.
@@ -345,14 +372,7 @@ function repartirZonas(
     ) {
       anterior.anillos.push(...anillos);
     } else {
-      grupos.push({
-        superficie,
-        nivel,
-        anillos,
-        ...(cota === undefined ? {} : { cota }),
-        ...(color === undefined ? {} : { color }),
-        ...(dibujo ? { dibujo } : {}),
-      });
+      grupos.push({ de, anillos, ...aspectoDe(suelo) });
     }
   }
   /** Por montones que no se tocan: juntar cada zona con la ciudad entera tardaba la mitad del reparto. */
