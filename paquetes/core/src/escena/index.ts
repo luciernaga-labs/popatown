@@ -1,4 +1,4 @@
-import { Group, type Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Group, type Object3D, PerspectiveCamera, Scene } from 'three';
 import { reunirAves } from '../animales/aves.ts';
 import { reunirCompanero } from '../animales/companero.ts';
 import { reunirAnimales } from '../animales/manada.ts';
@@ -27,6 +27,7 @@ import { crearCalles } from '../transito/calles.ts';
 import { parquear, ponerALaMano } from '../transito/parqueados.ts';
 import { turnarParqueados } from '../transito/presentes.ts';
 import type { Foco } from '../transito/reparto.ts';
+import { type Adelanto, contarProgramas, crearPintor } from './adelanto.ts';
 import { crearLucesDeNoche, materialesConLuz } from './alumbrado.ts';
 import { crearAnimales } from './animales.ts';
 import { crearArboles } from './arboles.ts';
@@ -106,6 +107,8 @@ export interface Carga {
   readonly programas: number;
   /** Cuántos programas pidió el primer cuadro. Los demás se arman con la ciudad ya en la pantalla. */
   readonly alEntrar: number;
+  /** Cuántos ya se habían pedido con `adelantarEscena`. Si son menos que `alEntrar`, le falta algo al ensayo. */
+  readonly adelantados: number;
   /** El primer cuadro: ahí suben las mallas y las texturas. */
   readonly subir: number;
   /** Poner el piso y los edificios que no se ven al entrar, con la ciudad ya en la pantalla. */
@@ -138,6 +141,8 @@ export interface Avisos {
    * esto, `Contadores.carga` cuenta lo que tarda el procesador en pedirle cada cosa.
    */
   readonly cronometrar?: boolean;
+  /** Lo de `adelantarEscena`, con el mismo lienzo. Si falta, todo se hace ahora. */
+  readonly adelanto?: Adelanto;
   /** Empieza sin `Ciudad.companero`. Con `Escena.acompanar` se trae después. */
   readonly sinCompanero?: boolean;
   /**
@@ -173,6 +178,8 @@ export interface VehiculoALaMano {
   readonly encima: boolean;
 }
 
+export { type Adelanto, adelantarEscena } from './adelanto.ts';
+export type { Muestra } from './ensayo.ts';
 export type { Donde, Llegada, Palanca };
 
 export interface Escena {
@@ -223,7 +230,8 @@ export async function crearEscena(
 
   const tactil = matchMedia('(pointer: coarse)').matches;
   const calidad = elegirCalidad(tactil);
-  const pintor = new WebGLRenderer({ canvas: lienzo, antialias: true });
+  const pintor = avisos.adelanto?.pintor ?? crearPintor(lienzo);
+  const pisos = avisos.adelanto?.entregar(pedida.dibujos);
   const mundo = new Scene();
   const brisa = crearBrisa(pedida.viento);
   const relieve = crearRelieve(pedida, proyeccion);
@@ -282,7 +290,7 @@ export async function crearEscena(
   };
   // En este orden los pinta la tarjeta: los muros tapan el piso, que es lo que más cuesta por punto.
   const edificios = crearEdificios(ciudad, proyeccion, relieve, apoyos, estimar);
-  const suelo = crearSuelo(relieve, ciudad, proyeccion);
+  const suelo = crearSuelo(relieve, ciudad, proyeccion, pisos);
   // Antes de alumbrar: el reflejo de los faroles usa lo que eso agrega.
   clima?.mojar(materialesConLuz([suelo.grupo, suelo.calzada]));
   clima?.anotar(edificios.grupo);
@@ -594,15 +602,16 @@ export async function crearEscena(
 
   await ceder('parqueados');
   const generar = trabajado;
-  const generada = { generar, pasos: { ...pasos }, pausas: performance.now() - empezo - generar };
+  const generada = {
+    generar,
+    pasos: { ...pasos },
+    pausas: performance.now() - empezo - generar,
+    adelantados: avisos.adelanto?.programas ?? 0,
+  };
   const cronometrar = crearCronometro(pintor, avisos.cronometrar);
   /** Lo que sale a ratos, si el lienzo todavía no medía nada al abrir. Se usa a escondidas apenas mida. */
   let porEstrenar: Object3D | undefined;
   const carga: Carga = { ...generada, ...(await abrir()) };
-
-  function contarProgramas(): number {
-    return pintor.info.programs?.length ?? 0;
-  }
 
   /**
    * En los dos primeros cuadros la tarjeta termina sus programas: que sea aquí y no al empezar a caminar. Entre
@@ -619,7 +628,7 @@ export async function crearEscena(
     for (const cosa of aRatos) (mide && cosa.visible ? mundo : despues).add(cosa);
     const programas = await cronometrar(() => mide && pintor.compileAsync(mundo, camara));
     const subir = await cronometrar(() => mide && pintor.render(mundo, camara));
-    const alEntrar = contarProgramas();
+    const alEntrar = contarProgramas(pintor);
     avanzar('pintar');
     avisos.alPintar?.();
     pintor.compile(despues, camara, mundo);
@@ -722,7 +731,7 @@ export async function crearEscena(
       triangulos: pintor.info.render.triangles,
       geometrias: pintor.info.memory.geometries,
       texturas: pintor.info.memory.textures,
-      programas: contarProgramas(),
+      programas: contarProgramas(pintor),
       peso: pesarMallas(mundo),
       carga,
       ancho: lienzo.width,

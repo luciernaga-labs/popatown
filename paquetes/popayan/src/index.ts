@@ -1,9 +1,7 @@
-import { abrirCalles, type Ciudad, enderezarCalles } from '@popatown/core';
-import centro from '../datos/centro.json' with { type: 'json' };
+import type { Ciudad } from '@popatown/core';
 import { afluencia } from './afluencia.ts';
-import { alumbrado, conFocos } from './alumbrado.ts';
+import { conFocos } from './alumbrado.ts';
 import { animales, companero } from './animales.ts';
-import { aplicarRecetas, juntarRecetas } from './aplicar-recetas.ts';
 import { especiesDeLaCarrera11, guayacanesDeLaCarrera11 } from './arboles/carrera-11.ts';
 import { arbolesDelNegret } from './arboles/edificio-negret.ts';
 import { arbolesDeLaHerreria } from './arboles/herreria.ts';
@@ -15,32 +13,17 @@ import { arbolesDelUlloa, especiesDelUlloa } from './arboles/ulloa.ts';
 import { aves } from './aves.ts';
 import { horariosDeBaile, objetosDeBailes } from './bailes.ts';
 import { basurita } from './basurita.ts';
+import { casas, suelosDelCentro, viasRectas } from './casas-y-calles.ts';
 import { calle5Carrera3 } from './fachadas/calle-5-carrera-3.ts';
 import { conCiegos } from './fachadas/ciegos.ts';
-import { cuadras } from './fachadas/cuadras.ts';
 import { fachadasEstimadas } from './fachadas/estimadas.ts';
-import { hojas } from './fachadas/hojas.ts';
-import { lotesDeLaCalle5 } from './fachadas/lotes-de-la-calle-5.ts';
-import { lotesDeLaCalle6 } from './fachadas/lotes-de-la-calle-6.ts';
-import { lotesDeLaCalle7 } from './fachadas/lotes-de-la-calle-7.ts';
-import { lotesDeLaCalle7A } from './fachadas/lotes-de-la-calle-7-a.ts';
-import { lotesDeLaCalle7B } from './fachadas/lotes-de-la-calle-7-b.ts';
-import { lotesDeLaCalle7C } from './fachadas/lotes-de-la-calle-7-c.ts';
-import { lotesDeLaCalle7D } from './fachadas/lotes-de-la-calle-7-d.ts';
-import { lotesDeLaCarrera9 } from './fachadas/lotes-de-la-carrera-9.ts';
-import { lotesDelMolino } from './fachadas/lotes-del-molino.ts';
-import { lotesSinMapa } from './fachadas/lotes-sin-mapa.ts';
-import { parqueCaldas } from './fachadas/parque-caldas.ts';
-import { antesDeLaReja, puntaDelMapa } from './fachadas/portada-del-convento.ts';
-import { recentrar } from './fachadas/recentrar.ts';
 import { conVidrios } from './fachadas/vidrios.ts';
 import { festivos } from './festivos.ts';
 import { poblarCalles } from './gente.ts';
 import { objetosDeJardin } from './jardines.ts';
 import { lugares } from './lugares.ts';
-import { luz } from './luz.ts';
+import { muestra } from './muestra.ts';
 import { nororiente } from './nororiente.ts';
-import { norte } from './norte.ts';
 import { arboleda, modelosDeLaArboleda } from './objetos/arboleda.ts';
 import { modelosDeLaAvenida, objetosDeLaAvenida } from './objetos/avenida.ts';
 import { modelosDeBailes } from './objetos/bailes.ts';
@@ -67,41 +50,22 @@ import { modelosDeSanFrancisco, objetosDeSanFrancisco } from './objetos/san-fran
 import { modelosDeSantoDomingo, objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
 import { modelosDeLaTerraza, objetosDeLaTerraza } from './objetos/terraza-del-colegio.ts';
 import { occidente } from './occidente.ts';
-import { oriente, puestasDesdeElEje } from './oriente.ts';
-import { ORIGEN } from './origen.ts';
+import { oriente } from './oriente.ts';
 import { paseo } from './paseo.ts';
 import { humo, negocios, objetosDePuestos } from './puestos.ts';
 import { modelosDeSemaforo, objetosDeSemaforo, semaforos } from './semaforos.ts';
 import { sonidos } from './sonidos.ts';
-import {
-  apartarLaQueBaja,
-  cebras,
-  salirPorLaEsquina,
-  suelosDeLaAvenida,
-  viasDeLaAvenida,
-} from './suelo/avenida.ts';
+import { cebras, suelosDeLaAvenida } from './suelo/avenida.ts';
 import { plataformaDeLaBiblioteca } from './suelo/biblioteca.ts';
 import { andenEscolar, senalesEscolares } from './suelo/calle-4-escolar.ts';
-import { andenDeLaCalle4, correrLaCalle4, senalesDeLaCalle4 } from './suelo/calle-4-occidente.ts';
-import { andenesDe, calles, franjasDe, porCuadras, sinCarros, sinTapadas } from './suelo/calles.ts';
-import { alinearCasas, fijarEjes } from './suelo/calles-6-y-7.ts';
+import { andenDeLaCalle4, senalesDeLaCalle4 } from './suelo/calle-4-occidente.ts';
+import { andenesDe } from './suelo/calles.ts';
 import { revestimientosDeLaBiblioteca } from './suelo/caras-de-la-biblioteca.ts';
 import { andenDeLaCarrera6, senalesDeLaCarrera6 } from './suelo/carrera-6.ts';
-import {
-  andenDeLaMoneda,
-  andenDelColegio,
-  antejardinDelParqueadero,
-  ensancharLaCarrera11,
-  viasDeLaCarrera11,
-} from './suelo/carrera-11.ts';
-import { dibujos } from './suelo/dibujos.ts';
+import { andenDeLaMoneda, andenDelColegio, antejardinDelParqueadero } from './suelo/carrera-11.ts';
 import { terrazaDelNegret } from './suelo/edificio-negret.ts';
 import { subidaDeLaErmita } from './suelo/ermita.ts';
-import {
-  llegarDerechoAlCruce,
-  revestimientosDeLaHerreria,
-  suelosDeLaHerreria,
-} from './suelo/herreria.ts';
+import { revestimientosDeLaHerreria, suelosDeLaHerreria } from './suelo/herreria.ts';
 import { suelosDelHotel } from './suelo/hotel-dann.ts';
 import { CESPED, laderaDelMolino, puentes, suelosDelHumilladero } from './suelo/humilladero.ts';
 import { rellanoDeLaCalle2, suelosDeLaLadera } from './suelo/ladera-del-reloj.ts';
@@ -113,7 +77,7 @@ import { revestimientosDelMolino } from './suelo/orillas-del-molino.ts';
 import { plazoletaDelPalacio } from './suelo/palacio-nacional.ts';
 import { anillo, caminos, trazado } from './suelo/parque-caldas.ts';
 import { suelosDelParqueadero } from './suelo/parqueadero-anarkos.ts';
-import { senalesDeLasCalles, viasDeConcreto } from './suelo/pavimento.ts';
+import { senalesDeLasCalles } from './suelo/pavimento.ts';
 import { andenesDeLas6y7, calzadaDeLas6y7 } from './suelo/piso-calles-6-y-7.ts';
 import { suelosDeLaPlaza } from './suelo/plaza-de-la-biblioteca.ts';
 import { franjasDeLaPlazoleta } from './suelo/plazoleta.ts';
@@ -124,100 +88,16 @@ import {
 } from './suelo/san-francisco.ts';
 import { atrioDeSanJose } from './suelo/san-jose.ts';
 import { plazoletaDeSantoDomingo } from './suelo/santo-domingo.ts';
-import { sur } from './sur.ts';
 import { terreno } from './terreno.ts';
 import { trafico, vehiculos } from './vehiculos.ts';
-import { viento } from './viento.ts';
 
-// TypeScript lee las coordenadas del JSON como listas sin tamaño fijo; la prueba revisa que estén bien.
-const { edificios, vias, suelos } = centro as unknown as Required<
-  Pick<Ciudad, 'edificios' | 'vias' | 'suelos'>
->;
-
-const viasConAncho = aplicarRecetas(
-  porCuadras([...vias, ...oriente.vias, ...norte.vias, ...occidente.vias, ...sur.vias]),
-  { ...calles, ...viasDeLaAvenida, ...viasDeLaCarrera11 },
-);
-// Aparte: juntas, la receta del concreto taparía la del ancho.
-const viasDeCarros = sinCarros(sinTapadas(aplicarRecetas(viasConAncho, viasDeConcreto)));
-/** Tienen detalles medidos sobre su muro. Las de las calles 4 y 5 no van: su contorno ya respeta la calle. */
-const casasFijas = new Set(Object.keys(parqueCaldas));
-
-const casas = alinearCasas(
-  abrirCalles(
-    aplicarRecetas(
-      [
-        ...edificios,
-        ...oriente.edificios,
-        ...norte.edificios,
-        ...occidente.edificios,
-        ...nororiente.edificios,
-        ...sur.edificios,
-        ...lotesDelMolino,
-        ...lotesDeLaCalle5,
-        ...lotesDeLaCalle6,
-        ...lotesDeLaCalle7,
-        ...lotesDeLaCalle7C,
-        ...lotesDeLaCalle7D,
-        ...lotesDeLaCalle7B,
-        ...lotesDeLaCalle7A,
-        ...lotesSinMapa,
-        ...lotesDeLaCarrera9,
-        ...antesDeLaReja,
-      ],
-      juntarRecetas(cuadras),
-    ),
-    franjasDe(viasDeCarros),
-    ORIGEN,
-    casasFijas,
-  ),
-).map(recentrar);
-const alEje = new Set([...nororiente.edificios.map(({ id }) => id), ...puestasDesdeElEje]);
-const viasRectas = ensancharLaCarrera11(
-  fijarEjes(
-    enderezarCalles(
-      viasDeCarros,
-      // Las puestas desde el eje de su calle ya la dejan en la mitad. Contarlas solo correría las demás calles.
-      [...casas.filter(({ id }) => !alEje.has(id)), puntaDelMapa],
-      ORIGEN,
-    )
-      .map(apartarLaQueBaja)
-      .map(salirPorLaEsquina)
-      .map(llegarDerechoAlCruce)
-      .map(correrLaCalle4),
-  ),
-);
 const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
 
 export const popayan: Ciudad = {
   id: 'popayan',
   nombre: 'Popayán',
-  origen: ORIGEN,
   terreno,
-  estilo: {
-    pisosPorDefecto: 2,
-    alturaPiso: 3.6,
-    colores: {
-      cielo: 0x7ea9dc,
-      suelo: 0xb9b4a4,
-      via: 0x6c6b63,
-      muro: 0xf8f6f1,
-      techo: 0x8c6350,
-      carpinteria: 0x5a4034,
-      hierro: 0x202224,
-      piedra: 0xcfc6b6,
-      bordillo: 0x6b6864,
-      caraDeBordillo: 0x4a4845,
-      // La tierra solo se ve en la orilla del río: la de los jardines trae su color.
-      superficies: { anden: 0x8f8a80, piedra: 0x8b8985, pasto: 0x6d7049, tierra: 0x6f634f },
-    },
-    // Beige rosado, medido por Arte al pie de la Torre. La fuerza es la de la foto.
-    desgaste: { color: 0xe0d3bf, alto: 1.35, fuerza: 1 },
-    pavimento: { concreto: 0x8f8c83 },
-    hojas,
-  },
-  luz: { ...luz, alumbrado },
-  viento,
+  ...muestra,
   humo,
   edificios: conFocos(conVidrios(conCiegos(casas))),
   fachadasEstimadas,
@@ -233,7 +113,7 @@ export const popayan: Ciudad = {
     ...andenEscolar(viasRectas),
     ...andenDeLaCarrera6(viasRectas),
     ...anillo,
-    ...suelos,
+    ...suelosDelCentro,
     ...oriente.suelos,
     ...occidente.suelos,
     ...laderaDelMolino(viasRectas),
@@ -280,7 +160,6 @@ export const popayan: Ciudad = {
   trafico,
   semaforos,
   cebras,
-  dibujos,
   especies: { ...especies, ...especiesDeLaCarrera11, ...especiesDelUlloa },
   arboles: [
     ...arboles,

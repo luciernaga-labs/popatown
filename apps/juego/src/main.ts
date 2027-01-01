@@ -1,7 +1,11 @@
 import { type Ciudad, crearCalendario } from '@popatown/core';
-import { crearEscena, type Palanca, type VehiculoALaMano } from '@popatown/core/escena';
-import { popayan as sinPiso } from '@popatown/popayan';
-import { piso } from '@popatown/popayan/piso';
+import {
+  adelantarEscena,
+  crearEscena,
+  type Palanca,
+  type VehiculoALaMano,
+} from '@popatown/core/escena';
+import { muestra } from '@popatown/popayan/muestra';
 import type { Clima } from '../servidor/clima.ts';
 import { escribirAqui, leerAqui } from './aqui.ts';
 import { CREDITOS_DEL_CLIMA, seguirClima } from './clima.ts';
@@ -13,14 +17,9 @@ import { eligio, recordar } from './recuerdo.ts';
 import { ponerSonido } from './sonido.ts';
 import { leerTiempos, SECO } from './tiempo.ts';
 
-/** Con `pnpm dev` el piso se reparte al abrir: así quien cambia una calle la ve sin correr `pnpm piso`. */
-const popayan: Ciudad = import.meta.env.DEV ? sinPiso : { ...sinPiso, piso };
-
 /** Segundos entre un tiempo y otro, si la dirección pide varios. */
 const ENTRE_TIEMPOS = 90;
 
-/** Antes de esta línea ya se leyeron y corrieron todos los módulos, y con ellos los datos de la ciudad. */
-const evaluado = performance.now();
 const buscar = <Elemento extends HTMLElement>(selector: string): Elemento => {
   const elemento = document.querySelector<Elemento>(selector);
   if (!elemento) throw new Error(`Falta ${selector} en index.html`);
@@ -44,6 +43,16 @@ const comoQuedo = buscar('#como-quedo');
 const portada = buscar('#portada');
 const barra = buscar<HTMLProgressElement>('#portada progress');
 
+const pedido = new URLSearchParams(location.search);
+const mide = pedido.has('medir');
+/** La ciudad es más de la mitad de la descarga: mientras baja, se adelanta lo que no depende de ella. */
+const bajando = bajarCiudad().catch(noAbrio);
+const ahora = new Date();
+const adelanto = adelantar();
+const { popayan } = await bajando;
+/** Antes de esta línea ya se leyeron y corrieron todos los módulos, y con ellos los datos de la ciudad. */
+const evaluado = performance.now();
+
 for (const { texto, enlace, aviso = texto, siempreALaVista = false } of popayan.creditos) {
   const corto = enlazar(texto, enlace);
   corto.classList.toggle('si-cabe', !siempreALaVista);
@@ -52,19 +61,18 @@ for (const { texto, enlace, aviso = texto, siempreALaVista = false } of popayan.
 }
 for (const { aviso, enlace } of Object.values(CREDITOS_DEL_CLIMA)) anotar(aviso, enlace);
 
-const pedido = new URLSearchParams(location.search);
-const mide = pedido.has('medir');
 const hora = leerHora(pedido.get('hora'));
 const llegada = mide ? undefined : leerAqui(pedido.get('aqui'));
 /** Al medir siempre está seco, para que las medidas se puedan comparar. */
 const [pedidoAMano, ...siguen] = mide ? [] : leerTiempos(pedido.get('tiempo'));
 /** Se entra en seco y sin esperar: el clima de ahora llega después, y el cielo cambia de a poco. */
 const tiempo = mide ? undefined : (pedidoAMano ?? SECO);
-const ciudad = mide ? paraMedir() : deHoy(new Date());
+const ciudad = mide ? paraMedir() : deHoy(ahora);
 let conSirio = mide || !eligio('sin-sirio');
 let aparecio = 0;
 const lugar = mide ? undefined : crearLetrero(mostrarLugar);
 const escena = await crearEscena(lienzo, ciudad, {
+  adelanto,
   cronometrar: mide,
   sinCompanero: !conSirio,
   tiempo,
@@ -83,10 +91,7 @@ const escena = await crearEscena(lienzo, ciudad, {
   alMoverPalanca: dibujarPalanca,
   alCambiarVehiculo: mostrarVehiculo,
   ...(lugar && { alCambiarLugar: lugar.llegar }),
-}).catch((error: unknown) => {
-  barra.replaceWith('No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.');
-  throw error;
-});
+}).catch(noAbrio);
 nombrarCompanero();
 companero.hidden = mide;
 companero.addEventListener('click', () => {
@@ -106,6 +111,34 @@ if (!mide && !pedidoAMano) ponerClima();
 // Al medir no suena nada, para que las medidas se puedan comparar con las de antes.
 if (!mide) ponerSonido(escena, ciudad, { sonido, pito });
 if (mide) medir(escena, ciudad, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);
+
+/**
+ * Los carros y las casas corren apenas llegan, sin esperar al resto. Son parte de la ciudad: si alguno falla, ella
+ * también. `vite.config.ts` los pide en este mismo orden.
+ */
+async function bajarCiudad() {
+  const [, , ciudad] = await Promise.all([
+    import('@popatown/popayan/vehiculos'),
+    import('@popatown/popayan/casas-y-calles'),
+    import('./ciudad.ts'),
+  ]);
+  return ciudad;
+}
+
+/** Sin tarjeta gráfica falla aquí, antes que `crearEscena`: el aviso es el mismo. */
+function adelantar() {
+  const fecha = mide ? {} : { fecha: fechaLocal(ahora, muestra.luz.utc) };
+  try {
+    return adelantarEscena(lienzo, { ...muestra, ...fecha }, !mide);
+  } catch (error) {
+    return noAbrio(error);
+  }
+}
+
+function noAbrio(error: unknown): never {
+  barra.replaceWith('No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.');
+  throw error;
+}
 
 /** Muestra el clima que hace ahora en la ciudad, aunque el reloj del juego vaya en otra hora. */
 function ponerClima(): void {

@@ -6,8 +6,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./casas-y-calles": "./src/casas-y-calles.ts",
     "./lugar": "./src/lugar.ts",
-    "./piso": "./src/piso.ts"
+    "./muestra": "./src/muestra.ts",
+    "./piso": "./src/piso.ts",
+    "./vehiculos": "./src/vehiculos.ts"
   },
   "scripts": {
     "datos": "node herramientas/descargar.ts",
