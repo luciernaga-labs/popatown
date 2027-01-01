@@ -300,7 +300,7 @@ export async function crearEscena(
   const humo = crearHumo(ciudad, relieve, proyeccion, brisa);
   const manecillas = reunirManecillas(ciudad, proyeccion, apoyos);
   const objetos = crearObjetos(ciudad, relieve, proyeccion, tactil, manecillas);
-  estrenarConLuz(objetos?.malla);
+  for (const malla of objetos?.mallas ?? []) estrenarConLuz(malla);
   await ceder('objetos');
   let viene = avisos.tiempo;
   const inicial = viene && asentar(viene);

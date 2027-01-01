@@ -48,11 +48,12 @@ function apuntar(ciudad: Ciudad, ...horas: readonly number[]) {
     false,
     manecillas,
   );
-  if (!objetos) throw new Error('Faltan las agujas');
+  const malla = objetos?.mallas[0];
+  if (!objetos || !malla) throw new Error('Faltan las agujas');
   for (const hora of horas) objetos.ponerHora(hora);
   return manecillas.map((_, i) => {
     const matriz = new Matrix4();
-    objetos.malla.getMatrixAt(i, matriz);
+    malla.getMatrixAt(i, matriz);
     const centro = new Vector3().setFromMatrixPosition(matriz);
     const punta = new Vector3(0, 1, 0).applyMatrix4(matriz).sub(centro);
     return { centro: centro.toArray(), punta: punta.toArray() };

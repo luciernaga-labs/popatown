@@ -4,15 +4,24 @@ import { unitario } from './follaje.ts';
 
 type Forma<F extends Pieza['forma']> = Extract<Pieza, { forma: F }>;
 
-/** Convierte las piezas en triángulos, con el pie del modelo en el origen. */
-export function armar(piezas: readonly Pieza[]): Malla {
+/**
+ * Si la pieza se ve igual por los dos lados. Con `tonos` no: la cara que mira al cielo lleva otro color que la que mira
+ * al piso.
+ */
+export const esHoja = (pieza: Pieza) => pieza.forma === 'lamina' && !pieza.desde && !pieza.tonos;
+
+/**
+ * Convierte las piezas en triángulos, con el pie del modelo en el origen. Con `deUnaCara`, a las hojas no se les pone el
+ * revés: es para un material que pinte los dos lados.
+ */
+export function armar(piezas: readonly Pieza[], deUnaCara = false): Malla {
   const malla = new Malla();
   for (const pieza of piezas) {
     if (pieza.forma === 'caja') ponerCaja(malla, pieza);
     else if (pieza.forma === 'torno') ponerTorno(malla, pieza);
     else if (pieza.forma === 'tubo') ponerTubo(malla, pieza);
     else if (pieza.forma === 'casco') ponerCasco(malla, pieza);
-    else ponerLamina(malla, pieza);
+    else ponerLamina(malla, pieza, deUnaCara && esHoja(pieza));
   }
   return malla;
 }
@@ -136,8 +145,13 @@ function ponerTubo(malla: Malla, { puntos, lados, redondo, color, tonos }: Forma
   }
 }
 
-function ponerLamina(malla: Malla, { filas, color, tonos, desde }: Forma<'lamina'>): void {
-  for (const cara of desde ? [caraDeAfuera(filas, desde)] : [1, -1]) {
+function ponerLamina(
+  malla: Malla,
+  { filas, color, tonos, desde }: Forma<'lamina'>,
+  deUnaCara: boolean,
+): void {
+  const caras = desde ? [caraDeAfuera(filas, desde)] : deUnaCara ? [1] : [1, -1];
+  for (const cara of caras) {
     const puntas = filas.map((fila, j) =>
       fila.map((en, i): Punta => {
         const ancho = sumar(fila[i + 1] ?? en, fila[i - 1] ?? en, -1);

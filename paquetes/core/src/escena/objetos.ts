@@ -1,10 +1,10 @@
-import { BatchedMesh, Matrix4, Vector3, Vector4 } from 'three';
+import { BatchedMesh, type BufferGeometry, Matrix4, Vector3, Vector4 } from 'three';
 import { crearAzar } from '../azar/azar.ts';
-import type { Ciudad } from '../ciudad/contrato.ts';
+import type { Ciudad, Modelo, Pieza } from '../ciudad/contrato.ts';
 import { giroDeLaHora, type Manecilla } from '../edificio/manecillas.ts';
 import { type Macizo, quitarTapadas } from '../malla/macizos.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
-import { armar } from '../objetos/modelo.ts';
+import { armar, esHoja } from '../objetos/modelo.ts';
 import { escogerNivel, versionesDe } from '../objetos/niveles.ts';
 import { giroDe } from '../objetos/solidos.ts';
 import type { Relieve } from '../suelo/relieve.ts';
@@ -29,7 +29,8 @@ const PISO: Macizo = {
 };
 
 export interface ObjetosEnEscena {
-  readonly malla: BatchedMesh;
+  /** Lo macizo y las hojas, cada uno en su llamada de dibujo. Falta la que quedaría vacía. */
+  readonly mallas: readonly BatchedMesh[];
   /** Deja a la vista los objetos de esos negocios y esconde los de los demás. */
   abrir(abiertos: readonly string[]): void;
   /** Gira las agujas de los relojes. */
@@ -39,9 +40,24 @@ export interface ObjetosEnEscena {
 /** Veces por hora de la ciudad que se mueven las agujas. Mover una vuelve a subir el sitio de todos los objetos. */
 const VECES_POR_HORA = 60;
 
+/** Las versiones de un modelo, de la completa a la más simple. Una puede quedar vacía. */
+type Versiones = readonly BufferGeometry[];
+
+/** Un objeto puesto en la ciudad. */
+interface Copia {
+  readonly modelo: Modelo;
+  readonly clave: string;
+  readonly matriz: Matrix4;
+  readonly tono: Vector4;
+  readonly sitio: Vector3;
+  readonly escala: number;
+  readonly negocio: string | undefined;
+}
+
 /**
- * Dibuja todos los objetos en una sola llamada, con las agujas de los relojes. Cada modelo se guarda una vez con sus versiones, y
- * cada copia escoge la suya según la distancia.
+ * Dibuja todos los objetos en dos llamadas: lo macizo, con las agujas de los relojes, y las hojas, que son láminas y van
+ * de una sola cara con un material que pinta los dos lados. Cada modelo se guarda una vez con sus versiones, y cada copia
+ * escoge la suya según la distancia.
  */
 export function crearObjetos(
   { objetos = [], modelos = {} }: Ciudad,
@@ -51,61 +67,41 @@ export function crearObjetos(
   manecillas: readonly Manecilla[] = [],
 ): ObjetosEnEscena | undefined {
   const usados = new Set(objetos.map(({ modelo }) => modelo));
-  const guardados = Object.entries(modelos)
+  const armados = Object.entries(modelos)
     .filter(([clave]) => usados.has(clave))
-    .map(([clave, modelo]) => ({
-      clave,
-      modelo,
-      versiones: versionesDe(modelo).map((piezas) => {
-        const malla = armar(piezas);
-        quitarTapadas(malla, 0, [PISO]);
-        return compartirPuntas(aGeometria(malla));
-      }),
-    }));
-  if (guardados.length === 0 && manecillas.length === 0) return undefined;
-  const agujas = manecillas.map(({ malla }) => compartirPuntas(aGeometria(malla)));
-  const todas = [...guardados.flatMap(({ versiones }) => versiones), ...agujas];
-  const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
-  const indices = todas.reduce((suma, una) => suma + (una.index?.count ?? 0), 0);
-  const material = crearMaterialDeLote({ nieblaPorTamano: true });
-  const grupo = new BatchedMesh(objetos.length + agujas.length, vertices, indices, material);
-  const porClave = new Map(
-    guardados.map(({ clave, modelo, versiones }) => [
-      clave,
-      { modelo, geometrias: versiones.map((una) => grupo.addGeometry(una)) },
-    ]),
-  );
-  const deAguja = agujas.map((una) => grupo.addGeometry(una));
-  for (const una of todas) una.dispose();
-
-  const matriz = new Matrix4();
-  const tamano = new Vector3();
-  const tono = new Vector4();
+    .map(([clave, modelo]) => ({ clave, versiones: versionesDe(modelo).map(armarVersion) }));
   const copias = objetos.flatMap(
-    ({ id, modelo: clave, en, giro, escala = 1, enPuente, negocio }) => {
-      const guardado = porClave.get(clave);
-      if (!guardado) return [];
-      const { modelo, geometrias } = guardado;
+    ({ id, modelo: clave, en, giro, escala = 1, enPuente, negocio }): Copia[] => {
+      const modelo = modelos[clave];
+      if (!modelo) return [];
       const punto = proyeccion.aMetros(en);
       const sitio = new Vector3(punto.x, relieve.alturaEn(punto, enPuente), punto.z);
-      const copia = grupo.addInstance(geometrias[0] ?? 0);
-      matriz.makeRotationY(giroDe(giro)).scale(tamano.setScalar(escala)).setPosition(sitio);
-      grupo.setMatrixAt(copia, matriz);
-      tono.setScalar(1 + (crearAzar(0, 'tono', id)() * 2 - 1) * VARIACION);
+      const matriz = new Matrix4()
+        .makeRotationY(giroDe(giro))
+        .scale(new Vector3().setScalar(escala))
+        .setPosition(sitio);
+      const tono = new Vector4().setScalar(1 + (crearAzar(0, 'tono', id)() * 2 - 1) * VARIACION);
       // En un material opaco la transparencia no se usa: lo que le falte para 1 es el brillo de noche.
       tono.w = 1 - (modelo.brillo ?? 0);
-      grupo.setColorAt(copia, tono);
-      return [{ copia, modelo, geometrias, sitio, escala, negocio }];
+      return [{ modelo, clave, matriz, tono, sitio, escala, negocio }];
     },
   );
+  const juntar = (cual: 'macizo' | 'hojas') =>
+    new Map(
+      armados
+        .map(({ clave, versiones }) => [clave, versiones.map((una) => una[cual])] as const)
+        .filter(([, versiones]) => versiones.some(tieneAlgo)),
+    );
+  const agujas = manecillas.map(({ malla }) => compartirPuntas(aGeometria(malla)));
+  const macizos = crearLote(juntar('macizo'), copias, tactil, false, agujas);
+  const hojas = crearLote(juntar('hojas'), copias, tactil, true);
+  if (!macizos && !hojas) return undefined;
 
-  tono.setScalar(1);
+  const matriz = new Matrix4();
   const giran = manecillas.map((manecilla, i) => {
-    const copia = grupo.addInstance(deAguja[i] ?? 0);
-    grupo.setColorAt(copia, tono);
     const { centro, n } = manecilla;
     const puesta = new Matrix4().makeRotationY(Math.atan2(n.x, n.z)).setPosition(...centro);
-    return { copia, manecilla, puesta };
+    return { copia: macizos?.sueltas[i], manecilla, puesta };
   });
   const giro = new Matrix4();
   let minuto: number | undefined;
@@ -114,43 +110,107 @@ export function crearObjetos(
     if (ahora === minuto) return;
     minuto = ahora;
     for (const { copia, manecilla, puesta } of giran) {
+      if (copia === undefined) continue;
       giro.makeRotationZ(-giroDeLaHora(manecilla, ahora / VECES_POR_HORA));
-      grupo.setMatrixAt(copia, matriz.multiplyMatrices(puesta, giro));
+      macizos?.malla.setMatrixAt(copia, matriz.multiplyMatrices(puesta, giro));
     }
   };
   ponerHora(0);
 
-  const usarNivel = (nivelDe: (copia: (typeof copias)[number]) => number) => {
-    for (const una of copias) {
+  const lotes = [macizos, hojas].filter((lote) => lote !== undefined);
+  return {
+    mallas: lotes.map(({ malla }) => malla),
+    ponerHora,
+    abrir(abiertos) {
+      for (const { malla, puestas } of lotes) {
+        for (const { copia, negocio } of puestas) {
+          if (negocio !== undefined) malla.setVisibleAt(copia, abiertos.includes(negocio));
+        }
+      }
+    },
+  };
+}
+
+const tieneAlgo = (geometria: BufferGeometry) => (geometria.index?.count ?? 0) > 0;
+
+/** Lo macizo y las hojas de una versión. Una hoja metida en algo macizo no se ve por ningún lado. */
+function armarVersion(piezas: readonly Pieza[]): { macizo: BufferGeometry; hojas: BufferGeometry } {
+  const macizo = armar(piezas.filter((pieza) => !esHoja(pieza)));
+  const hojas = armar(piezas.filter(esHoja), true);
+  hojas.bloques.push(...macizo.bloques);
+  quitarTapadas(macizo, 0, [PISO]);
+  quitarTapadas(hojas, 0, [PISO], true);
+  return {
+    macizo: compartirPuntas(aGeometria(macizo)),
+    hojas: compartirPuntas(aGeometria(hojas)),
+  };
+}
+
+/** Junta en una sola llamada de dibujo las copias de esos modelos. Las `sueltas` van una sola vez cada una. */
+function crearLote(
+  modelos: ReadonlyMap<string, Versiones>,
+  copias: readonly Copia[],
+  tactil: boolean,
+  porLosDosLados: boolean,
+  sueltas: Versiones = [],
+) {
+  const todas = [...[...modelos.values()].flat(), ...sueltas];
+  if (todas.length === 0) return undefined;
+  const suyas = copias.filter(({ clave }) => modelos.has(clave));
+  const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
+  const indices = todas.reduce((suma, una) => suma + (una.index?.count ?? 0), 0);
+  const malla = new BatchedMesh(
+    suyas.length + sueltas.length,
+    vertices,
+    indices,
+    crearMaterialDeLote({ nieblaPorTamano: true, porLosDosLados }),
+  );
+  const guardadas = new Map(
+    [...modelos].map(([clave, versiones]) => [
+      clave,
+      versiones.map((una) => malla.addGeometry(una)),
+    ]),
+  );
+  const deSuelta = sueltas.map((una) => malla.addGeometry(una));
+  for (const una of todas) una.dispose();
+
+  const puestas = suyas.map(({ clave, matriz, tono, ...resto }) => {
+    const geometrias = guardadas.get(clave) ?? [];
+    const copia = malla.addInstance(geometrias[0] ?? 0);
+    malla.setMatrixAt(copia, matriz);
+    malla.setColorAt(copia, tono);
+    return { ...resto, copia, geometrias };
+  });
+  const sinTono = new Vector4().setScalar(1);
+  const copiasSueltas = deSuelta.map((geometria) => {
+    const copia = malla.addInstance(geometria);
+    malla.setColorAt(copia, sinTono);
+    return copia;
+  });
+
+  const usarNivel = (nivelDe: (puesta: (typeof puestas)[number]) => number) => {
+    for (const una of puestas) {
       const geometria = una.geometrias[Math.min(nivelDe(una), una.geometrias.length - 1)];
-      if (geometria !== undefined) grupo.setGeometryIdAt(una.copia, geometria);
+      if (geometria !== undefined) malla.setGeometryIdAt(una.copia, geometria);
     }
   };
-  const alPintar = grupo.onBeforeRender.bind(grupo);
-  const alDarSombra = grupo.onBeforeShadow.bind(grupo);
+  const alPintar = malla.onBeforeRender.bind(malla);
+  const alDarSombra = malla.onBeforeShadow.bind(malla);
   const ojo = new Vector3();
-  grupo.onBeforeRender = (...datos) => {
+  malla.onBeforeRender = (...datos) => {
     ojo.setFromMatrixPosition(datos[2].matrixWorld);
     usarNivel(({ modelo, sitio, escala }) =>
       escogerNivel(modelo, ojo.distanceTo(sitio) / escala, tactil),
     );
     alPintar(...datos);
   };
-  grupo.onBeforeShadow = (...datos) => {
+  malla.onBeforeShadow = (...datos) => {
     usarNivel(() => NIVEL_DE_SOMBRA);
     alDarSombra(...datos);
   };
   // Una sola llamada las dibuja todas: ordenarlas por distancia no ahorra nada.
-  grupo.sortObjects = false;
-  grupo.castShadow = true;
-  grupo.receiveShadow = true;
-  return {
-    malla: grupo,
-    ponerHora,
-    abrir(abiertos) {
-      for (const { copia, negocio } of copias) {
-        if (negocio !== undefined) grupo.setVisibleAt(copia, abiertos.includes(negocio));
-      }
-    },
-  };
+  malla.sortObjects = false;
+  malla.castShadow = true;
+  malla.receiveShadow = true;
+  return { malla, puestas, sueltas: copiasSueltas };
 }

@@ -1,5 +1,5 @@
 import { type Caja, cajaDe } from '../malla/cajas.ts';
-import { type Anillo, desplazar, giro, restar } from '../malla/poligonos.ts';
+import { type Anillo, desplazar, esConvexo, giro, restar, sinRepetir } from '../malla/poligonos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 
 /** Una altura que cambia parejo en planta: `x * a + z * b + c`. */
@@ -30,6 +30,8 @@ const BORDE_MINIMO = 0.01;
 const TIRA_MINIMA = 0.003;
 /** Con milímetros, el redondeo abre hilos entre dos aguas casi alineadas y se cuela una lejana. */
 const DECIMALES = 5;
+/** Metros. Una recta que pasa por una punta la deja dos veces. */
+const REPETIDO = 1e-5;
 const MARGEN_CIMA = 0.02;
 /** Metros cuadrados. Si las aguas dejan menos que esto, lo que sobra es más angosto que el margen: no hay cima. */
 const CIMA_MINIMA = 0.001;
@@ -42,6 +44,9 @@ export const alturaEn = ({ a, b, c }: Plano, { x, z }: Punto) => x * a + z * b +
  */
 export function repartirAguas(alero: readonly Anillo[], pendiente: number, tope: number): Agua[] {
   const bordes = alero.flatMap((anillo) => levantarBordes(anillo, tope));
+  const [contorno, patio] = alero;
+  if (contorno && !patio && bordes.length === contorno.length && esConvexo(contorno))
+    return repartirConvexo(contorno, bordes, pendiente, tope);
   const afuera = restar([rodear(bordes.flatMap(({ zona }) => zona))], alero);
 
   const aguas = bordes.flatMap((borde, i): Agua[] => {
@@ -68,6 +73,44 @@ export function repartirAguas(alero: readonly Anillo[], pendiente: number, tope:
   const cima = desplazar(desplazar(resto, -MARGEN_CIMA), MARGEN_CIMA);
   if (cima.length === 0) return aguas;
   return [...aguas, { anillos: cima, plano: { a: 0, b: 0, c: tope * pendiente } }];
+}
+
+/**
+ * Lo mismo, sin entradas ni patios, como casi todas las casas. El borde más cercano a un punto siempre lo tiene de
+ * frente, así que basta partir cada zona con una recta por vecino: es mucho más rápido que recortar polígonos.
+ */
+function repartirConvexo(
+  alero: Anillo,
+  bordes: readonly Borde[],
+  pendiente: number,
+  tope: number,
+): Agua[] {
+  const aguas = bordes.flatMap(({ zona, distancia }): Agua[] => {
+    const partida = bordes.reduce<Anillo>((queda, otro) => {
+      const ventaja = diferencia(otro.distancia, distancia);
+      // Dos bordes sobre la misma recta ya se reparten el techo con sus zonas.
+      return esCero(ventaja) ? queda : cortar(queda, ventaja);
+    }, zona);
+    const suya = sinRepetir(partida, REPETIDO);
+    const { a, b, c } = distancia;
+    const plano = { a: a * pendiente, b: b * pendiente, c: c * pendiente };
+    return suya.length > 2 && tieneAncho(suya) ? [{ anillos: [suya], plano }] : [];
+  });
+  /** Lo que queda a más de esos metros de todos los bordes. */
+  const masAdentro = (metros: number) =>
+    bordes.reduce<Anillo>(
+      (queda, { distancia: { a, b, c } }) => cortar(queda, { a, b, c: c - metros }),
+      alero,
+    );
+  // Si con el margen no queda nada, la cima es un hilo.
+  if (masAdentro(tope + MARGEN_CIMA).length < 3) return aguas;
+  return [
+    ...aguas,
+    {
+      anillos: [sinRepetir(masAdentro(tope), REPETIDO)],
+      plano: { a: 0, b: 0, c: tope * pendiente },
+    },
+  ];
 }
 
 /** Los patios giran al revés, así que se restan solos. */

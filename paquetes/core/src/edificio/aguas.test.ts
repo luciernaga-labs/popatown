@@ -98,3 +98,20 @@ describe('aguas del techo', () => {
     expect(Math.max(...alturas(aguas))).toBeLessThan(TOPE * PENDIENTE + 0.01);
   });
 });
+
+test('sin entradas ni patio se reparte sin recortar, y da lo mismo', () => {
+  const punta = [
+    { x: 0, z: 0 },
+    { x: 30, z: 4 },
+    { x: 33, z: 25 },
+    { x: 3, z: 19 },
+  ];
+  // Un patio diminuto y lejos de todo obliga a ir por el camino largo sin cambiar el área.
+  const patio = caja(15, 11, 0.02, 0.02);
+  const [corto, largo] = [repartir(punta), repartir(punta, patio)];
+  const deBorde = (aguas: Agua[]) =>
+    aguas.filter((agua) => !esCima(agua) && area(agua) > 1).map((agua) => agua.plano.c);
+  expect(areaTotal(corto)).toBeCloseTo(giro(punta) / 2, 3);
+  expect(corto.every(({ anillos }) => anillos.length === 1)).toBe(true);
+  expect(deBorde(largo)).toEqual(expect.arrayContaining(deBorde(corto)));
+});
