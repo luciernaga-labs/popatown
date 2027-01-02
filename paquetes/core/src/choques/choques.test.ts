@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { Edificio, Estilo } from '../ciudad/contrato.ts';
 import { estorbosDe } from '../edificio/estorbos.ts';
 import { type Lado, ladosDe } from '../malla/planos.ts';
-import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
-import { SIN_COLOR } from '../pruebas/ciudad.ts';
+import type { Punto } from '../mapa/proyeccion.ts';
+import { en, proyeccion, SIN_COLOR } from '../pruebas/ciudad.ts';
 import { crearChoques } from './choques.ts';
 
 const RADIO = 0.35;
@@ -73,8 +73,6 @@ describe('choques', () => {
 });
 
 describe('estorbos de un edificio', () => {
-  const proyeccion = crearProyeccion([0, 0]);
-  const en = (x: number, z: number) => proyeccion.aCoordenada({ x, z });
   const estilo: Estilo = {
     pisosPorDefecto: 2,
     alturaPiso: 3,

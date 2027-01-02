@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { crearChoques } from '../choques/choques.ts';
 import type { Ciudad } from '../ciudad/contrato.ts';
-import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
+import type { Punto } from '../mapa/proyeccion.ts';
+import { proyeccion } from '../pruebas/ciudad.ts';
 import { altoDe, arrastrar, type EstadoLiviano, type Piso, regar, soploEn } from './livianas.ts';
 
 const PASO = 1 / 30;
@@ -94,7 +95,6 @@ describe('regar', () => {
       regueros: [{ id: 'esquina', en: [0, 0], radio: 6, cuantas: { hoja: 40 } }],
     },
   } as const satisfies Pick<Ciudad, 'viento' | 'livianas'>;
-  const proyeccion = crearProyeccion([0, 0]);
 
   test('siempre iguales, dentro del reguero y sin pasar los muros', () => {
     const muro = [

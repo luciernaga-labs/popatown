@@ -50,10 +50,14 @@ export function ponerSonido(escena: Escena, ciudad: Ciudad, { sonido, pito }: Bo
     contexto ??= abrir();
     const despierto = contexto.state === 'running' ? undefined : contexto.resume();
     cargado ??= cargar(contexto);
-    audio = await cargado;
+    // Si se cayó la red, queda para el próximo gesto.
+    audio = await cargado.catch(() => {
+      cargado = undefined;
+      return undefined;
+    });
     await despierto;
     // Mientras cargaba pudo cambiar de opinión o de pestaña.
-    if (debeSonar()) audio.encender();
+    if (debeSonar()) audio?.encender();
   };
   const callar = () => {
     audio?.pitar(false);
@@ -70,7 +74,7 @@ export function ponerSonido(escena: Escena, ciudad: Ciudad, { sonido, pito }: Bo
 
   const mostrar = () => {
     sonido.ariaPressed = String(!silencio);
-    sonido.title = silencio ? 'Poner el sonido (M)' : 'Quitar el sonido (M)';
+    sonido.title = `${silencio ? 'Poner' : 'Quitar'} el sonido (M)`;
   };
   const cambiar = () => {
     silencio = !silencio;
@@ -89,7 +93,7 @@ export function ponerSonido(escena: Escena, ciudad: Ciudad, { sonido, pito }: Bo
     addEventListener(
       gesto,
       () => {
-        if (contexto?.state !== 'running') void sonar();
+        if (!audio || contexto?.state !== 'running') void sonar();
       },
       { passive: true },
     );

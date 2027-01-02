@@ -1,18 +1,17 @@
 import {
   aFecha,
   crearCalles,
-  crearChoques,
   crearChoquesDeCalzada,
   crearMundo,
   crearProyeccion,
-  crearRelieve,
   type Dia,
   parquear,
-  reunirEstorbos,
   turnarParqueados,
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { popayan } from './index.ts';
+import { choques as deLaCalle } from './pruebas/calle.ts';
+import { relieve } from './pruebas/ciudad.ts';
 
 const { afluencia, luz, trafico } = popayan;
 const MIERCOLES = aFecha(2027, 1, 13);
@@ -98,12 +97,7 @@ describe('los puestos', () => {
 });
 
 test('de madrugada hay muchos menos parqueados, pero siempre uno cerca de donde había', () => {
-  const proyeccion = crearProyeccion(popayan.origen);
-  const relieve = crearRelieve(popayan, proyeccion);
-  const choques = crearChoquesDeCalzada(
-    relieve,
-    crearChoques(reunirEstorbos(popayan, relieve, proyeccion)),
-  );
+  const choques = crearChoquesDeCalzada(relieve, deLaCalle);
   const inicio = parquear(calles, trafico, choques);
   const manejo = { choques, inicio, parqueo: turnarParqueados(inicio, trafico.semilla) };
   const a = (entrada: number) =>

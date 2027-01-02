@@ -1,9 +1,8 @@
-import { crearProyeccion, crearRelieve, ocupar, pararEnSuPiso, pieDeArbol } from '@popatown/core';
+import { ocupar, pararEnSuPiso, pieDeArbol } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from './index.ts';
+import { proyeccion, relieve } from './pruebas/ciudad.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
 const { gente, arboles = [] } = popayan;
 if (!gente) throw new Error('Popayán no tiene gente');
 

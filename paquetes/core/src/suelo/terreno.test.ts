@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Coordenada, Terreno } from '../ciudad/contrato.ts';
-import { type Anillo, giro, triangular } from '../malla/poligonos.ts';
+import { triangular } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { areaDe } from '../pruebas/medir.ts';
 import { crearTerreno } from './terreno.ts';
 
 const ORIGEN: Coordenada = [10, 45];
@@ -79,8 +80,6 @@ describe('el corte del piso', () => {
     { x: 33, z: 11 },
     { x: -50, z: 11 },
   ];
-  const areaDe = (zona: readonly Anillo[]) =>
-    zona.reduce((suma, anillo) => suma + giro(anillo) / 2, 0);
 
   test('los pedazos cubren lo mismo y cada uno cae en un plano', () => {
     const pedazos = cortar([cuadro]);

@@ -1,45 +1,8 @@
-import {
-  avanzar,
-  crearArriba,
-  crearChoques,
-  crearMundo,
-  crearProyeccion,
-  crearRelieve,
-  type Mundo,
-  type Punto,
-  reunirEstorbos,
-} from '@popatown/core';
 import { describe, expect, test } from 'vitest';
-import { popayan } from '../index.ts';
+import { alturasDe, caminar, saltoMayor } from '../pruebas/calle.ts';
+import { p } from '../pruebas/ciudad.ts';
 import { bajadas } from '../terreno.ts';
 import { SITIO_DEL_RELOJ } from './ladera-del-reloj.ts';
-
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
-const entorno = {
-  choques: crearChoques(reunirEstorbos(popayan, relieve, proyeccion)),
-  arriba: crearArriba(relieve),
-};
-const inicio = crearMundo(popayan);
-const p = (x: number, z: number): Punto => ({ x, z });
-
-/** Corre derecho de punto en punto. Devuelve la altura de los pies en cada paso. */
-function caminar([salida = p(0, 0), ...paradas]: readonly Punto[]) {
-  let mundo: Mundo = { ...inicio, jugador: { ...salida, rumbo: 0 } };
-  const alturas = [relieve.alturaEn(salida)];
-  for (const parada of paradas) {
-    const falta = () => Math.hypot(parada.x - mundo.jugador.x, parada.z - mundo.jugador.z);
-    const tope = (falta() / 5.25) * 60 * 1.6 + 120;
-    for (let i = 0; i < tope && falta() > 0.4; i++) {
-      const { x, z } = mundo.jugador;
-      const rumbo = Math.atan2(parada.x - x, z - parada.z);
-      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: true }, entorno);
-      alturas.push(relieve.alturaEn(mundo.jugador, mundo.jugador.arriba));
-    }
-    if (falta() > 0.4) return { llega: false, alturas, donde: mundo.jugador };
-  }
-  return { llega: true, alturas, donde: mundo.jugador };
-}
 
 const CARRERA_8 = [p(-127, -101), p(-92.6, -194.3), p(-49.5, -317.1), p(-41.6, -339.6)];
 const CARRERA_7 = [p(57.8, -331.2), p(54.6, -320.2), p(42.6, -282.2), p(5, -164)];
@@ -68,12 +31,12 @@ describe('las bajadas al río', () => {
   );
 
   test('se baja por la carrera 8, se cruza el puente y se sube por la 7 sin escalones', () => {
-    const { llega, alturas, donde } = caminar([...CARRERA_8, ...CARRERA_7]);
-    expect({ llega, donde }).toMatchObject({ llega: true });
+    const { llega, pasos } = caminar([...CARRERA_8, ...CARRERA_7]);
+    expect(llega, JSON.stringify(pasos.at(-1)?.jugador)).toBe(true);
+    const alturas = alturasDe(pasos);
     expect(Math.min(...alturas)).toBeLessThan(-9);
     // Lo que más sube o baja de un paso a otro: un bordillo.
-    const salto = Math.max(...alturas.slice(1).map((y, i) => Math.abs(y - (alturas[i] ?? y))));
-    expect(salto).toBeLessThan(0.2);
+    expect(saltoMayor(alturas)).toBeLessThan(0.2);
   });
 });
 
@@ -83,8 +46,9 @@ test.each([
   ['carrera 7, al oriente', p(50, -305.7), p(61, -302.5)],
   ['carrera 7, al occidente', p(50, -305.7), p(39, -309)],
 ])('la baranda de la %s no deja caer al río', (_, desde, hacia) => {
-  const { llega, alturas } = caminar([desde, hacia]);
+  const { llega, pasos } = caminar([desde, hacia]);
   expect(llega).toBe(false);
+  const alturas = alturasDe(pasos);
   expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThan(0.3);
 });
 

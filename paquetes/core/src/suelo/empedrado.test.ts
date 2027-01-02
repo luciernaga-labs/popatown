@@ -22,25 +22,7 @@ const puntos = Array.from({ length: LADO * LADO }, (_, i) =>
 );
 const esJunta = ({ otro }: Tinta) => otro > 0.6;
 
-test('sale igual cada vez', () => {
-  const otra = pintarEmpedrado(empedrado, LADO);
-  expect(mirar(0.7, 1.3, otra.pintor)).toEqual(mirar(0.7, 1.3));
-});
-
-test('se repite sin costura en los dos sentidos', () => {
-  // Con dos decimales: menos de eso no cambia ni un tono de la textura.
-  for (let i = 0; i < 100; i++) {
-    const [u, v] = [(i / 100) * largo, (i / 100) * ancho];
-    expect(mirar(largo - 1e-9, v).claridad).toBeCloseTo(mirar(0, v).claridad, 2);
-    expect(mirar(u, ancho - 1e-9).claridad).toBeCloseTo(mirar(u, 0).claridad, 2);
-  }
-});
-
-test('de lejos se ve del color que tiene en los datos', () => {
-  const media = puntos.reduce((suma, { claridad }) => suma + claridad, 0) / puntos.length;
-  expect(media).toBeGreaterThan(0.7);
-  expect(media).toBeLessThan(1.1);
-});
+// Que salga igual, que no se le note la costura y que de lejos sea de su color se revisa en `dibujos.test.ts`.
 
 test('la junta se ve del color del mortero, sin que ocupe más que las piedras', () => {
   const juntas = puntos.filter(esJunta).length / puntos.length;

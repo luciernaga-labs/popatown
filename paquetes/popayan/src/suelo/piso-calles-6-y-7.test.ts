@@ -1,11 +1,11 @@
-import { crearProyeccion, repartirSuelo, rodea } from '@popatown/core';
+import { metrosEntre, parteEn } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from '../index.ts';
+import { relieve } from '../pruebas/ciudad.ts';
 import { alMuro, type Calle, calle6, calle7, enLaCuadra } from './calles-6-y-7.ts';
 import { FONDO_DE_LA_PLAZOLETA } from './piso-calles-6-y-7.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const andenes = repartirSuelo(popayan, proyeccion).filter(
+const andenes = relieve.partes.filter(
   ({ superficie }) => superficie !== 'calzada' && superficie !== 'bordillo',
 );
 
@@ -16,14 +16,11 @@ const ESQUINA = 8;
 function pisos(calle: Calle, cuadra: number, acera: 1 | -1, delMuro = 0.4): string[] {
   const [a, b] = [calle.esquinas[cuadra], calle.esquinas[cuadra + 1]];
   if (!a || !b) throw new Error('Esa cuadra no existe');
-  const largo = Math.hypot(b.x - a.x, b.z - a.z);
+  const largo = metrosEntre(a, b);
   const vistos = new Set<string>();
   for (let avance = ESQUINA; avance < largo - ESQUINA; avance += 1) {
     const punto = enLaCuadra(calle, cuadra, avance, (alMuro(calle, cuadra) - delMuro) * acera);
-    // Un hueco es otro anillo: cuenta si el punto queda en un número impar de ellos.
-    const piso = andenes.find(
-      ({ anillos }) => anillos.filter((anillo) => rodea(anillo, punto)).length % 2 === 1,
-    );
+    const piso = parteEn(andenes, punto);
     if (piso) vistos.add(piso.dibujo?.cual ?? (piso.color === undefined ? 'liso' : 'pieza'));
   }
   return [...vistos].sort();

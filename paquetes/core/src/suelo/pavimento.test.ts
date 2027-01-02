@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import type { Ciudad, Coordenada, Estilo, Transito, Via } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
-import { type Anillo, giro } from '../malla/poligonos.ts';
+import type { Anillo } from '../malla/poligonos.ts';
 import { en, proyeccion } from '../pruebas/ciudad.ts';
+import { areaDe } from '../pruebas/medir.ts';
 import {
   franjasDeCalzada,
   POR_GASTO,
@@ -21,8 +22,7 @@ const via = (id: string, puntos: readonly Coordenada[], resto: Partial<Via> = {}
   transito,
   ...resto,
 });
-const area = (anillos: readonly Anillo[]) =>
-  Math.abs(anillos.reduce((suma, anillo) => suma + giro(anillo) / 2, 0));
+const area = (anillos: readonly Anillo[]) => Math.abs(areaDe(anillos));
 
 /** La franja que tiene ese punto sobre su eje. */
 const medirEn = (vias: readonly Via[], x: number, z: number) => {

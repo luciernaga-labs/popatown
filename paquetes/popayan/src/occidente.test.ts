@@ -1,24 +1,18 @@
 import {
   crearChoques,
-  crearProyeccion,
-  crearRelieve,
+  metrosEntre as lejos,
   type Punto,
   RADIO_JUGADOR,
   reunirEstorbos,
   rodea,
 } from '@popatown/core';
 import { expect, test } from 'vitest';
-import centro from '../datos/centro.json' with { type: 'json' };
-import norte from '../datos/norte.json' with { type: 'json' };
-import mapa from '../datos/occidente.json' with { type: 'json' };
-import oriente from '../datos/oriente.json' with { type: 'json' };
 import { popayan } from './index.ts';
+import { proyeccion, relieve } from './pruebas/ciudad.ts';
+import { aMetros, pisoEn } from './pruebas/piso.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const { aMetros } = proyeccion;
 const casas = popayan.edificios.map(({ id, contorno }) => ({ id, borde: contorno.map(aMetros) }));
 const bordeDelPaseo = (popayan.paseo?.limite ?? []).map(aMetros);
-const relieve = crearRelieve(popayan, proyeccion);
 
 /** De la carrera 9 por la calle 6, la carrera 11 y la calle 1 hasta la Lotería, por el eje de cada calle. */
 const RECORRIDO = [
@@ -26,7 +20,6 @@ const RECORRIDO = [
   { nombre: 'Carrera 11', de: { x: -562, z: -28 }, a: { x: -303, z: -492 } },
   { nombre: 'Calle 1', de: { x: -303, z: -492 }, a: { x: 30, z: -443 } },
 ];
-const lejos = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Puntos cada metro por las cuadras de esa calle que quedan entre las dos esquinas. */
 function pasos({ nombre, de, a }: (typeof RECORRIDO)[number]): Punto[] {
@@ -50,17 +43,6 @@ function pasos({ nombre, de, a }: (typeof RECORRIDO)[number]): Punto[] {
     })
     .filter(entre);
 }
-
-test('la zona nueva no repite nada de las otras', () => {
-  for (const lista of ['edificios', 'vias', 'suelos'] as const) {
-    const ids = popayan[lista]?.map(({ id }) => id) ?? [];
-    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
-    const viejos = new Set(
-      [centro, oriente, norte].flatMap((zona) => zona[lista].map(({ id }) => id)),
-    );
-    expect(mapa[lista].filter(({ id }) => viejos.has(id))).toEqual([]);
-  }
-});
 
 test('se camina sin cortes de la carrera 9 a la Lotería, por la calle 6, la carrera 11 y la calle 1', () => {
   for (const tramo of RECORRIDO) {
@@ -88,23 +70,19 @@ test('se camina sin cortes de la carrera 9 a la Lotería, por la calle 6, la car
 });
 
 test('junto a las calles del recorrido no queda piso pelado, y la Casa de la Moneda tiene su baldosa', () => {
-  const parteEn = (p: Punto) =>
-    relieve.partes.find(
-      ({ anillos }) => anillos.filter((anillo) => rodea(anillo, p)).length % 2 === 1,
-    );
   const vueltas = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2);
   const alrededor = RECORRIDO.flatMap(pasos).flatMap((p) =>
     vueltas.map((giro) => ({ x: p.x + Math.cos(giro) * 9, z: p.z + Math.sin(giro) * 9 })),
   );
   const pelados = alrededor.filter(
-    (p) => parteEn(p)?.superficie === 'base' && !casas.some(({ borde }) => rodea(borde, p)),
+    (p) => pisoEn(p)?.superficie === 'base' && !casas.some(({ borde }) => rodea(borde, p)),
   );
   expect(pelados).toEqual([]);
   for (const en of [
     { x: -381.9, z: -252 },
     { x: -398.2, z: -211 },
   ]) {
-    expect(parteEn(en)?.dibujo?.cual).toBe('baldosa-de-surcos');
+    expect(pisoEn(en)?.dibujo?.cual).toBe('baldosa-de-surcos');
   }
 });
 

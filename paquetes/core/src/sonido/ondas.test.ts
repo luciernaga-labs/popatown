@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import type { Ciudad } from '../ciudad/contrato.ts';
 import { EFICAZ, eficazDe, type Onda, PICO, picoDe } from './ondas.ts';
 import { crearRecetas } from './recetas.ts';
@@ -19,6 +19,9 @@ const ondas = [...crearRecetas(ciudad)].map(([nombre, fabricar]) => ({
 const BUCLES =
   /^(murmullo|agua|hojas|lluvia|grillos|calle|rodadura|monopatin|pito)$|-(ralenti|marcha|gas|suelta)$/;
 
+const iguales = (una: Onda, otra: Onda) =>
+  una.length === otra.length && una.every((valor, i) => valor === otra[i]);
+
 /** El cambio más grande entre dos muestras seguidas. */
 const mayorSalto = (onda: Onda) =>
   onda.reduce(
@@ -26,27 +29,33 @@ const mayorSalto = (onda: Onda) =>
     0,
   );
 
-describe.each(ondas)('La onda $nombre', ({ nombre, fabricar, onda }) => {
-  test('No satura ni tiene huecos', () => {
-    expect(onda.every(Number.isFinite)).toBe(true);
-    expect(picoDe(onda)).toBeLessThan(0.9);
-    expect(picoDe(onda)).toBeGreaterThan(0.1);
-  });
+type Hecha = (typeof ondas)[number];
+const bucles = ondas.filter(({ nombre }) => BUCLES.test(nombre));
+const sueltas = ondas.filter(({ nombre }) => !BUCLES.test(nombre));
 
-  if (BUCLES.test(nombre)) {
-    test('Vuelve a empezar sin que se note', () => {
-      expect(Math.abs((onda[0] ?? 0) - (onda.at(-1) ?? 0))).toBeLessThanOrEqual(mayorSalto(onda));
-      expect(eficazDe(onda)).toBeCloseTo(EFICAZ, 1);
-    });
-  } else {
-    test('Entra y sale en silencio', () => {
-      expect(onda[0]).toBe(0);
-      expect(Math.abs(onda.at(-1) ?? 1)).toBeLessThan(0.02);
-      expect(picoDe(onda)).toBeLessThanOrEqual(PICO);
-    });
-  }
-
-  test('Siempre sale igual', () => {
-    expect(fabricar().every((valor, i) => valor === onda[i])).toBe(true);
-  });
+test.each<[string, readonly Hecha[], (hecha: Hecha) => boolean]>([
+  [
+    'ninguna satura ni tiene huecos',
+    ondas,
+    ({ onda }) => onda.every(Number.isFinite) && picoDe(onda) < 0.9 && picoDe(onda) > 0.1,
+  ],
+  ['siempre salen igual', ondas, ({ fabricar, onda }) => iguales(fabricar(), onda)],
+  [
+    'los bucles vuelven a empezar sin que se note',
+    bucles,
+    ({ onda }) => Math.abs((onda[0] ?? 0) - (onda.at(-1) ?? 0)) <= mayorSalto(onda),
+  ],
+  [
+    'los bucles quedan igual de fuertes',
+    bucles,
+    ({ onda }) => Math.abs(eficazDe(onda) - EFICAZ) < 0.05,
+  ],
+  [
+    'las que suenan una vez entran y salen en silencio, sin pasar de su pico',
+    sueltas,
+    ({ onda }) => onda[0] === 0 && Math.abs(onda.at(-1) ?? 1) < 0.02 && picoDe(onda) <= PICO,
+  ],
+])('%s', (_, revisadas, estaBien) => {
+  expect(revisadas.length).toBeGreaterThan(10);
+  expect(revisadas.filter((hecha) => !estaBien(hecha)).map(({ nombre }) => nombre)).toEqual([]);
 });

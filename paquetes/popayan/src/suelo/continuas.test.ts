@@ -1,3 +1,4 @@
+import { metrosALinea } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from '../index.ts';
 import { medirCalles } from './medir.ts';
@@ -18,16 +19,11 @@ const RECORRIDO = [
   [-303, -492],
   [-108, -463],
   [30, -443],
-] as const;
+].map(([x = 0, z = 0]) => ({ x, z }));
 /** Metros a cada lado del recorrido. */
 const AL_LADO = 25;
 const delRecorrido = ({ x, z }: { x: number; z: number }) =>
-  RECORRIDO.slice(1).some(([bx, bz], i) => {
-    const [ax, az] = RECORRIDO[i] ?? [bx, bz];
-    const [dx, dz] = [bx - ax, bz - az];
-    const t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0), 1);
-    return Math.hypot(ax + dx * t - x, az + dz * t - z) < AL_LADO;
-  });
+  metrosALinea({ x, z }, RECORRIDO) < AL_LADO;
 const delCentro = (punto: { x: number; z: number }) =>
   Math.hypot(punto.x, punto.z) < CENTRO || delRecorrido(punto);
 

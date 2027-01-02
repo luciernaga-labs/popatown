@@ -1,8 +1,6 @@
 import {
   armar,
   articulaciones,
-  crearProyeccion,
-  crearRelieve,
   cuantas,
   duracionDelCruce,
   duracionDelSalto,
@@ -15,9 +13,8 @@ import {
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { popayan } from './index.ts';
+import { proyeccion, relieve } from './pruebas/ciudad.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
 const { terrenoEn, alturaEn } = relieve;
 const aves = reunirAves(popayan, proyeccion, relieve);
 

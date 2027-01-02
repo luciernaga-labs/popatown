@@ -1,19 +1,10 @@
-import {
-  apoyarCasas,
-  crearProyeccion,
-  crearRelieve,
-  crearVentanas,
-  encendido,
-  nivelEn,
-  reunirFocos,
-} from '@popatown/core';
+import { apoyarCasas, crearVentanas, encendido, nivelEn, reunirFocos } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { alumbrado } from './alumbrado.ts';
 import { popayan } from './index.ts';
+import { proyeccion, relieve } from './pruebas/ciudad.ts';
 import { HUMILLADERO, medirEje } from './suelo/humilladero.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
 const apoyos = apoyarCasas(popayan, proyeccion, relieve.terrenoEn);
 const focos = reunirFocos(popayan, relieve, proyeccion, apoyos);
 

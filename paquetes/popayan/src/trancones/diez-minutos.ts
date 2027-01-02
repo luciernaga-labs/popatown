@@ -113,13 +113,15 @@ interface Caja extends Pose {
 
 /** Si dos rectángulos girados se montan: no hay ningún eje que los separe. */
 function seTocan(a: Caja, b: Caja): boolean {
-  if (Math.hypot(a.x - b.x, a.z - b.z) > (a.largo + b.largo) / 2 + 1) return false;
+  const [dx, dz] = [a.x - b.x, a.z - b.z];
+  // Al cuadrado: se pregunta por millones de parejas, y casi ninguna está cerca.
+  if (dx * dx + dz * dz > ((a.largo + b.largo) / 2 + 1) ** 2) return false;
   return [a.rumbo, a.rumbo + Math.PI / 2, b.rumbo, b.rumbo + Math.PI / 2].every((rumbo) => {
     const alcance = (caja: Caja) =>
       (caja.largo * Math.abs(Math.cos(caja.rumbo - rumbo)) +
         caja.ancho * Math.abs(Math.sin(caja.rumbo - rumbo))) /
       2;
-    const distancia = (a.x - b.x) * Math.sin(rumbo) - (a.z - b.z) * Math.cos(rumbo);
+    const distancia = dx * Math.sin(rumbo) - dz * Math.cos(rumbo);
     return Math.abs(distancia) <= alcance(a) + alcance(b);
   });
 }

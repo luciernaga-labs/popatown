@@ -1,11 +1,11 @@
-import { crearProyeccion, type Punto, repartirSuelo, restar } from '@popatown/core';
-import { popayan } from '../index.ts';
+import { type Punto, parteEn as parteDelPiso, restar } from '@popatown/core';
+import { proyeccion, relieve } from './ciudad.ts';
 
-// Para las pruebas: en qué termina una zona después de repartir el piso.
+// Para las pruebas: qué se pisa en cada punto y en qué termina una zona después de repartir el piso.
 
-const proyeccion = crearProyeccion(popayan.origen);
 export const { aMetros } = proyeccion;
-const partes = repartirSuelo(popayan, proyeccion);
+const { partes } = relieve;
+export const pisoEn = (en: Punto) => parteDelPiso(partes, en);
 export const area = (anillos: readonly (readonly Punto[])[]) =>
   Math.abs(
     anillos.reduce(

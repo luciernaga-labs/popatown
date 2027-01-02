@@ -1,9 +1,10 @@
-import { crearProyeccion, engrosar, type Punto, repartirSuelo, rodea } from '@popatown/core';
+import { engrosar, metrosEntre, type Punto } from '@popatown/core';
 import { expect, test } from 'vitest';
-import { popayan } from '../index.ts';
+import { relieve } from '../pruebas/ciudad.ts';
+import { pisoEn } from '../pruebas/piso.ts';
 import { FRENTE_DEL_COLEGIO } from './carrera-11.ts';
 
-const partes = repartirSuelo(popayan, crearProyeccion(popayan.origen));
+const { partes } = relieve;
 type Parte = (typeof partes)[number];
 
 /** Metros. De ahí para arriba no es un corte sino otra cuadra con su propio andén: la más corta tiene 86. */
@@ -12,30 +13,6 @@ const PASO = 0.25;
 /** Metros a los que se mira el andén desde la calzada: pasa el bordillo y cae en la primera baldosa. */
 const ADENTRO = 0.45;
 const EMBALDOSADOS = /^(losa|losa-grande|baldosa-.+|concreto-con-juntas)$/;
-
-// Por cuadros: buscar cada punto en la ciudad entera tarda demasiado.
-const CUADRO = 8;
-const celda = (metros: number) => Math.floor(metros / CUADRO);
-const porCuadro = new Map<string, Map<Parte, (readonly Punto[])[]>>();
-for (const parte of partes) {
-  for (const anillo of parte.anillos) {
-    const [xs, zs] = [anillo.map(({ x }) => x), anillo.map(({ z }) => z)];
-    // El suelo que rodea la ciudad ocupa todos los cuadros.
-    if (parte.superficie === 'base') continue;
-    for (let x = celda(Math.min(...xs)); x <= celda(Math.max(...xs)); x++) {
-      for (let z = celda(Math.min(...zs)); z <= celda(Math.max(...zs)); z++) {
-        const suyas = porCuadro.get(`${x},${z}`) ?? new Map<Parte, (readonly Punto[])[]>();
-        suyas.set(parte, [...(suyas.get(parte) ?? []), anillo]);
-        porCuadro.set(`${x},${z}`, suyas);
-      }
-    }
-  }
-}
-/** Un hueco es otro anillo: cuenta si el punto queda en un número impar de ellos. */
-const pisoEn = (p: Punto) =>
-  [...(porCuadro.get(`${celda(p.x)},${celda(p.z)}`) ?? [])].find(
-    ([, anillos]) => anillos.filter((anillo) => rodea(anillo, p)).length % 2 === 1,
-  )?.[0];
 
 const esCalle = (piso: Parte | undefined) =>
   piso?.superficie === 'calzada' || piso?.superficie === 'bordillo';
@@ -48,7 +25,7 @@ const clase = (piso: Parte | undefined) => {
 function alrededor(anillo: readonly Punto[]) {
   return anillo.flatMap((a, i) => {
     const b = anillo[(i + 1) % anillo.length] ?? a;
-    const pasos = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / PASO);
+    const pasos = Math.ceil(metrosEntre(a, b) / PASO);
     return Array.from({ length: pasos }, (_, k) => {
       const parte = k / pasos;
       const en = { x: a.x + (b.x - a.x) * parte, z: a.z + (b.z - a.z) * parte };

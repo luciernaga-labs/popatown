@@ -3,6 +3,7 @@ import type { Detalle, Estilo, Rumbo } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { type Anillo, orientar } from '../malla/poligonos.ts';
 import { SIN_COLOR } from '../pruebas/ciudad.ts';
+import { verticesDe } from '../pruebas/medir.ts';
 import { ponerDetalles } from './detalle.ts';
 import { buscarTramos, elMasLargo } from './tramo.ts';
 
@@ -31,12 +32,7 @@ function dibujar(mira: Rumbo, detalles: readonly Detalle[], miras: readonly Rumb
   const tramo = elMasLargo(buscarTramos(contorno, mira));
   if (!tramo) throw new Error('El cuadrado mira a los cuatro lados');
   ponerDetalles(malla, tramo, detalles, miras, estilo);
-  return Array.from({ length: malla.posiciones.length / 3 }, (_, i) => ({
-    x: malla.posiciones[i * 3] ?? 0,
-    y: malla.posiciones[i * 3 + 1] ?? 0,
-    z: malla.posiciones[i * 3 + 2] ?? 0,
-    color: Math.round((malla.colores[i * 3 + 2] ?? 0) * 255),
-  }));
+  return verticesDe(malla);
 }
 const promedio = (valores: number[]) => valores.reduce((a, b) => a + b, 0) / valores.length;
 const alturas = (puntos: { y: number }[]) => puntos.map(({ y }) => y);

@@ -1,10 +1,9 @@
 import { expect, test } from 'vitest';
 import type { Ciudad, Revestimiento } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { proyeccion } from '../pruebas/ciudad.ts';
 import { ponerRevestimientos } from './revestimientos.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
 const punta = (x: number, altura: number, z: number) => ({
   en: proyeccion.aCoordenada({ x, z }),
   altura,

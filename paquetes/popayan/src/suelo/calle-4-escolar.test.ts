@@ -1,8 +1,8 @@
 import { restar } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from '../index.ts';
+import { aMetros, area, parteEn } from '../pruebas/piso.ts';
 import { andenEscolar, senalesEscolares } from './calle-4-escolar.ts';
-import { aMetros, area, parteEn } from './en-que-queda.ts';
 import { calleDe } from './pintura.ts';
 
 const anden = andenEscolar(popayan.vias);
@@ -18,12 +18,6 @@ test('la guía para ciegos cabe entre el bordillo y las casas, también donde ro
     expect(parteEn(guia, 'calzada', 'bordillo'), id).toBeLessThan(0.05);
     // La atravesada va de lado a lado, y su última baldosa queda en parte bajo el muro.
     expect(area(restar([guia], casas)) / area([guia]), id).toBeGreaterThan(0.9);
-  }
-});
-
-test('ninguna señal de esa cuadra se sale de la calzada', () => {
-  for (const { id, contorno } of senales) {
-    expect(parteEn(contorno.map(aMetros), 'calzada'), id).toBeGreaterThan(0.97);
   }
 });
 

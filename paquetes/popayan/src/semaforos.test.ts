@@ -1,12 +1,10 @@
-import { crearProyeccion, crearRed } from '@popatown/core';
+import { crearRed, metrosALinea, metrosEntre, rodea } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from './index.ts';
+import { proyeccion } from './pruebas/ciudad.ts';
 import { objetosDeSemaforo, semaforos } from './semaforos.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
 const { nodos, tramos } = crearRed(popayan, proyeccion);
-
-type Punto = ReturnType<typeof proyeccion.aMetros>;
 
 test('cada semáforo manda en un cruce, y los dos de la calle 3 en el mismo', () => {
   const mandan = semaforos.map((_, i) => tramos.filter(({ semaforo }) => semaforo === i));
@@ -22,8 +20,7 @@ test('cada semáforo manda en un cruce, y los dos de la calle 3 en el mismo', ()
 /** Los de una misma esquina: sus paradas quedan a menos de media cuadra. */
 const esquinas = semaforos.reduce<(typeof semaforos)[number][][]>((juntos, uno) => {
   const cerca = (otro: typeof uno) => {
-    const [a, b] = [proyeccion.aMetros(uno.en), proyeccion.aMetros(otro.en)];
-    return Math.hypot(a.x - b.x, a.z - b.z) < 50;
+    return metrosEntre(proyeccion.aMetros(uno.en), proyeccion.aMetros(otro.en)) < 50;
   };
   const suya = juntos.find((esquina) => esquina.some(cerca));
   if (suya) suya.push(uno);
@@ -51,30 +48,15 @@ test('los postes quedan en el andén: ni en la calzada ni contra un muro', () =>
   const calles = popayan.vias.filter(({ transito }) => transito);
   for (const { en } of objetosDeSemaforo) {
     const pie = proyeccion.aMetros(en);
-    const alBorde = calles.map(({ trazado, ancho }) => {
-      const puntos = trazado.map(proyeccion.aMetros);
-      const lejos = puntos.slice(1).map((b, i) => aLaLinea(pie, puntos[i] ?? b, b));
-      return Math.min(...lejos) - ancho / 2;
-    });
+    const alBorde = calles.map(
+      ({ trazado, ancho }) => metrosALinea(pie, trazado.map(proyeccion.aMetros)) - ancho / 2,
+    );
     expect(Math.min(...alBorde)).toBeGreaterThan(0.3);
     expect(Math.min(...alBorde)).toBeLessThan(1);
     for (const { id, contorno } of popayan.edificios) {
-      const puntos = contorno.map(proyeccion.aMetros);
-      const lados = puntos.map((b, i) => [puntos.at(i - 1) ?? b, b] as const);
-      const cruces = lados.filter(
-        ([a, b]) =>
-          a.z > pie.z !== b.z > pie.z && pie.x < ((b.x - a.x) * (pie.z - a.z)) / (b.z - a.z) + a.x,
-      );
-      expect(cruces.length % 2, id).toBe(0);
-      expect(Math.min(...lados.map(([a, b]) => aLaLinea(pie, a, b))), id).toBeGreaterThan(0.4);
+      const borde = contorno.map(proyeccion.aMetros);
+      expect(rodea(borde, pie), id).toBe(false);
+      expect(metrosALinea(pie, [...borde, ...borde.slice(0, 1)]), id).toBeGreaterThan(0.4);
     }
   }
 });
-
-/** Metros de un punto a un pedazo de línea. */
-function aLaLinea(punto: Punto, a: Punto, b: Punto): number {
-  const [dx, dz] = [b.x - a.x, b.z - a.z];
-  const parte = ((punto.x - a.x) * dx + (punto.z - a.z) * dz) / (dx * dx + dz * dz || 1);
-  const t = Math.min(Math.max(parte, 0), 1);
-  return Math.hypot(punto.x - a.x - dx * t, punto.z - a.z - dz * t);
-}

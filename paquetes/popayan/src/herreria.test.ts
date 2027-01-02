@@ -1,29 +1,23 @@
 import {
   apoyarCasas,
   avanzar,
-  crearArriba,
   crearCalles,
-  crearChoques,
   crearChoquesDeCalzada,
   crearFirme,
   crearMundo,
-  crearProyeccion,
-  crearRelieve,
   type Mundo,
+  metrosEntre,
   type Punto,
-  reunirEstorbos,
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { POR_LA_CARRERA } from './fachadas/casa-mosquera.ts';
 import { enLaPlanta, type Metros, PISO } from './fachadas/herreria-planta.ts';
 import { popayan } from './index.ts';
 import { HASTA_EL_PISO, objetosDeLaCasaMosquera } from './objetos/casa-mosquera.ts';
+import { alturasDe, caminar, choques, inicio, MONOPATIN, saltoMayor } from './pruebas/calle.ts';
+import { proyeccion, relieve } from './pruebas/ciudad.ts';
 import { hondonada } from './terreno.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
-const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion));
-const arriba = crearArriba(relieve);
 const trazadoDe = (id: string) =>
   (popayan.vias.find((via) => via.id === id)?.trazado ?? []).map(proyeccion.aMetros);
 
@@ -33,34 +27,11 @@ const HACIA_LA_CALLE_1 = trazadoDe('via-713170436');
 const [ALTO, CRUCE] = [SUBIDA[0], SUBIDA.at(-1)];
 if (!ALTO || !CRUCE) throw new Error('Falta la subida de la carrera 5.');
 
-const MONOPATIN = { id: -1, vehiculo: 'monopatin', tono: 0, velocidad: 0 };
-
-/** Lleva a alguien por esos puntos y devuelve por dónde pasó. */
-function llevar(
-  puntos: readonly Punto[],
-  {
-    correr,
-    monopatin,
-  }: { readonly correr: boolean; readonly monopatin?: Mundo['jugador']['monopatin'] },
-): Punto[] {
-  const [salida, ...paradas] = puntos;
-  if (!salida) throw new Error('Falta la salida.');
-  let mundo: Mundo = {
-    ...crearMundo(popayan),
-    jugador: { ...salida, rumbo: 0, ...(monopatin && { monopatin }) },
-  };
-  const huella: Punto[] = [];
-  for (const [i, parada] of paradas.entries()) {
-    const falta = () => Math.hypot(parada.x - mundo.jugador.x, parada.z - mundo.jugador.z);
-    for (let paso = 0; paso < 6000 && falta() > 0.6; paso++) {
-      const { x, z } = mundo.jugador;
-      const rumbo = Math.atan2(parada.x - x, z - parada.z);
-      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr }, { choques, arriba });
-      huella.push({ x: mundo.jugador.x, z: mundo.jugador.z });
-    }
-    expect(falta(), `parada ${i + 1}`).toBeLessThanOrEqual(0.6);
-  }
-  return huella;
+/** Lleva a alguien por esos puntos y devuelve cada paso. */
+function llevar(puntos: readonly Punto[], paseo: Parameters<typeof caminar>[1]) {
+  const { llega, pasos, demoras } = caminar(puntos, { ...paseo, margen: 0.6 });
+  expect(llega, `parada ${demoras.length + 1}`).toBe(true);
+  return pasos;
 }
 
 /** Corre una línea hacia un lado, para ir por el andén. */
@@ -103,13 +74,14 @@ describe('la subida de la carrera 5', () => {
   test.each([
     ['a pie', { correr: false }],
     ['corriendo', { correr: true }],
-    ['en monopatín', { correr: true, monopatin: MONOPATIN }],
+    [
+      'en monopatín',
+      { desde: { ...inicio, jugador: { ...inicio.jugador, monopatin: MONOPATIN } } },
+    ],
   ] as const)('se recorre %s de la calle 1 a la calle 3 y al puente, sin saltos', (_, mando) => {
     const subida = [...HACIA_LA_CALLE_1.slice(0, 2).toReversed(), ...SUBIDA.toReversed()];
     for (const camino of [subida, subida.toReversed(), [...AL_PUENTE].toReversed()]) {
-      const alturas = llevar(camino, mando).map((punto) => relieve.alturaEn(punto));
-      const saltos = alturas.slice(1).map((alto, i) => Math.abs(alto - (alturas[i] ?? alto)));
-      expect(Math.max(...saltos)).toBeLessThan(0.25);
+      expect(saltoMayor(alturasDe(llevar(camino, mando)))).toBeLessThan(0.25);
     }
   });
 
@@ -145,7 +117,7 @@ describe('en carro', () => {
         carro: { id: 0, vehiculo: 'sedan', tono: 0, velocidad: 0, timon: 0 },
       },
     };
-    const falta = () => Math.hypot(hasta.x - mundo.jugador.x, hasta.z - mundo.jugador.z);
+    const falta = () => metrosEntre(hasta, mundo.jugador);
     const alturas = [relieve.alturaEn(desde)];
     for (let paso = 0; paso < 3600 && falta() > 4; paso++) {
       const vuelta = rumboHacia(mundo.jugador) - mundo.jugador.rumbo;
@@ -155,8 +127,7 @@ describe('en carro', () => {
     }
     expect(falta()).toBeLessThanOrEqual(4);
     expect(Math.abs((alturas.at(-1) ?? 0) - (alturas[0] ?? 0))).toBeGreaterThan(5.5);
-    const saltos = alturas.slice(1).map((alto, i) => Math.abs(alto - (alturas[i] ?? alto)));
-    expect(Math.max(...saltos)).toBeLessThan(0.1);
+    expect(saltoMayor(alturas)).toBeLessThan(0.1);
   });
 
   test('la subida, el cruce y la calle 2 dejan pasar un carro', () => {

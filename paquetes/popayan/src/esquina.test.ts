@@ -1,18 +1,8 @@
-import {
-  crearChoques,
-  crearHombro,
-  crearProyeccion,
-  crearRelieve,
-  NO_CABE,
-  RADIO_JUGADOR,
-  reunirEstorbos,
-} from '@popatown/core';
+import { crearHombro, NO_CABE, RADIO_JUGADOR } from '@popatown/core';
 import { expect, test } from 'vitest';
-import { popayan } from './index.ts';
+import { choques } from './pruebas/calle.ts';
+import { relieve } from './pruebas/ciudad.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
-const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion));
 const CUADRO = 1 / 60;
 /** Radianes por segundo que gira quien juega con el pulgar. */
 const GIRA = 1.9;

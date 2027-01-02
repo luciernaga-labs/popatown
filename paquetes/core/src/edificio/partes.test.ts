@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Edificio, Estilo, Fachada } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
-import { type Anillo, giro } from '../malla/poligonos.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { SIN_COLOR } from '../pruebas/ciudad.ts';
+import { cuadrado as caja, proyeccion, SIN_COLOR } from '../pruebas/ciudad.ts';
+import { areaDe as area, verticesDe } from '../pruebas/medir.ts';
 import { ponerEdificio } from './edificio.ts';
 import { frentesDe, partir, tramoDe } from './partes.ts';
 
@@ -13,16 +12,6 @@ const estilo: Estilo = {
   alturaPiso: 4,
   colores: { ...SIN_COLOR, muro: 0x000001, techo: TEJA },
 };
-const proyeccion = crearProyeccion([0, 0]);
-/** Un rectángulo en metros: x hacia el oriente y z hacia el sur. */
-const caja = (x0: number, z0: number, x1: number, z1: number) =>
-  [
-    { x: x0, z: z0 },
-    { x: x1, z: z0 },
-    { x: x1, z: z1 },
-    { x: x0, z: z1 },
-  ].map(proyeccion.aCoordenada);
-
 const casa = (fachada: Fachada, patio = false): Edificio => ({
   id: 'casa',
   contorno: caja(0, 0, 30, 20),
@@ -34,19 +23,11 @@ const frentes = [{ mira: 'norte', pisos: [{ vano: 'puerta', cantidad: 2 }] }] as
 const torre = { contorno: caja(0, 0, 8, 20), altura: 14, techo: 'plano', frentes } as const;
 const conTorre = casa({ techo: 'teja', frentes, cuerpos: [torre] });
 
-const area = (anillos: readonly Anillo[]) =>
-  anillos.reduce((suma, anillo) => suma + giro(anillo) / 2, 0);
-
 function dibujar(edificio: Edificio) {
   const malla = new Malla();
   ponerEdificio(malla, edificio, estilo, proyeccion);
   expect([...malla.posiciones, ...malla.normales].every(Number.isFinite)).toBe(true);
-  return Array.from({ length: malla.posiciones.length / 3 }, (_, i) => ({
-    x: malla.posiciones[i * 3] ?? 0,
-    y: malla.posiciones[i * 3 + 1] ?? 0,
-    z: malla.posiciones[i * 3 + 2] ?? 0,
-    color: Math.round((malla.colores[i * 3 + 2] ?? 0) * 255),
-  }));
+  return verticesDe(malla);
 }
 
 test('un cuerpo que no cae justo sobre el borde no deja un alero suelto por delante', () => {

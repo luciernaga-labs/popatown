@@ -1,93 +1,60 @@
 import {
   avanzar,
   crearChoques,
-  crearMundo,
-  crearProyeccion,
-  crearRelieve,
   type Estorbos,
   estorbosDe,
-  type Mundo,
+  metrosALinea,
+  metrosEntre,
   nivelEn,
-  PASO,
   type Punto,
   ponerHora,
   RADIO_JUGADOR,
-  reunirEstorbos,
+  rumboA,
   SUBIDA_MAXIMA,
   solidosDe,
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { popayan } from './index.ts';
+import {
+  caminar,
+  choques as cerrados,
+  conTodo,
+  estorbos as deCiudad,
+  inicio,
+  metidoEn,
+  saltoMayor,
+} from './pruebas/calle.ts';
+import { p, proyeccion, relieve } from './pruebas/ciudad.ts';
 import { anillo } from './suelo/parque-caldas.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
 const { partes: suelo } = relieve;
-const deCiudad = reunirEstorbos(popayan, relieve, proyeccion);
 const { negocios } = deCiudad;
-/** Con todos los negocios abiertos y toda la gente: es cuando más estorba la ciudad. */
-const estorbos: Estorbos = {
-  muros: deCiudad.muros,
-  postes: [...deCiudad.postes, ...deCiudad.personas, ...negocios.flatMap(({ postes }) => postes)],
-};
-const choques = crearChoques(estorbos);
-const cerrados = crearChoques(deCiudad);
-const inicio = crearMundo(popayan);
+const choques = crearChoques(conTodo);
 
-/** Camina derecho a cada punto y devuelve lo que se demoró y todo lo que pisó. */
-function recorrer(
-  puntos: readonly Punto[],
-  correr = false,
-  desde: Punto = inicio.jugador,
-  con = choques,
-) {
-  let mundo: Mundo = { ...inicio, jugador: { ...inicio.jugador, ...desde } };
-  const pisadas: Punto[] = [mundo.jugador];
-  const llegadas = puntos.map((punto) => {
-    const desde = mundo.jugador;
-    const directo = Math.hypot(punto.x - desde.x, punto.z - desde.z) / (correr ? 5.25 : 1.7);
-    const antes = mundo.paso;
-    // Medio metro de margen: el punto puede caer sobre un poste.
-    while (Math.hypot(punto.x - mundo.jugador.x, punto.z - mundo.jugador.z) > 0.5) {
-      const { x, z } = mundo.jugador;
-      const rumbo = Math.atan2(punto.x - x, z - punto.z);
-      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr }, { choques: con });
-      pisadas.push(mundo.jugador);
-      if ((mundo.paso - antes) * PASO > directo * 2 + 3) return Number.POSITIVE_INFINITY;
-    }
-    return ((mundo.paso - antes) * PASO) / directo;
-  });
-  return { llegadas, pisadas };
-}
+/** Lo que queda a menos de esos metros. */
+const cercaDe = (en: Punto, metros: number): Estorbos => ({
+  muros: conTodo.muros.filter((muro) => metrosALinea(en, muro) < metros),
+  postes: conTodo.postes.filter(({ centro, radio }) => metrosEntre(en, centro) - radio < metros),
+});
 
-/** Metros que el jugador se mete en el estorbo más cercano; negativo si le sobra espacio. */
-const metidoEn = ({ x, z }: Punto, { muros, postes }: Estorbos = estorbos) =>
-  Math.max(
-    ...muros.map(([a, b]) => {
-      const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const parte = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
-      const t = Math.min(Math.max(parte, 0), 1);
-      return RADIO_JUGADOR - Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
-    }),
-    ...postes.map(
-      ({ centro, radio }) => RADIO_JUGADOR + radio - Math.hypot(centro.x - x, centro.z - z),
-    ),
-  );
+/** Metros. El punto puede caer sobre un poste. */
+const MARGEN = 0.5;
+const DESPACIO = { correr: false, con: { choques }, margen: MARGEN };
 
 describe('caminar por el parque', () => {
   test('empieza en un sitio despejado, a ras de piso', () => {
-    expect(metidoEn(inicio.jugador)).toBeLessThan(-1);
+    expect(metidoEn(inicio.jugador, conTodo)).toBeLessThan(-1);
     expect(nivelEn(suelo, inicio.jugador)).toBe(0);
   });
 
   test('arranca mirando a la Catedral, sin nada que la tape', () => {
     const catedral = popayan.edificios.find(({ id }) => id === 'edificio-197016003');
-    const { x, z, rumbo } = inicio.jugador;
+    const { jugador } = inicio;
     /** Grados a la derecha de la mirada, y metros. */
     const ver = (punto: Punto) => {
-      const giro = Math.atan2(punto.x - x, z - punto.z) - rumbo;
+      const giro = rumboA(jugador, punto) - jugador.rumbo;
       const grados = (Math.atan2(Math.sin(giro), Math.cos(giro)) * 180) / Math.PI;
-      return { grados, lejos: Math.hypot(punto.x - x, punto.z - z) };
+      return { grados, lejos: metrosEntre(punto, jugador) };
     };
     // La fachada va entre las dos primeras esquinas del contorno.
     const [a, b] = (catedral?.contorno ?? []).slice(0, 2).map((en) => ver(proyeccion.aMetros(en)));
@@ -118,24 +85,26 @@ describe('caminar por el parque', () => {
       x: x * 0.93,
       z: z * 0.93,
     }));
-    const { llegadas, pisadas } = recorrer(vuelta, correr, inicio.jugador, con);
+    const estorbos = con === choques ? conTodo : deCiudad;
+    const { llega, pasos, demoras } = caminar([inicio.jugador, ...vuelta], {
+      correr,
+      con: { choques: con },
+      margen: MARGEN,
+    });
     expect(vuelta).toHaveLength(5);
-    expect(Math.max(...llegadas)).toBeLessThan(1.4);
-    for (const pisada of pisadas.filter((_, i) => i % 20 === 0)) {
-      expect(metidoEn(pisada, con === choques ? estorbos : deCiudad)).toBeLessThan(0.01);
+    expect(llega).toBe(true);
+    expect(Math.max(...demoras)).toBeLessThan(1.4);
+    for (const { jugador } of pasos.filter((_, i) => i % 20 === 0)) {
+      expect(metidoEn(jugador, estorbos)).toBeLessThan(0.01);
     }
   });
 
   test('atraviesa las jardineras y nunca encuentra un escalón que no se pueda subir', () => {
-    const { llegadas, pisadas } = recorrer([
-      { x: 38, z: -14 },
-      { x: -38, z: -14 },
-    ]);
-    const niveles = pisadas.map((pisada) => nivelEn(suelo, pisada));
-    const escalones = niveles.map((nivel, i) => Math.abs(nivel - (niveles[i - 1] ?? nivel)));
-    expect(Math.max(...llegadas)).toBeLessThan(2);
+    const { llega, pasos } = caminar([inicio.jugador, p(38, -14), p(-38, -14)], DESPACIO);
+    expect(llega).toBe(true);
+    const niveles = pasos.map(({ jugador }) => nivelEn(suelo, jugador));
     expect(Math.max(...niveles)).toBeGreaterThan(0.25);
-    expect(Math.max(...escalones)).toBeLessThanOrEqual(SUBIDA_MAXIMA);
+    expect(saltoMayor(niveles)).toBeLessThanOrEqual(SUBIDA_MAXIMA);
     expect(Math.max(...suelo.map(({ nivel }) => nivel))).toBeLessThanOrEqual(SUBIDA_MAXIMA);
   });
 
@@ -164,18 +133,19 @@ describe('caminar por el parque', () => {
     }
   });
 
-  test('los corredores de los dos bancos se caminan derecho', () => {
+  test.each([
     // Desde el costado de la Alcaldía, entre el muro y los pilares, hasta el final del portal del Banco de Occidente.
-    const { llegadas, pisadas } = recorrer([{ x: 43.6, z: 48.8 }], false, { x: 58.3, z: 5.2 });
-    expect(Math.max(...llegadas)).toBeLessThan(1.1);
-    for (const pisada of pisadas) expect(metidoEn(pisada)).toBeLessThan(0.01);
-  });
-
-  test('la Alcaldía va a ras de las columnas de Bancolombia', () => {
-    // En línea recta por el andén, pegado al muro y a los pilares.
-    const { llegadas, pisadas } = recorrer([{ x: 48.6, z: 27.5 }], false, { x: 68.2, z: -31 });
-    expect(Math.max(...llegadas)).toBeLessThan(1.1);
-    for (const pisada of pisadas) expect(metidoEn(pisada)).toBeLessThan(0.01);
+    ['los corredores de los dos bancos', p(58.3, 5.2), p(43.6, 48.8)],
+    [
+      'el andén de la Alcaldía a Bancolombia, pegado al muro y a los pilares',
+      p(68.2, -31),
+      p(48.6, 27.5),
+    ],
+  ])('se camina derecho por %s', (_, desde, hasta) => {
+    const { llega, pasos, demoras } = caminar([desde, hasta], DESPACIO);
+    expect(llega).toBe(true);
+    expect(Math.max(...demoras)).toBeLessThan(1.1);
+    for (const { jugador } of pasos) expect(metidoEn(jugador, conTodo)).toBeLessThan(0.01);
   });
 
   test('bancas, faroles, monumento, puestos y troncos no se atraviesan', () => {
@@ -189,14 +159,7 @@ describe('caminar por el parque', () => {
     expect(redondos.length).toBeGreaterThan(150);
     for (const { centro, radio } of redondos) {
       // Lo que queda a más de seis metros no puede tocar ninguno de los ocho puntos de salida.
-      const cerca = {
-        muros: estorbos.muros.filter(
-          (muro) => metidoEn(centro, { muros: [muro], postes: [] }) > -6,
-        ),
-        postes: estorbos.postes.filter(
-          (poste) => metidoEn(centro, { muros: [], postes: [poste] }) > -6,
-        ),
-      };
+      const cerca = cercaDe(centro, 6);
       for (let i = 0; i < 8; i++) {
         const angulo = (i * Math.PI) / 4;
         const desde = {
@@ -205,9 +168,7 @@ describe('caminar por el parque', () => {
         };
         if (metidoEn(desde, cerca) > 0) continue;
         const llega = choques.mover(desde, centro, RADIO_JUGADOR);
-        expect(Math.hypot(llega.x - centro.x, llega.z - centro.z)).toBeGreaterThan(
-          radio + RADIO_JUGADOR - 0.01,
-        );
+        expect(metrosEntre(llega, centro)).toBeGreaterThan(radio + RADIO_JUGADOR - 0.01);
       }
     }
   });
@@ -249,7 +210,7 @@ describe('caminar por el parque', () => {
       mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: true }, { choques });
       const { x, z } = mundo.jugador;
       visitados.add(`${Math.round(x / 10)},${Math.round(z / 10)}`);
-      if (i % 100 === 0) expect(metidoEn(mundo.jugador)).toBeLessThan(0.01);
+      if (i % 100 === 0) expect(metidoEn(mundo.jugador, conTodo)).toBeLessThan(0.01);
     }
     expect(visitados.size).toBeGreaterThan(40);
   });

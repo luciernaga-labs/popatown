@@ -1,14 +1,9 @@
 import { expect, test } from 'vitest';
 import type { Anillo } from '../malla/poligonos.ts';
+import { areaDe } from '../pruebas/medir.ts';
 import { tramosDe } from './eje.ts';
 
-const area = (anillo: Anillo) =>
-  Math.abs(
-    anillo.reduce((suma, a, i) => {
-      const b = anillo[(i + 1) % anillo.length] ?? a;
-      return suma + a.x * b.z - b.x * a.z;
-    }, 0) / 2,
-  );
+const area = (anillo: Anillo) => Math.abs(areaDe([anillo]));
 const cuadrado = (x: number, z: number, lado: number): Anillo => [
   { x, z },
   { x: x + lado, z },

@@ -3,7 +3,8 @@ import type { Edificio, Estilo, Frente } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
 import { type Anillo, desplazar, orientar, triangular } from '../malla/poligonos.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { SIN_COLOR } from '../pruebas/ciudad.ts';
+import { proyeccion, SIN_COLOR } from '../pruebas/ciudad.ts';
+import { verticesDe } from '../pruebas/medir.ts';
 import { ponerEdificio } from './edificio.ts';
 import { ponerPisos, repartir } from './fachada.ts';
 import { buscarTramos } from './tramo.ts';
@@ -72,11 +73,7 @@ describe('detalles del frente', () => {
     const malla = new Malla();
     const tramos = buscarTramos(contorno, 'norte');
     ponerPisos(malla, tramos, { mira: 'norte', ...frente }, { altura: 8, libre: 7.6 }, estilo);
-    return Array.from({ length: malla.posiciones.length / 3 }, (_, i) => ({
-      x: malla.posiciones[i * 3] ?? 0,
-      y: malla.posiciones[i * 3 + 1] ?? 0,
-      color: Math.round((malla.colores[i * 3 + 2] ?? 0) * 255),
-    })).filter((punto) => punto.color === color);
+    return verticesDe(malla).filter((punto) => punto.color === color);
   };
   const mayor = (puntos: { y: number }[]) => Math.max(...puntos.map(({ y }) => y));
 
@@ -222,9 +219,7 @@ describe('un muro con huecos', () => {
 });
 
 test('un cuerpo que vuela tiene cielo raso solo donde nada lo sostiene', () => {
-  const nada = { cielo: 0, suelo: 0, via: 0, techo: 0, carpinteria: 0, hierro: 0, piedra: 0 };
-  const estilo: Estilo = { pisosPorDefecto: 2, alturaPiso: 3, colores: { ...nada, muro: 1 } };
-  const proyeccion = crearProyeccion([0, 0]);
+  const estilo: Estilo = { pisosPorDefecto: 2, alturaPiso: 3, colores: { ...SIN_COLOR, muro: 1 } };
   const contorno = (fondo: number) =>
     [
       [0, 0],

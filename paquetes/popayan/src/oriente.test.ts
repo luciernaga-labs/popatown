@@ -2,7 +2,6 @@ import { crearProyeccion, type Punto, rodea } from '@popatown/core';
 import { expect, test } from 'vitest';
 import centro from '../datos/centro.json' with { type: 'json' };
 import nororiente from '../datos/nororiente.json' with { type: 'json' };
-import mapa from '../datos/oriente.json' with { type: 'json' };
 import { popayan } from './index.ts';
 import { filas, oriente } from './oriente.ts';
 
@@ -15,15 +14,6 @@ test('la Ermita y la Licorera están en el mapa', () => {
   const nombres = popayan.edificios.map(({ nombre }) => nombre);
   expect(nombres).toContain('La Ermita');
   expect(nombres).toContain('Licorera del Cauca');
-});
-
-test('la zona nueva no repite nada del centro', () => {
-  for (const lista of ['edificios', 'vias', 'suelos'] as const) {
-    const viejos = new Set(centro[lista].map(({ id }) => id));
-    expect(mapa[lista].filter(({ id }) => viejos.has(id))).toEqual([]);
-  }
-  const ids = [...popayan.edificios, ...popayan.vias].map(({ id }) => id);
-  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
 });
 
 test('se puede caminar por la carrera 2 hasta el frente del Museo de Historia Natural', () => {

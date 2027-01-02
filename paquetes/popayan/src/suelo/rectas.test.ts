@@ -1,10 +1,15 @@
-import { crearProyeccion, crearRelieve, type Punto, repartirSuelo, restar } from '@popatown/core';
+import {
+  metrosEntre as distancia,
+  metrosALinea,
+  type Punto,
+  repartirSuelo,
+  restar,
+} from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from '../index.ts';
+import { proyeccion, relieve } from '../pruebas/ciudad.ts';
 import { sinPintura } from './medir.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const distancia = (a: Punto, b: Punto) => Math.hypot(b.x - a.x, b.z - a.z);
 /** Metros. En la boca de un cruce la calle se puede correr hacia un lado: eso lo mide `continuas.test.ts`. */
 const EN_LA_BOCA = 6;
 /** De esquina a esquina. */
@@ -146,7 +151,9 @@ test('en el centro el bordillo no da escalones, menos donde una casa se sale', (
       const esEscalon =
         largo > 0.45 && largo < 2 && entra * sale < 0 && (menor ?? 0) > 25 && (mayor ?? 0) < 150;
       const pegado = () =>
-        casas.some((casa) => [a, b].some((p) => lejania(casa, p) < PEGADO_A_UNA_CASA));
+        casas.some((casa) =>
+          [a, b].some((p) => metrosALinea(p, [...casa, ...casa.slice(0, 1)]) < PEGADO_A_UNA_CASA),
+        );
       return esEscalon && !pegado() ? [`${sitio(a)}: ${largo.toFixed(2)} m`] : [];
     }),
   );
@@ -155,7 +162,6 @@ test('en el centro el bordillo no da escalones, menos donde una casa se sale', (
 });
 
 test('las calles suben parejo: ni caen de lado ni cambian de pendiente de golpe', () => {
-  const relieve = crearRelieve(popayan, proyeccion);
   const PASO = 2;
   const bruscas = calles.flatMap(({ nombre, ancho, eje }) =>
     eje.slice(1).flatMap((b, i) => {
@@ -180,16 +186,3 @@ test('las calles suben parejo: ni caen de lado ni cambian de pendiente de golpe'
   );
   expect(bruscas).toEqual([]);
 });
-
-/** Metros de un punto al borde de la casa. */
-function lejania(anillo: readonly Punto[], { x, z }: Punto): number {
-  return Math.min(
-    ...anillo.map((a, i) => {
-      const b = anillo[(i + 1) % anillo.length] ?? a;
-      const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const avance = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
-      const t = Math.max(0, Math.min(1, avance));
-      return Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
-    }),
-  );
-}
