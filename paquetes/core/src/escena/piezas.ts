@@ -26,9 +26,9 @@ const deUnColor = (color: number): Tres => [color, color, color];
 /** El fondo cambia menos que el ancho: así nadie parece un barril. */
 const delTronco = ({ ancho }: Aspecto): Escala => [ancho, 1, 0.5 + ancho / 2];
 const deExtremidad = ({ grosor }: Aspecto): Escala => [grosor, 1, grosor];
-/** La pantaloneta va suelta: si queda al ras de la rodilla, el ruedo sale dentado. */
+/** La pantaloneta va suelta: si queda al ras de la rodilla, el ruedo sale dentado. Bajo la falda no hay tela que abulte. */
 const delMuslo = ({ grosor, falda, pantaloneta }: Aspecto): Escala => {
-  const ancho = grosor * (pantaloneta && !falda ? 1.16 : 1);
+  const ancho = grosor * (falda ? 0.82 : pantaloneta ? 1.12 : 1);
   return [ancho, 1, ancho];
 };
 const igual = (): Escala => [1, 1, 1];
@@ -150,6 +150,7 @@ const DE_CERCA: readonly Pieza<ParteDeCerca>[] = [
 /** Los peinados que de lejos se ven igual que otro. */
 const PEINADO_DE_LEJOS: Readonly<Partial<Record<Aspecto['peinado'], readonly string[]>>> = {
   crespo: ['corto'],
+  copete: ['corto'],
   medio: ['corto', 'largo'],
   largo: ['corto', 'largo'],
   cola: ['corto', 'cola'],
@@ -161,11 +162,10 @@ const PEINADO_DE_LEJOS: Readonly<Partial<Record<Aspecto['peinado'], readonly str
 const tubo =
   (radio: number, largo: number) =>
   ({ grosor }: Aspecto): Escala => [radio * grosor, largo, radio * grosor];
-const muslo = tubo(0.047, CUERPO.muslo);
 
 type ParteDeLejos = keyof ReturnType<typeof crearPartesDeLejos>;
 const DE_LEJOS: readonly Pieza<ParteDeLejos>[] = [
-  { ...tronco, opciones: ({ carga }) => (carga ? [carga.tipo] : []) },
+  { ...tronco, opciones: ({ carga, ropa }) => [ropa, ...(carga ? [carga.tipo] : [])] },
   {
     ...cabeza,
     opciones: ({ peinado, tocado }) => [
@@ -179,7 +179,7 @@ const DE_LEJOS: readonly Pieza<ParteDeLejos>[] = [
     par: true,
     huesos: ({ muslos }) => muslos,
     colores: delMusloDe,
-    escala: muslo,
+    escala: (aspecto) => tubo(aspecto.falda ? 0.039 : 0.046, CUERPO.muslo)(aspecto),
   },
   {
     parte: 'miembro',

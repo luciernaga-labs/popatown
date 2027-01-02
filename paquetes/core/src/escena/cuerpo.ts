@@ -1,22 +1,23 @@
 import type { BufferGeometry } from 'three';
 import { CUERPO, type Postura } from '../gente/andar.ts';
 import type { Vector } from '../malla/malla.ts';
-import { armarParte, aro, envolver, juntar, pintar, tender } from './arcilla.ts';
+import { armarParte, aro, envolver, juntar, pintar, sombrear, tender } from './arcilla.ts';
 import { cabezaDeCerca } from './cabeza.ts';
 import { CAMBIOS, troncoDeCerca } from './torso.ts';
 
 const { muslo, pierna, tobillo, talon, punta, brazo } = CUERPO;
-const BORDE_FALDA = { radio: 0.13, y: -0.225, fondo: 0.86 };
+/** Amplia abajo: así las piernas caben con el paso largo sin estirar la pretina. */
+const BORDE_FALDA = { radio: 0.136, y: -0.225, fondo: 1.08 };
 
 /** Cuánto se abre la falda hacia adelante y atrás para que la pierna no la atraviese. */
 export function abrirFalda({ sentada, tronco, muslos }: Postura): number {
   // Sentada, la tela descansa sobre las piernas.
-  if (sentada) return 0.55;
+  if (sentada) return 0.5;
   const { radio, y, fondo } = BORDE_FALDA;
   const [x, , z] = tronco.frente;
   const inclinaciones = muslos.map(({ arriba }) => Math.abs(arriba[0] * x + arriba[2] * z));
-  const pierna = Math.max(...inclinaciones) * -y + 0.055;
-  return Math.min(Math.max(pierna / (radio * fondo), 1), 1.4);
+  const pierna = Math.max(...inclinaciones) * -y + 0.046;
+  return Math.min(Math.max(pierna / (radio * fondo), 1), 1.2);
 }
 
 /*
@@ -27,48 +28,53 @@ export function abrirFalda({ sentada, tronco, muslos }: Postura): number {
 /** Con pliegues, y más clara donde sobresalen. */
 export const falda = (lados: number, plisada: boolean): BufferGeometry => {
   const altos = [
-    [BORDE_FALDA.y, BORDE_FALDA.radio],
-    [-0.15, 0.123],
-    [-0.08, 0.1155],
-    [-0.03, 0.109],
-    [0.012, 0.102],
-    // La pretina se cierra sobre la camisa.
-    [0.03, 0.0935],
+    [BORDE_FALDA.y, BORDE_FALDA.radio, BORDE_FALDA.fondo],
+    [-0.15, 0.1255, 1.02],
+    [-0.085, 0.1145, 0.96],
+    [-0.03, 0.1085, 0.91],
+    [0.012, 0.103, 0.88],
+    // La pretina va sobre la camisa y se cierra hacia adentro.
+    [0.036, 0.0975, 0.84],
+    [0.037, 0.083, 0.7],
   ] as const;
-  return pintar(
+  const tela = pintar(
     tender(
-      altos.map(([y, radio], fila) =>
+      altos.map(([y, radio, fondo], fila) =>
         Array.from({ length: lados }, (_, i): Vector => {
           const angulo = (i / lados) * Math.PI * 2;
           const hondo = plisada && i % 2 === 1 ? 1 - 0.05 * Math.max(1 - fila / 4, 0) : 1;
-          return [
-            Math.sin(angulo) * radio * hondo,
-            y,
-            Math.cos(angulo) * radio * hondo * BORDE_FALDA.fondo,
-          ];
+          // Abajo es más cuadrada que un óvalo: las rodillas caben en las esquinas.
+          const esquina = 1 + 0.13 * Math.abs(Math.sin(angulo * 2)) * Math.max(1 - fila / 3, 0);
+          const lejos = radio * hondo * esquina;
+          return [Math.sin(angulo) * lejos, y, Math.cos(angulo) * lejos * fondo];
         }),
       ),
       true,
     ),
     'primero',
   );
+  // El fondo de cada pliegue queda en sombra.
+  return sombrear(tela, (x, y, z) => {
+    const hondo = plisada ? 0.5 - 0.5 * Math.cos((Math.atan2(x, z) * lados) / 2) : 0;
+    return 1 - 0.2 * hondo * Math.min((0.03 - y) / 0.1, 1);
+  });
 };
 
 // Las extremidades. Las de cerca llevan ropa y piel aparte.
 
 /** Desde esa altura hacia abajo, el brazo ya no tiene manga corta. */
-const FIN_DE_MANGA = -0.098;
+const FIN_DE_MANGA = -0.106;
 
 const brazoDeCerca = () =>
   armarParte(
     pintar(
       envolver(
         [
-          aro(-0.06, 0.0312, 0.0335),
-          aro(-0.025, 0.0295, 0.0345),
-          aro(0, 0.0245, 0.032),
-          aro(0.011, 0.016, 0.0235),
-          aro(0.016, 0.006, 0.009),
+          aro(-0.06, 0.0295, 0.0325),
+          aro(-0.034, 0.03, 0.0345),
+          aro(-0.014, 0.0272, 0.0335),
+          aro(-0.001, 0.0198, 0.0272),
+          aro(0.006, 0.0085, 0.013),
         ],
         { lados: 8, cierraArriba: true },
       ),
@@ -81,35 +87,39 @@ const brazoDeCerca = () =>
             [
               // El ruedo, y por dentro más oscuro.
               aro(FIN_DE_MANGA + 0.012, 0.024),
-              aro(FIN_DE_MANGA, 0.033, 0.0345),
-              aro(-0.06, 0.0312, 0.0335),
+              aro(FIN_DE_MANGA, 0.0306, 0.0326),
+              aro(-0.06, 0.0295, 0.0325),
             ],
             { lados: 8 },
           ),
           'primero',
         ),
-        pintar(
-          envolver(
-            [
-              aro(-brazo - 0.018, 0.01),
-              aro(-brazo - 0.009, 0.0205),
-              aro(-brazo + 0.006, 0.0245),
-              aro(-0.12, 0.0262, 0.0272),
-              aro(-0.082, 0.0275, 0.029),
-            ],
-            { lados: 8, cierraAbajo: true },
+        sombrear(
+          pintar(
+            envolver(
+              [
+                aro(-brazo - 0.018, 0.01),
+                aro(-brazo - 0.009, 0.02),
+                aro(-brazo + 0.004, 0.024, 0.0247),
+                aro(-0.122, 0.0258, 0.0268),
+                aro(-0.1, 0.0268, 0.0284),
+              ],
+              { lados: 8, cierraAbajo: true },
+            ),
+            'segundo',
           ),
-          'segundo',
+          // La sombra de la manga.
+          (_, y) => 1 - 0.34 * Math.min(Math.max((y + 0.134) / 0.034, 0), 1),
         ),
       ),
       larga: pintar(
         envolver(
           [
-            aro(-brazo - 0.02, 0.01),
-            aro(-brazo - 0.01, 0.0225),
-            aro(-brazo + 0.006, 0.0272, 0.0278),
-            aro(-0.1, 0.0296, 0.0312),
-            aro(-0.06, 0.0312, 0.0335),
+            aro(-brazo - 0.019, 0.01),
+            aro(-brazo - 0.01, 0.0215),
+            aro(-brazo + 0.004, 0.0258, 0.0268),
+            aro(-0.1, 0.0278, 0.0298),
+            aro(-0.06, 0.0295, 0.0325),
           ],
           { lados: 8, cierraAbajo: true },
         ),
@@ -123,18 +133,30 @@ const mano = () =>
     pintar(
       envolver(
         [
-          aro(-0.236, 0.003, 0.006, 0.005, 0.004),
-          aro(-0.229, 0.0068, 0.0125, 0.011, 0.004),
-          aro(-0.21, 0.0085, 0.0165, 0.0155, 0.003),
-          aro(-0.19, 0.0098, 0.018, 0.018, 0.001),
-          aro(-0.17, 0.0108, 0.0175, 0.0175),
-          aro(-0.152, 0.0115, 0.0135),
-          aro(-0.138, 0.0125, 0.0135),
+          aro(-0.2, 0.0074, 0.0165, 0.0165),
+          aro(-0.18, 0.0098, 0.0182, 0.0175),
+          aro(-0.158, 0.0112, 0.0158),
+          aro(-0.138, 0.0122, 0.0135),
         ],
-        { lados: 8, cierraAbajo: true },
+        { lados: 8, cuadrada: 2.4, cierraAbajo: true },
       ),
       'segundo',
     ),
+    // Los dedos, del índice al meñique.
+    ...[0.225, 0.234, 0.231, 0.22].map((largo, i) => {
+      const z = 0.0128 - i * 0.0086;
+      return pintar(
+        envolver(
+          [
+            aro(-largo, 0.0026, 0.0026, 0.0026, z * 0.9 + 0.003),
+            aro(-largo + 0.008, 0.0046, 0.0044, 0.0044, z * 0.94 + 0.002),
+            aro(-0.192, 0.0062, 0.0049, 0.0049, z),
+          ],
+          { lados: 4, cierraAbajo: true },
+        ),
+        'segundo',
+      );
+    }),
     // El pulgar, hacia adelante.
     pintar(
       envolver(
@@ -159,9 +181,9 @@ const antebrazoDeCerca = () =>
             aro(-0.145, 0.0125, 0.014),
             aro(-0.11, 0.0172, 0.0182),
             aro(-0.055, 0.0232, 0.0238),
-            aro(-0.012, 0.0246, 0.025),
-            aro(0.006, 0.023, 0.0235),
-            aro(0.018, 0.012, 0.012),
+            aro(-0.012, 0.0248, 0.0254),
+            aro(0.008, 0.0246, 0.0252),
+            aro(0.02, 0.0135, 0.0135),
           ],
           { lados: 8, cierraArriba: true },
         ),
@@ -171,20 +193,22 @@ const antebrazoDeCerca = () =>
     ),
     {
       // El puño de una manga larga, más ancho que la muñeca.
-      puno: pintar(
-        envolver(
-          [
-            aro(-0.146, 0.013, 0.015),
-            aro(-0.149, 0.019, 0.0205),
-            aro(-0.128, 0.0195, 0.021),
-            aro(-0.06, 0.0262, 0.0268),
-            aro(-0.005, 0.0272, 0.0278),
-            aro(0.012, 0.0225, 0.023),
-          ],
-          { lados: 8 },
+      puno: sombrear(
+        pintar(
+          envolver(
+            [
+              aro(-0.146, 0.013, 0.015),
+              aro(-0.149, 0.019, 0.0205),
+              aro(-0.128, 0.0198, 0.0213),
+              aro(-0.06, 0.0256, 0.0264),
+              aro(-0.008, 0.0264, 0.0274),
+              aro(0.008, 0.0262, 0.0272),
+            ],
+            { lados: 8 },
+          ),
+          'primero',
         ),
-        'primero',
-        0xf0f0f0,
+        (_, y) => (y < -0.14 ? 0.82 : 1),
       ),
       celular: pintar(
         envolver(
@@ -207,7 +231,7 @@ const antebrazoDeCerca = () =>
   );
 
 /** Con falda, de aquí para abajo se ve la piel. Lo de arriba va del color de la falda: si la roza, no se nota. */
-const BAJO_LA_FALDA = -0.17;
+const BAJO_LA_FALDA = -0.19;
 
 const musloDeCerca = () =>
   armarParte(
@@ -228,9 +252,9 @@ const musloDeCerca = () =>
           [
             aro(BAJO_LA_FALDA, 0.0396, 0.0423),
             aro(-0.12, 0.0438, 0.0475),
-            aro(-0.07, 0.0465, 0.0515),
-            aro(-0.02, 0.0455, 0.053),
-            aro(0.012, 0.035, 0.044),
+            aro(-0.07, 0.045, 0.048),
+            aro(-0.02, 0.0415, 0.0445),
+            aro(0.008, 0.033, 0.036),
           ],
           { lados: 8, cierraArriba: true },
         ),

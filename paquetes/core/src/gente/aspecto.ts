@@ -1,6 +1,10 @@
 import { crearAzar } from '../azar/azar.ts';
 import type { Gente, Peinado, Personaje, Prenda, Ropa } from '../ciudad/contrato.ts';
+import { type Caja, cajaDe, seTocan } from '../malla/cajas.ts';
+import { metrosEntre } from '../mapa/medir.ts';
+import type { Punto } from '../mapa/proyeccion.ts';
 import type { Cuerpo } from './andar.ts';
+import { PASO, repartirPuntos } from './linea.ts';
 import type { Persona } from './persona.ts';
 
 export interface Aspecto extends Cuerpo {
@@ -68,6 +72,7 @@ const CON_CELULAR = 0.3;
 /** Lo que no cabe debajo de una gorra se recoge. */
 const BAJO_LA_GORRA: Readonly<Partial<Record<Peinado, Peinado>>> = {
   crespo: 'corto',
+  copete: 'corto',
   mono: 'cola',
 };
 
@@ -114,19 +119,25 @@ export function vestir(
     const zapatos = color('zapatos', personaje.zapatos ?? ZAPATOS);
     const vello = velloDe(personaje, suerte('vello'));
     const cuerpo = {
-      altura: altura * entre('altura', [0.96, 1.04]),
+      altura: altura * entre('altura', [0.945, 1.055]),
       ancho: entre('ancho', contextura.ancho),
       grosor: entre('grosor', contextura.grosor),
       barriga: entre('barriga', contextura.barriga),
       cabeza: altura < ALTO_DE_NINO ? CABEZA_DE_NINO : 1,
-      // Con la edad los pasos se acortan.
-      soltura: entre('soltura', [0.95, 1.05]) * (1 - 0.14 * (personaje.encorvado ?? 0)),
+      // Con la edad los pasos se acortan, y una falda no deja abrirlos tanto.
+      soltura:
+        entre('soltura', [0.95, 1.05]) *
+        (1 - 0.14 * (personaje.encorvado ?? 0)) *
+        (falda ? 0.92 : 1),
       braceo: entre('braceo', [0.88, 1.1]),
       peinado: (gorra === undefined ? undefined : BAJO_LA_GORRA[peinado]) ?? peinado,
       ...(vello ? { vello } : {}),
       gafas: suerte('gafas') < (personaje.gafas ?? 0),
       ropa,
-      mangaLarga: ropa === 'saco' || (ropa === 'camisa' && suerte('manga') < CAMISA_LARGA),
+      mangaLarga:
+        ropa === 'saco' ||
+        ropa === 'chaqueta' ||
+        (ropa === 'camisa' && suerte('manga') < CAMISA_LARGA),
       zapatos,
       suela: suelaDe(zapatos),
       medias: color('medias', personaje.medias ?? MEDIAS),
@@ -143,7 +154,6 @@ export function vestir(
           }),
       ...(carga ? { carga } : {}),
     };
-    const vecinas = vestidas.filter((otra) => puedenCruzarse(otra.persona, persona));
     const elegir = (intento: number): Aspecto => {
       const de = (uso: keyof typeof colores) => color(`${uso} ${intento}`, colores[uso]);
       return {
@@ -156,7 +166,10 @@ export function vestir(
     };
     let aspecto = elegir(0);
     for (let i = 1; i < INTENTOS; i++) {
-      if (!vecinas.some((otra) => mismaRopa(otra.aspecto, aspecto))) break;
+      // Primero la ropa: saber si dos se cruzan tarda mucho más.
+      const repite = (otra: Vestida) =>
+        mismaRopa(otra.aspecto, aspecto) && puedenCruzarse(otra.persona, persona);
+      if (!vestidas.some(repite)) break;
       aspecto = elegir(i);
     }
     vestidas.push({ persona, aspecto });
@@ -189,14 +202,33 @@ function escogerContextura(suerte: number) {
 
 const mismaRopa = (a: Aspecto, b: Aspecto) => a.arriba === b.arriba && a.abajo === b.abajo;
 
-/** Mira solo el centro y el alcance de cada quien: a veces dice que sí de más, nunca de menos. */
-function puedenCruzarse({ recorrido: a }: Persona, { recorrido: b }: Persona): boolean {
-  const [una, otra] = [abarcar(a), abarcar(b)];
-  return Math.hypot(una.x - otra.x, una.z - otra.z) < una.radio + otra.radio + CERCA;
+/** A veces dice que sí de más, nunca de menos. */
+function puedenCruzarse(una: Persona, otra: Persona): boolean {
+  const [a, b] = [huellaDe(una.recorrido), huellaDe(otra.recorrido)];
+  if (!seTocan(a.caja, b.caja)) return false;
+  return a.puntos.some((punto) =>
+    b.puntos.some((otro) => metrosEntre(punto, otro) < CERCA + SALTEADOS * PASO),
+  );
 }
 
-function abarcar(recorrido: Persona['recorrido']) {
-  if (recorrido.tipo === 'sitio') return { x: recorrido.x, z: recorrido.z, radio: 0 };
-  const { desde, hasta, largo } = recorrido;
-  return { x: (desde.x + hasta.x) / 2, z: (desde.z + hasta.z) / 2, radio: largo / 2 };
+/** De una ruta basta uno de cada tantos puntos. */
+const SALTEADOS = 4;
+const huellas = new WeakMap<Persona['recorrido'], { caja: Caja; puntos: readonly Punto[] }>();
+
+/** Por dónde pasa alguien, a grandes rasgos. La comparten quienes van por la misma ruta. */
+function huellaDe(recorrido: Persona['recorrido']) {
+  const suya = huellas.get(recorrido);
+  if (suya) return suya;
+  const todos =
+    recorrido.tipo === 'sitio'
+      ? [recorrido]
+      : (recorrido.linea?.puntos ?? repartirPuntos([recorrido.desde, recorrido.hasta], false));
+  const { x0, x1, z0, z1 } = cajaDe(todos);
+  const aire = CERCA / 2;
+  const nueva = {
+    caja: { x0: x0 - aire, x1: x1 + aire, z0: z0 - aire, z1: z1 + aire },
+    puntos: todos.filter((_, i) => i % SALTEADOS === 0),
+  };
+  huellas.set(recorrido, nueva);
+  return nueva;
 }

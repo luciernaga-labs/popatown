@@ -22,9 +22,9 @@ const tenis = [0xe9e6df, 0x2a2725, 0xb9bcc2, 0x9c3a42, 0x3f5f8c, 0x2a2725];
 const zapatos = [0x2a2725, 0x4a3022, 0x5f4632];
 const medias = [0xf0efea, 0x2b2d33, 0xf0efea, 0x9aa0a6];
 const deMujer = ['largo', 'medio', 'cola', 'largo', 'crespo', 'mono', 'medio', 'cola'] as const;
-const deHombre = ['corto', 'corto', 'corto', 'crespo'] as const;
+const deHombre = ['corto', 'copete', 'corto', 'crespo', 'copete'] as const;
 const deMayor = ['corto', 'calvo', 'corto', 'calvo'] as const;
-const informal = ['camiseta', 'camiseta', 'rayas', 'saco', 'camisa'] as const;
+const informal = ['camiseta', 'chaqueta', 'camiseta', 'rayas', 'saco', 'camisa'] as const;
 const bolsos = [0x3a2c24, 0x7a5638, 0x25272b, 0xa8483f, 0xcdbb98];
 
 /**
@@ -58,7 +58,7 @@ const enElParque: Gente = {
     'hombre-jean': {
       altura: 1.71,
       peinados: deHombre,
-      ropa: ['camiseta', 'camisa', 'rayas', 'saco', 'camiseta', 'camisa'],
+      ropa: ['camiseta', 'camisa', 'rayas', 'saco', 'chaqueta', 'camisa'],
       zapatos: tenis,
       medias,
       gafas: 0.16,
@@ -96,7 +96,7 @@ const enElParque: Gente = {
     estudiante: {
       altura: 1.64,
       peinados: ['corto', 'cola', 'largo', 'crespo', 'corto', 'medio'],
-      ropa: ['camiseta', 'saco', 'rayas', 'saco'],
+      ropa: ['camiseta', 'saco', 'rayas', 'chaqueta'],
       zapatos: tenis,
       medias,
       gafas: 0.22,
@@ -193,7 +193,7 @@ const enElParque: Gente = {
     oficinista: {
       altura: 1.7,
       peinados: deHombre,
-      ropa: ['camisa', 'camisa', 'saco'],
+      ropa: ['camisa', 'camisa', 'chaqueta'],
       zapatos,
       gafas: 0.3,
       bigote: 0.15,
@@ -368,7 +368,7 @@ const enElParque: Gente = {
       peso: 0,
     },
   },
-  densidad: 3,
+  densidad: 4.7,
   alcance: 75,
   semilla: 15,
   puestos: [...puestos, ...descansan, ...publicoDeBailes, ...genteDeLaPlaza],
@@ -392,7 +392,7 @@ export function poblarCalles(vias: readonly Via[]): Gente {
       vias: queSalen.map(({ id }) => id),
       senderos: senderosDelHumilladero,
       // Estimado: menos que en el parque, y cada vez menos hacia las afueras.
-      densidad: 4.9,
+      densidad: 4,
       alcance: 1500,
     },
   };

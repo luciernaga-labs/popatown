@@ -10,6 +10,7 @@ import {
   LADOS,
   type ParteDelCuerpo,
   pintar,
+  sombrear,
   tender,
 } from './arcilla.ts';
 
@@ -182,13 +183,17 @@ const boca = () =>
   );
 
 export const cuelloDe = (lados: number) =>
-  pintar(
-    envolver(
-      [aro(-0.032, 0.033, 0.022, 0.028), aro(-0.012, 0.029, 0.027), aro(0.04, 0.0275, 0.0265)],
-      { lados },
+  sombrear(
+    pintar(
+      envolver(
+        [aro(-0.032, 0.033, 0.022, 0.028), aro(-0.012, 0.029, 0.027), aro(0.04, 0.0275, 0.0265)],
+        { lados },
+      ),
+      'primero',
+      0xe8dcd6,
     ),
-    'primero',
-    0xe8dcd6,
+    // La cabeza le hace sombra.
+    (_, y) => (y > 0 ? 0.72 : 1),
   );
 
 /** Hasta dónde baja el pelo según el ángulo desde la nariz, de 0 a π. */
@@ -220,16 +225,26 @@ export function pelo(
       const sube = fila / (filas - 1);
       return Array.from({ length: lados }, (_, i): Vector => {
         const angulo = (i / lados) * Math.PI * 2;
-        const [desde, abierto] = [linea(Math.min(angulo, Math.PI * 2 - angulo)), sube ** 0.85];
+        const [desde, abierto] = [
+          linea(Math.min(angulo, Math.PI * 2 - angulo)),
+          Math.sin(sube * 1.33),
+        ];
         const y = desde + (Math.max(tope, desde) - desde) * abierto;
         const afuera = grueso(angulo, sube);
         const [x, , z] = sobreLaCabeza(y, angulo, afuera);
-        return [x, y + afuera * sube ** 2, z];
+        return [x, y + afuera * 0.8 * sube ** 2, z];
       });
-    }).concat([Array.from({ length: lados }, (): Vector => [0, tope + grueso(0, 1), -0.002])]),
+    }).concat([
+      Array.from({ length: lados }, (): Vector => [0, tope + grueso(0, 1) + 0.0025, -0.002]),
+    ]),
     true,
   );
-  return pintar(malla, 'segundo');
+  // Un mechón sí y otro no, y el borde en sombra: así no parece un casco.
+  return sombrear(pintar(malla, 'segundo'), (x, y, z) => {
+    const angulo = Math.atan2(x, z);
+    const mechon = 0.5 + 0.5 * Math.cos((angulo * lados) / 2 + Math.sin(angulo * 3));
+    return 1 - 0.34 * mechon * Math.min((tope - y) / 0.03, 1);
+  });
 }
 
 /** En el borde nace pegado a la piel. */
@@ -383,7 +398,7 @@ export const gorra = (lados: number, filas: number) =>
     pintar(
       pelo(
         (angulo) => 0.121 - angulo * 0.0035,
-        (_, sube) => 0.0125 + 0.002 * Math.sin(sube * Math.PI),
+        (_, sube) => 0.015 + 0.001 * Math.sin(sube * Math.PI),
         { lados, filas, tope: 0.161 },
       ),
       'tercero',
@@ -393,7 +408,7 @@ export const gorra = (lados: number, filas: number) =>
         [0, 1].map((afuera) =>
           Array.from({ length: filas * 2 - 1 }, (_, i): Vector => {
             const angulo = (i / (filas * 2 - 2) - 0.5) * 2.1;
-            const [x, , z] = sobreLaCabeza(0.121, angulo, 0.0115);
+            const [x, , z] = sobreLaCabeza(0.121, angulo, 0.014);
             const baja = 0.006 + 0.012 * Math.abs(angulo);
             return [
               x * (1 + afuera * 0.02),
@@ -430,11 +445,20 @@ const sombrero = (lados: number) =>
   );
 
 export function cabezaDeCerca(): ParteDelCuerpo {
-  const fino = { lados: 16, filas: 5 };
-  const corto = () => pelo(LINEA_CORTA, parejo(0.0085), fino);
+  const fino = { lados: 20, filas: 5 };
+  const corto = () =>
+    pelo(
+      LINEA_CORTA,
+      // Peinado hacia un lado, con más volumen arriba de la frente.
+      (angulo, sube) =>
+        sube === 0
+          ? 0.0012
+          : 0.0075 + 0.005 * Math.sin(sube * Math.PI) * Math.max(Math.cos(angulo - 0.6), 0),
+      fino,
+    );
   return armarParte(
     juntar(
-      pintar(envolver(CABEZA, { lados: 16, cierraAbajo: true, cierraArriba: true }), 'primero'),
+      pintar(envolver(CABEZA, { lados: 18, cierraAbajo: true, cierraArriba: true }), 'primero'),
       cuelloDe(12),
       nariz(),
       boca(),
@@ -451,6 +475,15 @@ export function cabezaDeCerca(): ParteDelCuerpo {
             : 0.021 + 0.0035 * Math.sin(angulo * 7 + sube * 9) * Math.cos(sube * 11),
         fino,
       ),
+      // Corto a los lados y con volumen al frente.
+      copete: pelo(
+        LINEA_CORTA,
+        (angulo, sube) =>
+          sube === 0
+            ? 0.0012
+            : 0.005 + 0.016 * Math.sin(sube * Math.PI) * Math.max(Math.cos(angulo), 0),
+        fino,
+      ),
       largo: melena(-0.05, 1, 13, 6),
       medio: melena(0.012, 0, 13, 5),
       cola: juntar(
@@ -464,14 +497,14 @@ export function cabezaDeCerca(): ParteDelCuerpo {
         (angulo) => (angulo < 1.05 ? 0.1 : LINEA_CORTA(angulo)),
         (angulo, sube) => {
           const lejos = Math.min(angulo, Math.PI * 2 - angulo);
-          return lejos < 1.1 || sube > 0.95 ? -0.004 : 0.006;
+          return lejos < 1.1 || sube > 0.95 ? -0.004 : 0.0025 + 0.003 * Math.min(lejos - 1.1, 1);
         },
         { ...fino, filas: 4, tope: 0.112 },
       ),
       gafas: gafas(),
       bigote: bigote(),
       barba: barba(),
-      gorra: gorra(16, 5),
+      gorra: gorra(20, 5),
       sombrero: sombrero(16),
     },
   );

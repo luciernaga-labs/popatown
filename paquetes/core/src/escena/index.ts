@@ -779,10 +779,14 @@ export async function crearEscena(
     await arboles.levantar(pausas.ceder, alaVista());
     await edificios.levantar(pausas.ceder, alaVista());
     const mide = ajustarLienzo();
+    // La gente de los andenes se busca mientras la tarjeta arma los programas: ahí no demora a nadie.
+    const llegan = gente.levantar(desdeDonde, pausas.ceder, true);
     if (mide) acomodar();
     const despues = new Group();
     for (const cosa of aRatos) (mide && cosa.visible ? mundo : despues).add(cosa);
     const programas = await cronometrar(() => mide && pintor.compileAsync(mundo, camara));
+    await llegan;
+    if (mide) acomodar();
     const subir = await cronometrar(() => mide && pintor.render(mundo, camara));
     const alEntrar = contarProgramas(pintor);
     avanzar('pintar');
@@ -792,6 +796,7 @@ export async function crearEscena(
     await pausas.ceder();
     const completar = await cronometrar(async () => {
       await arboles.levantar(cortas.ceder);
+      await gente.levantar(desdeDonde, cortas.ceder);
       alVientoCerca = medirAlViento();
       await completarSuelo(cortas.ceder);
       await edificios.levantar(cortas.ceder);

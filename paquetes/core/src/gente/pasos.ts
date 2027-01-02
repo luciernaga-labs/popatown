@@ -90,10 +90,10 @@ export function crearPasos(
   }
 
   /** Cuánto se apura por el pie que va quedando atrás. */
-  const apuro = (apoyo: number) => {
+  const apuro = (despues: number) => {
     let atras = 0;
     for (const [clave, huella] of huellas) {
-      if (clave / 2 <= ciclo && clave / 2 >= ciclo - apoyo) {
+      if (clave / 2 <= ciclo && clave / 2 >= ciclo - despues) {
         atras = Math.max(atras, metrosEntre(huella, lugar) - ZANCADA_COMODA);
       }
     }
@@ -101,11 +101,16 @@ export function crearPasos(
   };
 
   /** Escoge dónde caen los pies que van en el aire. Los que ya están en el piso no se tocan. */
-  const buscarPisadas = (marcha: Marcha, cadencia: number, apoyo: number, segundos: number) => {
+  const buscarPisadas = (
+    marcha: Marcha,
+    cadencia: number,
+    { antes, despues }: ReturnType<typeof apoyoAl>,
+    segundos: number,
+  ) => {
     const acerca = parteTras(12, segundos);
     for (const clave of huellas.keys()) if (clave / 2 < ciclo - 1.5) huellas.delete(clave);
-    const primera = Math.floor((ciclo + apoyo) * 2) + 1;
-    for (let clave = primera; clave / 2 <= ciclo + 1 - apoyo; clave++) {
+    const primera = Math.floor((ciclo + antes) * 2) + 1;
+    for (let clave = primera; clave / 2 <= ciclo + 1 - despues; clave++) {
       const faltan = (clave / 2 - ciclo) / cadencia;
       const gira = SE_ACOMODA.gira * faltan;
       const giro = entre(giroCorto(marcha.rumbo - lugar.rumbo), gira);
@@ -172,7 +177,7 @@ export function crearPasos(
         ritmo: Math.min(rapidez / A_SU_RITMO, 1),
       };
       const apoyo = apoyoAl(carreraA(rapidez));
-      const cadencia = cadenciaDe(cuerpo, rapidez) * apuro(apoyo);
+      const cadencia = cadenciaDe(cuerpo, rapidez) * apuro(apoyo.despues);
       const fase = Math.floor((ciclo - DOS_PIES) * 2 + 1) / 2 + DOS_PIES;
       ciclo += cadencia * segundos;
       if (ciclo >= fase && yaLlego(fase, marcha.rumbo)) {

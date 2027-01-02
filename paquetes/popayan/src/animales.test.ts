@@ -1,6 +1,7 @@
 import {
   avanzar,
   bultosDe,
+  buscarOrillas,
   crearChoques,
   crearMundo,
   dondeEsta,
@@ -8,13 +9,13 @@ import {
   Malla,
   nivelEn,
   type Punto,
-  partirAndenes,
   poblar,
   poblarAndenes,
   ponerEdificio,
   RADIO_JUGADOR,
   reunirAnimales,
   rumboA,
+  terminar,
   trazarRutas,
   ubicarCampanas,
 } from '@popatown/core';
@@ -66,9 +67,9 @@ test('la gente del andén no pasa por encima de Francia', () => {
   const francia = animales.perros.find(({ id }) => id === 'francia');
   if (!francia) throw new Error('Falta Francia');
   const { centro, radio } = francia.andanza;
-  const vecinos = partirAndenes(popayan, suelo, proyeccion)
-    .filter(({ desde, hasta }) => Math.min(lejos(desde, centro), lejos(hasta, centro)) < 100)
-    .flatMap((tramo) => poblarAndenes(popayan, tramo.trazar(), 0, []));
+  const vecinos = terminar(buscarOrillas(popayan, suelo, proyeccion))
+    .filter(({ puntos }) => puntos.some((punto) => lejos(punto, centro) < 100))
+    .flatMap((tramo) => poblarAndenes(popayan, terminar(tramo.trazar()), 0));
   expect(vecinos.length).toBeGreaterThan(5);
   let cerca = Number.POSITIVE_INFINITY;
   for (let segundos = 0; segundos < 600; segundos += 0.5) {

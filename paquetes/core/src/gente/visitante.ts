@@ -192,10 +192,10 @@ export function crearVisitante(
     suavizar(Math.min(Math.max((metros - CAMINANDO * 1.2) / (CORRIENDO - CAMINANDO * 1.6), 0), 1));
 
   /** Cuánto se apura por el pie que va quedando atrás. */
-  const apuro = (apoyo: number) => {
+  const apuro = (despues: number) => {
     let atras = 0;
     for (const [clave, huella] of huellas) {
-      if (clave / 2 <= ciclo && clave / 2 >= ciclo - apoyo) {
+      if (clave / 2 <= ciclo && clave / 2 >= ciclo - despues) {
         atras = Math.max(atras, metrosEntre(huella, lugar) - ZANCADA_COMODA);
       }
     }
@@ -203,11 +203,16 @@ export function crearVisitante(
   };
 
   /** Escoge dónde caen los pies que van en el aire. Los que ya están en el piso no se tocan. */
-  const buscarPisadas = (visto: number, cadencia: number, apoyo: number, pasaron: number) => {
+  const buscarPisadas = (
+    visto: number,
+    cadencia: number,
+    { antes, despues }: ReturnType<typeof apoyoAl>,
+    pasaron: number,
+  ) => {
     const acerca = 1 - Math.exp(-pasaron * 12);
     for (const clave of huellas.keys()) if (clave / 2 < ciclo - 1.5) huellas.delete(clave);
-    const primera = Math.floor((ciclo + apoyo) * 2) + 1;
-    for (let clave = primera; clave / 2 <= ciclo + 1 - apoyo; clave++) {
+    const primera = Math.floor((ciclo + antes) * 2) + 1;
+    for (let clave = primera; clave / 2 <= ciclo + 1 - despues; clave++) {
       const faltan = (clave / 2 - ciclo) / cadencia;
       const marcha = marchaEn(visto + faltan, visto);
       const gira = GIRA * faltan;
@@ -322,7 +327,7 @@ export function crearVisitante(
         ritmo: Math.min(rapidez / A_SU_RITMO, 1),
       };
       const apoyo = apoyoAl(carreraA(rapidez));
-      const cadencia = cadenciaA(rapidez) * apuro(apoyo);
+      const cadencia = cadenciaA(rapidez) * apuro(apoyo.despues);
       const fase = Math.floor((ciclo - DOS_PIES) * 2 + 1) / 2 + DOS_PIES;
       ciclo += cadencia * pasaron;
       if (ciclo >= fase && yaLlego(fase, marcha.rumbo)) {

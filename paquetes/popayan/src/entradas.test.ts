@@ -38,12 +38,6 @@ const rutas = trazarRutas(popayan, relieve.partes, proyeccion);
 const puerta = { x: -21, z: 58.7 };
 
 const metros = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
-const aLaRuta = (en: Punto, [a, b]: readonly [Punto, Punto]) => {
-  const [dx, dz] = [b.x - a.x, b.z - a.z];
-  const parte = ((en.x - a.x) * dx + (en.z - a.z) * dz) / (dx * dx + dz * dz || 1);
-  const t = Math.min(Math.max(parte, 0), 1);
-  return metros(en, { x: a.x + dx * t, z: a.z + dz * t });
-};
 const puntos = entradas.map(({ desde }) => proyeccion.aMetros(desde));
 
 describe.each(entradas.map((entrada, i) => [i, entrada] as const))(
@@ -82,8 +76,8 @@ describe.each(entradas.map((entrada, i) => [i, entrada] as const))(
 
     // La de siempre va por la mitad del sendero, y la gente ya sabe rodear a quien está quieto.
     test.skipIf(i === 0)('no le pasa por encima ninguna ruta de la gente', () => {
-      const cerca = rutas.map(({ desde, hasta }) => aLaRuta(jugador, [desde, hasta]));
-      expect(Math.min(...cerca)).toBeGreaterThan(1);
+      const puntos = rutas.flatMap(({ linea }) => linea?.puntos ?? []);
+      expect(Math.min(...puntos.map((punto) => metros(punto, jugador)))).toBeGreaterThan(1);
     });
   },
 );

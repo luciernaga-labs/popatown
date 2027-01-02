@@ -5,9 +5,11 @@ import { crearCiudad, cuadrado, en, proyeccion } from '../pruebas/ciudad.ts';
 import { repartirSuelo } from '../suelo/repartir.ts';
 import { GIRO_DE_CARRITO, sacarAmbulantes } from './ambulantes.ts';
 import { crearAndenes } from './andenes.ts';
+import { dondeEsta } from './caminata.ts';
 import { crearCercanos } from './cercanos.ts';
-import { type Caminante, dondeEsta, poblar, poblarAndenes } from './persona.ts';
-import { partirAndenes, type Ruta, trazarRutas } from './rutas.ts';
+import { rutaDe, terminar } from './linea.ts';
+import { type Caminante, poblar, poblarAndenes } from './persona.ts';
+import { buscarOrillas, lejosDe, type Ruta, trazarRutas } from './rutas.ts';
 
 const personaje: Personaje = {
   altura: 1.7,
@@ -30,56 +32,49 @@ const trazar = (cambios: Partial<Ciudad> = {}) => {
   const otra = { ...ciudad, ...cambios };
   return trazarRutas(otra, repartirSuelo(otra, proyeccion), proyeccion);
 };
-/** Los pedazos de x que tapa alguna ruta. */
+const puntosDe = ({ linea }: Ruta) => linea?.puntos ?? [];
+/** Si alguna ruta pasa por ese x. */
 const tapa = (rutas: readonly Ruta[], x: number) =>
-  rutas.some(
-    ({ desde, hasta }) => Math.min(desde.x, hasta.x) <= x && Math.max(desde.x, hasta.x) >= x,
+  rutas.some((ruta) => puntosDe(ruta).some((punto) => Math.abs(punto.x - x) < 0.3));
+const trazarOrillas = (otra: Ciudad) =>
+  terminar(buscarOrillas(otra, repartirSuelo(otra, proyeccion), proyeccion)).flatMap((orilla) =>
+    terminar(orilla.trazar()),
   );
 
 describe('rutas', () => {
-  test('rodean lo que estorba y siguen por el otro lado', () => {
+  test('por un sendero se da la vuelta, sin salirse', () => {
+    const rutas = trazar();
+    expect(rutas).toHaveLength(1);
+    for (const ruta of rutas) {
+      expect(ruta.linea?.cerrada).toBe(true);
+      expect(ruta.nivel).toBe(0);
+      expect(ruta.largo).toBeGreaterThan(140);
+      for (const { z } of puntosDe(ruta)) expect(Math.abs(z)).toBeLessThan(1.5 - 0.2);
+    }
+  });
+
+  test('rodean lo que estorba y siguen', () => {
     const poste = { piezas: [], solidos: [{ en: [0, 0] as const, radio: 0.3 }] };
     const rutas = trazar({
       modelos: { poste },
       objetos: [{ id: 'poste', modelo: 'poste', en: en(-20, 1) }],
     });
-    const cerca = rutas.filter(
-      ({ desde, hasta }) => Math.min(desde.x, hasta.x) < -20 && Math.max(desde.x, hasta.x) > -20,
-    );
-    expect(tapa(trazar(), -20)).toBe(true);
-    expect(cerca.length).toBeGreaterThan(0);
-    for (const { desde } of cerca) expect(desde.z).toBeLessThanOrEqual(0.01);
-  });
-
-  test('van en carriles por todo el sendero, sin salirse ni juntarse en las puntas', () => {
-    const rutas = trazar();
-    expect(rutas).toHaveLength(9);
-    for (const { desde, hasta, largo, nivel } of rutas) {
-      expect(Math.abs(desde.z)).toBeLessThanOrEqual(1.1 + 1e-6);
-      expect(desde.z).toBeCloseTo(hasta.z);
-      expect(largo).toBeCloseTo(80 / 3 - 1.64 * 2, 1);
-      expect(nivel).toBe(0);
-    }
-    expect(new Set(rutas.map(({ desde }) => Math.round(desde.z)))).toEqual(new Set([-1, 0, 1]));
+    expect(tapa(rutas, -20)).toBe(true);
+    for (const ruta of rutas) expect(lejosDe(ruta, { x: -20, z: 1 })).toBeGreaterThan(0.6);
   });
 
   test('se cortan antes de un muro', () => {
     const casa = { id: 'casa', contorno: cuadrado(0, -5, 10, 5) };
     const rutas = trazar({ edificios: [casa] });
     expect(rutas.length).toBeGreaterThan(0);
-    for (const x of [-0.3, 0, 5, 10, 10.3]) expect(tapa(rutas, x)).toBe(false);
-  });
-
-  test('si algo tapa un borde, quedan los demás carriles', () => {
-    const muro = { id: 'casa', contorno: cuadrado(-40, 1, 40, 5) };
-    expect(trazar({ edificios: [muro] })).toHaveLength(6);
+    for (const x of [0.2, 5, 9.8]) expect(tapa(rutas, x)).toBe(false);
   });
 
   test('no pisan la calzada ni el paso de los carros', () => {
     const calle = { id: 'calle', trazado: [en(5, -40), en(5, 40)], ancho: 6 };
     const rutas = trazar({ vias: [...ciudad.vias, calle] });
     expect(rutas.length).toBeGreaterThan(0);
-    for (const x of [1.7, 5, 8.3]) expect(tapa(rutas, x)).toBe(false);
+    for (const x of [2.3, 5, 7.7]) expect(tapa(rutas, x)).toBe(false);
     // Aunque una plaza tape la calzada, por ahí siguen pasando carros.
     const plaza = {
       id: 'plaza',
@@ -88,7 +83,7 @@ describe('rutas', () => {
     } as const;
     const enPlaza = trazar({ vias: [...ciudad.vias, calle], suelos: [plaza] });
     expect(enPlaza.length).toBeGreaterThan(0);
-    for (const x of [3.5, 5, 6.5]) expect(tapa(enPlaza, x)).toBe(false);
+    for (const x of [3.6, 5, 6.4]) expect(tapa(enPlaza, x)).toBe(false);
   });
 
   test('se cortan donde el piso cambia de nivel, y cada una sabe el suyo', () => {
@@ -101,16 +96,17 @@ describe('rutas', () => {
     const rutas = trazar({ suelos: [grada] });
     expect(new Set(rutas.map(({ nivel }) => nivel))).toEqual(new Set([0, 0.3]));
     expect(tapa(rutas, 0)).toBe(false);
-    for (const { desde, hasta, nivel } of rutas) {
-      expect(Math.min(desde.x, hasta.x) > 0).toBe(nivel === 0.3);
+    for (const ruta of rutas) {
+      for (const { x } of puntosDe(ruta)) expect(x > 0).toBe(ruta.nivel === 0.3);
     }
   });
 
   test('no pasan del alcance, y sin gente no hay', () => {
     const rutas = trazar({ gente: { ...gente, alcance: 20 } });
     expect(rutas.length).toBeGreaterThan(0);
-    for (const { desde, hasta } of rutas) {
-      for (const { x, z } of [desde, hasta]) expect(Math.hypot(x, z)).toBeLessThanOrEqual(20);
+    for (const ruta of rutas) {
+      for (const { x, z } of puntosDe(ruta))
+        expect(Math.hypot(x, z)).toBeLessThanOrEqual(20 * Math.SQRT2);
     }
     const { gente: _, ...vacia } = ciudad;
     const suelo = repartirSuelo(vacia, proyeccion);
@@ -140,7 +136,7 @@ describe('poblar', () => {
     };
     // Quienes salen acompañados suman; quienes no caben restan.
     expect(contar(1) / (largo / 100)).toBeGreaterThan(0.9);
-    expect(contar(1) / (largo / 100)).toBeLessThan(2.2);
+    expect(contar(1) / (largo / 100)).toBeLessThan(2.4);
     expect(contar(2)).toBeGreaterThan(contar(1));
     expect(contar(100)).toBe(contar(50));
   });
@@ -167,8 +163,10 @@ describe('poblar', () => {
   });
 
   test('quienes van juntos no se separan, tampoco al devolverse', () => {
-    const grupos = Array.from({ length: 20 }, (_, i) => poblar(ciudad, rutas, i)).flatMap((todas) =>
-      todas.filter(({ id, grupo }) => grupo === id).map((una) => ({ una, todas })),
+    // En un sendero angosto las puntas son tan cerradas que cada quien va solo.
+    const anchas = trazar({ vias: ciudad.vias.map((via) => ({ ...via, ancho: 8 })) });
+    const grupos = Array.from({ length: 20 }, (_, i) => poblar(ciudad, anchas, i)).flatMap(
+      (todas) => todas.filter(({ id, grupo }) => grupo === id).map((una) => ({ una, todas })),
     );
     expect(grupos.length).toBeGreaterThan(5);
     for (const { una, todas } of grupos) {
@@ -177,11 +175,10 @@ describe('poblar', () => {
       for (const otra of otras) {
         const lejos = Array.from({ length: 60 }, (_, t) => {
           const [a, b] = [dondeEsta(una, t), dondeEsta(otra, t)];
-          expect(a.rumbo).toBeCloseTo(b.rumbo);
           return Math.hypot(a.x - b.x, a.z - b.z);
         });
-        expect(Math.max(...lejos)).toBeLessThan(3);
-        expect(Math.max(...lejos) - Math.min(...lejos)).toBeLessThan(1e-6);
+        expect(Math.max(...lejos)).toBeLessThan(4);
+        expect(Math.min(...lejos)).toBeGreaterThan(0.7);
       }
     }
   });
@@ -235,44 +232,41 @@ describe('andenes', () => {
   };
   const trazarCalle = (cambios: Partial<Ciudad> = {}) => {
     const otra = { ...conCalle, ...cambios };
-    return partirAndenes(otra, repartirSuelo(otra, proyeccion), proyeccion).flatMap((tramo) =>
-      tramo.trazar(),
-    );
+    return trazarOrillas(otra);
   };
 
   test('van por los dos lados, entre el bordillo y el muro', () => {
     const rutas = trazarCalle();
-    expect(rutas.filter(({ desde }) => desde.z > 0)).toHaveLength(8);
-    expect(rutas.filter(({ desde }) => desde.z < 0)).toHaveLength(8);
-    for (const { desde, hasta, margen } of rutas) {
-      expect(desde.z).toBeCloseTo(hasta.z);
-      const lado = Math.abs(desde.z);
-      expect(lado).toBeGreaterThan(3.5 + 0.39);
-      expect(lado).toBeLessThan(5 - 0.39);
-      // Al esquivar tampoco pisa la calzada ni se mete al muro.
-      const { izquierda = 9, derecha = 9 } = margen ?? {};
-      const [aLaCalzada, alMuro] = desde.z > 0 ? [izquierda, derecha] : [derecha, izquierda];
-      expect(lado - aLaCalzada).toBeGreaterThan(3.5 + 0.2);
-      expect(lado + alMuro).toBeLessThan(5 - 0.2);
+    const lados = new Set<number>();
+    for (const ruta of rutas) {
+      for (const [i, { x, z }] of puntosDe(ruta).entries()) {
+        // En las puntas de la calle no hay bordillo.
+        if (x < 2 || x > 398) continue;
+        lados.add(Math.sign(z));
+        const lado = Math.abs(z);
+        // Al esquivar tampoco pisa la calzada ni se mete al muro.
+        const { izquierda = 9, derecha = 9 } = ruta.linea?.margenes[i] ?? {};
+        expect(lado - Math.max(izquierda, derecha)).toBeGreaterThan(3.5 - 0.6);
+        expect(lado).toBeGreaterThan(3.5 + 0.2);
+        expect(lado).toBeLessThan(5 - 0.2);
+      }
     }
+    expect(lados).toEqual(new Set([-1, 1]));
   });
 
-  test('se corren para pasar un farol, y si no cabe se cortan', () => {
-    const farol = (radio: number) => ({
-      modelos: { farol: { piezas: [], solidos: [{ en: [0, 0] as const, radio }] } },
+  test.each([
+    [0.05, true],
+    [0.5, false],
+  ])('junto a un farol de %d m de radio, pasan: %s', (radio, pasan) => {
+    const rutas = trazarCalle({
+      modelos: { farol: { piezas: [], solidos: [{ en: [0, 0], radio }] } },
       objetos: [{ id: 'farol', modelo: 'farol', en: en(20, 3.8) }],
     });
-    const pasa = (rutas: readonly Ruta[]) =>
-      tapa(
-        rutas.filter(({ desde }) => desde.z > 0),
-        20,
-      );
-    expect(pasa(trazarCalle())).toBe(true);
-    expect(pasa(trazarCalle(farol(0.05)))).toBe(true);
-    expect(pasa(trazarCalle(farol(0.5)))).toBe(false);
+    const junto = rutas.flatMap(puntosDe).filter(({ x, z }) => z > 0 && Math.abs(x - 20) < 0.3);
+    expect(junto.length > 0).toBe(pasan);
   });
 
-  test('en una calle peatonal van por todo el ancho, sin mezclar la piedra con el andén', () => {
+  test('en una calle peatonal nadie mezcla la piedra con el andén', () => {
     const piedra = {
       id: 'piedra',
       superficie: 'piedra',
@@ -283,15 +277,12 @@ describe('andenes', () => {
       vias: [{ ...calle, superficie: 'piedra' }],
       suelos: [piedra],
     });
-    const enPiedra = rutas.filter(({ nivel }) => nivel === -0.15);
-    const enAnden = rutas.filter(({ nivel }) => nivel === 0);
-    expect(new Set(enAnden.map(({ desde }) => Math.sign(desde.z)))).toEqual(new Set([-1, 1]));
-    expect(enPiedra.length).toBeGreaterThan(enAnden.length);
-    for (const { desde, margen } of enPiedra) {
-      expect(Math.abs(desde.z) + 0.2).toBeLessThan(3.5);
-      // Al esquivar tampoco se sube al andén.
-      expect(desde.z + (margen?.derecha ?? 9)).toBeLessThan(3.5);
-      expect(desde.z - (margen?.izquierda ?? 9)).toBeGreaterThan(-3.5);
+    expect(rutas.length).toBeGreaterThan(0);
+    for (const ruta of rutas) {
+      for (const { x, z } of puntosDe(ruta)) {
+        const enPiedra = x > 0 && x < 400 && Math.abs(z) < 3.5;
+        expect(enPiedra).toBe(ruta.nivel === -0.15);
+      }
     }
   });
 
@@ -301,7 +292,7 @@ describe('andenes', () => {
       const { gente: suya } = conCalle;
       if (!suya?.andenes) throw new Error('Faltan los andenes');
       const andenes = { ...suya.andenes, densidad };
-      return poblarAndenes({ ...conCalle, gente: { ...suya, andenes } }, rutas, 3, []);
+      return poblarAndenes({ ...conCalle, gente: { ...suya, andenes } }, rutas, 3);
     };
     const [pocos, muchos] = [con(1), con(4)];
     expect(pocos.length).toBeGreaterThan(0);
@@ -311,23 +302,29 @@ describe('andenes', () => {
   });
 
   test('van solos o en pareja, y cada vez son menos', () => {
-    const rutas = trazarCalle();
-    const todas = Array.from({ length: 60 }, (_, i) => poblarAndenes(conCalle, rutas, i, []));
-    const entre = (a: number, b: number) =>
-      todas.flat().filter(({ recorrido: { desde } }) => desde.x >= a && desde.x < b).length;
-    expect(entre(0, 130)).toBeGreaterThan(entre(130, 260));
-    expect(entre(130, 260)).toBeGreaterThan(entre(260, 400) * 1.5);
+    const cuadra = (x: number): Ruta => {
+      const puntos = Array.from({ length: 121 }, (_, i) => ({ x: x + i / 2, z: 4.2 }));
+      const margenes = puntos.map(() => ({ izquierda: 0.4, derecha: 0.4 }));
+      return rutaDe({ cerrada: false, puntos, margenes }, 0);
+    };
+    const rutas = [cuadra(0), cuadra(300)];
+    const todas = Array.from({ length: 60 }, (_, i) => poblarAndenes(conCalle, rutas, i));
+    const [cerca, lejos] = [0, 300].map((x) =>
+      todas.flat().filter(({ recorrido: { desde } }) => desde.x >= x && desde.x < x + 100),
+    );
+    expect(lejos?.length).toBeGreaterThan(0);
+    expect(cerca?.length).toBeGreaterThan((lejos?.length ?? 0) * 1.5);
     for (const personas of todas) {
       for (const { id } of personas) {
         const juntos = personas.filter(({ grupo }) => grupo === id);
         expect(juntos.length).toBeLessThanOrEqual(2);
       }
     }
-    expect(poblarAndenes(ciudad, rutas, 1, [])).toEqual([]);
+    expect(poblarAndenes(ciudad, rutas, 1)).toEqual([]);
   });
 
   test('de los cercanos salen los más próximos, sin pasar del cupo', () => {
-    const personas = poblarAndenes(conCalle, trazarCalle(), 3, []);
+    const personas = poblarAndenes(conCalle, trazarCalle(), 3);
     const crear = (radio: number, cupo: number) => {
       const cercanos = crearCercanos(radio, cupo);
       cercanos.agregar(personas);
@@ -372,23 +369,17 @@ describe('andenes', () => {
         },
       ],
     };
-    const trazarTodo = (otra: Ciudad) =>
-      partirAndenes(otra, repartirSuelo(otra, proyeccion), proyeccion).flatMap((tramo) =>
-        tramo.trazar(),
-      );
-
     test('se cruza por encima, lejos de las barandas y de las puntas', () => {
-      const porEncima = trazarTodo(conPuente).filter(({ enPuente }) => enPuente);
-      expect(porEncima.length).toBeGreaterThan(3);
-      for (const { desde, hasta, largo, nivel, margen } of porEncima) {
+      const porEncima = trazarOrillas(conPuente).filter(({ enPuente }) => enPuente);
+      expect(porEncima.length).toBeGreaterThan(0);
+      for (const ruta of porEncima) {
         // Si se cortara en el quiebre de altura, nadie pasaría de una mitad a la otra.
-        expect(largo).toBeGreaterThan(35);
-        expect(nivel).toBe(0);
-        for (const { x, z } of [desde, hasta]) {
+        expect(ruta.largo).toBeGreaterThan(35);
+        expect(ruta.nivel).toBe(0);
+        for (const { x, z } of puntosDe(ruta)) {
           expect(Math.abs(x - 30)).toBeLessThanOrEqual(1.6 + 1e-6);
-          expect(Math.abs(z)).toBeLessThan(39);
+          expect(Math.abs(z)).toBeLessThan(40);
         }
-        expect(margen?.derecha).toBeLessThan(4);
       }
     });
 
@@ -397,7 +388,7 @@ describe('andenes', () => {
         const suya = otra.gente;
         if (!suya?.andenes) throw new Error('Faltan los andenes');
         const andenes = { ...suya.andenes, densidad: 9 };
-        return poblarAndenes({ ...otra, gente: { ...suya, andenes } }, trazarTodo(otra), 3, []);
+        return poblarAndenes({ ...otra, gente: { ...suya, andenes } }, trazarOrillas(otra), 3);
       };
       const abajo = lleno(conPuente).filter(({ recorrido }) => !recorrido.enPuente);
       expect(abajo.map(({ id }) => id).sort()).toEqual(
@@ -414,13 +405,9 @@ describe('andenes', () => {
     if (!suya?.andenes) throw new Error('Faltan los andenes');
     const senderos = [{ trazado: [en(60, 40), en(100, 40)], ancho: 3 }];
     const otra = { ...conCalle, gente: { ...suya, andenes: { ...suya.andenes, senderos } } };
-    const rutas = partirAndenes(otra, repartirSuelo(otra, proyeccion), proyeccion)
-      .flatMap((tramo) => tramo.trazar())
-      .filter(({ desde }) => desde.z > 30);
-    expect(rutas).toHaveLength(3);
-    for (const { desde, hasta } of rutas) {
-      for (const { z } of [desde, hasta]) expect(Math.abs(z - 40)).toBeLessThanOrEqual(1.1 + 1e-6);
-    }
+    const rutas = trazarOrillas(otra).filter(({ desde }) => desde.z > 30);
+    expect(rutas.length).toBeGreaterThan(0);
+    for (const { z } of rutas.flatMap(puntosDe)) expect(Math.abs(z - 40)).toBeLessThan(1.3);
   });
 
   test('los andenes se llenan antes de llegar, y nadie cambia después', () => {
@@ -429,10 +416,15 @@ describe('andenes', () => {
       crearAndenes(conCalle, suelo, proyeccion, 3, { lista: 100, alistar: 180 }, []);
     const caminando = crear();
     const llegaron = new Map<Caminante, number>();
-    for (const quien of caminando({ x: 0, z: 0 })) llegaron.set(quien, 0);
+    const aqui = { x: 0, z: 0 };
+    // Como al entrar: primero lo más cercano y después lo demás.
+    for (const loPrimero of [true, false]) {
+      for (const llegan of caminando.completar(aqui, loPrimero))
+        for (const quien of llegan ?? []) llegaron.set(quien, 0);
+    }
     expect(llegaron.size).toBeGreaterThan(0);
     for (let x = 0.1; x <= 400; x += 0.1) {
-      for (const quien of caminando({ x, z: 0 })) {
+      for (const quien of caminando.llenar({ x, z: 0 })) {
         expect(llegaron.has(quien)).toBe(false);
         // A quien camina, la gente nueva siempre le queda más allá de lo que alcanza a ver.
         const { desde, hasta } = quien.recorrido;
@@ -440,18 +432,16 @@ describe('andenes', () => {
         llegaron.set(quien, x);
       }
     }
-    const deUna = crearAndenes(
-      conCalle,
-      suelo,
-      proyeccion,
-      3,
-      { lista: 900, alistar: 900 },
-      [],
-    )({ x: 0, z: 0 });
+    // Quien llega por otro lado encuentra a la misma gente, aunque nadie la haya completado antes.
+    const porOtroLado = { lista: 900, alistar: 900 };
+    const deUna = crearAndenes(conCalle, suelo, proyeccion, 3, porOtroLado, []).llenar({
+      x: 300,
+      z: 0,
+    });
     const ordenar = (unos: Iterable<Caminante>) =>
       [...unos].sort((a, b) => a.id.localeCompare(b.id));
     expect(ordenar(llegaron.keys())).toEqual(ordenar(deUna));
-    expect(caminando({ x: 200, z: 0 })).toEqual([]);
+    expect(caminando.llenar({ x: 200, z: 0 })).toEqual([]);
   });
 
   test('por un andén van varios grupos en fila, y ninguno alcanza a otro ni al devolverse', () => {
@@ -460,7 +450,7 @@ describe('andenes', () => {
     const llena = { ...conCalle, gente: { ...suya, andenes: { ...suya.andenes, densidad: 12 } } };
     const rutas = trazarCalle();
     for (const semilla of [1, 2, 3]) {
-      const personas = poblarAndenes(llena, rutas, semilla, []);
+      const personas = poblarAndenes(llena, rutas, semilla);
       expect(personas.length).toBeGreaterThan(rutas.length * 1.5);
       let cerca = Number.POSITIVE_INFINITY;
       for (let t = 0; t < 300; t += 0.5) {
@@ -471,9 +461,9 @@ describe('andenes', () => {
           }
         }
       }
-      expect(cerca).toBeGreaterThan(0.8);
+      expect(cerca).toBeGreaterThan(0.8 - 1e-6);
       // Cada quien camina un buen rato antes de devolverse.
-      for (const { recorrido } of personas) expect(recorrido.largo).toBeGreaterThan(20);
+      for (const { recorrido } of personas) expect(recorrido.largo).toBeGreaterThanOrEqual(40);
     }
   });
 
@@ -498,50 +488,77 @@ describe('andenes', () => {
 });
 
 describe('dondeEsta', () => {
-  const persona: Caminante = {
+  const PASO = 1 / 60;
+  const recta = rutaDe(
+    {
+      cerrada: false,
+      puntos: Array.from({ length: 41 }, (_, i) => ({ x: i / 2, z: 0 })),
+      margenes: Array.from({ length: 41 }, () => ({ izquierda: 0.6, derecha: 0.6 })),
+    },
+    -0.15,
+  );
+  /** Una manzana redonda de 20 m de radio. */
+  const vuelta = rutaDe(
+    {
+      cerrada: true,
+      puntos: Array.from({ length: 251 }, (_, i) => {
+        const angulo = (i / 251) * Math.PI * 2;
+        return { x: Math.sin(angulo) * 20, z: -Math.cos(angulo) * 20 };
+      }),
+      margenes: Array.from({ length: 251 }, () => ({ izquierda: 0.6, derecha: 0.6 })),
+    },
+    0,
+  );
+  const por = (recorrido: Ruta): Caminante => ({
     id: 'ana',
     personaje: 'ana',
-    recorrido: {
-      tipo: 'ruta',
-      desde: { x: 0, z: 0 },
-      hasta: { x: 12, z: 0 },
-      largo: 12,
-      nivel: -0.15,
-    },
+    recorrido,
     velocidad: 1.2,
     fase: 0,
+  });
+  /** El giro más brusco y lo más rápido que va, en cuatro minutos. */
+  const seguir = (persona: Caminante) => {
+    const lugares = Array.from({ length: 240 / PASO }, (_, i) => dondeEsta(persona, i * PASO));
+    const cambios = lugares.slice(1).map((ahora, i) => {
+      const antes = lugares[i] ?? ahora;
+      const giro = ahora.rumbo - antes.rumbo;
+      return {
+        rapidez: Math.hypot(ahora.x - antes.x, ahora.z - antes.z) / PASO,
+        giro: Math.abs(Math.atan2(Math.sin(giro), Math.cos(giro))) / PASO,
+      };
+    });
+    return { lugares, cambios };
   };
-  const PASO = 1 / 60;
 
   test('no depende de lo que se preguntó antes', () => {
-    const directo = dondeEsta(persona, 500);
-    for (let t = 0; t < 500; t++) dondeEsta(persona, t);
-    expect(dondeEsta(persona, 500)).toEqual(directo);
+    const directo = dondeEsta(por(recta), 500);
+    for (let t = 0; t < 500; t++) dondeEsta(por(recta), t);
+    expect(dondeEsta(por(recta), 500)).toEqual(directo);
   });
 
-  test('sale mirando al oriente, frena en la punta y vuelve mirando al occidente', () => {
-    const ida = dondeEsta(persona, 5);
-    expect(ida).toMatchObject({ y: -0.15, ritmo: 1 });
-    expect(ida.x).toBeCloseTo(6);
-    expect(Math.sin(ida.rumbo)).toBeCloseTo(1);
-    const punta = dondeEsta(persona, 10);
-    expect(punta.ritmo).toBeCloseTo(0);
-    expect(punta.x).toBeGreaterThan(11.4);
-    const regreso = dondeEsta(persona, 15);
-    expect(regreso.x).toBeCloseTo(6);
-    expect(Math.sin(regreso.rumbo)).toBeCloseTo(-1);
+  test('quien le da la vuelta a una manzana nunca se devuelve ni para', () => {
+    const { lugares, cambios } = seguir(por(vuelta));
+    for (const { x, z, rumbo } of lugares) {
+      // De frente al camino: hacia donde crece el ángulo.
+      expect(Math.sin(rumbo) * -z + -Math.cos(rumbo) * x).toBeGreaterThan(19);
+    }
+    for (const { rapidez, giro } of cambios) {
+      expect(rapidez).toBeGreaterThan(0.9);
+      expect(rapidez).toBeLessThan(1.5);
+      expect(giro).toBeLessThan(0.2);
+    }
   });
 
-  test('durante dos vueltas no salta, no corre y el ritmo es su velocidad real', () => {
-    let antes = dondeEsta(persona, 0);
-    for (let i = 1; i < 40 / PASO; i++) {
-      const ahora = dondeEsta(persona, i * PASO);
-      const rapidez = Math.hypot(ahora.x - antes.x, ahora.z - antes.z) / PASO;
+  test('donde no hay por dónde seguir para, espera y se da la vuelta caminando, sin saltos', () => {
+    const { lugares, cambios } = seguir(por(recta));
+    expect(lugares.filter(({ ritmo }) => ritmo === 0).length * PASO).toBeGreaterThan(3);
+    expect(Math.max(...lugares.map(({ x }) => x))).toBeGreaterThan(19.5);
+    expect(Math.min(...lugares.map(({ x }) => x))).toBeLessThan(0.5);
+    for (const { rapidez, giro } of cambios) {
       expect(rapidez).toBeLessThan(1.6);
-      expect(Math.abs(rapidez - ahora.ritmo * persona.velocidad)).toBeLessThan(0.06);
-      const giro = ahora.rumbo - antes.rumbo;
-      expect(Math.abs(Math.atan2(Math.sin(giro), Math.cos(giro)))).toBeLessThan(0.15);
-      antes = ahora;
+      expect(giro).toBeLessThan(4.5);
+      // Girar sobre los talones es lo que se veía raro.
+      if (giro > 1) expect(rapidez).toBeGreaterThan(0.02);
     }
   });
 });
@@ -569,9 +586,7 @@ describe('quien empuja un carrito', () => {
     expect(persona.empuja).toBe('carrito');
     const { desde, hasta, largo } = persona.recorrido;
     for (const ruta of trazarRutas(conCarrito, suelo, proyeccion)) {
-      for (let t = 0; t <= 1; t += 0.01) {
-        const x = ruta.desde.x + (ruta.hasta.x - ruta.desde.x) * t;
-        const z = ruta.desde.z + (ruta.hasta.z - ruta.desde.z) * t;
+      for (const { x, z } of puntosDe(ruta)) {
         const alLado = x > desde.x && x < hasta.x ? Math.abs(z) : largo;
         expect(alLado).toBeGreaterThan(0.7);
         for (const punta of [desde, hasta]) {

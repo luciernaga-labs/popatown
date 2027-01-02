@@ -9,6 +9,7 @@ import {
   LADOS,
   type ParteDelCuerpo,
   pintar,
+  sombrear,
   tender,
 } from './arcilla.ts';
 
@@ -16,23 +17,42 @@ import {
 
 /** Una camisa por fuera, que en los hombros baja como una espalda y no como un cajón. */
 export const TRONCO: readonly Aro[] = [
-  aro(-0.045, 0.103, 0.0775, 0.08),
-  aro(0, 0.1, 0.074, 0.077),
-  aro(0.05, 0.091, 0.067, 0.066),
-  aro(0.105, 0.0855, 0.0625, 0.0585),
-  aro(0.165, 0.09, 0.0645, 0.06),
-  aro(0.22, 0.099, 0.067, 0.063),
-  aro(0.262, 0.112, 0.062, 0.063),
-  aro(0.29, 0.117, 0.0515, 0.057),
-  aro(0.311, 0.106, 0.043, 0.05),
-  aro(0.324, 0.074, 0.038, 0.0435),
-  aro(0.335, 0.043, 0.0355, 0.0385),
-  aro(0.341, 0.0355, 0.0335, 0.0355),
+  aro(-0.023, 0.1, 0.0815, 0.081),
+  aro(0.02, 0.096, 0.0725, 0.0755),
+  aro(0.06, 0.0895, 0.0645, 0.066),
+  aro(0.105, 0.085, 0.061, 0.0575),
+  aro(0.16, 0.0885, 0.064, 0.06),
+  aro(0.215, 0.098, 0.0685, 0.0655),
+  aro(0.256, 0.107, 0.0635, 0.066),
+  aro(0.284, 0.1175, 0.0555, 0.061),
+  aro(0.305, 0.1165, 0.047, 0.0535),
+  aro(0.321, 0.094, 0.0415, 0.0475),
+  aro(0.333, 0.058, 0.037, 0.0415),
+  aro(0.34, 0.0365, 0.034, 0.0365),
 ];
+/** Lo que baja la camisa. */
+const RUEDO = -0.023;
+
+/**
+ * Las arrugas: nacen en la axila, se recogen en la cintura y se abren en el ruedo. Bajo los brazos llega menos luz. Son
+ * solo sombra, y no cuestan triángulos.
+ */
+const arrugas = (x: number, y: number, z: number): number => {
+  const angulo = Math.atan2(x, z);
+  const cerca = (alto: number, tanto: number) => Math.exp(-(((y - alto) / tanto) ** 2));
+  const costado = Math.abs(Math.sin(angulo)) ** 4;
+  const pliegue = 0.5 + 0.5 * Math.sin(angulo * 5 + y * 42 + Math.sin(angulo * 3) * 1.5);
+  return (
+    1 -
+    0.16 * costado * cerca(0.2, 0.09) -
+    pliegue * (0.13 * cerca(0.09, 0.05) + 0.1 * cerca(RUEDO, 0.05)) -
+    0.07 * cerca(RUEDO, 0.012)
+  );
+};
 const ABERTURA = 2.3;
 
 /** Hasta dónde sale la barriga hacia adelante y a los lados, y a qué altura. */
-const BARRIGA = { adelante: 0.058, lado: 0.03, y: 0.075 };
+const BARRIGA = { adelante: 0.052, lado: 0.026, y: 0.078 };
 
 /** Cuánto empuja la barriga más grande a un punto del tronco, o a lo que se apoya en él. */
 function correrPorBarriga(x: number, y: number, z: number): Vector {
@@ -198,7 +218,7 @@ const delantal = (columnas: number) => {
     tender(
       altos.map((y) =>
         Array.from({ length: columnas }, (_, i) =>
-          sobreElTronco((i / (columnas - 1) - 0.5) * 2 * medio, Math.max(y, -0.042), afuera),
+          sobreElTronco((i / (columnas - 1) - 0.5) * 2 * medio, Math.max(y, RUEDO), afuera),
         ).map(([x, , z]): Vector => [x, y, z]),
       ),
     );
@@ -231,12 +251,16 @@ const camisa = () =>
       pintar(
         tender([
           [
-            [lado * 0.002, 0.327, 0.0405],
-            [lado * 0.03, 0.311, 0.049],
+            [lado * 0.002, 0.327, 0.0455],
+            [lado * 0.03, 0.308, 0.0545],
           ],
           [
-            [lado * 0.004, 0.342, 0.0345],
-            [lado * 0.037, 0.343, 0.013],
+            [lado * 0.004, 0.336, 0.0445],
+            [lado * 0.041, 0.327, 0.0425],
+          ],
+          [
+            [lado * 0.006, 0.344, 0.0405],
+            [lado * 0.041, 0.344, 0.016],
           ],
         ]),
         'primero',
@@ -245,7 +269,7 @@ const camisa = () =>
     ),
     pintar(
       cinta(
-        [-0.04, 0.02, 0.08, 0.14, 0.2, 0.26, 0.3, 0.326].map((y) => sobreElTronco(0, y, 0.0022)),
+        [-0.022, 0.02, 0.08, 0.14, 0.2, 0.26, 0.3, 0.326].map((y) => sobreElTronco(0, y, 0.0022)),
         [0.0065, 0],
       ),
       'primero',
@@ -254,24 +278,18 @@ const camisa = () =>
     ...[0.01, 0.07, 0.13, 0.19, 0.25].map((y) => {
       const [x, , z] = sobreElTronco(0, y, 0.0032);
       const r = 0.0028;
-      return pintar(
-        tender([
-          [
-            [x - r, y - r, z],
-            [x + r, y - r, z],
-          ],
-          [
-            [x - r, y + r, z],
-            [x + r, y + r, z],
-          ],
-        ]),
-        'propio',
-        0xe9e4d8,
+      const boton = cinta(
+        [
+          [x, y - r, z],
+          [x, y + r, z],
+        ],
+        [r, 0],
       );
+      return pintar(boton, 'propio', 0xe9e4d8);
     }),
   );
 
-/** Saco de capucha: la capucha caída en la espalda, el resorte de abajo, el bolsillo y los cordones. */
+/** Saco de capucha: la capucha caída en la espalda, el resorte de abajo y el bolsillo. */
 const saco = () =>
   juntar(
     pintar(
@@ -289,7 +307,7 @@ const saco = () =>
       0xe4e4e4,
     ),
     pintar(
-      envolver([aro(-0.048, 0.094, 0.07, 0.073), aro(-0.024, 0.0985, 0.0735, 0.0765)], {
+      envolver([aro(-0.035, 0.093, 0.074, 0.075), aro(-0.007, 0.1005, 0.0805, 0.0815)], {
         lados: 16,
         cuadrada: ABERTURA,
       }),
@@ -307,17 +325,26 @@ const saco = () =>
       'primero',
       0xd8d8d8,
     ),
-    ...LADOS.map((lado) =>
-      pintar(
-        cinta(
-          [0.225, 0.27, 0.315].map((y) => sobreElTronco(lado * 0.017, y, 0.004)),
-          [0.0018, 0],
-        ),
-        'propio',
-        0xe9e6df,
-      ),
-    ),
   );
+
+/** Chaqueta abierta: por delante se ve la camiseta, y el borde de la tela queda por encima de ella. */
+const chaqueta = () => {
+  const altos = [-0.022, 0.02, 0.06, 0.105, 0.16, 0.215, 0.256, 0.303, 0.331];
+  const abre = (y: number) => 0.034 - 0.045 * Math.max(y - 0.05, 0);
+  const franja = (desde: number, hasta: number, afuera: number, lado = 1) =>
+    tender(
+      altos.map((y) => {
+        const fila = [desde, (desde + hasta) / 2, hasta].map((parte) =>
+          sobreElTronco(lado * parte * abre(y), y, afuera),
+        );
+        return lado > 0 ? fila : fila.toReversed();
+      }),
+    );
+  return juntar(
+    pintar(franja(-1, 1, 0.0025), 'propio', 0xe4e1d8),
+    ...LADOS.map((lado) => pintar(franja(0.9, 1.35, 0.0065, lado), 'primero', 0xc4c4c4)),
+  );
+};
 
 /** Dos rayas claras de lado a lado, como en una camiseta deportiva. */
 const rayas = () =>
@@ -340,13 +367,13 @@ const rayas = () =>
 export function troncoDeCerca(): ParteDelCuerpo {
   return armarParte(
     juntar(
-      pintar(envolver(TRONCO, { lados: 16, cuadrada: ABERTURA }), 'primero'),
+      sombrear(pintar(envolver(TRONCO, { lados: 16, cuadrada: ABERTURA }), 'primero'), arrugas),
       // El cuello de la camiseta, y por dentro más oscuro.
       pintar(
         envolver(
           [
-            aro(0.3365, 0.0395, 0.036, 0.0385),
-            aro(0.344, 0.0352, 0.0335, 0.0355),
+            aro(0.335, 0.0405, 0.0365, 0.039),
+            aro(0.3435, 0.0355, 0.0335, 0.0355),
             aro(0.334, 0.031, 0.029, 0.031),
           ],
           { lados: 14 },
@@ -354,13 +381,13 @@ export function troncoDeCerca(): ParteDelCuerpo {
         'primero',
         0xd0d0d0,
       ),
-      // La cadera, del color del pantalón: se ve por debajo de la camisa.
+      // La cadera, del color del pantalón. Queda por dentro de los muslos: si sale, se ve como una mancha bajo la camisa.
       pintar(
         envolver(
           [
-            aro(-0.054, 0.05, 0.045, 0.05),
-            aro(-0.038, 0.085, 0.062, 0.066),
-            aro(-0.01, 0.089, 0.064, 0.068),
+            aro(-0.046, 0.05, 0.022, 0.026),
+            aro(-0.037, 0.082, 0.036, 0.042),
+            aro(-0.012, 0.09, 0.056, 0.066),
           ],
           { lados: 14, cuadrada: ABERTURA, cierraAbajo: true },
         ),
@@ -374,6 +401,7 @@ export function troncoDeCerca(): ParteDelCuerpo {
       camisa: camisa(),
       saco: saco(),
       rayas: rayas(),
+      chaqueta: chaqueta(),
     },
     CAMBIOS,
   );

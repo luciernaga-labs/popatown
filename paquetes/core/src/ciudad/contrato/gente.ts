@@ -41,10 +41,10 @@ export interface Personaje {
 }
 
 export type Peinado =
-  'corto' | 'crespo' | 'medio' | 'largo' | 'cola' | 'mono' | 'trenzas' | 'calvo';
+  'corto' | 'copete' | 'crespo' | 'medio' | 'largo' | 'cola' | 'mono' | 'trenzas' | 'calvo';
 
 /** El saco siempre es de manga larga; la camisa, a veces. */
-export type Ropa = 'camiseta' | 'rayas' | 'camisa' | 'saco';
+export type Ropa = 'camiseta' | 'rayas' | 'camisa' | 'saco' | 'chaqueta';
 
 /** Algo que solo algunos llevan. */
 export interface Prenda {

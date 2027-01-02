@@ -95,7 +95,17 @@ export const crearPartesDeLejos = () => ({
       ),
       'primero',
     ),
-    cargasDeLejos(),
+    {
+      ...cargasDeLejos(),
+      chaqueta: pintar(
+        cinta(
+          [-0.015, 0.105, 0.256, 0.331].map((y) => sobreElTronco(0, y, 0.006)),
+          [0.026, 0],
+        ),
+        'propio',
+        0xe4e1d8,
+      ),
+    },
     CAMBIOS,
   ),
   cabeza: armarParte(

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Cebra, Via } from '../ciudad/contrato.ts';
+import { dondeEsta } from '../gente/caminata.ts';
 import { type Peaton, sacarPeatones, segundosCaminando } from '../gente/cruzar.ts';
-import { dondeEsta } from '../gente/persona.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
 import { avanzarTrafico, type Circulacion, crearCirculacion, type Estorbo } from './avanzar.ts';
 import type { Calles } from './calles.ts';

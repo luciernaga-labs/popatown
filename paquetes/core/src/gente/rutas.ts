@@ -3,22 +3,38 @@ import type { Ciudad, Via } from '../ciudad/contrato.ts';
 import { type Caja, cajaDe, seTocan } from '../malla/cajas.ts';
 import {
   type Anillo,
+  cruzar,
   desplazar,
   engrosar,
+  giro,
   orientar,
   recortarACaja,
   restarCercanos,
   unir,
 } from '../malla/poligonos.ts';
+import { masCerca, metrosEntre, pedazosDe } from '../mapa/medir.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { ponerEn, solidosDe } from '../objetos/solidos.ts';
 import { ponerPuentes } from '../suelo/puentes.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
 import { ANCHO_DE_CARRITO, GIRO_DE_CARRITO } from './ambulantes.ts';
 import { AL_BAILAR, formar } from './formacion.ts';
+import {
+  ANDEN,
+  CAMPO,
+  crearJunta,
+  LARGO_MINIMO,
+  type Linea,
+  PASO,
+  type PorPartes,
+  repartirPuntos,
+  terminar,
+  trazarLineas,
+  trazarVueltas,
+} from './linea.ts';
 import { vueltaDe } from './vuelta.ts';
 
-/** Un pedazo recto por donde alguien va y vuelve. */
+/** Por donde alguien camina. Sin `linea` es un pedazo recto, y por él va y vuelve. */
 export interface Ruta {
   readonly tipo: 'ruta';
   readonly desde: Punto;
@@ -26,40 +42,48 @@ export interface Ruta {
   readonly largo: number;
   /** Altura del piso, en metros. */
   readonly nivel: number;
-  /** Metros que alguien puede correrse a cada lado de la ida sin salirse del andén. Si falta, hay campo. */
-  readonly margen?: { readonly izquierda: number; readonly derecha: number };
-  /** Cuántos carriles se reparten la gente de su tramo. Si falta, va solo. */
-  readonly carriles?: number;
+  /** Metros que alguien puede correrse a cada lado sin salirse del andén. Si falta, hay campo. */
+  readonly margen?: Margen;
+  readonly linea?: Linea;
   /** Va por encima de un puente: `nivel` cuenta desde su piso y no desde el terreno. */
   readonly enPuente?: true;
 }
 
-/** Medidas en metros. */
-const LARGO_DE_TRAMO = 31;
-/** En un andén van varios grupos en fila: más largo, para que cada uno camine un buen rato. */
-const LARGO_EN_ANDEN = 55;
-/** Hasta dónde se busca el andén desde el borde de la calzada, y cada cuánto. */
-const ANDEN = 2.4;
-const PASO_EN_ANDEN = 0.2;
-/** Por esquivar, los hombros pueden acercarse al muro más que al caminar. */
-const APRETARSE = 0.15;
-export const LARGO_MINIMO = 5.5;
+export interface Margen {
+  readonly izquierda: number;
+  readonly derecha: number;
+}
+
+/** Medidas en metros. Lo que ocupa alguien hacia los lados: nada puede quedar más cerca. */
+const CUERPO = 0.27;
+/** Lo que se deja junto a un objeto o un animal: con eso, al mecerse o al abrirse en una esquina nadie lo roza. */
+const AIRE = 0.4;
+/** Metros de ancho, contando solo lo que sobra a cada lado: por uno más angosto no caben dos que van en contravía. */
+const PASO_LIBRE = 0.8;
+/** Metros que el piso de una calle peatonal puede salirse de su vía, a cada lado. */
+const A_LOS_LADOS = 4;
+/** Lo que se aparta del borde. */
+const AL_BORDE = 0.1;
+/** Por el frente de las casas el andén puede ser más ancho que lo dibujado por la vía. */
+const JUNTO_A_LA_VIA = 8;
+/** Junto a una plaza, el piso llega hasta las casas aunque la vía pase lejos. */
+const JUNTO_A_LA_PLAZA = 25;
+/**
+ * Entre dos orillas: a menos, quienes van por una se cruzarían con los de la otra. Es lo que dos líneas se corren hacia
+ * el mismo lado, y lo que ocupan dos parejas.
+ */
+const ENTRE_ORILLAS = 3.6;
+/** Metros. Un solar más angosto que el doble de esto no corta la vuelta a la manzana. */
+const ENTRE_CASAS = 2.3;
+/** Una orilla más larga que esto no es una manzana: es el borde de la ciudad, y se parte. */
+const LARGO_DE_MANZANA = 1400;
+const LARGO_DE_ORILLA = 300;
 /** Metros que un perro puede salirse de su círculo, de la mitad del cuerpo a la nariz. */
 const LARGO_DE_PERRO = 0.6;
-/** Lo que se deja libre en cada punta, para que dos rutas seguidas no se encuentren. */
-const PUNTA = 1.64;
-/** Entre una muestra y otra. La mitad debe ser menor que `CUERPO`, o una esquina pasaría sin verse. */
-const PASO = 0.5;
-/** Lo que ocupa alguien hacia los lados: muros, bordillos y desniveles quedan al menos a esa distancia. */
-const CUERPO = 0.4;
 /** De la cadera a las rodillas de alguien sentado. */
 const RODILLAS = 0.4;
 /** Medio carro y un poco de aire, a cada lado del eje de la calle. */
 const PASO_DE_CARRO = 1.6;
-/** Entre una ruta y la de al lado: caben dos personas hombro a hombro. */
-const CARRIL = 0.8;
-/** Lo que un quiebre se puede apartar de la línea para pasarlo derecho. */
-const DERECHO = 0.2;
 /** Tapa las rendijas de milímetros que quedan entre dos partes del suelo. */
 const RENDIJA = 0.02;
 
@@ -69,12 +93,21 @@ const RENDIJA = 0.02;
  */
 interface Zona {
   readonly nivel: number;
+  readonly libre: readonly Anillo[];
   readonly franjas: ReadonlyMap<number, readonly Borde[]>;
 }
 
 type Borde = readonly [a: Punto, b: Punto];
 
-/** Corta las calles peatonales y los senderos en tramos rectos, y se queda con la parte libre de cada carril. */
+/** El borde de una manzana, de un jardín o de un sendero, por donde se puede caminar. */
+export interface Orilla {
+  readonly puntos: readonly Punto[];
+  readonly cerrada: boolean;
+  /** Busca por dónde se camina: es lo que más tarda. Deja libre por donde van los `otros`. */
+  trazar(otros?: readonly Ruta[]): PorPartes<Ruta[]>;
+}
+
+/** Las vueltas que se pueden dar por las calles peatonales y los senderos, sin que ninguna toque a otra. */
 export function trazarRutas(
   ciudad: Ciudad,
   suelo: readonly ParteDeSuelo[],
@@ -82,250 +115,258 @@ export function trazarRutas(
 ): Ruta[] {
   if (!ciudad.gente) return [];
   const { alcance } = ciudad.gente;
-  const zonas = prepararZonas(
-    ciudad,
-    suelo,
-    proyeccion,
-  )({
-    x0: -alcance,
-    x1: alcance,
-    z0: -alcance,
-    z1: alcance,
-  });
-  const nivelEn = (punto: Punto) =>
-    Math.hypot(punto.x, punto.z) <= alcance ? nivelDe(zonas, punto) : undefined;
-
-  return ciudad.vias.filter(esPeatonal).flatMap(({ trazado, ancho }) => {
-    const puntos = trazado.map(proyeccion.aMetros);
-    const tramos = puntos.slice(1).flatMap((hasta, i) => {
-      const desde = puntos[i];
-      return desde ? partir(desde, hasta) : [];
-    });
-    return repartirCarriles(ancho).flatMap((corrimiento) =>
-      tramos.flatMap((tramo) => buscarLibre(tramo, corrimiento, nivelEn) ?? []),
+  const caja = { x0: -alcance, x1: alcance, z0: -alcance, z1: alcance };
+  const zonas = terminar(prepararZonas(ciudad, suelo, proyeccion)(caja));
+  const adentro = ({ x, z }: Punto) => Math.hypot(x, z) <= alcance;
+  const vias = ciudad.vias
+    .filter(esPeatonal)
+    .map(({ trazado, ancho }) => ({ eje: trazado.map(proyeccion.aMetros), ancho }));
+  const anillos = zonas.flatMap((zona) => {
+    // Una calle hundida llega hasta los bordillos, aunque su vía sea más angosta.
+    const deMas = zona.nivel < 0 ? A_LOS_LADOS * 2 : 0;
+    const paseos = rellenarRincones(
+      vias.map(({ eje, ancho }) => ({ eje, ancho: ancho + deMas })),
+      CUERPO,
     );
+    return desplazar(
+      desplazar(cruzar(paseos, zona.libre), -PASO_LIBRE / 2, 'redondas'),
+      PASO_LIBRE / 2 - AL_BORDE,
+      'redondas',
+    )
+      .map((anillo) => ({
+        puntos: repartirPuntos(anillo, true),
+        nivel: zona.nivel,
+        cabe: (punto: Punto) => nivelDe([zona], punto) !== undefined,
+      }))
+      .filter(({ puntos }) => puntos.some(adentro));
   });
-}
-
-/** A cuántos metros del eje va cada carril de una calle peatonal. */
-function repartirCarriles(ancho: number): number[] {
-  const borde = Math.max(ancho / 2 - CUERPO, 0);
-  const espacios = Math.floor((borde * 2) / CARRIL);
-  return Array.from({ length: espacios + 1 }, (_, i) =>
-    espacios === 0 ? 0 : ((i * 2) / espacios - 1) * borde,
-  );
-}
-
-/** Un pedazo de cuadra con sus dos andenes, o de un sendero o un puente. */
-export interface TramoDeAnden {
-  readonly desde: Punto;
-  readonly hasta: Punto;
-  /** Una ruta a cada lado, y los carriles del centro si por ahí no pasan carros. */
-  trazar(): Ruta[];
+  return terminar(trazarVueltas(anillos));
 }
 
 /**
- * Los tramos de `Gente.andenes` y de los puentes, sin buscarles todavía por dónde se camina: es lo que más
- * tarda. Como cada ruta sale de una sola cuadra y nunca toca la calzada, nadie cruza la calle.
+ * Las orillas de las manzanas que dan a `Gente.andenes`, y las de los senderos y los puentes. Como cada una sale de una
+ * sola manzana y nunca toca la calzada, nadie cruza la calle. Con `caja` solo salen las de las manzanas que caben
+ * completas en ella: así se puede empezar por unas pocas y pedir después las demás, con las que `ya` salieron.
  */
-export function partirAndenes(
+export function* buscarOrillas(
   ciudad: Ciudad,
   suelo: readonly ParteDeSuelo[],
   proyeccion: Proyeccion,
-): TramoDeAnden[] {
+  { caja, ya }: { readonly caja?: Caja; readonly ya?: readonly Orilla[] } = {},
+): PorPartes<Orilla[]> {
   if (!ciudad.gente?.andenes) return [];
   const { vias: claves, senderos = [] } = ciudad.gente.andenes;
   const elegidas = new Set(claves);
+  const vias = ciudad.vias.filter(({ id }) => elegidas.has(id));
   const buscarZonas = prepararZonas(ciudad, suelo, proyeccion);
-  const cuantos = Math.round((ANDEN - CUERPO) / PASO_EN_ANDEN);
-  /** A qué nivel queda el piso alrededor del tramo, hasta esos metros del eje. */
-  const nivelAlrededor = (tramo: Tramo, afuera: number): NivelEn => {
-    const { x0, x1, z0, z1 } = cajaDe(puntasDe(tramo));
-    const area = { x0: x0 - afuera, x1: x1 + afuera, z0: z0 - afuera, z1: z1 + afuera };
-    const zonas = buscarZonas(area);
-    return (punto) => nivelDe(zonas, punto);
-  };
+  yield;
+  const enElSuelo = ({ puntos, cerrada }: Omit<Orilla, 'trazar'>): Orilla => ({
+    puntos,
+    cerrada,
+    *trazar(otros) {
+      const { x0, x1, z0, z1 } = cajaDe(puntos);
+      const m = ANDEN + CAMPO;
+      const zonas = yield* buscarZonas({ x0: x0 - m, x1: x1 + m, z0: z0 - m, z1: z1 + m });
+      yield;
+      return yield* trazarLineas(puntos, cerrada, (punto) => nivelDe(zonas, punto), otros);
+    },
+  });
+  const peatonales = ciudad.vias.filter(esPeatonal);
+  const candidatas = orillasDeManzanas(ciudad, suelo, [...vias, ...peatonales], proyeccion, caja);
+  yield;
+  // Donde las casas quedan lejos o no hay, se va por el borde del piso.
+  if (!caja) candidatas.push(...orillasDelPiso(vias, suelo, proyeccion));
+  yield;
+  if (!caja) candidatas.push(...orillasDe([...vias.filter(esPeatonal), ...senderos], proyeccion));
+  // Cada orilla se traza sola, cuando alguien se acerca: desde aquí tienen que quedar lejos unas de otras.
+  const junta = crearJunta(ENTRE_ORILLAS);
+  for (const { puntos } of ya ?? []) for (const punto of puntos) junta.agregar(punto);
+  const orillas: Orilla[] = [];
+  for (const orilla of candidatas) {
+    const libre = (punto: Punto) => !junta.cerca(punto);
+    // Dos pedazos de la misma también pueden ir uno junto al otro.
+    const pedazos = soloDonde(orilla, libre);
+    for (const pedazo of pedazos) {
+      for (const suyo of pedazos.length > 1 ? soloDonde(pedazo, libre) : [pedazo]) {
+        for (const punto of suyo.puntos) junta.agregar(punto);
+        // De un pedazo tan corto no sale ninguna ruta, y averiguarlo cuesta.
+        if (suyo.cerrada || suyo.puntos.length * PASO >= LARGO_MINIMO.abierta)
+          orillas.push(enElSuelo(suyo));
+      }
+    }
+    yield;
+  }
+  return caja ? orillas : [...orillas, ...orillasDePuentes(ciudad, proyeccion)];
+}
 
-  const deCalles = ciudad.vias
-    .filter(({ id }) => elegidas.has(id))
-    .flatMap((via) => {
-      const { ancho } = via;
-      return cortar(via.trazado.map(proyeccion.aMetros), (tramo) => {
-        const nivelEn = nivelAlrededor(tramo, ancho / 2 + ANDEN);
-        const lados = [-1, 1].flatMap((lado) => {
-          const corrimientos = Array.from(
-            { length: cuantos + 1 },
-            (_, j) => lado * (ancho / 2 + CUERPO + j * PASO_EN_ANDEN),
-          );
-          return escogerLinea(tramo, corrimientos, nivelEn) ?? [];
-        });
-        return esPeatonal(via) ? [...lados, ...porElCentro(tramo, ancho, nivelEn)] : lados;
-      });
-    });
-  const deSenderos = senderos.flatMap(({ trazado, ancho }) =>
-    cortar(trazado.map(proyeccion.aMetros), (tramo) =>
-      porElCentro(tramo, ancho, nivelAlrededor(tramo, ancho / 2 + ANDEN)),
-    ),
-  );
-  const dePuentes = ponerPuentes(ciudad.puentes ?? [], proyeccion).flatMap((puente, i) => {
-    const ancho = ciudad.puentes?.[i]?.ancho ?? 0;
+const orillasDePuentes = ({ puentes = [] }: Ciudad, proyeccion: Proyeccion): Orilla[] =>
+  ponerPuentes(puentes, proyeccion).flatMap((puente, i) => {
+    const ancho = puentes[i]?.ancho ?? 0;
     // Lejos de las barandas y de las puntas, donde ya está quien va por el suelo.
-    const nivelEn: NivelEn = ({ x, z }) =>
+    const nivelEn = ({ x, z }: Punto) =>
       ALREDEDOR.every(([dx, dz]) => puente.alturaEn({ x: x + dx, z: z + dz }) !== undefined)
         ? 0
         : undefined;
-    return cortar(enderezar(puente.eje), (tramo) =>
-      porElCentro(tramo, ancho, nivelEn).map((ruta) => ({ ...ruta, enPuente: true as const })),
-    );
+    return orillasDeBandas([{ eje: puente.eje, ancho }]).map((orilla) => ({
+      ...orilla,
+      *trazar() {
+        const rutas = yield* trazarLineas(orilla.puntos, orilla.cerrada, nivelEn);
+        return rutas.map((ruta) => ({ ...ruta, enPuente: true as const }));
+      },
+    }));
   });
-  return [...deCalles, ...deSenderos, ...dePuentes];
+
+/** Si un anillo cabe completo, lejos del borde: más allá puede faltarle un pedazo de la manzana. */
+const cabeEn = (anillo: Anillo, caja: Caja | undefined): boolean => {
+  if (!caja) return true;
+  const { x0, x1, z0, z1 } = cajaDe(anillo);
+  const m = ENTRE_CASAS * 2;
+  return x0 > caja.x0 + m && x1 < caja.x1 - m && z0 > caja.z0 + m && z1 < caja.z1 - m;
+};
+const queTocan = (anillos: readonly Anillo[], caja: Caja | undefined) =>
+  caja ? anillos.filter((anillo) => seTocan(cajaDe(anillo), caja)) : anillos;
+
+const ejesDe = (vias: readonly Via[], aMetros: Proyeccion['aMetros']) =>
+  vias.map((via) => ({
+    eje: via.trazado.map(aMetros),
+    lejos: via.ancho / 2 + (esPeatonal(via) ? JUNTO_A_LA_PLAZA : JUNTO_A_LA_VIA),
+  }));
+
+/** El piso por donde se camina, por nivel. Entre las gradas nadie: una ruta es toda de la misma altura sobre el terreno. */
+function pisosDe(suelo: readonly ParteDeSuelo[]): ReadonlyMap<number, readonly Anillo[]> {
+  const pisos = new Map<number, Anillo[]>();
+  for (const { superficie, cota, nivel, anillos } of suelo) {
+    if (superficie === 'calzada' || cota) continue;
+    pisos.set(nivel, [...(pisos.get(nivel) ?? []), ...anillos]);
+  }
+  return pisos;
 }
 
-type NivelEn = (punto: Punto) => number | undefined;
+/** El borde del piso, por dentro, donde pasa junto a esas vías. */
+function orillasDelPiso(
+  vias: readonly Via[],
+  suelo: readonly ParteDeSuelo[],
+  { aMetros }: Proyeccion,
+): Omit<Orilla, 'trazar'>[] {
+  const juntoAUnaVia = crearCercaDe(ejesDe(vias, aMetros));
+  return [...pisosDe(suelo).values()].flatMap((anillos) =>
+    // Primero se unen: agrandar una por una las partes del piso tarda mucho más.
+    desplazar(desplazar(unir(anillos), RENDIJA), -RENDIJA - CUERPO).flatMap((anillo) =>
+      soloDonde({ puntos: repartirPuntos(anillo, true), cerrada: true }, juntoAUnaVia),
+    ),
+  );
+}
+
+/** El borde de cada manzana construida, por fuera, donde pasa junto a esas vías: siguiéndolo siempre se da la vuelta. */
+function orillasDeManzanas(
+  { edificios }: Ciudad,
+  suelo: readonly ParteDeSuelo[],
+  vias: readonly Via[],
+  { aMetros }: Proyeccion,
+  caja?: Caja,
+): Omit<Orilla, 'trazar'>[] {
+  const juntoAUnaVia = crearCercaDe(ejesDe(vias, aMetros));
+  const casas = edificios.flatMap(({ contorno }) => orientar([contorno.map(aMetros)]));
+  // Un atrio o unas gradas son parte de la manzana: nadie que va por el andén se sube.
+  const atrios = suelo.flatMap(({ superficie, cota, nivel, anillos }) =>
+    superficie !== 'calzada' && (cota || nivel > 0) ? anillos : [],
+  );
+  return desplazar(
+    desplazar(unir(queTocan([...casas, ...atrios], caja)), ENTRE_CASAS),
+    CUERPO - ENTRE_CASAS,
+    'redondas',
+  )
+    .filter((anillo) => giro(anillo) > 0 && cabeEn(anillo, caja))
+    .flatMap((anillo) =>
+      // Al revés, para que el andén quede del lado en que se busca.
+      soloDonde({ puntos: repartirPuntos(anillo.toReversed(), true), cerrada: true }, juntoAUnaVia),
+    );
+}
+
+/** Metros. Cada cuadro sabe qué ejes le pasan cerca: así no hay que mirarlos todos por cada punto. */
+const CUADRO = 16;
+
+/** Si un punto está a menos de esos metros de alguno de los ejes. */
+function crearCercaDe(ejes: readonly { readonly eje: readonly Punto[]; readonly lejos: number }[]) {
+  const cuadros = new Map<string, { a: Punto; b: Punto; lejos: number }[]>();
+  const numero = (metros: number) => Math.floor(metros / CUADRO);
+  for (const { eje, lejos } of ejes) {
+    for (const [a, b] of pedazosDe(eje)) {
+      const { x0, x1, z0, z1 } = cajaDe([a, b]);
+      for (let i = numero(x0 - lejos); i <= numero(x1 + lejos); i++) {
+        for (let j = numero(z0 - lejos); j <= numero(z1 + lejos); j++) {
+          const suyos = cuadros.get(`${i},${j}`);
+          if (suyos) suyos.push({ a, b, lejos });
+          else cuadros.set(`${i},${j}`, [{ a, b, lejos }]);
+        }
+      }
+    }
+  }
+  return (punto: Punto) =>
+    cuadros
+      .get(`${numero(punto.x)},${numero(punto.z)}`)
+      ?.some(({ a, b, lejos }) => metrosEntre(punto, masCerca(punto, [a, b])) < lejos) ?? false;
+}
 
 /** Las cuatro puntas de alguien visto desde arriba. */
 const ALREDEDOR = [
-  [CUERPO, 0],
-  [-CUERPO, 0],
-  [0, CUERPO],
-  [0, -CUERPO],
+  [0.4, 0],
+  [-0.4, 0],
+  [0, 0.4],
+  [0, -0.4],
 ] as const;
 
-function cortar(puntos: readonly Punto[], trazar: (tramo: Tramo) => Ruta[]): TramoDeAnden[] {
-  return puntos.slice(1).flatMap((b, i) => {
-    const a = puntos[i];
-    if (!a) return [];
-    return partir(a, b, LARGO_EN_ANDEN).map((tramo) => {
-      const [desde, hasta] = puntasDe(tramo);
-      return { desde, hasta, trazar: () => trazar(tramo) };
-    });
-  });
-}
+const orillasDe = (
+  vias: readonly Pick<Via, 'trazado' | 'ancho'>[],
+  { aMetros }: Proyeccion,
+): Omit<Orilla, 'trazar'>[] =>
+  orillasDeBandas(vias.map(({ trazado, ancho }) => ({ eje: trazado.map(aMetros), ancho })));
 
-function puntasDe({ origen, u, inicio, fin }: Tramo): readonly [Punto, Punto] {
-  const punto = (t: number) => ({ x: origen.x + u.x * t, z: origen.z + u.z * t });
-  return [punto(inicio), punto(fin)];
-}
+/** Metros. Los rincones más cerrados que esto se rellenan: nadie entra a uno para devolverse. */
+const RINCON = 2.3;
 
-/** Todos los carriles que caben en ese ancho. */
-function porElCentro(tramo: Tramo, ancho: number, nivelEn: NivelEn): Ruta[] {
-  const rutas = repartirCarriles(ancho).flatMap(
-    (metros) => buscarLibre(tramo, metros, nivelEn) ?? [],
+type Franja = { readonly eje: Anillo; readonly ancho: number };
+
+/** Todo lo que cubren unas franjas, sin rincones cerrados. */
+const rellenarRincones = (franjas: readonly Franja[], metros = 0) =>
+  desplazar(
+    desplazar(unir(franjas.flatMap(({ eje, ancho }) => engrosar([eje], ancho, 'rectas'))), RINCON),
+    -RINCON - metros,
+    'redondas',
   );
-  return rutas.map((ruta) => ({ ...conMargen(ruta, nivelEn), carriles: rutas.length }));
-}
 
-/** Sin los quiebres que casi no doblan: un puente con lomo es derecho aunque cambie de altura. */
-function enderezar(eje: readonly Punto[]): Punto[] {
-  const [primero, ...resto] = eje;
-  if (!primero) return [];
-  const quedan = [primero];
-  let desde = 0;
-  for (let hasta = 2; hasta < eje.length; hasta++) {
-    const [a, b] = [eje[desde], eje[hasta]];
-    if (!a || !b) break;
-    const recta = {
-      tipo: 'ruta',
-      desde: a,
-      hasta: b,
-      largo: Math.hypot(b.x - a.x, b.z - a.z),
-      nivel: 0,
-    } as const;
-    if (eje.slice(desde + 1, hasta).every((punto) => lejosDe(recta, punto) < DERECHO)) continue;
-    desde = hasta - 1;
-    quedan.push(eje[desde] ?? a);
+/** El borde de todo lo que cubren unas franjas, por dentro. */
+const orillasDeBandas = (franjas: readonly Franja[]) =>
+  rellenarRincones(franjas, CUERPO).map((anillo) => ({
+    puntos: repartirPuntos(anillo, true),
+    cerrada: true,
+  }));
+
+/** Los pedazos de una orilla que sirven. Si sirve toda, queda igual. */
+function soloDonde(
+  { puntos, cerrada }: Omit<Orilla, 'trazar'>,
+  sirve: (punto: Punto) => boolean,
+): Omit<Orilla, 'trazar'>[] {
+  const sirven = puntos.map(sirve);
+  const malo = sirven.indexOf(false);
+  const tope =
+    (puntos.length * PASO < LARGO_DE_MANZANA ? LARGO_DE_MANZANA : LARGO_DE_ORILLA) / PASO;
+  if (malo < 0 && puntos.length <= tope) return [{ puntos, cerrada }];
+  const pedazos: Punto[][] = [[]];
+  const desde = cerrada ? Math.max(malo, 0) : 0;
+  for (let k = 0; k < puntos.length; k++) {
+    const i = (desde + k) % puntos.length;
+    const punto = puntos[i];
+    const ultimo = pedazos.at(-1);
+    if (punto && sirven[i] && ultimo && ultimo.length < tope) ultimo.push(punto);
+    else pedazos.push([]);
   }
-  return [...quedan, resto.at(-1) ?? primero];
-}
-
-/** La línea más larga. Entre las que empatan, la del medio, que deja campo a los dos lados. */
-function escogerLinea(
-  tramo: Tramo,
-  corrimientos: readonly number[],
-  nivelEn: NivelEn,
-): Ruta | undefined {
-  const lineas = corrimientos.flatMap((metros) => buscarLibre(tramo, metros, nivelEn) ?? []);
-  const mayor = Math.max(...lineas.map(({ largo }) => largo));
-  const largas = lineas.filter(({ largo }) => largo > mayor - PASO);
-  const ruta = largas[Math.floor((largas.length - 1) / 2)];
-  return ruta && conMargen(ruta, nivelEn);
-}
-
-const conMargen = (ruta: Ruta, nivelEn: NivelEn): Ruta => ({
-  ...ruta,
-  margen: {
-    izquierda: medirMargen(ruta, -1, nivelEn),
-    derecha: medirMargen(ruta, 1, nivelEn),
-  },
-});
-
-/** Cuánto cabe toda la ruta hacia ese lado: -1 es a la izquierda de la ida y 1 a la derecha. */
-function medirMargen({ desde, hasta, largo, nivel }: Ruta, lado: number, nivelEn: NivelEn): number {
-  const u = { x: (hasta.x - desde.x) / largo, z: (hasta.z - desde.z) / largo };
-  const muestras = Math.ceil(largo / PASO);
-  const cabe = (metros: number) =>
-    Array.from({ length: muestras + 1 }, (_, i) => (i * largo) / muestras).every(
-      (t) =>
-        nivelEn({
-          x: desde.x + u.x * t - u.z * metros * lado,
-          z: desde.z + u.z * t + u.x * metros * lado,
-        }) === nivel,
-    );
-  let pasos = 0;
-  while (pasos * PASO_EN_ANDEN < ANDEN && cabe((pasos + 1) * PASO_EN_ANDEN)) pasos++;
-  return pasos * PASO_EN_ANDEN + APRETARSE;
+  return pedazos
+    .filter(({ length }) => length > 2)
+    .map((suyos) => ({ puntos: suyos, cerrada: false }));
 }
 
 const esPeatonal = ({ superficie = 'calzada' }: Via) => superficie !== 'calzada';
-
-/** De `inicio` a `fin` sobre la recta que sale de `origen` en la dirección `u`. */
-interface Tramo {
-  readonly origen: Punto;
-  readonly u: Punto;
-  readonly inicio: number;
-  readonly fin: number;
-}
-
-function partir(desde: Punto, hasta: Punto, largoDeTramo = LARGO_DE_TRAMO): Tramo[] {
-  const largo = Math.hypot(hasta.x - desde.x, hasta.z - desde.z);
-  if (largo < LARGO_MINIMO + PUNTA * 2) return [];
-  const u = { x: (hasta.x - desde.x) / largo, z: (hasta.z - desde.z) / largo };
-  const cantidad = Math.ceil(largo / largoDeTramo);
-  return Array.from({ length: cantidad }, (_, i) => ({
-    origen: desde,
-    u,
-    inicio: (i * largo) / cantidad + PUNTA,
-    fin: ((i + 1) * largo) / cantidad - PUNTA,
-  }));
-}
-
-/** El pedazo libre más largo, todo al mismo nivel, si alcanza para caminar. */
-function buscarLibre(
-  { origen, u, inicio, fin }: Tramo,
-  corrimiento: number,
-  nivelEn: NivelEn,
-): Ruta | undefined {
-  const ubicar = (t: number): Punto => ({
-    x: origen.x + u.x * t - u.z * corrimiento,
-    z: origen.z + u.z * t + u.x * corrimiento,
-  });
-  let mejor: { a: number; b: number; nivel: number } | undefined;
-  let actual: { a: number; nivel: number } | undefined;
-  const muestras = Math.ceil((fin - inicio) / PASO);
-  for (let i = 0; i <= muestras; i++) {
-    const t = inicio + ((fin - inicio) * i) / muestras;
-    const nivel = nivelEn(ubicar(t));
-    if (nivel === undefined) {
-      actual = undefined;
-      continue;
-    }
-    if (actual?.nivel !== nivel) actual = { a: t, nivel };
-    if (!mejor || t - actual.a > mejor.b - mejor.a) mejor = { a: actual.a, b: t, nivel };
-  }
-  if (!mejor || mejor.b - mejor.a < LARGO_MINIMO) return undefined;
-  const { a, b, nivel } = mejor;
-  return { tipo: 'ruta', desde: ubicar(a), hasta: ubicar(b), largo: b - a, nivel };
-}
 
 /** Un borde con la caja que lo encierra: así se sabe rápido si toca un área. */
 interface ConCaja {
@@ -342,7 +383,7 @@ function prepararZonas(
   ciudad: Ciudad,
   suelo: readonly ParteDeSuelo[],
   proyeccion: Proyeccion,
-): (area: Caja) => Zona[] {
+): (area: Caja) => PorPartes<Zona[]> {
   const { edificios, vias, puentes = [] } = ciudad;
   const macizos = [
     ...edificios.map(({ contorno }) => contorno),
@@ -362,19 +403,21 @@ function prepararZonas(
     const rodillas = ponerEn(pie, giro, [0, RODILLAS]);
     return [pie, ...(asiento === undefined ? [] : [rodillas])].map((centro) => ({
       centro,
-      radio: CUERPO,
+      radio: AIRE,
     }));
   });
   const bailan = (ciudad.gente?.bailes ?? [])
     .flatMap((baile) => formar(baile, proyeccion))
     .map((centro) => ({ centro, radio: CUERPO + AL_BAILAR }));
-  const perros = (ciudad.animales ?? []).flatMap((grupo) =>
-    grupo.especie === 'perro'
-      ? [{ centro: proyeccion.aMetros(grupo.en), radio: grupo.radio + LARGO_DE_PERRO }]
-      : [],
-  );
-  const objetos = [...solidosDe(ciudad, proyeccion), ...puestos, ...bailan, ...perros].map(
-    ({ centro, radio }) => conCaja(circulo(centro, radio + CUERPO)),
+  const animales = (ciudad.animales ?? []).flatMap((grupo) => {
+    if (grupo.especie === 'perro')
+      return [{ centro: proyeccion.aMetros(grupo.en), radio: grupo.radio + LARGO_DE_PERRO }];
+    // Las palomas comen siempre en el mismo sitio.
+    const { sitio } = grupo;
+    return sitio ? [{ centro: proyeccion.aMetros(sitio.en), radio: sitio.radio }] : [];
+  });
+  const objetos = [...solidosDe(ciudad, proyeccion), ...puestos, ...bailan, ...animales].map(
+    ({ centro, radio }) => conCaja(circulo(centro, radio + AIRE)),
   );
   const paseos = (ciudad.gente?.ambulantes ?? []).map((quien) =>
     [quien.desde, quien.hasta].map(proyeccion.aMetros),
@@ -388,39 +431,51 @@ function prepararZonas(
     const sitios = descansos.map((centro) => circulo(centro, CUERPO * 2));
     return [...engrosar([linea], CUERPO * 4), ...sitios].map(conCaja);
   });
-  // Entre las gradas nadie camina: una ruta es toda de la misma altura sobre el terreno.
-  const pisos = new Map<number, ConCaja[]>();
-  for (const { superficie, cota, nivel, anillos } of suelo) {
-    if (superficie === 'calzada' || cota) continue;
-    pisos.set(nivel, [...(pisos.get(nivel) ?? []), ...anillos.map(conCaja)]);
-  }
+  const pisos = [...pisosDe(suelo)].map(
+    ([nivel, anillos]) => [nivel, anillos.map(conCaja)] as const,
+  );
 
-  return ({ x0, x1, z0, z1 }) => {
+  return function* ({ x0, x1, z0, z1 }) {
     const borde = PASO_DE_CARRO + CUERPO;
     const area: Caja = { x0: x0 - borde, x1: x1 + borde, z0: z0 - borde, z1: z1 + borde };
     // Un anillo que no toca el área no la cambia, sea borde o hueco: quitarlo ahorra casi todo el trabajo.
     const cercanos = (unos: readonly ConCaja[]) =>
       unos.filter(({ caja }) => seTocan(caja, area)).map(({ anillo }) => anillo);
+    const gruesos = desplazar(cercanos(muros), CUERPO);
+    yield;
     const estorbos = unir([
-      ...desplazar(cercanos(muros), CUERPO),
+      ...gruesos,
       ...engrosar(cercanos(carros), PASO_DE_CARRO * 2),
       ...cercanos(objetos),
       ...cercanos(carritos),
       ...cercanos(compras),
     ]);
-    return [...pisos].flatMap(([nivel, partes]) => {
+    const zonas: Zona[] = [];
+    for (const [nivel, partes] of pisos) {
+      yield;
       const suyos = cercanos(partes);
-      if (suyos.length === 0) return [];
+      if (suyos.length === 0) continue;
       // Un andén puede dar la vuelta a medio centro: solo importa el pedazo de aquí.
       const junto = desplazar(recortarACaja(suyos, area), RENDIJA);
-      const libre = restarCercanos(desplazar(unir(junto), -RENDIJA - CUERPO), estorbos);
-      return { nivel, franjas: enFranjas(libre) };
-    });
+      yield;
+      const encogido = desplazar(unir(junto), -RENDIJA - CUERPO);
+      yield;
+      const libre = restarCercanos(encogido, estorbos);
+      zonas.push({ nivel, libre, franjas: enFranjas(libre) });
+    }
+    return zonas;
   };
 }
 
+export function alMasCercano(puntos: readonly Punto[], { x, z }: Punto): number {
+  let menor = Number.POSITIVE_INFINITY;
+  for (const punto of puntos) menor = Math.min(menor, (punto.x - x) ** 2 + (punto.z - z) ** 2);
+  return Math.sqrt(menor);
+}
+
 /** Metros de un punto a la ruta. */
-export function lejosDe({ desde, hasta, largo }: Ruta, { x, z }: Punto): number {
+export function lejosDe({ desde, hasta, largo, linea }: Ruta, { x, z }: Punto): number {
+  if (linea) return alMasCercano(linea.puntos, { x, z });
   const [ux, uz] = [(hasta.x - desde.x) / largo, (hasta.z - desde.z) / largo];
   const avance = (x - desde.x) * ux + (z - desde.z) * uz;
   const t = Math.min(Math.max(avance, 0), largo);

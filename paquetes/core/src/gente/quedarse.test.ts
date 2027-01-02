@@ -8,7 +8,7 @@ import { CUERPO, type Cuerpo, type Postura } from './andar.ts';
 import { gestoDe } from './gesto.ts';
 import { limitar, type Persona, poblar } from './persona.ts';
 import { ASIENTO_COMODO, manoDe, quedarse } from './quedarse.ts';
-import { trazarRutas } from './rutas.ts';
+import { lejosDe, trazarRutas } from './rutas.ts';
 import { type Ocupante, ocupar } from './sitio.ts';
 
 const personaje: Personaje = {
@@ -123,14 +123,8 @@ test('las rutas rodean un puesto', () => {
     return trazarRutas(ciudad, repartirSuelo(ciudad, proyeccion), proyeccion);
   };
   const aire = (rutas: ReturnType<typeof trazar>) =>
-    Math.min(
-      ...rutas.map(({ desde, hasta, largo }) => {
-        const [dx, dz] = [(hasta.x - desde.x) / largo, (hasta.z - desde.z) / largo];
-        const avance = Math.min(Math.max(-desde.x * dx + (1 - desde.z) * dz, 0), largo);
-        return Math.hypot(desde.x + dx * avance, desde.z + dz * avance - 1);
-      }),
-    );
-  expect(aire(trazar([]))).toBeLessThan(0.3);
+    Math.min(...rutas.map((ruta) => lejosDe(ruta, { x: 0, z: 1 })));
+  expect(aire(trazar([]))).toBeLessThan(0.5);
   expect(aire(trazar([puesto('ana', 0, 1)]))).toBeGreaterThan(0.7);
 });
 

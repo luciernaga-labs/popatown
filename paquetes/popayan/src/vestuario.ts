@@ -18,6 +18,7 @@ export const vestuario: Vestuario = {
   ],
   peinado: [
     opcion('corto', 'Corto', 'corto'),
+    opcion('copete', 'Copete', 'copete'),
     opcion('crespo', 'Crespo', 'crespo'),
     opcion('medio', 'Hasta los hombros', 'medio'),
     opcion('largo', 'Largo', 'largo'),
@@ -39,6 +40,7 @@ export const vestuario: Vestuario = {
     opcion('rayas', 'De rayas', { ropa: 'rayas', mangaLarga: false }),
     opcion('camisa', 'Camisa', { ropa: 'camisa', mangaLarga: true }),
     opcion('saco', 'Saco', { ropa: 'saco', mangaLarga: true }),
+    opcion('chaqueta', 'Chaqueta', { ropa: 'chaqueta', mangaLarga: true }),
   ],
   arriba: [
     opcion('mostaza', 'Mostaza', 0xd9a13b),
