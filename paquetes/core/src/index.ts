@@ -128,6 +128,7 @@ export { estimarFachadas } from './estimadas/estimar.ts';
 export { ANCHO_DE_CARRITO, GIRO_DE_CARRITO, sacarAmbulantes } from './gente/ambulantes.ts';
 export { crearAndenes } from './gente/andenes.ts';
 export { vestir } from './gente/aspecto.ts';
+export { dondeEsta } from './gente/caminata.ts';
 export { crearCercanos } from './gente/cercanos.ts';
 export {
   abrirVenta,
@@ -137,11 +138,12 @@ export {
 } from './gente/compra.ts';
 export { sacarPeatones, segundosCaminando } from './gente/cruzar.ts';
 export { gestoDe } from './gente/gesto.ts';
-export { type Caminante, dondeEsta, type Lugar, poblar, poblarAndenes } from './gente/persona.ts';
+export { terminar } from './gente/linea.ts';
+export { type Caminante, type Lugar, poblar, poblarAndenes } from './gente/persona.ts';
 export { type Eleccion, leerEleccion, type Rasgo } from './gente/propio.ts';
 export { quedarse } from './gente/quedarse.ts';
 export { crearRelevo } from './gente/relevo.ts';
-export { partirAndenes, trazarRutas } from './gente/rutas.ts';
+export { buscarOrillas, trazarRutas } from './gente/rutas.ts';
 export { type Ocupante, ocupar, pararEnSuPiso } from './gente/sitio.ts';
 export { arrastrar, regar, soploEn } from './livianas/livianas.ts';
 export { crearUbicar } from './lugares/lugares.ts';
@@ -151,7 +153,7 @@ export { Malla, sumar, type Vector } from './malla/malla.ts';
 export { engrosar, restar, rodea } from './malla/poligonos.ts';
 export { ubicarCampanas } from './mapa/campanas.ts';
 export { type Dato, escribirMapa, leerMapa, type MapaLiviano } from './mapa/liviano.ts';
-export { metrosALinea, metrosEntre, rumboA } from './mapa/medir.ts';
+export { giroCorto, metrosALinea, metrosEntre, rumboA } from './mapa/medir.ts';
 export { ALCANCE_DE_LA_VISTA } from './mapa/mirada.ts';
 export { crearProyeccion, type Punto } from './mapa/proyeccion.ts';
 export {

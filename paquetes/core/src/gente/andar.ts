@@ -2,8 +2,9 @@
 
 import { cruz, punto, sumar, type Vector } from '../malla/malla.ts';
 import { giroCorto } from '../mapa/medir.ts';
+import { comoVa, dondeEsta, lugarA, pasosDe } from './caminata.ts';
 import { type Atencion, atender } from './notar.ts';
-import { type Caminante, dondeEsta, type Lugar, suavizar } from './persona.ts';
+import { type Caminante, type Lugar, suavizar } from './persona.ts';
 
 /** Lo que cambia de un cuerpo a otro y se nota al caminar. */
 export interface Cuerpo {
@@ -56,7 +57,7 @@ export const CUERPO = {
   /** Del centro a cada lado. */
   ladoCadera: 0.048,
   hombro: 0.302,
-  ladoHombro: 0.107,
+  ladoHombro: 0.106,
   brazo: 0.165,
   /** Del codo a la palma. */
   antebrazo: 0.2,
@@ -65,23 +66,29 @@ export const CUERPO = {
 
 /** Cuánto sube la cadera de quien está quieto y de pie: las rodillas quedan casi rectas. */
 export const ESTIRADO = 0.006;
-/** El de quien camina. Ver `apoyoAl`. */
-const APOYO = 0.26;
+/** El de quien camina. Ver `apoyoAl`. El pie llega estirado y cerca, y suelta el piso cuando ya quedó bien atrás. */
+const APOYO = { antes: 0.25, despues: 0.32 };
 /** Lo mismo al correr: entre un pie y el otro, los dos van en el aire. */
 const APOYO_AL_CORRER = 0.13;
 /** Entre un pie y el otro, en partes de la altura y del centro a cada lado. */
 const LADO_PIE = 0.036;
 /** En radianes: cuánto levanta el talón al despegar y la punta al llegar. */
-const DESPEGUE = 0.52;
-const LLEGADA = 0.26;
+const DESPEGUE = 0.42;
+const LLEGADA = 0.3;
+/** Lo que el talón sigue subiendo apenas suelta el piso. */
+const RECOGE = 0.48;
 /** Cuánto sube el pie en el aire, en partes de la altura. */
 const ALZADA = 0.03;
 const GRAVEDAD = 9.8;
 /** Al caminar el cuerpo se carga sobre el pie que apoya, y los hombros giran al contrario de la cadera. */
 const CARGA = 0.009;
 /** Lo que baja de más, para que el giro de la cadera no estire una pierna hasta el tope. */
-const HOLGURA = 0.006;
-const GIRO = { cadera: 0.1, hombros: 0.12 };
+const HOLGURA = 0.003;
+/** Lo que sube al pasar sobre el pie que apoya: esa pierna va casi recta. */
+const SOBRE_EL_PIE = 0.004;
+/** Parte del ciclo entre que los dos pies quedan igual de lejos y que el de adelante ya cargó el peso. */
+const SE_HUNDE = 0.02;
+const GIRO = { cadera: 0.12, hombros: 0.13 };
 /** En radianes: cuánto se abren las puntas de los pies de quien está parado. */
 export const PIES_ABIERTOS = 0.16;
 /** Tangente del ángulo: cuánto se echa hacia adelante cualquiera, y cuánto más alguien muy encorvado. */
@@ -104,18 +111,25 @@ export function caminar(
   segundos: number,
   atencion?: Atencion,
 ): Postura {
-  const { velocidad, recorrido, fase, empuja } = persona;
-  const zancada = medirZancada(cuerpo, velocidad);
-  const ciclo = (segundos * velocidad + fase * recorrido.largo) / zancada;
+  const { velocidad, fase, empuja } = persona;
+  const { metros, ritmo, espera } = comoVa(persona, segundos);
+  const { zancada, cicloEn, metrosEn } = pasosDe(persona, medirZancada(cuerpo, velocidad));
+  const ciclo = cicloEn(metros);
+  // Mientras espera mira hacia un lado y hacia el otro.
+  const alRededor = espera * 0.7 * Math.sin(segundos * 1.9);
   return darPasos(
     cuerpo,
     {
       ciclo,
-      enCiclo: (otro) => dondeEsta(persona, segundos + ((otro - ciclo) * zancada) / velocidad),
+      enCiclo: (otro) =>
+        otro === ciclo
+          ? lugarA(persona, metros, Math.min(ritmo, 1))
+          : lugarA(persona, metrosEn(otro)),
       zancada,
-      velocidad,
-      mirada: pasear(segundos, fase * 40),
+      velocidad: velocidad * ritmo,
+      mirada: pasear(segundos, fase * 40) * (1 - espera) + alRededor,
       empuja: empuja !== undefined,
+      quietud: espera,
     },
     atencion,
   );
@@ -141,8 +155,11 @@ export interface Andando {
   readonly quietud?: number;
 }
 
-/** Parte del ciclo, a cada lado de la mitad de la pisada, en que el pie está en el piso. */
-export const apoyoAl = (carrera: number): number => APOYO + (APOYO_AL_CORRER - APOYO) * carrera;
+/** Parte del ciclo en que el pie está en el piso, antes y después de que el cuerpo le pase por encima. */
+export const apoyoAl = (carrera: number) => ({
+  antes: APOYO.antes + (APOYO_AL_CORRER - APOYO.antes) * carrera,
+  despues: APOYO.despues + (APOYO_AL_CORRER - APOYO.despues) * carrera,
+});
 
 export function darPasos(
   cuerpo: Cuerpo,
@@ -150,7 +167,7 @@ export function darPasos(
   atencion?: Atencion,
 ): Postura {
   const lugar = enCiclo(ciclo);
-  const apoyo = apoyoAl(carrera);
+  const { antes, despues } = apoyoAl(carrera);
   const { quietud = 0, seAgacha } = resto;
   const aquietar = (andando: number, quieto: number) => andando + (quieto - andando) * quietud;
   // Cada pisada queda fija donde el cuerpo pasa por encima de ella. Así el pie no resbala ni al girar.
@@ -159,26 +176,33 @@ export function darPasos(
     const pisada = Math.round(u);
     const s = u - pisada;
     const pisar = (n: number) => enCiclo(n + desfase);
-    if (Math.abs(s) <= apoyo) return { ...pisar(pisada), alzada: 0, cabeceo: cabecear(s / apoyo) };
+    if (s >= -antes && s <= despues)
+      return { ...pisar(pisada), alzada: 0, cabeceo: cabecear(s / (s < 0 ? antes : despues)) };
     const sale = s > 0 ? pisada : pisada - 1;
-    const vuela = volar(pisar(sale), pisar(sale + 1), (u - sale - apoyo) / (1 - 2 * apoyo));
+    const parte = (u - sale - despues) / (1 - antes - despues);
+    const vuela = volar(pisar(sale), pisar(sale + 1), parte, RECOGE * (1 - carrera));
     return { ...vuela, alzada: vuela.alzada * (1 + AL_CORRER.alzada * carrera) };
   };
   // Lo que debe bajar la cadera para que la pierna de adelante alcance el piso.
   const { cadera, muslo, pierna } = CUERPO;
   const talon = apoyar(-LLEGADA);
-  const alcance = apoyo * zancada + talon.avance * cuerpo.altura;
+  const alcance = antes * zancada + talon.avance * cuerpo.altura;
   const estirada = Math.sqrt(((muslo + pierna) * cuerpo.altura) ** 2 - alcance ** 2);
   const caida =
     (Math.max((cadera - talon.alto) * cuerpo.altura - estirada, 0) + HOLGURA * cuerpo.altura) *
     lugar.ritmo;
   // Entre un pie y el otro las piernas están más abiertas y el cuerpo baja. Al correr es al revés: baja al pisar.
-  const bajada = (caida * (1 - (1 - 2 * carrera) * Math.cos(4 * Math.PI * ciclo))) / 2;
-  const fuerza = (0.19 + velocidad * 0.09) * cuerpo.braceo * (0.55 + 0.45 * lugar.ritmo);
+  const sube = (1 + (1 - 2 * carrera) * Math.cos(4 * Math.PI * (ciclo - SE_HUNDE))) / 2;
+  const bajada = caida * (1 - sube) - SOBRE_EL_PIE * cuerpo.altura * sube * lugar.ritmo;
+  const fuerza = (0.13 + velocidad * 0.11) * cuerpo.braceo * (0.55 + 0.45 * lugar.ritmo);
+  const { manera = 0.5, ancho } = cuerpo;
+  // Alguien más grueso se mece más.
+  const carga = CARGA * Math.max(1 + (ancho - 1) * 3, 0.6);
+  const abiertos = CASI_DERECHOS + (1 - CASI_DERECHOS) * quietud;
   return armar(cuerpo, lugar, {
     bajada: aquietar(bajada, -ESTIRADO * cuerpo.altura),
-    pies: [abrir(pie(0), -quietud), abrir(pie(0.5), quietud)],
-    ladeo: aquietar(-CARGA * Math.cos(2 * Math.PI * ciclo) * lugar.ritmo, recargarse(cuerpo)),
+    pies: [abrir(pie(0), -abiertos), abrir(pie(0.5), abiertos)],
+    ladeo: aquietar(-carga * Math.cos(2 * Math.PI * ciclo) * lugar.ritmo, recargarse(cuerpo)),
     giroCadera: -GIRO.cadera * Math.sin(2 * Math.PI * ciclo) * lugar.ritmo,
     // Quien empuja lleva las manos quietas en la manija.
     giroHombros: empuja
@@ -193,9 +217,13 @@ export function darPasos(
       : colgar((lado) => {
           const angulo = 2 * Math.PI * ciclo - 0.11;
           return {
-            hombro: aquietar(-lado * Math.sin(angulo) * fuerza + 0.05, COLGANDO.hombro),
+            hombro: aquietar(-lado * Math.sin(angulo) * fuerza - 0.03, COLGANDO.hombro),
             codo: aquietar(
-              0.33 + AL_CORRER.codo * carrera - 0.2 * lado * Math.sin(angulo - 0.48),
+              // Cada quien los lleva más o menos doblados.
+              0.2 +
+                0.2 * manera +
+                AL_CORRER.codo * carrera -
+                fuerza * 0.7 * lado * Math.sin(angulo - 0.48),
               COLGANDO.codo,
             ),
           };
@@ -213,6 +241,8 @@ export const pasear = (segundos: number, desfase: number): number => {
 const COLGANDO = { hombro: 0.03, codo: 0.2 };
 /** Hacia qué lado se recarga cada quien. */
 const recargarse = ({ manera = 0.5 }: Cuerpo) => (manera - 0.5) * 0.04;
+/** Lo que se abren al caminar, frente a quien está parado. */
+const CASI_DERECHOS = 0.4;
 /** La punta hacia afuera, como quien está parado. El lado es -1 a la izquierda y 1 a la derecha. */
 const abrir = (pie: Pie, lado: number): Pie => ({
   ...pie,
@@ -250,11 +280,11 @@ export interface Pie extends Lugar {
 
 /** `s` va de -1, cuando toca el piso, a 1, cuando lo suelta. */
 function cabecear(s: number): number {
-  if (s < 0) return -LLEGADA * suavizar(Math.max(-s * 2 - 1, 0));
-  return DESPEGUE * suavizar(Math.max(s * 1.4 - 0.4, 0));
+  if (s < 0) return -LLEGADA * suavizar(Math.max(-s * 2.5 - 1.5, 0));
+  return DESPEGUE * suavizar(Math.max(s * 1.5 - 0.5, 0));
 }
 
-function volar(desde: Lugar, hasta: Lugar, parte: number): Pie {
+function volar(desde: Lugar, hasta: Lugar, parte: number, recoge: number): Pie {
   const avance = suavizar(parte);
   const mezclar = (a: number, b: number) => a + (b - a) * avance;
   return {
@@ -265,7 +295,7 @@ function volar(desde: Lugar, hasta: Lugar, parte: number): Pie {
     rumbo: desde.rumbo + giroCorto(hasta.rumbo - desde.rumbo) * avance,
     ritmo: mezclar(desde.ritmo, hasta.ritmo),
     alzada: Math.sin(Math.PI * parte),
-    cabeceo: mezclar(DESPEGUE, -LLEGADA),
+    cabeceo: mezclar(DESPEGUE, -LLEGADA) + recoge * Math.sin(Math.PI * Math.min(parte / 0.6, 1)),
   };
 }
 
@@ -353,7 +383,7 @@ function colgar(
           -lado * abierto,
         ),
       );
-    return { brazo: hacia(hombro, 0.13), antebrazo: hacia(hombro + codo, 0.03) };
+    return { brazo: hacia(hombro, 0.125), antebrazo: hacia(hombro + codo, 0.05) };
   };
 }
 

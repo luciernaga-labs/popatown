@@ -4,6 +4,7 @@ import {
   Color,
   Float32BufferAttribute,
   SRGBColorSpace,
+  Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Vector } from '../malla/malla.ts';
@@ -144,6 +145,42 @@ export function pintar(malla: BufferGeometry, ranura: Ranura, tono = 0xffffff): 
   return malla;
 }
 
+/** Oscurece cada punto según dónde queda: las arrugas, lo que cae bajo un brazo y lo que da a la otra pierna. */
+export function sombrear(
+  malla: BufferGeometry,
+  luzEn: (x: number, y: number, z: number) => number,
+): BufferGeometry {
+  const [puntos, pinta] = [malla.getAttribute('position'), malla.getAttribute('pinta')];
+  for (let i = 0; i < puntos.count; i++) {
+    const luz = Math.min(luzEn(puntos.getX(i), puntos.getY(i), puntos.getZ(i)), 1);
+    pinta.setXYZ(i, pinta.getX(i) * luz, pinta.getY(i) * luz, pinta.getZ(i) * luz);
+  }
+  return malla;
+}
+
+/** Donde dos pedazos se tocan, la luz pasa de uno al otro: si no, se ve una costura en cada coyuntura. */
+function unirLuz(malla: BufferGeometry): void {
+  const [puntos, normales] = [malla.getAttribute('position'), malla.getAttribute('normal')];
+  const juntos = new Map<string, number[]>();
+  for (let i = 0; i < puntos.count; i++) {
+    const clave = [puntos.getX(i), puntos.getY(i), puntos.getZ(i)]
+      .map((valor) => Math.round(valor * 1e4))
+      .join();
+    juntos.set(clave, [...(juntos.get(clave) ?? []), i]);
+  }
+  for (const cuales of juntos.values()) {
+    if (cuales.length < 2) continue;
+    const suma = new Vector3();
+    for (const i of cuales) suma.add(new Vector3().fromBufferAttribute(normales, i));
+    const { x, y, z } = suma.normalize();
+    // Lo que mira para otro lado, como el revés de una manga, queda igual.
+    for (const i of cuales) {
+      if (normales.getX(i) * x + normales.getY(i) * y + normales.getZ(i) * z > 0.5)
+        normales.setXYZ(i, x, y, z);
+    }
+  }
+}
+
 export function juntar(...mallas: BufferGeometry[]): BufferGeometry {
   const junta = mergeGeometries(mallas);
   if (!junta) throw new Error('Las partes del cuerpo no se pueden unir');
@@ -166,6 +203,7 @@ export function armarParte<Opcion extends string>(
   const nombres = Object.keys(opciones) as Opcion[];
   const mallas = [siempre, ...nombres.map((nombre) => opciones[nombre])];
   const malla = juntar(...mallas);
+  unirLuz(malla);
   const deCual = mallas.flatMap((una, i) =>
     new Array<number>(una.getAttribute('position').count).fill(i),
   );

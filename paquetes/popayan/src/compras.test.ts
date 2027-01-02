@@ -2,7 +2,6 @@ import {
   abrirVenta,
   avanzarVenta,
   lugarDeCliente,
-  metrosALinea,
   metrosEntre,
   type Punto,
   poblar,
@@ -19,8 +18,9 @@ const ambulantes = sacarAmbulantes(popayan, relieve.partes, proyeccion);
 const ventas = ponerVentas(popayan, relieve.partes, proyeccion, ambulantes);
 const postes = [...estorbos.postes, ...estorbos.negocios.flatMap((uno) => uno.postes)];
 const semilla = popayan.gente?.semilla ?? 0;
-const rutas = poblar(popayan, trazarRutas(popayan, relieve.partes, proyeccion), semilla).map(
-  ({ recorrido: { desde, hasta } }) => [desde, hasta] as const,
+/** Los puntos por donde va alguien, cada medio metro. */
+const camino = poblar(popayan, trazarRutas(popayan, relieve.partes, proyeccion), semilla).flatMap(
+  ({ recorrido: { linea } }) => linea?.puntos ?? [],
 );
 const PASO = 1 / 10;
 /** Metros. */
@@ -39,7 +39,7 @@ describe.each(ventas)('la venta de $id', (puesta) => {
     const suyos = postes.filter(({ centro, radio }) =>
       cerca((en) => metrosEntre(en, centro) - radio),
     );
-    const pasan = rutas.filter((ruta) => cerca((en) => metrosALinea(en, ruta)));
+    const pasan = [...new Set(camino)].filter((punto) => cerca((en) => metrosEntre(en, punto)));
     let [entreEllos, aEstorbos, aCaminantes, desnivel] = [LEJOS, LEJOS, LEJOS, 0];
     for (let t = 0; t < 3600; t += PASO) {
       avanzarVenta(venta, PASO, { abierto: true, lluvia: 0, esta: () => true });
@@ -54,7 +54,7 @@ describe.each(ventas)('la venta de $id', (puesta) => {
       desnivel = Math.max(desnivel, Math.abs(piso - a.y));
       for (const { centro, radio } of suyos)
         aEstorbos = Math.min(aEstorbos, metrosEntre(centro, a) - radio);
-      for (const ruta of pasan) aCaminantes = Math.min(aCaminantes, metrosALinea(a, ruta));
+      for (const punto of pasan) aCaminantes = Math.min(aCaminantes, metrosEntre(a, punto));
     }
     const compras = venta.clientes.map((uno) => uno.compras);
     expect(Math.min(...compras)).toBeGreaterThan(4);

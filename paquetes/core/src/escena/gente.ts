@@ -14,6 +14,7 @@ import { caminar, type Hueso, type Postura, pararse } from '../gente/andar.ts';
 import { crearAndenes } from '../gente/andenes.ts';
 import { type Aspecto, vestir } from '../gente/aspecto.ts';
 import { bailar } from '../gente/bailar.ts';
+import { alFrenteDe, dondeEsta, haciaAdelante } from '../gente/caminata.ts';
 import { crearCercanos } from '../gente/cercanos.ts';
 import { esPeaton, sacarPeatones, segundosCaminando } from '../gente/cruzar.ts';
 import { type Encuentro, esquivar } from '../gente/esquivar.ts';
@@ -26,11 +27,11 @@ import {
   sobresaltar,
   type Turno,
 } from '../gente/notar.ts';
-import { type Caminante, dondeEsta, type Lugar, limitar, poblar } from '../gente/persona.ts';
+import { type Caminante, type Lugar, limitar, poblar } from '../gente/persona.ts';
 import { type CuantaGente, crearPresencia } from '../gente/presencia.ts';
 import { quedarse } from '../gente/quedarse.ts';
 import { crearRelevo } from '../gente/relevo.ts';
-import { type Ruta, trazarRutas } from '../gente/rutas.ts';
+import { trazarRutas } from '../gente/rutas.ts';
 import { A_LOS_PIES, type Ocupante, ocupar, pararEnSuPiso } from '../gente/sitio.ts';
 import { cuantoAbre, llevaSombrilla, sostener } from '../gente/sombrilla.ts';
 import {
@@ -139,6 +140,11 @@ export interface GenteEnEscena {
   /** Deja listos a los de los andenes que queden cerca. Dice si son otros. */
   acercar(camara: PerspectiveCamera): boolean;
   /**
+   * Busca los andenes que se ven desde ahí y los llena, o con `loPrimero` solo los más cercanos. Tarda más que todo lo
+   * otro junto, y por eso entre un pedazo y otro llama a `ceder`. Si nadie la llama, lo hace `acercar` de una vez.
+   */
+  levantar(desde: Punto, ceder: () => Promise<void>, loPrimero?: boolean): Promise<void>;
+  /**
    * Acerca la gente que hay a esas partes y a quienes deben salir. Con `ve`, solo llegan, se van o cambian donde
    * nadie los ve. Dice si cambió alguien.
    */
@@ -184,6 +190,7 @@ export function crearGente(
     abrir() {},
     mojar: () => false,
     acercar: () => false,
+    levantar: async () => {},
     ajustar: () => false,
     presentes: { quietos: new Set<string>(), cebras: new Set<string>() },
     mover() {},
@@ -199,7 +206,8 @@ export function crearGente(
     'enPuente' in persona.recorrido || esPeaton(persona)
       ? relieve.alturaEn(punto, 'enPuente' in persona.recorrido)
       : terrenoEn(punto);
-  const caminantes = poblar(ciudad, trazarRutas(ciudad, suelo, proyeccion), semilla);
+  const rutas = trazarRutas(ciudad, suelo, proyeccion);
+  const caminantes = poblar(ciudad, rutas, semilla);
   const peatones = sacarPeatones(ciudad, proyeccion);
   const fijos = [
     ...peatones,
@@ -294,12 +302,14 @@ export function crearGente(
     return persona ? [crearAlguien(persona, aspecto)] : [];
   });
   const deAndenes = new Map<Caminante, Alguien>();
-  const llenarAndenes = crearAndenes(ciudad, suelo, proyeccion, semilla, VECINDAD, [
-    ...caminantes,
-    ...peatones,
+  const andenes = crearAndenes(ciudad, suelo, proyeccion, semilla, VECINDAD, [
+    ...rutas,
+    ...peatones.map(({ recorrido }) => recorrido),
   ]);
   const enAndenes = crearCercanos(LEJOS, cupo);
   let cercanos: readonly Caminante[] = [];
+  /** El segundo del último `mover`. */
+  let ahora = 0;
   const presencia = crearPresencia(semilla, cuanta);
   presencia.agregar(
     fijos.filter((persona) => 'velocidad' in persona && !esPeaton(persona)),
@@ -355,22 +365,23 @@ export function crearGente(
     }
     return cambios.length > 0;
   };
+  const recibir = (llegan: readonly Caminante[]) => {
+    if (llegan.length === 0) return;
+    const ropa = vestir(datos, relevo?.agregar(llegan) ?? llegan, [
+      ...siempre,
+      ...deAndenes.values(),
+    ]);
+    for (const [i, aspecto] of ropa.entries()) {
+      const persona = llegan[i];
+      if (persona) deAndenes.set(persona, crearAlguien(persona, aspecto));
+    }
+    enAndenes.agregar(llegan);
+    presencia.agregar(llegan, 'andenes');
+  };
   /** Cambia de lista solo si cambió alguien. */
   const acercarA = (punto: Punto): boolean => {
-    const llegan = llenarAndenes(punto);
-    if (llegan.length > 0) {
-      const ropa = vestir(datos, relevo?.agregar(llegan) ?? llegan, [
-        ...siempre,
-        ...deAndenes.values(),
-      ]);
-      for (const [i, aspecto] of ropa.entries()) {
-        const persona = llegan[i];
-        if (persona) deAndenes.set(persona, crearAlguien(persona, aspecto));
-      }
-      enAndenes.agregar(llegan);
-      presencia.agregar(llegan, 'andenes');
-    }
-    const nuevos = enAndenes.buscar(punto);
+    recibir(andenes.llenar(punto));
+    const nuevos = enAndenes.buscar(punto, ahora);
     if (nuevos === cercanos) return false;
     // Quien vuelva a entrar se calcula de una, aunque ese cuadro no sea su turno.
     const siguen = new Set(cercanos);
@@ -383,7 +394,6 @@ export function crearGente(
     return true;
   };
   contar();
-  acercarA(ciudad.paseo ? proyeccion.aMetros(ciudad.paseo.desde) : { x: 0, z: 0 });
 
   const cono = new Frustum();
   const vista = new Matrix4();
@@ -472,7 +482,7 @@ export function crearGente(
     const [x, y, z] = postura.tronco.origen;
     const { frente } = postura.tronco;
     const apartado = jugador
-      ? correrse(alguien, papel && lugar, jugador, pasaron, frente, mirada, (punto) =>
+      ? correrse(alguien, lugar, suyos, jugador, pasaron, frente, mirada, (punto) =>
           atenderAlVehiculo(alguien, mirada, punto, segundos, pasaron, quietos),
         )
       : SIN_CORRERSE;
@@ -638,6 +648,12 @@ export function crearGente(
       const lejos = position.distanceTo(escogidoDesde) > VUELVE_A_ESCOGER;
       return son || (quietosAntes === true && lejos);
     },
+    async levantar(desde, ceder, loPrimero) {
+      for (const llegan of andenes.completar(desde, loPrimero)) {
+        if (llegan) recibir(llegan);
+        await ceder();
+      }
+    },
     ajustar(cuantos, segundos, reloj, ve, nuevos) {
       const seVe = (persona: Caminante | Ocupante) => {
         const { negocio } = persona;
@@ -660,6 +676,7 @@ export function crearGente(
       // Quietos, nadie vuelve a calcularlos cuando la cámara gira: hay que ponerlos a todos.
       const camara = quietos ? undefined : mirada.camara;
       cuadro++;
+      ahora = segundos;
       const cambio = quietos !== quietosAntes;
       quietosAntes = quietos;
       if (camara) enfocar(camara);
@@ -800,12 +817,14 @@ const CABEZA_DEL_PERRO = 0.45;
 function correrse(
   alguien: {
     readonly persona: Caminante | Ocupante;
+    readonly papel: Papel | undefined;
     apartado: number;
     readonly esfera: Sphere;
     readonly susto: Susto;
   },
-  /** Por dónde va quien está comprando: no tiene una ruta recta. */
-  lugar: Lugar | undefined,
+  lugar: Lugar,
+  /** Su propio segundo. */
+  segundos: number,
   jugador: Punto,
   pasaron: number,
   [fx, , fz]: Vector,
@@ -813,17 +832,20 @@ function correrse(
   /** Lo que hace ante el vehículo del jugador, desde por donde iría. */
   atenderAlVehiculo: (va: Punto) => void,
 ): Punto | undefined {
-  const recorrido = lugar ? haciaAdelante(lugar) : alguien.persona.recorrido;
+  const { persona } = alguien;
+  const enPuente = 'enPuente' in persona.recorrido;
   const { x, z } = alguien.esfera.center;
   let corrido = SIN_CORRERSE;
-  if (recorrido.tipo === 'ruta') {
-    const { desde, hasta, largo, enPuente = false } = recorrido;
+  if ('velocidad' in persona) {
+    // Quien está comprando ya no va por su ruta.
+    const ruta = alguien.papel ? haciaAdelante(lugar) : porDondeVa(persona, lugar, segundos);
+    const { desde, hasta, largo } = ruta;
     const aUnLado = (metros: number): Punto => ({
       x: ((desde.z - hasta.z) / largo) * metros,
       z: ((hasta.x - desde.x) / largo) * metros,
     });
     const metros = esquivar(
-      recorrido,
+      ruta,
       { x, z },
       carroCercano({ x, z }, carros) ?? (vehiculo ? NADIE : jugador),
       alguien.apartado,
@@ -846,7 +868,6 @@ function correrse(
   const queda = { x: x + corrido.x, z: z + corrido.z };
   const contra = (carro: Bulto) => lejosDelBulto(queda, carro) < CONTRA_EL_CARRO;
   if (carros.some(contra)) return undefined;
-  const enPuente = 'enPuente' in alguien.persona.recorrido;
   if (vehiculo?.arriba === enPuente && contra(vehiculo)) return undefined;
   const lejos = Math.hypot(x + corrido.x - jugador.x, z + corrido.z - jugador.z);
   const { adelante } = SOMBRA_DE_CARRITO;
@@ -863,13 +884,9 @@ function correrse(
   return Math.min(lejos, alCarrito) < EN_LA_CARA ? undefined : corrido;
 }
 
-const haciaAdelante = ({ x, y, z, rumbo }: Lugar): Ruta => ({
-  tipo: 'ruta',
-  desde: { x, z },
-  hasta: { x: x + Math.sin(rumbo), z: z - Math.cos(rumbo) },
-  largo: 1,
-  nivel: y,
-});
+/** Una ruta recta sirve entera: así el lado al que se corre no cambia cuando voltea. */
+const porDondeVa = (persona: Caminante, lugar: Lugar, segundos: number) =>
+  persona.recorrido.linea ? alFrenteDe(persona, lugar, segundos) : persona.recorrido;
 
 /** El carro que alguien tiene más cerca, de punta a punta. */
 function carroCercano(persona: Punto, carros: readonly Bulto[]): Encuentro | undefined {

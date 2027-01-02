@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { crearCiudad, en, proyeccion } from '../pruebas/ciudad.ts';
+import { dondeEsta } from './caminata.ts';
 import {
   type Alrededor,
   abrirVenta,
@@ -12,7 +13,7 @@ import {
   lugarDeCliente,
   ponerVentas,
 } from './compra.ts';
-import { type Caminante, dondeEsta } from './persona.ts';
+import type { Caminante } from './persona.ts';
 import { crearRelevo } from './relevo.ts';
 import type { Ocupante } from './sitio.ts';
 
@@ -177,7 +178,10 @@ test('con lluvia compran menos', () => {
 
 test('si alguien de la fila ya no está, los demás siguen', () => {
   const venta = crear();
-  while (venta.cola.length < 2) pasar(venta, 1);
+  for (let t = 0; venta.cola.length < 2; t++) {
+    if (t > 3600) throw new Error('En una hora no se hizo fila de a dos');
+    pasar(venta, 1);
+  }
   const [primero] = venta.cola;
   const sin = { ...NORMAL, esta: (cual: number) => cual !== primero };
   pasar(venta, 600, sin);

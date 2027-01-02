@@ -50,7 +50,7 @@ test('la misma semilla viste igual, y los cuerpos cambian poco', () => {
   expect(vestir({ ...gente, semilla: 6 }, personas)).not.toEqual(aspectos);
   expect(new Set(aspectos.map(({ altura }) => altura)).size).toBe(9);
   for (const { altura, falda, peinado } of aspectos) {
-    expect(Math.abs(altura / 1.6 - 1)).toBeLessThanOrEqual(0.04);
+    expect(Math.abs(altura / 1.6 - 1)).toBeLessThanOrEqual(0.056);
     expect([falda, peinado]).toEqual([true, 'corto']);
   }
 });

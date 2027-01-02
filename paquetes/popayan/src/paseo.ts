@@ -16,16 +16,16 @@ export const entradas: readonly Entrada[] = [
   DE_SIEMPRE,
   // Al sur, frente a la Catedral.
   { desde: [-76.6065438, 2.4415736], giro: 169 },
-  { desde: [-76.6064539, 2.4416185], giro: 189 },
-  { desde: [-76.6064179, 2.4415376], giro: 202 },
+  { desde: [-76.6064584, 2.4416095], giro: 189 },
+  { desde: [-76.6064161, 2.4415376], giro: 202 },
   { desde: [-76.6061571, 2.4415197], giro: 243 },
   // Alrededor del monumento.
   { desde: [-76.606355, 2.4418161], giro: 197 },
   { desde: [-76.6062561, 2.4419688], giro: 201 },
   // Al oriente.
-  { desde: [-76.6061211, 2.4415736], giro: 238 },
+  { desde: [-76.6061166, 2.4415691], giro: 238 },
   { desde: [-76.6059773, 2.4416724], giro: 238 },
-  { desde: [-76.6061302, 2.4419958], giro: 209 },
+  { desde: [-76.6061311, 2.4419931], giro: 209 },
   // Al norte, entre los árboles. Al occidente no hay: desde ahí tapan la Catedral.
   { desde: [-76.6062201, 2.4420497], giro: 202 },
   { desde: [-76.6061841, 2.4422293], giro: 200 },

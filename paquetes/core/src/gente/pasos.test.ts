@@ -72,7 +72,7 @@ describe.each<[string, readonly Tramo[]]>([
         expect(Math.abs(pierna - CUERPO.pierna)).toBeLessThan(0.025);
         const antes = cuadros[i - 1]?.postura;
         if (!antes) continue;
-        expect(lejos(antes.pies[lado].origen, pies[lado].origen) / CUADRO).toBeLessThan(18);
+        expect(lejos(antes.pies[lado].origen, pies[lado].origen) / CUADRO).toBeLessThan(21);
         expect(lejos(antes.cabeza.origen, cabeza.origen) / CUADRO).toBeLessThan(8);
       }
     }

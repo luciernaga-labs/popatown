@@ -4,8 +4,9 @@ import { rumboA } from '../mapa/medir.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { nivelEn } from '../suelo/nivel.ts';
 import type { ParteDeSuelo } from '../suelo/repartir.ts';
+import { dondeEsta } from './caminata.ts';
 import { EN_REPOSO, type Gesto } from './gesto.ts';
-import { type Caminante, dondeEsta, type Lugar, suavizar } from './persona.ts';
+import { type Caminante, type Lugar, suavizar } from './persona.ts';
 import type { Ocupante } from './sitio.ts';
 import { crearTrayecto, emprender, enTramo, pedazoDe, type Tramo } from './tramo.ts';
 

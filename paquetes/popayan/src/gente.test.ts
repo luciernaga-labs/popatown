@@ -1,4 +1,5 @@
 import {
+  buscarOrillas,
   type Caminante,
   crearAndenes,
   crearCercanos,
@@ -6,17 +7,20 @@ import {
   crearRelieve,
   dondeEsta,
   gestoDe,
+  giroCorto,
   type Lugar,
+  metrosEntre,
   type Ocupante,
   ocupar,
   type Punto,
-  partirAndenes,
   poblar,
   quedarse,
   repartirSuelo,
   rodea,
+  rumboA,
   sacarAmbulantes,
   solidosDe,
+  terminar,
   trazarRutas,
   vestir,
 } from '@popatown/core';
@@ -26,12 +30,22 @@ import { popayan } from './index.ts';
 const proyeccion = crearProyeccion(popayan.origen);
 const suelo = repartirSuelo(popayan, proyeccion);
 const rutas = trazarRutas(popayan, suelo, proyeccion);
-const andenes = partirAndenes(popayan, suelo, proyeccion).flatMap((tramo) => tramo.trazar());
+const andenes = terminar(buscarOrillas(popayan, suelo, proyeccion)).flatMap((tramo) =>
+  terminar(tramo.trazar()),
+);
+const porDondeSeVa = andenes.flatMap(({ linea }) => linea?.puntos ?? []);
 const TODO = { lista: Number.POSITIVE_INFINITY, alistar: Number.POSITIVE_INFINITY };
 const poblarTodo = (semilla: number) => {
   const enElParque = poblar(popayan, rutas, semilla);
-  const llenar = crearAndenes(popayan, suelo, proyeccion, semilla, TODO, enElParque);
-  return { enElParque, enAndenes: llenar({ x: 0, z: 0 }) };
+  const todos = crearAndenes(popayan, suelo, proyeccion, semilla, TODO, rutas);
+  const centro = { x: 0, z: 0 };
+  return {
+    enElParque,
+    enAndenes: [
+      ...todos.llenar(centro),
+      ...[...todos.completar(centro)].flatMap((llegan) => llegan ?? []),
+    ],
+  };
 };
 /** Medio cuerpo, en metros. */
 const CUERPO = 0.15;
@@ -244,8 +258,8 @@ describe('con la semilla de la ciudad', () => {
         const largo = Math.hypot(dx, dz);
         // La boca, entre la cuadra y la esquina: ahí nadie da vueltas.
         if (largo < 6) continue;
-        const lados = andenes.flatMap(({ desde, hasta }) => {
-          const [x, z] = [(desde.x + hasta.x) / 2 - a.x, (desde.z + hasta.z) / 2 - a.z];
+        const lados = porDondeSeVa.flatMap((punto) => {
+          const [x, z] = [punto.x - a.x, punto.z - a.z];
           const avance = (x * dx + z * dz) / largo;
           const lado = (z * dx - x * dz) / largo;
           return avance > 0 && avance < largo && Math.abs(lado) < 8 ? [Math.sign(lado)] : [];
@@ -447,6 +461,36 @@ describe.each([1, 2, 3])('con la semilla %d, durante diez minutos', (semilla) =>
       return [...vistos.values()];
     });
   const lugares = lugaresDe(porElSuelo);
+
+  test('mirando el parque cinco minutos desde la entrada, casi nadie se devuelve', () => {
+    const { paseo } = popayan;
+    if (!paseo) throw new Error('Falta por dónde se entra');
+    const entrada = proyeccion.aMetros(paseo.desde);
+    const frente = (paseo.giro * Math.PI) / 180;
+    const seVe = (lugar: Lugar) =>
+      metrosEntre(entrada, lugar) < 120 &&
+      Math.abs(giroCorto(rumboA(entrada, lugar) - frente)) < 0.9;
+    let vistos = 0;
+    const seDevuelven: string[] = [];
+    for (const persona of personas) {
+      const lugares = Array.from({ length: 600 }, (_, i) => dondeEsta(persona, i * CADA));
+      if (!lugares.some(seVe)) continue;
+      vistos++;
+      // Más de 140 grados en cuatro segundos: una esquina no alcanza.
+      const voltea = lugares.some((lugar, i) => {
+        const antes = lugares[i - 8];
+        return antes && seVe(lugar) && Math.abs(giroCorto(lugar.rumbo - antes.rumbo)) > 2.44;
+      });
+      if (voltea) seDevuelven.push(persona.id);
+    }
+    expect(vistos).toBeGreaterThan(90);
+    expect(seDevuelven.length / vistos).toBeLessThanOrEqual(0.1);
+    for (const { recorrido } of personas) {
+      // Por los puentes se va y se vuelve: no hay para dónde seguir.
+      if (!recorrido.enPuente) expect(recorrido.largo).toBeGreaterThanOrEqual(40);
+    }
+    expect(enElParque.length).toBeGreaterThan(100);
+  });
 
   test.each([
     ['por el suelo', porElSuelo],
