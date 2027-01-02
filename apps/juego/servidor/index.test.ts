@@ -7,6 +7,8 @@ const LAS_10 = Date.parse('2026-12-30T15:00:00Z');
 
 const traer = vi.fn<(direccion: string, opciones: RequestInit) => Promise<Response>>();
 const archivos = vi.fn(async (_: Request) => new Response(null, { status: 404 }));
+const sala = vi.fn(async (_: Request) => new Response('sala'));
+const salas = vi.fn((_: string) => ({ fetch: sala }));
 let guardados: Map<string, Response>;
 let tareas: Promise<unknown>[];
 
@@ -16,11 +18,15 @@ const responderBien = async (direccion: string) =>
         { obsTime: Date.now() / 1000, rawOb: 'METAR SKPP', wxString: 'RA', wspd: 5, clouds: [] },
       ])
     : new Response(null, { status: 500 });
-const pedir = async (direccion = 'https://ejemplo.test/tiempo', opciones?: RequestInit) => {
+const pedir = async (
+  direccion = 'https://ejemplo.test/tiempo',
+  opciones?: RequestInit,
+  OTROS = true,
+) => {
   const respuesta = await servidor.fetch(
     new Request(direccion, opciones),
-    { ARCHIVOS: { fetch: archivos } },
-    { waitUntil: (tarea) => tareas.push(tarea) },
+    { ARCHIVOS: { fetch: archivos }, OTROS },
+    { waitUntil: (tarea) => tareas.push(tarea), exports: { Sala: { getByName: salas } } },
   );
   await Promise.all(tareas);
   return respuesta;
@@ -30,6 +36,8 @@ beforeEach(() => {
   guardados = new Map();
   tareas = [];
   archivos.mockClear();
+  sala.mockClear();
+  salas.mockClear();
   traer.mockReset().mockImplementation(responderBien);
   vi.useFakeTimers({ now: LAS_10, toFake: ['Date'] });
   vi.stubGlobal('fetch', traer);
@@ -111,4 +119,24 @@ test('lo demás lo responden los archivos del sitio', async () => {
   expect(archivos).toHaveBeenCalledOnce();
   expect(traer).not.toHaveBeenCalled();
   expect((await pedir('https://ejemplo.test/tiempo', { method: 'POST' })).status).toBe(405);
+});
+
+test('a la sala solo se entra por WebSocket y desde el mismo sitio', async () => {
+  const entrar = async (headers: Record<string, string>) =>
+    (await pedir('https://ejemplo.test/sala', { headers })).status;
+  const Upgrade = 'websocket';
+  expect(await entrar({})).toBe(426);
+  expect(await entrar({ Upgrade })).toBe(403);
+  expect(await entrar({ Upgrade, Origin: 'https://otro.test' })).toBe(403);
+  expect(sala).not.toHaveBeenCalled();
+  expect(await entrar({ Upgrade, Origin: 'https://ejemplo.test' })).toBe(200);
+  expect(salas).toHaveBeenLastCalledWith('popayan');
+  expect(sala).toHaveBeenCalledOnce();
+});
+
+test('apagada, la sala no existe', async () => {
+  const headers = { Upgrade: 'websocket', Origin: 'https://ejemplo.test' };
+  expect((await pedir('https://ejemplo.test/sala', { headers }, false)).status).toBe(404);
+  expect(salas).not.toHaveBeenCalled();
+  expect((await pedir(undefined, undefined, false)).status).toBe(200);
 });

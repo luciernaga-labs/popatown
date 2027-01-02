@@ -21,7 +21,7 @@ export function recordar(cual: Eleccion, si: boolean): void {
 }
 
 /** Lo que se guardó con `guardar`, o nada si no hay o está dañado. Pudo cambiarlo cualquiera: hay que revisarlo. */
-export function leerGuardado(cual: 'personaje'): unknown {
+export function leerGuardado(cual: 'personaje' | 'otros'): unknown {
   try {
     return JSON.parse(localStorage.getItem(cual) ?? 'null');
   } catch {
@@ -29,9 +29,11 @@ export function leerGuardado(cual: 'personaje'): unknown {
   }
 }
 
-export function guardar(cual: 'personaje', dato: object): void {
+/** Sin dato, lo borra. */
+export function guardar(cual: 'personaje' | 'otros', dato?: object): void {
   try {
-    localStorage.setItem(cual, JSON.stringify(dato));
+    if (dato) localStorage.setItem(cual, JSON.stringify(dato));
+    else localStorage.removeItem(cual);
   } catch {
     // Dura la visita.
   }

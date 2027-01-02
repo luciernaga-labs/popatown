@@ -94,6 +94,8 @@ import { trafico, vehiculos } from './vehiculos.ts';
 
 const contornoDeLaErmita = calle5Carrera3['edificio-94796859']?.contorno ?? [];
 
+export { entradas } from './paseo.ts';
+
 export const popayan: Ciudad = {
   id: 'popayan',
   nombre: 'Popayán',

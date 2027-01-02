@@ -45,7 +45,11 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 
 En «Mi personaje» se escoge cómo se ve quien juega: piel, pelo, ropa y el casco para la moto. Mientras se escoge, se ve de frente. Es opcional y queda guardado solo en ese navegador.
 
-Hay un monopatín a la vista de donde se entra y otros en el Humilladero, San Francisco, el Museo Negret, la Casa Mosquera y la Ermita. Cada vehículo queda donde uno lo deja, y ahí se puede volver a tomar. Todos andan por donde se camina: andenes, plazas y pasto. La gente se asusta y se quita.
+Con un apodo se ve a otras personas que estén en la ciudad, hasta 30 a la vez, y ellas ven a quien juega. También es opcional: se puede seguir solo. El apodo queda en el navegador, y el servidor no guarda nada.
+
+Cada visita entra por un punto distinto del Parque Caldas, mirando a la Catedral.
+
+Hay un monopatín en el Parque Caldas y otros en el Humilladero, San Francisco, el Museo Negret, la Casa Mosquera y la Ermita. Cada vehículo queda donde uno lo deja, y ahí se puede volver a tomar. Todos andan por donde se camina: andenes, plazas y pasto. La gente se asusta y se quita.
 
 ## Ver una hora
 

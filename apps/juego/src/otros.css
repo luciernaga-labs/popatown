@@ -1,0 +1,237 @@
+.panel {
+  position: fixed;
+  bottom: 48px;
+  left: 16px;
+  box-sizing: border-box;
+  width: 300px;
+  max-height: calc(100dvh - 120px);
+  padding: 14px 16px;
+  overflow: auto;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 94%);
+  color: #222;
+  font-size: 14px;
+  touch-action: pan-y;
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.panel h3 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+
+.panel p {
+  margin: 0 0 8px;
+}
+
+.panel .aviso {
+  color: #444;
+  font-size: 12px;
+}
+
+.panel .falla {
+  color: #a3200d;
+  font-weight: 600;
+}
+
+.panel .falla:empty,
+.panel .estado:empty {
+  margin: 0;
+}
+
+.panel .campos {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.panel input {
+  /* Más pequeña, un iPhone agranda la página al escribir. */
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin-top: 2px;
+  padding: 0 10px;
+  border: 1px solid #767676;
+  border-radius: 8px;
+  background: #fff;
+  color: #222;
+}
+
+.panel input[aria-invalid="true"] {
+  border-color: #a3200d;
+}
+
+.panel .botones {
+  display: flex;
+  gap: 8px;
+}
+
+.panel button,
+.panel .boton {
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #8c3f26;
+  border-radius: 8px;
+  background: none;
+  color: #8c3f26;
+  font: inherit;
+  line-height: 42px;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.panel .principal {
+  background: #8c3f26;
+  color: #fff;
+}
+
+.panel .enlace {
+  display: block;
+  border: 0;
+  text-decoration: underline;
+}
+
+.panel .botones + .estado:not(:empty) {
+  margin-top: 8px;
+}
+
+.panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.panel li span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.panel li button {
+  flex: none;
+}
+
+/* Encima del aviso de los vehículos: pueden salir los dos. */
+#aviso-persona {
+  position: fixed;
+  bottom: 108px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 8px 16px;
+  translate: -50% 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 85%);
+  color: #222;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+#sin-sala {
+  position: fixed;
+  top: calc(max(env(safe-area-inset-top), var(--bajo-creditos, 0px)) + 50px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 16px;
+  translate: -50% 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 90%);
+  color: #222;
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+#sin-sala:empty {
+  padding: 0;
+}
+
+#aviso-persona .con-dedos {
+  display: none;
+}
+
+/* Mientras se escoge solo importa el personaje. */
+body:has(#personaje:popover-open) :is(.panel, #aviso-persona) {
+  visibility: hidden;
+}
+
+.panel[hidden],
+.panel [hidden],
+#aviso-persona[hidden] {
+  display: none;
+}
+
+/* La ficha ya dice a quién se está viendo. */
+body:has(#ficha:not([hidden])) #aviso-persona {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  #aviso-persona {
+    bottom: calc(env(safe-area-inset-bottom) + 150px);
+  }
+
+  /* Encima de la ayuda, que en celular va abajo. */
+  body:has(#ayuda:not([hidden])) #aviso-persona {
+    bottom: calc(env(safe-area-inset-bottom) + 216px);
+  }
+
+  #aviso-persona .con-teclas {
+    display: none;
+  }
+
+  #aviso-persona .con-dedos {
+    display: inline;
+  }
+
+  /* Debajo de los créditos y del nombre de la calle, y lejos de los pulgares. */
+  .panel {
+    --arriba: calc(max(env(safe-area-inset-top), var(--bajo-creditos, 0px)) + 50px);
+    top: var(--arriba);
+    bottom: auto;
+    left: 50%;
+    width: min(360px, calc(100vw - 16px));
+    max-height: calc(100dvh - var(--arriba) - 12px);
+    translate: -50% 0;
+  }
+
+  .panel .campos {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+}
+
+/* Acostado no caben los dos: la ayuda vuelve al cerrar la tarjeta. */
+@media (pointer: coarse) and (orientation: landscape) {
+  body:has(.panel:not([hidden])) #ayuda {
+    visibility: hidden;
+  }
+
+  body:has(#ayuda:not([hidden])) #aviso-persona {
+    bottom: calc(env(safe-area-inset-bottom) + 172px);
+  }
+}
