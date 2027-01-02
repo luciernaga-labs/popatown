@@ -2,7 +2,13 @@ import { expect, test } from 'vitest';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import type { Circulacion } from './avanzar.ts';
 import type { Carro } from './carro.ts';
-import { type Candidato, carrosCercanos, pinturaDe, repartirDetalle } from './cercanos.ts';
+import {
+  type Candidato,
+  carrosCercanos,
+  doblaHacia,
+  pinturaDe,
+  repartirDetalle,
+} from './cercanos.ts';
 import { crearRed } from './red.ts';
 import { ALCANCE } from './reparto.ts';
 
@@ -95,4 +101,28 @@ test('quien ya lleva el detalle no lo pierde por centímetros', () => {
     repartirDetalle([...otros, ...uno(20), { quien: 'b', lejos }], antes);
   expect(contra(18).has('a')).toBe(true);
   expect(contra(14).has('b')).toBe(true);
+});
+
+test.each([
+  ['derecho', 90, 0, 0],
+  ['al salir del mapa', 195, 0, 0],
+  ['a la derecha', 90, 100, 1],
+  ['a la izquierda', 90, -100, -1],
+  ['lejos de la esquina', 50, 100, 0],
+])('la direccional avisa: %s', (_, avance, lado, dobla) => {
+  const proyeccion = crearProyeccion([10, 45]);
+  const puntos = [
+    { x: 0, z: 0 },
+    { x: 100, z: 0 },
+    lado === 0 ? { x: 200, z: 0 } : { x: 100, z: lado },
+  ];
+  const trazado = puntos.map(proyeccion.aCoordenada);
+  const esquina = crearRed(
+    { vias: [{ id: 'a', ancho: 6, trazado, transito: { sentido: 'ida', velocidad: 8 } }] },
+    proyeccion,
+  );
+  const rumbo = Math.PI / 2;
+  const ruta = lado === 0 ? [0] : [0, 1];
+  const suyo = { ruta, avance, vehiculo: 'moto', rumbo };
+  expect(doblaHacia({ red: esquina, vehiculos: {} }, suyo)).toBe(dobla);
 });

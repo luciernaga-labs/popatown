@@ -1,5 +1,5 @@
 import type { Medida, Pieza, Rodaje } from '@popatown/core';
-import { aLosLados, casco, cilindro, HUECO, LLANTA, RIN, redondel } from './formas.ts';
+import { aLosLados, casco, cilindro, enCirculo, HUECO, LLANTA, RIN, redondel } from './formas.ts';
 import { costadoEn, forroDelHueco, HOLGURA, type Piel } from './piel.ts';
 
 /** Lo que se ve de una rueda. */
@@ -12,11 +12,8 @@ export interface Rin {
   readonly grueso?: number;
 }
 
-const enRueda = ([x, y, z]: Medida, radio: number, lados: number): Medida[] =>
-  Array.from({ length: lados }, (_, i): Medida => {
-    const angulo = ((i + 0.5) / lados) * Math.PI * 2;
-    return [x, y + Math.sin(angulo) * radio, z + Math.cos(angulo) * radio];
-  });
+const enRueda = (centro: Medida, radio: number, lados: number): Medida[] =>
+  Array.from({ length: lados }, (_, i) => enCirculo(centro, radio, (i + 0.5) / lados));
 
 /** Una lámina que solo se ve desde afuera de la rueda. */
 const deFrente = (filas: readonly (readonly Medida[])[], color: number): Pieza => ({
@@ -25,16 +22,6 @@ const deFrente = (filas: readonly (readonly Medida[])[], color: number): Pieza =
   color,
   desde: [-1, 0, 0],
 });
-const redondelDe = (radio: number): Medida[][] =>
-  [
-    [0.92, 0.38],
-    [0.38, 0.92],
-    [-0.38, 0.92],
-    [-0.92, 0.38],
-  ].map(([alto = 0, medio = 0]) => [
-    [-0.01, alto * radio, -medio * radio],
-    [-0.01, alto * radio, medio * radio],
-  ]);
 
 /** Una rueda con el eje en el origen y la cara de afuera hacia +x, para que pueda girar. */
 export function rueda(
@@ -74,14 +61,7 @@ export function rueda(
   const medio = (doble ? 0.062 : grueso) * radio;
   return [
     casco(
-      [
-        aro(-ancho, 0.98),
-        aro(-0.03, 1),
-        aro(-0.004, 0.94),
-        aro(0.003, 0.82),
-        aro(-0.003, 0.72),
-        aro(fondo, 0.66),
-      ],
+      [aro(-ancho, 0.98), aro(-0.03, 1), aro(-0.004, 0.94), aro(-0.003, 0.72), aro(fondo, 0.66)],
       LLANTA,
     ),
     // El borde del rin y su pared, que se hunde.
@@ -95,17 +75,16 @@ export function rueda(
     ),
     deFrente(
       [0.14, 0.46].map((parte) => cerrar(enRueda([fondo + 0.012, 0, 0], radio * parte, 12))),
-      0x3f4245,
+      0x2c2e31,
     ),
     ...Array.from({ length: brazos }, (_, i) => (i / brazos) * Math.PI * 2 + 0.3).flatMap(
       (angulo) =>
         doble ? [brazo(angulo, -0.2, medio), brazo(angulo, 0.2, medio)] : [brazo(angulo, 0, medio)],
     ),
-    casco([aro8(-0.05, radio * 0.17), aro8(-0.012, radio * 0.15)], color),
-    deFrente(redondelDe(radio * 0.09), 0x4a4e51),
+    cilindro([-0.03, 0, 0], radio * 0.16, 0.036, 8, color),
+    redondel([-0.01, 0, 0], radio * 0.09, 0x4a4e51),
   ];
 }
-const aro8 = (x: number, radio: number) => enRueda([x, 0, 0], radio, 8);
 
 /** Las dos ruedas de un eje. Redondas también de lejos, pero sin brazos. */
 export const ejeDeLejos = (medio: number, z: number, radio: number, color = RIN): Pieza[] => {

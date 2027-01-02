@@ -187,3 +187,30 @@ test('quien juega se ve encima de su moto sin sumar llamadas, y desde los ojos n
   expect(quedan).toBeGreaterThanOrEqual(3);
   expect(quedan).toBeLessThanOrEqual(5);
 });
+
+test('en el tránsito cercano las llantas ruedan lo que anda el carro', () => {
+  const { carro } = ciudad.vehiculos ?? {};
+  if (!carro) throw new Error('Falta el carro');
+  const rodaje = {
+    radio: 2,
+    brazos: 5,
+    ruedas: [{ centro: [0.8, 2, 1], piezas: [caja] }],
+  } as const;
+  const modelo = { ...carro.modelo, cerca: { ...version, rodaje } };
+  const vehiculos = { carro: { ...carro, modelo } };
+  const transito = crearTransito({ ...ciudad, vehiculos }, { ...calles, vehiculos }, enLoma);
+  const [malla] = transito.grupo.children;
+  if (!(malla instanceof BatchedMesh)) throw new Error('Falta la malla');
+  const visibles = () =>
+    Array.from({ length: malla.instanceCount }, (_, i) => i).filter((i) => malla.getVisibleAt(i));
+  const en = (avance: number, reloj: number) => {
+    const carros = circulacion.carros.map((uno) => ({ ...uno, avance, marcha: 5 }));
+    const ahora = { ...circulacion, carros, reloj };
+    transito.mover(ahora, ahora, 1, { x: 500, z: 0 });
+    return malla.getMatrixAt(visibles().at(-1) ?? 0, new Matrix4());
+  };
+  const arriba = (matriz: Matrix4) => new Vector3().setFromMatrixColumn(matriz, 1);
+  const antes = arriba(en(500, 1));
+  expect(visibles()).toHaveLength(4);
+  expect(arriba(en(500.5, 1.1)).angleTo(antes)).toBeCloseTo(0.5 / rodaje.radio, 2);
+});

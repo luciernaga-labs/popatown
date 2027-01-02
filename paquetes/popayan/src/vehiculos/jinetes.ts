@@ -1,4 +1,4 @@
-import type { Conductor, Medida, Pierna, Pieza } from '@popatown/core';
+import type { Brazo, Conductor, Jinete, Medida, Pierna, Pieza } from '@popatown/core';
 import { caja, torno, vara } from '../objetos/formas.ts';
 import { aLosLados, casco, pegado } from './formas.ts';
 
@@ -64,11 +64,12 @@ export const DE_PARRILLERO: Postura = {
 
 const alLado = (lado: number, [x, y, z]: Medida): Medida => [x * lado, y, z];
 
-/** `medio` es para cuando van dos en la misma moto. */
-export type Detalle = 'cerca' | 'medio' | 'lejos';
+/** `medio` es para los del tránsito y `cerca`, para quien juega. */
+export type Detalle = 'cerca' | 'medio' | 'deDos' | 'lejos';
 const LADOS = {
   cerca: { tronco: 12, miembro: 8, cabeza: 14 },
-  medio: { tronco: 8, miembro: 6, cabeza: 10 },
+  medio: { tronco: 7, miembro: 5, cabeza: 8 },
+  deDos: { tronco: 6, miembro: 4, cabeza: 7 },
   lejos: { tronco: 6, miembro: 3, cabeza: 5 },
 };
 
@@ -104,14 +105,58 @@ export function sentado(
   deAtras = false,
 ): Pieza[] {
   const conPies = detalle !== 'lejos' || !deAtras;
-  const { tronco, casco, visera, piel } = torso(ropa, postura, detalle, deAtras);
+  // De cerca los de quien maneja van aparte: siguen al manubrio.
+  const conBrazos = conPies && (deAtras || detalle === 'lejos');
+  const { tronco, casco, visera, cuello, manos } = torso(ropa, postura, detalle, deAtras);
   return [
-    ...[...tronco, ...casco, ...visera, ...piel],
-    ...(conPies ? aLosLados(1, (lado) => brazo(postura, lado, ropa.arriba, detalle)) : []),
+    ...[...tronco, ...casco, ...visera, ...cuello, ...(conBrazos ? manos : [])],
+    ...(conBrazos ? aLosLados(1, (lado) => brazo(postura, lado, ropa.arriba, detalle)) : []),
     ...aLosLados(1, (lado) => piernaEntera(piernaDe(postura, lado), ropa.abajo, detalle)),
     ...(conPies ? aLosLados(1, (lado) => zapato(alLado(lado, postura.tobillo), detalle)) : []),
   ];
 }
+
+const LOS_DOS = [1, -1] as const;
+
+const brazosDe = ({ hombro: [y, z], codo, mano }: Postura): Brazo[] =>
+  LOS_DOS.map((lado) => ({
+    hombro: alLado(lado, [0.19, y - 0.04, z]),
+    codo: alLado(lado, codo),
+    mano: alLado(lado, mano),
+  }));
+
+/** Los brazos de quien ya viene en la moto, con sus manos. */
+export function brazosSueltos(
+  { arriba, manos: color }: Ropa,
+  postura: Postura,
+  detalle: Detalle,
+): Jinete {
+  const lados = LADOS[detalle].miembro;
+  return {
+    brazos: brazosDe(postura),
+    partes: LOS_DOS.flatMap((lado, cual) => {
+      const [hombro, codo, mano] = puntosDelBrazo(postura, lado);
+      return [
+        { va: 'brazo', cual, piezas: [miembro([hombro, codo], arriba, lados)] },
+        {
+          va: 'antebrazo',
+          cual,
+          piezas: [miembro([codo, mano], arriba, lados, false), manoDe(postura, lado, color)],
+        },
+      ] as const;
+    }),
+  };
+}
+
+const manoDe = ({ mano }: Postura, lado: number, color: number): Pieza =>
+  miembro(
+    [
+      [alLado(lado, [mano[0] + 0.02, mano[1], mano[2]]), 0.04],
+      [alLado(lado, [mano[0] - 0.05, mano[1], mano[2] + 0.02]), 0.037],
+    ],
+    color,
+    5,
+  );
 
 /** Dónde quedan la rodilla y el tobillo izquierdos con el pie en el piso, sin estirar la pierna. */
 const AL_PISO = { rodilla: [0.26, 0.53, 0], tobillo: [0.34, 0.125, -0.16] } as const;
@@ -143,17 +188,19 @@ export function conductor(postura: Postura): Conductor {
       false,
     );
   const blanca = { arriba: SIN_TENIR, abajo: SIN_TENIR, manos: SIN_TENIR, casco: SIN_TENIR };
-  const { tronco, casco, visera, piel } = torso(blanca, postura, 'cerca', false);
-  const brazos = [1, -1].map((lado) => puntosDelBrazo(postura, lado));
+  const { tronco, casco, visera, cuello, manos } = torso(blanca, postura, 'cerca', false);
   return {
     partes: [
-      {
-        va: 'cuerpo',
-        tinte: 'arriba',
-        piezas: [...tronco, ...brazos.map((uno) => tramo(uno.slice(0, 2)))],
-      },
-      { va: 'cuerpo', tinte: 'mangas', piezas: brazos.map((uno) => tramo(uno.slice(1), false)) },
-      { va: 'cuerpo', tinte: 'piel', piezas: piel },
+      { va: 'cuerpo', tinte: 'arriba', piezas: tronco },
+      ...LOS_DOS.flatMap((lado, cual) => {
+        const [hombro, codo, mano] = puntosDelBrazo(postura, lado);
+        return [
+          { va: 'brazo', cual, tinte: 'arriba', piezas: [tramo([hombro, codo])] },
+          { va: 'antebrazo', cual, tinte: 'mangas', piezas: [tramo([codo, mano], false)] },
+        ] as const;
+      }),
+      { va: 'manos', tinte: 'piel', piezas: manos },
+      { va: 'cuerpo', tinte: 'piel', piezas: cuello },
       { va: 'cuerpo', tinte: 'casco', piezas: casco },
       { va: 'cuerpo', piezas: visera },
       { va: 'quieta', tinte: 'abajo', piezas: [muslo(quieta)] },
@@ -163,29 +210,32 @@ export function conductor(postura: Postura): Conductor {
       { va: 'canilla', tinte: 'canillas', piezas: [canilla(andando)] },
       { va: 'pie', tinte: 'zapatos', piezas: [zapato(andando.tobillo, 'cerca', SIN_TENIR)] },
     ],
+    brazos: brazosDe(postura),
     manos: postura.mano[1],
     apoyo: { andando, parado: { cadera: andando.cadera, ...AL_PISO } },
   };
 }
 
-const puntosDelBrazo = ({ hombro: [y, z], codo, mano }: Postura, lado: number): Puntos => [
-  [alLado(lado, [0.19, y - 0.04, z]), 0.068],
-  [alLado(lado, codo), 0.053],
-  [alLado(lado, mano), 0.038],
-];
+const puntosDelBrazo = ({ hombro: [y, z], codo, mano }: Postura, lado: number) =>
+  [
+    [alLado(lado, [0.19, y - 0.04, z]), 0.068],
+    [alLado(lado, codo), 0.053],
+    [alLado(lado, mano), 0.038],
+  ] as const;
 
 const brazo = (postura: Postura, lado: number, color: number, detalle: Detalle) =>
   miembro(puntosDelBrazo(postura, lado), color, LADOS[detalle].miembro, detalle !== 'lejos');
 
 /** De la cadera hacia arriba, sin los brazos. */
 function torso(
-  { arriba, manos, casco: color = CASCO }: Ropa,
-  { cadera, hombro, mano }: Postura,
+  { arriba, manos: colorDeManos, casco: color = CASCO }: Ropa,
+  postura: Postura,
   detalle: Detalle,
   deAtras: boolean,
 ) {
   const fino = detalle !== 'lejos';
   const lados = LADOS[detalle];
+  const { cadera, hombro } = postura;
   const [yc, zc] = cadera;
   const [yh, zh] = hombro;
   const cabeza: Medida = [0, yh + 0.27, zh + 0.07];
@@ -239,7 +289,7 @@ function torso(
       ),
     ],
     visera: fino || !deAtras ? [visera(cabeza, fino)] : [],
-    piel:
+    cuello:
       fino && !deAtras
         ? [
             vara(
@@ -248,21 +298,12 @@ function torso(
                 [0, yh + 0.17, zh + 0.05],
               ],
               0.055,
-              manos,
-              4,
-            ),
-            ...aLosLados(1, (lado) =>
-              tubo(
-                [
-                  [alLado(lado, mano), 0.044],
-                  [alLado(lado, [mano[0] - 0.05, mano[1], mano[2] + 0.02]), 0.04],
-                ],
-                manos,
-                3,
-              ),
+              colorDeManos,
+              5,
             ),
           ]
         : [],
+    manos: fino && !deAtras ? LOS_DOS.map((lado) => manoDe(postura, lado, colorDeManos)) : [],
   };
 }
 
@@ -340,11 +381,6 @@ export const cajon = ([x, y, z]: Medida, color: number, fino: boolean): Pieza[] 
   return [
     caja([x, y + lado / 2, z], [lado, lado, lado], color),
     caja([x, y + lado * 0.3, z], [lado + 0.012, 0.05, lado + 0.012], 0xd9dcdd),
-    ...(fino
-      ? [
-          caja([x, y + lado * 0.82, z], [lado + 0.02, 0.03, lado + 0.02], 0x1b1c1e),
-          caja([x, y + lado * 0.86, z - lado / 2 - 0.01], [0.1, 0.09, 0.02], 0x1b1c1e),
-        ]
-      : []),
+    ...(fino ? [caja([x, y + lado * 0.82, z], [lado + 0.02, 0.03, lado + 0.02], 0x1b1c1e)] : []),
   ];
 };

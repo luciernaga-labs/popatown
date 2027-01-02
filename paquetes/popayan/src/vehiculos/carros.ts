@@ -3,6 +3,7 @@ import { caja, vara } from '../objetos/formas.ts';
 import {
   type Cabina,
   casa,
+  type Nivel,
   parabrisas,
   parabrisasEn,
   quiebreDe,
@@ -12,12 +13,13 @@ import {
   ventana,
 } from './cabina.ts';
 import {
+  AMBAR,
   aLosLados,
+  alFrente,
   CROMADO,
   casco,
   FAROLA,
   FRENO,
-  HUECO,
   LLANTA,
   LUZ,
   NEGRO,
@@ -30,6 +32,7 @@ import {
   redondel,
   VIDRIO,
   VIDRIO_ARRIBA,
+  varas,
 } from './formas.ts';
 import {
   aletas,
@@ -198,7 +201,12 @@ const frentes = (carro: Carro, piel: Piel): Pieza[] => {
       ? [
           enLaPunta(piel, {
             punta: 1,
-            ...centrada([bajoAdelante, bajoAdelante + 0.12, 0.85, 0.85]),
+            ...centrada([
+              bajoAdelante - 0.012,
+              bajoAdelante + 0.12,
+              orillaDe(piel, 1) - 0.01,
+              orillaDe(piel, 1) - 0.01,
+            ]),
             color: PLASTICO,
             capa: fino ? 3 : 1.7,
           }),
@@ -214,11 +222,13 @@ const frentes = (carro: Carro, piel: Piel): Pieza[] => {
                 punta: 1,
                 ...mancha(conMarco(farola, 0.014)),
                 color: NEGRO,
+                capa: 1.5,
               })),
           ...enLasEsquinas(piel, {
             punta: -1,
             ...mancha(conMarco(stop, 0.01)),
-            color: 0x4a1013,
+            color: 0x2b0c0e,
+            capa: 1.5,
           }),
           // El marco de la rejilla.
           enLaPunta(piel, {
@@ -279,62 +289,103 @@ const frentes = (carro: Carro, piel: Piel): Pieza[] => {
           ...rayasDelCapo(
             piel,
             [
-              [carro.cabina.niveles[0].adelante - 0.2, 0.84],
-              [(carro.arriba.at(-1)?.[0] ?? 0) - 0.12, 0.8],
+              [carro.cabina.niveles[0].adelante - 0.2, 0.81],
+              [(carro.arriba.at(-1)?.[0] ?? 0) - 0.12, 0.77],
             ],
             0.006,
             SOMBRA_DE_UNION,
           ),
+          ...porton(carro, piel),
+        ]
+      : []),
+  ];
+};
+
+/** La puerta de atrás o el baúl: sus dos uniones, que pasan por debajo del stop, y la manija hundida. */
+const porton = ({ stop, parachoques, arriba, repuesto }: Carro, piel: Piel): Pieza[] => {
+  const medio = stop.s[0] < 0.45 ? 0.62 : stop.s[0] - 0.035;
+  const [bajo, alto] = [parachoques.atras + 0.03, (arriba[0]?.[1] ?? 0) - 0.05];
+  return [
+    ...enLasEsquinas(piel, {
+      punta: -1,
+      abajo: [
+        [medio, bajo],
+        [medio + 0.011, bajo],
+      ],
+      arriba: [
+        [medio - 0.03, alto],
+        [medio - 0.019, alto],
+      ],
+      color: SOMBRA_DE_UNION,
+    }),
+    ...(repuesto === undefined
+      ? [
+          enLaPunta(piel, {
+            punta: -1,
+            ...centrada([bajo + 0.05, bajo + 0.085, 0.19, 0.17]),
+            color: NEGRO,
+            capa: 1.4,
+          }),
         ]
       : []),
   ];
 };
 const SOMBRA_DE_UNION = 0x3b3d40;
 
-/** Lo que se ve por dentro de una farola: el fondo gris, dos focos hundidos y la direccional. */
+const enEsquinas = (piel: Piel, punta: 1 | -1, una: Mancha, color: number, capa: number) =>
+  enLasEsquinas(piel, { punta, ...mancha(una), color, capa });
+
+/** Lo que se ve por dentro de una farola: el fondo oscuro, un proyector con su aro y una tira delgada. */
 const luces = ({ farola, stop, redondas }: Carro, piel: Piel): Pieza[] => {
-  const enEsquinas = (punta: 1 | -1, una: Mancha, color: number, capa: number) =>
-    enLasEsquinas(piel, { punta, ...mancha(una), color, capa });
   if (!piel.fino) {
-    return [...enEsquinas(1, farola, FAROLA, 1.8), ...enEsquinas(-1, stop, FRENO, 1.8)];
+    return [...enEsquinas(piel, 1, farola, FAROLA, 1.8), ...enEsquinas(piel, -1, stop, FRENO, 1.8)];
   }
   const alto = altoDe(farola);
-  const redonda = (radio: number, color: number, capa: number) =>
-    redondelesEnLaPunta(piel, 1, centroDe(farola), alto * radio, color, capa);
+  const redonda = (radio: number, color: number, capa: number, parte = 0.5) =>
+    redondelesEnLaPunta(piel, 1, centroDe(farola, parte), alto * radio, color, capa);
   const adelante = redondas
     ? [
         ...redonda(0.5, FONDO_DE_FAROLA, 1.8),
-        ...redonda(0.36, 0xc9ced1, 2.7),
-        ...redonda(0.2, LUZ, 3.6),
+        ...redonda(0.4, ESPEJO_DE_FAROLA, 2.7),
+        ...redonda(0.24, LUZ, 3.6),
       ]
-    : enEsquinas(1, farola, FONDO_DE_FAROLA, 1.8).concat(
-        // La tira de arriba, siempre prendida.
-        enEsquinas(1, pedazo(farola, [0.04, 0.82], [0.8, 0.95]), 0xffffff, 2.7),
-        enEsquinas(1, pedazo(farola, [0.84, 0.97], [0.12, 0.9]), DIRECCIONAL, 2.7),
-        [0.26, 0.6].flatMap((parte) => [
-          ...redondelesEnLaPunta(piel, 1, centroDe(farola, parte), alto * 0.36, HUECO, 2.7),
-          ...redondelesEnLaPunta(piel, 1, centroDe(farola, parte), alto * 0.24, LUZ, 3.6),
-        ]),
-      );
+    : [
+        ...enEsquinas(piel, 1, farola, FONDO_DE_FAROLA, 2.3),
+        ...enEsquinas(piel, 1, pedazo(farola, [0.05, 0.84], [0.84, 0.94]), 0xffffff, 3.1),
+        ...enEsquinas(piel, 1, pedazo(farola, [0.56, 0.8], [0.16, 0.66]), 0x596167, 3.8),
+        ...redonda(0.4, ESPEJO_DE_FAROLA, 3.1, 0.32),
+        ...redonda(0.29, LUZ, 3.9, 0.32),
+      ];
   return [
     ...adelante,
-    ...enEsquinas(-1, stop, 0x7d0f14, 1.8),
-    ...enEsquinas(-1, pedazo(stop, [0.08, 0.92], [0.06, 0.2]), DIRECCIONAL, 2.7),
-    ...enEsquinas(-1, pedazo(stop, [0.08, 0.92], [0.24, 0.38]), 0xe3e0da, 2.7),
+    ...enEsquinas(piel, -1, stop, 0x6a0c11, 2.3),
+    // La de reversa, chiquita y hacia adentro.
+    ...enEsquinas(piel, -1, pedazo(stop, [0.07, 0.34], [0.09, 0.3]), 0xd9d8d3, 3.1),
   ];
 };
-const FONDO_DE_FAROLA = 0x7f898f;
-const DIRECCIONAL = 0xe07a1a;
+const FONDO_DE_FAROLA = 0x2b3035;
+const ESPEJO_DE_FAROLA = 0xaab2b7;
+
+/** Las cuatro que titilan, por lados: la izquierda es +x. */
+const direccionales = ({ farola, stop, redondas }: Carro, piel: Piel) => {
+  const adelante = redondas
+    ? redondelesEnLaPunta(piel, 1, [farola.s[0] + 0.1, farola.abajo[0] - 0.07], 0.035, AMBAR, 3)
+    : enEsquinas(piel, 1, pedazo(farola, [0.87, 0.97], [0.14, 0.86]), AMBAR, 3.1).toReversed();
+  const [izquierdaAtras, derechaAtras] = enEsquinas(
+    piel,
+    -1,
+    pedazo(stop, [0.38, 0.93], [0.09, 0.3]),
+    AMBAR,
+    3.1,
+  );
+  const por = (...una: (Pieza | undefined)[]) => una.filter((pieza) => pieza !== undefined);
+  return [por(adelante[1], izquierdaAtras), por(adelante[0], derechaAtras)] as const;
+};
 
 /** La parte del stop que se aviva al frenar, y la tercera luz dentro del vidrio de atrás. */
 const stops = ({ stop, cabina }: Carro, piel: Piel): Pieza[] => {
   return [
-    ...enLasEsquinas(piel, {
-      punta: -1,
-      ...mancha(pedazo(stop, [0.06, 0.94], [0.46, 0.94])),
-      color: FRENO,
-      capa: 2.8,
-    }),
+    ...enEsquinas(piel, -1, pedazo(stop, [0.06, 0.94], [0.38, 0.92]), FRENO, 3.1),
     parabrisas(cabina, -1, 0.3, [0.83, 0.88], true, FRENO, 3.2),
   ];
 };
@@ -361,27 +412,26 @@ const vidrios = (carro: Carro, fino: boolean): Pieza[] => {
 
 /** Los espaldares con su cabecera, a contraluz. Sin nadie: el mismo carro sirve para los parqueados. */
 const asientos = ({ cabina, puertas, parales }: Carro): Pieza[] => {
-  const quiebre = quiebreDe(cabina);
-  const silueta = { color: VIDRIO, capa: 3.4 };
+  const silueta = { color: ADENTRO, capa: 3.4 };
+  const centro = cabina.niveles[1].medio * 0.55;
+  const alFrente = (hacia: 1 | -1, medio: number, alto: Par) =>
+    siluetasAlFrente(cabina, hacia, { ...silueta, centro, medio, alto });
   return [
-    ...([1, -1] as const).flatMap((hacia) =>
-      siluetasAlFrente(cabina, hacia, {
-        ...silueta,
-        centro: cabina.niveles[1].medio * 0.61,
-        medio: 0.11,
-        alto: [quiebre - 0.02, quiebre + (0.9 - quiebre) * 0.6],
+    ...([1, -1] as const).flatMap((hacia) => [
+      ...alFrente(hacia, 0.17, [0.2, 0.56]),
+      ...alFrente(hacia, 0.085, [0.6, 0.76]),
+    ]),
+    ...[puertas[1] + 0.22, puertas[0] + 0.2].flatMap((en) => [
+      ...siluetasAlLado(cabina, parales, {
+        ...{ ...silueta, centro: en, medio: 0.13, alto: [0.1, 0.55] as const },
       }),
-    ),
-    ...[puertas[1] + 0.22, puertas[0] + 0.2].flatMap((centro) =>
-      siluetasAlLado(cabina, parales, {
-        ...silueta,
-        centro,
-        medio: 0.11,
-        alto: [quiebre - 0.02, quiebre + (0.94 - quiebre) * 0.7],
+      ...siluetasAlLado(cabina, parales, {
+        ...{ ...silueta, centro: en - 0.045, medio: 0.07, alto: [0.59, 0.78] as const },
       }),
-    ),
+    ]),
   ];
 };
+const ADENTRO = 0x0c0f12;
 
 /** Los marcos negros de los vidrios: el caucho y los parales de la mitad. */
 const marcos = ({ cabina, parales }: Carro, piel: Piel): Pieza[] => [
@@ -501,6 +551,10 @@ function detalles(carro: Carro, piel: Piel): Pieza[] {
         3,
       ),
     ),
+    // El de atrás, acostado. Un baúl no lo lleva.
+    ...(base.atras - (carro.arriba[0]?.[0] ?? 0) < 0.3
+      ? [parabrisas(cabina, -1, 0.36, [0.19, 0.215], true, NEGRO, 3.6)]
+      : []),
     // El tubo de escape, metido a medias en el parachoques.
     vara(
       [
@@ -522,18 +576,16 @@ function detalles(carro: Carro, piel: Piel): Pieza[] {
       3,
     ),
     ...(campera
-      ? aLosLados(techo.medio - 0.06, (x) =>
-          vara(
-            [
-              [x, techo.y + 0.01, techo.atras + 0.2],
-              [x, techo.y + 0.085, techo.atras + 0.34],
-              [x, techo.y + 0.09, techo.adelante - 0.5],
-              [x, techo.y + 0.02, techo.adelante - 0.3],
-            ],
-            0.018,
-            PLASTICO,
-            5,
-          ),
+      ? varas(
+          [
+            [techo.medio - 0.06, techo.y + 0.01, techo.atras + 0.2],
+            [techo.medio - 0.06, techo.y + 0.085, techo.atras + 0.34],
+            [techo.medio - 0.06, techo.y + 0.09, techo.adelante - 0.5],
+            [techo.medio - 0.06, techo.y + 0.02, techo.adelante - 0.3],
+          ],
+          0.018,
+          PLASTICO,
+          5,
         )
       : []),
   ];
@@ -560,26 +612,20 @@ const bajos = (carro: Carro, piel: Piel): Pieza[] => {
 /** La llanta de repuesto, con su forro. */
 const repuesto = ({ repuesto: y, llanta, arriba }: Carro, fino: boolean): Pieza[] => {
   if (y === undefined) return [];
-  const lados = fino ? 16 : 8;
   const atras = arriba[0]?.[0] ?? 0;
-  const aro = (z: number, radio: number): Medida[] =>
-    Array.from({ length: lados }, (_, i): Medida => {
-      const angulo = ((i + 0.5) / lados) * Math.PI * 2;
-      return [Math.cos(angulo) * radio, y + Math.sin(angulo) * radio, atras + z];
-    });
+  const perfil = fino
+    ? ([
+        [-0.172, llanta * 0.68],
+        [-0.17, llanta * 0.92],
+        [-0.14, llanta],
+        [0.05, llanta],
+      ] as const)
+    : ([
+        [-0.16, llanta * 0.95],
+        [0.05, llanta],
+      ] as const);
   return [
-    casco(
-      fino
-        ? [
-            aro(0.05, llanta),
-            aro(-0.14, llanta),
-            aro(-0.17, llanta * 0.92),
-            aro(-0.172, llanta * 0.7),
-            aro(-0.173, llanta * 0.66),
-          ]
-        : [aro(0.05, llanta), aro(-0.16, llanta * 0.95)],
-      LLANTA,
-    ),
+    alFrente([0, y, atras], perfil, fino ? 16 : 8, LLANTA),
     ...(fino
       ? [
           redondel([0, y, atras - 0.18], llanta * 0.62, 0x46494c, true),
@@ -630,7 +676,12 @@ const armarCarro = (propio: Carro): ModeloDeVehiculo => {
     };
   };
   const piel = crearPiel(carro, true);
-  const cerca = { ...version(true), stops: stops(carro, piel), rodaje: rodajeDe(piel, carro.rin) };
+  const cerca = {
+    ...version(true),
+    stops: stops(carro, piel),
+    direccionales: direccionales(carro, piel),
+    rodaje: rodajeDe(piel, carro.rin),
+  };
   return { cerca, lejos: version(false), pinturas: carro.pinturas };
 };
 
@@ -665,6 +716,12 @@ const CORTE = {
     [0, 1.0001],
   ],
 } as const;
+
+type Altura = readonly [y: number, medio: number, atras: number, adelante: number];
+const aNivel = ([y, medio, atras, adelante]: Altura): Nivel => ({ y, medio, atras, adelante });
+/** Las plantas de una cabina, de la base de los vidrios al techo. */
+const alturas = (base: Altura, medio: Altura, techo: Altura, ...mas: Altura[]) =>
+  [aNivel(base), aNivel(medio), aNivel(techo), ...mas.map(aNivel)] as const;
 
 /** Corto y alto: el de cinco puertas que más se ve. */
 const compacto: Carro = {
@@ -709,13 +766,13 @@ const compacto: Carro = {
     ],
   },
   cabina: {
-    niveles: [
-      { y: 0.92, medio: 0.735, atras: -1.72, adelante: 1.02 },
-      { y: 1.2, medio: 0.695, atras: -1.58, adelante: 0.66 },
-      { y: 1.415, medio: 0.62, atras: -1.4, adelante: 0.36 },
-      { y: 1.47, medio: 0.54, atras: -1.28, adelante: 0.2 },
-      { y: 1.5, medio: 0.38, atras: -1.05, adelante: 0.0 },
-    ],
+    niveles: alturas(
+      [0.92, 0.735, -1.72, 1.02],
+      [1.2, 0.695, -1.58, 0.66],
+      [1.415, 0.62, -1.4, 0.36],
+      [1.47, 0.54, -1.28, 0.2],
+      [1.5, 0.38, -1.05, 0.0],
+    ),
     curva: { adelante: 0.26, atras: 0.16 },
   },
   ventanas: [
@@ -781,13 +838,13 @@ const deCiudad: Carro = {
     ],
   },
   cabina: {
-    niveles: [
-      { y: 0.94, medio: 0.71, atras: -1.66, adelante: 1.14 },
-      { y: 1.23, medio: 0.67, atras: -1.58, adelante: 0.8 },
-      { y: 1.46, medio: 0.6, atras: -1.46, adelante: 0.52 },
-      { y: 1.52, medio: 0.52, atras: -1.34, adelante: 0.34 },
-      { y: 1.55, medio: 0.36, atras: -1.1, adelante: 0.1 },
-    ],
+    niveles: alturas(
+      [0.94, 0.71, -1.66, 1.14],
+      [1.23, 0.67, -1.58, 0.8],
+      [1.46, 0.6, -1.46, 0.52],
+      [1.52, 0.52, -1.34, 0.34],
+      [1.55, 0.36, -1.1, 0.1],
+    ),
     curva: { adelante: 0.27, atras: 0.12 },
   },
   ventanas: [
@@ -852,13 +909,13 @@ const sedan: Carro = {
     ],
   },
   cabina: {
-    niveles: [
-      { y: 0.91, medio: 0.765, atras: -1.6, adelante: 1.0 },
-      { y: 1.18, medio: 0.72, atras: -1.32, adelante: 0.63 },
-      { y: 1.38, medio: 0.64, atras: -1.06, adelante: 0.33 },
-      { y: 1.435, medio: 0.56, atras: -0.92, adelante: 0.16 },
-      { y: 1.465, medio: 0.38, atras: -0.7, adelante: -0.02 },
-    ],
+    niveles: alturas(
+      [0.91, 0.765, -1.6, 1.0],
+      [1.18, 0.72, -1.32, 0.63],
+      [1.38, 0.64, -1.06, 0.33],
+      [1.435, 0.56, -0.92, 0.16],
+      [1.465, 0.38, -0.7, -0.02],
+    ),
     curva: { adelante: 0.28, atras: 0.2 },
   },
   ventanas: [
@@ -925,13 +982,13 @@ const camioneta: Carro = {
     ],
   },
   cabina: {
-    niveles: [
-      { y: 1.08, medio: 0.84, atras: -2.0, adelante: 1.0 },
-      { y: 1.37, medio: 0.8, atras: -1.88, adelante: 0.68 },
-      { y: 1.61, medio: 0.73, atras: -1.72, adelante: 0.42 },
-      { y: 1.67, medio: 0.64, atras: -1.6, adelante: 0.26 },
-      { y: 1.7, medio: 0.46, atras: -1.35, adelante: 0.02 },
-    ],
+    niveles: alturas(
+      [1.08, 0.84, -2.0, 1.0],
+      [1.37, 0.8, -1.88, 0.68],
+      [1.61, 0.73, -1.72, 0.42],
+      [1.67, 0.64, -1.6, 0.26],
+      [1.7, 0.46, -1.35, 0.02],
+    ),
     curva: { adelante: 0.24, atras: 0.16 },
   },
   ventanas: [
@@ -1015,13 +1072,13 @@ const campero: Carro = {
     ],
   },
   cabina: {
-    niveles: [
-      { y: 1.1, medio: 0.78, atras: -1.74, adelante: 0.72 },
-      { y: 1.4, medio: 0.76, atras: -1.7, adelante: 0.56 },
-      { y: 1.68, medio: 0.73, atras: -1.66, adelante: 0.4 },
-      { y: 1.75, medio: 0.68, atras: -1.58, adelante: 0.3 },
-      { y: 1.78, medio: 0.52, atras: -1.4, adelante: 0.12 },
-    ],
+    niveles: alturas(
+      [1.1, 0.78, -1.74, 0.72],
+      [1.4, 0.76, -1.7, 0.56],
+      [1.68, 0.73, -1.66, 0.4],
+      [1.75, 0.68, -1.58, 0.3],
+      [1.78, 0.52, -1.4, 0.12],
+    ),
     curva: { adelante: 0.1, atras: 0.07 },
   },
   ventanas: [

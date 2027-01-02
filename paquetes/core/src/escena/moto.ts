@@ -127,10 +127,31 @@ const direccion = (pintura: number): readonly Pieza[] => [
   ),
   {
     forma: 'caja',
-    centro: [0, ALTO - 0.03, ADELANTE + 0.01],
-    medidas: [0.23, 0.025, 0.07],
+    centro: [0, ALTO - 0.035, ADELANTE + 0.015],
+    medidas: [0.17, 0.022, 0.045],
     color: GRAFITO,
   },
+  // Las tapas de las barras y los dos mandos.
+  ...[-0.09, 0.09].map((x) =>
+    tubo(
+      [
+        [[x, ALTO - 0.05, ADELANTE + 0.018], 0.032],
+        [[x, ALTO - 0.02, ADELANTE + 0.018], 0.032],
+        [[x, ALTO - 0.012, ADELANTE + 0.018], 0.022],
+      ],
+      GRAFITO,
+      12,
+    ),
+  ),
+  ...[-0.17, 0.17].map(
+    (x): Pieza => ({
+      forma: 'caja',
+      centro: [x, ALTO + 0.01, ADELANTE + 0.005],
+      medidas: [0.045, 0.04, 0.045],
+      tapa: [0.03, 0.03],
+      color: NEGRO,
+    }),
+  ),
   tubo(
     [
       [[-ANCHO, ALTO, ADELANTE + 0.03], 0.013],

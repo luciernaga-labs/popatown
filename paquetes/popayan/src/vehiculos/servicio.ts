@@ -1,9 +1,18 @@
-import type { Medida, ModeloDeVehiculo, Pieza, PiezasDeVehiculo, Rodaje } from '@popatown/core';
+import type {
+  Medida,
+  ModeloDeVehiculo,
+  Pieza,
+  PiezasDeCerca,
+  PiezasDeVehiculo,
+  Rodaje,
+} from '@popatown/core';
 import { caja, vara } from '../objetos/formas.ts';
 import {
+  AMBAR,
   aLosLados,
   FAROLA,
   FRENO,
+  LUZ,
   NEGRO,
   PINTADO,
   PLACA_DE_SERVICIO,
@@ -11,6 +20,7 @@ import {
   pegado,
   RIN,
   VIDRIO,
+  varas,
 } from './formas.ts';
 import {
   type Calcomania,
@@ -24,6 +34,7 @@ import {
   type Par,
   type Piel,
   panel,
+  redondelesEnLaPunta,
 } from './piel.ts';
 import { ejeDeLejos, huecos, rodajeDe, rueda } from './ruedas.ts';
 
@@ -151,18 +162,45 @@ interface Librea {
   readonly aviso: number;
 }
 
+/** De cerca, dos focos sobre un fondo oscuro. La direccional va al borde, aparte. */
+const farola = (piel: Piel, [adentro, afuera]: Par, alto: Par): Pieza[] => {
+  if (!piel.fino) return enLasEsquinas(piel, recta(1, [adentro, afuera], alto, FAROLA, 2.6));
+  const [y, radio] = [(alto[0] + alto[1]) / 2, (alto[1] - alto[0]) * 0.42];
+  return [
+    ...enLasEsquinas(piel, recta(1, [adentro, afuera], alto, 0x3a4147, 2.6)),
+    ...[adentro + 0.1, adentro + 0.265].flatMap((s, i) => [
+      ...redondelesEnLaPunta(piel, 1, [s, y], radio, 0xaab2b7, 3.3),
+      ...redondelesEnLaPunta(piel, 1, [s, y], radio * 0.68, i ? 0xdde3e6 : LUZ, 4),
+    ]),
+  ];
+};
+
+/** La izquierda, que es +x, y la derecha. */
+const direccionalesDe = (
+  piel: Piel,
+  afuera: number,
+  alto: Par,
+  atras: readonly Pieza[],
+): NonNullable<PiezasDeCerca['direccionales']> => {
+  const [izquierda = [], derecha = []] = enLasEsquinas(
+    piel,
+    recta(1, [afuera - 0.07, afuera - 0.01], [alto[0] + 0.02, alto[1] - 0.02], AMBAR, 3.4),
+  ).map((pieza, i) => [pieza, ...atras.slice(i, i + 1)]);
+  return [izquierda, derecha];
+};
+
 /** Los colores de cada empresa, sin su nombre ni su logo. */
 const versionDeBuseta = (
   { mascara, faldon, raya, aviso }: Librea,
   fino: boolean,
 ): PiezasDeVehiculo => {
   const piel = crearPiel(BUSETA, fino);
-  const vuelta: Par = [-1.12, 1.12];
+  const vuelta: Par = [-1.2, 1.2];
   const { desde, hasta, abajo, arriba } = PUERTA;
   return {
     vidrios: [
       ...VENTANAS.flatMap((tramo) => panel(piel, tramo, ALTO_DE_VENTANA, VIDRIO, 2)),
-      centrada(piel, 1, 0.98, [1.24, 2.1], VIDRIO, 2),
+      centrada(piel, 1, 0.98, [1.24, 2.1], VIDRIO, 3.2),
       centrada(piel, -1, 0.8, [1.34, 2.05], VIDRIO, 2),
       ...(fino ? hojasDeLaPuerta(piel) : []),
     ],
@@ -186,7 +224,7 @@ const versionDeBuseta = (
     ],
     pintadas: cuerpo(piel, PINTADO),
     luces: [
-      ...enLasEsquinas(piel, recta(1, [0.56, 0.98], [0.78, 0.98], FAROLA, 2.6)),
+      ...farola(piel, [0.56, 0.98], [0.78, 0.98]),
       // De cerca el stop va aparte, y aquí queda su marco.
       ...(fino ? marcosDelStop(piel) : stopsDeBuseta(piel)),
       centrada(piel, 1, 0.7, [2.2, 2.44], aviso, 2.6),
@@ -195,7 +233,7 @@ const versionDeBuseta = (
 };
 
 const stopsDeBuseta = (piel: Piel): Pieza[] =>
-  enLasEsquinas(piel, recta(-1, [0.76, 0.98], [0.76, 1.12], FRENO, 2.6));
+  enLasEsquinas(piel, recta(-1, [0.76, 0.98], [0.89, 1.12], FRENO, 2.6));
 const marcosDelStop = (piel: Piel): Pieza[] =>
   enLasEsquinas(piel, recta(-1, [0.74, 1.0], [0.74, 1.14], 0x4a1013, 1.8));
 
@@ -210,7 +248,7 @@ const hojasDeLaPuerta = (piel: Piel): Pieza[] => {
 
 const detallesDeBuseta = (piel: Piel): Pieza[] => [
   // El caucho de los vidrios, y donde se corre cada ventana.
-  centrada(piel, 1, 1.02, [1.2, 2.14], NEGRO, 1.4),
+  centrada(piel, 1, 1.02, [1.2, 2.14], NEGRO, 2.3),
   centrada(piel, -1, 0.84, [1.3, 2.09], NEGRO, 1.4),
   ...panel(
     piel,
@@ -223,22 +261,27 @@ const detallesDeBuseta = (piel: Piel): Pieza[] => [
     panel(piel, [(a + b) / 2 - 0.012, (a + b) / 2 + 0.012], ALTO_DE_VENTANA, 0x1b1c1e, 2.8),
   ),
   ...enLasEsquinas(piel, recta(1, [0.54, 1.0], [0.76, 1.0], NEGRO, 2)),
+  // Los espaldares, a contraluz, y la tapa del motor.
+  ...VENTANAS.flatMap(([a, b]) =>
+    [a, (a + b) / 2].flatMap((z) =>
+      panel(piel, [z + 0.1, z + 0.3], [ALTO_DE_VENTANA[0], 1.62], 0x0c0f12, 2.5),
+    ),
+  ),
+  ...[1.18, 1.24].map((y) => centrada(piel, -1, 0.5, [y, y + 0.014], UNION, 2)),
   // La raya de cada parachoques.
   ...([1, -1] as const).map((punta) =>
     enLaPunta(piel, recta(punta, [-1, 1], [0.715, 0.727], UNION, 2)),
   ),
   ...[0.88, 0.94].map((y) => centrada(piel, 1, 0.4, [y - 0.006, y + 0.006], 0x5a5e61, 2.8)),
-  ...aLosLados(1.08, (x) =>
-    vara(
-      [
-        [x * 0.86, 2.26, 3.02],
-        [x * 1.05, 2.14, 3.24],
-        [x * 1.05, 1.94, 3.28],
-      ],
-      0.018,
-      NEGRO,
-      4,
-    ),
+  ...varas(
+    [
+      [0.929, 2.26, 3.02],
+      [1.134, 2.14, 3.24],
+      [1.134, 1.94, 3.28],
+    ],
+    0.018,
+    NEGRO,
+    4,
   ),
   ...[-0.55, 0.12].map((x) =>
     vara(
@@ -268,6 +311,12 @@ const PIEL_DE_BUSETA = crearPiel(BUSETA, true);
 const DE_BUSETA = {
   rodaje: rodajeDe(PIEL_DE_BUSETA, RIN_DE_ACERO),
   stops: stopsDeBuseta(PIEL_DE_BUSETA),
+  direccionales: direccionalesDe(
+    PIEL_DE_BUSETA,
+    0.98,
+    [0.78, 0.98],
+    enLasEsquinas(PIEL_DE_BUSETA, recta(-1, [0.76, 0.98], [0.76, 0.87], AMBAR, 2.6)),
+  ),
 };
 const armarBuseta = (librea: Librea): ModeloDeVehiculo => ({
   cerca: { ...versionDeBuseta(librea, true), ...DE_BUSETA },
@@ -364,7 +413,7 @@ const versionDeFurgon = (fino: boolean): PiezasDeVehiculo => {
     ],
     pintadas: cuerpo(piel, PINTADO),
     luces: [
-      ...enLasEsquinas(piel, recta(1, [0.52, 0.92], [0.74, 0.92], FAROLA, 2.4)),
+      ...farola(piel, [0.52, 0.92], [0.74, 0.92]),
       ...(fino ? [] : aLosLados(0.78, (x) => tapa([x, 0.7, atras - 0.016], [0.22, 0.12], FRENO))),
     ],
   };
@@ -374,12 +423,31 @@ const detallesDeFurgon = (piel: Piel, [abajo, arriba]: Par): Pieza[] => {
   const { abajo: piso, arriba: techo, atras } = FURGON;
   const [alto, y] = [techo - piso, (techo + piso) / 2];
   return [
-    centrada(piel, 1, 0.84, [abajo - 0.035, arriba + 0.035], NEGRO, 1.2),
+    centrada(piel, 1, 0.84, [abajo - 0.035, arriba + 0.035], NEGRO, 2.6),
     ...panel(piel, [1.26, 2.14], [abajo - 0.035, arriba + 0.035], NEGRO, 1.2),
     ...enLasEsquinas(piel, recta(1, [0.5, 0.94], [0.72, 0.94], NEGRO, 1.6)),
     ...junta(piel, 1.14, [0.95, 1.86], UNION),
     ...junta(piel, 2.2, [0.92, 1.24], UNION),
     ...aLosLados(0.935, (x) => caja([x, 1.14, 1.3], [0.025, 0.03, 0.15], NEGRO)),
+    // Las uniones de las láminas del cajón y los reflectivos.
+    ...[0.25, 0.5, 0.75].flatMap((parte) =>
+      aLosLados(FURGON.medio, (x) =>
+        caja(
+          [x, y, atras + (FURGON.adelante - atras) * parte],
+          [0.012, alto - 0.16, 0.022],
+          LAMINA,
+        ),
+      ),
+    ),
+    ...[0.12, 0.5, 0.88].flatMap((parte) =>
+      aLosLados(FURGON.medio + 0.022, (x) =>
+        caja(
+          [x, piso + 0.04, atras + (FURGON.adelante - atras) * parte],
+          [0.012, 0.04, 0.2],
+          FRENO,
+        ),
+      ),
+    ),
     // Las varillas y las bisagras de las puertas de atrás.
     ...aLosLados(0.22, (x) => caja([x, y, atras - 0.02], [0.03, alto - 0.16, 0.03], RIN)),
     ...[0.3, 0.7].flatMap((parte) =>
@@ -388,16 +456,14 @@ const detallesDeFurgon = (piel: Piel, [abajo, arriba]: Par): Pieza[] => {
     // El tanque y los guardabarros de caucho.
     caja([0.72, 0.62, -0.25], [0.34, 0.32, 0.7], 0x55585b),
     ...aLosLados(0.75, (x) => caja([x, 0.45, -2.08], [0.42, 0.42, 0.02], NEGRO)),
-    ...aLosLados(1.0, (x) =>
-      vara(
-        [
-          [x * 0.88, 1.72, 2.16],
-          [x * 1.06, 1.74, 2.3],
-        ],
-        0.014,
-        NEGRO,
-        4,
-      ),
+    ...varas(
+      [
+        [0.88, 1.72, 2.16],
+        [1.06, 1.74, 2.3],
+      ],
+      0.014,
+      NEGRO,
+      4,
     ),
     ...[-0.42, 0.06].map((x) =>
       vara(
@@ -439,7 +505,17 @@ export const modelosDeServicio = {
   /** Blanca con verde. */
   busetaVerde: armarBuseta({ faldon: 0x2f8f5b, raya: 0x2f8f5b, aviso: 0xf0ede2 }),
   furgon: {
-    cerca: { ...versionDeFurgon(true), rodaje: rodajeDeFurgon(), stops: stopsDeFurgon },
+    cerca: {
+      ...versionDeFurgon(true),
+      rodaje: rodajeDeFurgon(),
+      stops: stopsDeFurgon,
+      direccionales: direccionalesDe(
+        crearPiel(CABEZA, true),
+        0.92,
+        [0.74, 0.92],
+        aLosLados(0.62, (x) => caja([x, 0.7, FURGON.atras], [0.1, 0.12, 0.05], AMBAR)).toReversed(),
+      ),
+    },
     lejos: versionDeFurgon(false),
     pinturas: [BLANCO, BLANCO, BLANCO, 0xb4b7ba, 0x2d5d94],
   },

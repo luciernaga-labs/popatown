@@ -46,6 +46,9 @@ const TOPE = 0.026;
 /** Una moto se inclina casi lo que pide la física, sin llegar al piso. */
 const DE_MOTO = 0.8;
 const TOPE_DE_MOTO = 0.45;
+/** Con buena velocidad un manubrio apenas se mueve: se exagera para que se vea, sin pasar de este tope. */
+const SE_NOTA = 1.7;
+const TOPE_DE_MANUBRIO = 0.5;
 const GRAVEDAD = 9.81;
 /** Metros por segundo al cuadrado que prenden el stop y que lo apagan. Con uno solo parpadearía. */
 const PRENDE = -1.1;
@@ -62,7 +65,8 @@ export const enReposo = (velocidad = 0): Gesto => ({
   pie: velocidad < CON_EL_PIE ? 1 : 0,
 });
 
-const entre = (valor: number, tope: number) => Math.min(Math.max(valor, -tope), tope);
+/** Un número que no pasa del tope hacia ningún lado. */
+export const entre = (valor: number, tope: number) => Math.min(Math.max(valor, -tope), tope);
 
 /** Metros por segundo al cuadrado que lo empujan en la curva, positivos si dobla a la derecha. */
 export const haciaElLado = (velocidad: number, timon: number, entreEjes: number) =>
@@ -88,7 +92,8 @@ export function gesticular(
   const pierde = empuje * (velocidad < 0 ? -1 : 1);
   return {
     giro: (antes.giro + entre(metros / radio, tope)) % (Math.PI * 2),
-    timon,
+    // Sin sacudidas: en las esquinas la calle se quiebra de un metro a otro.
+    timon: hacia(antes.timon, dosRuedas ? entre(timon * SE_NOTA, TOPE_DE_MANUBRIO) : timon),
     cabeceo: dosRuedas ? 0 : entre(-empuje * CABECEO, TOPE),
     recuesto: dosRuedas ? acostarse(lateral) : entre(-lateral * RECUESTO, TOPE),
     frena: quieto || pierde < (antes.frena ? APAGA : PRENDE),
