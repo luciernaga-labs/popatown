@@ -24,9 +24,11 @@ import type {
   ColorDeSemaforo,
   Conductor,
   Medida,
+  ParteDeConductor,
   Pieza,
   PiezasDeVehiculo,
   Rueda,
+  Tinte,
   Vehiculo,
 } from '../ciudad/contrato.ts';
 import { crearProyeccion, type Punto } from '../mapa/proyeccion.ts';
@@ -86,8 +88,6 @@ const APAREJOS = DETALLE.cupo + 1;
 const RUEDAS = 4;
 /** Cuánto se aviva un stop al frenar. Lo que pase de 1 brilla hasta de día. */
 const AL_FRENAR = 3.2;
-/** Las partes de quien se ve encima del que maneja el jugador. */
-const DEL_CONDUCTOR = ['cuerpo', 'pierna', 'muslo', 'canilla', 'pie'] as const;
 /** Radianes que se echa el cuerpo por cada uno que se acuesta la moto. */
 const ACOMPANA = 0.5;
 /** Radianes que la moto descansa hacia el pie que está en el piso. */
@@ -106,6 +106,8 @@ export interface TransitoEnEscena {
     propio?: Propio,
     segundos?: number,
   ): void;
+  /** Con qué colores se ve quien juega, desde el próximo `parquear`. */
+  vestir(tintes: Readonly<Record<Tinte, number>>): void;
   /** Qué tan prendido está el alumbrado, de 0 a 1. */
   alumbrar(nivel: number): void;
   /** Si la cámara alcanza a ver alguno. No sabe si un edificio lo tapa. */
@@ -157,7 +159,7 @@ export function crearTransito(
       versiones: [cerca ?? [], lejos ?? []],
       stops: stops.length > 0 ? enCurva(stops, BRILLO.luces) : undefined,
       pata: pata && enCurva(pata, BRILLO.fijas),
-      conductor: modelo.conductor && armarConductor(modelo.conductor),
+      conductor: modelo.conductor?.partes.map(({ piezas }) => enCurva(piezas, BRILLO.fijas)),
       llantas: new Map(llantas.map((piezas) => [piezas, enCurva(piezas, BRILLO.fijas)])),
     };
   });
@@ -175,10 +177,11 @@ export function crearTransito(
   const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
   const indices = todas.reduce((suma, una) => suma + (una.getIndex()?.count ?? 0), 0);
   const material = crearMaterialDeLote({ seAviva: true });
+  const delConductor = Math.max(0, ...[...modelos].map((uno) => uno.conductor?.partes.length ?? 0));
   const malla = new BatchedMesh(
     (CUPO + 1 + CUPO_PARQUEADOS + semaforos.length) * PARTES.length +
       APAREJOS * (RUEDAS + 2) +
-      DEL_CONDUCTOR.length,
+      delConductor,
     vertices,
     indices,
     material,
@@ -220,7 +223,8 @@ export function crearTransito(
     return copia;
   };
   /** El único que se ve encima de lo suyo es quien juega: los demás vienen en su modelo. */
-  const elConductor = { copias: DEL_CONDUCTOR.map(nuevaCopia), modelo: '' };
+  const elConductor = { copias: Array.from({ length: delConductor }, nuevaCopia), modelo: '' };
+  let tintes: Partial<Record<Tinte, number>> = {};
   const crearAparejo = () => {
     const [stop = 0, pata = 0, ...ruedas] = Array.from({ length: RUEDAS + 2 }, nuevaCopia);
     return { stop, pata, ruedas, quien: '', modelo: '', gesto: enReposo(), avance: 0, luz: 'dia' };
@@ -414,14 +418,17 @@ export function crearTransito(
     if (elConductor.modelo !== cual) {
       elConductor.modelo = cual;
       for (const [i, copia] of copias.entries()) {
-        malla.setVisibleAt(copia, formas !== undefined);
-        if (formas) malla.setGeometryIdAt(copia, formas[i] ?? 0);
+        const forma = formas?.[i];
+        malla.setVisibleAt(copia, forma !== undefined);
+        if (forma !== undefined) malla.setGeometryIdAt(copia, forma);
+        const { tinte } = modelo?.conductor?.partes[i] ?? {};
+        pintar(copia, (tinte && tintes[tinte]) ?? SIN_TENIR);
       }
     }
     if (!modelo?.conductor || !formas) return;
-    for (const [i, copia] of copias.entries()) {
-      acomodarParte(matriz, modelo.conductor, DEL_CONDUCTOR[i] ?? 'pierna', gesto);
-      malla.setMatrixAt(copia, matriz.premultiply(carroceria));
+    for (const [i, { va }] of modelo.conductor.partes.entries()) {
+      acomodarParte(matriz, modelo.conductor, va, gesto);
+      malla.setMatrixAt(copias[i] ?? 0, matriz.premultiply(carroceria));
     }
   };
   const pinturaPorTono = ({ vehiculo, tono: cual }: Pick<Propio, 'vehiculo' | 'tono'>) => {
@@ -583,6 +590,10 @@ export function crearTransito(
       sombras.instanceMatrix.needsUpdate = true;
       charcos.instanceMatrix.needsUpdate = charcos.visible;
     },
+    vestir(nuevos) {
+      tintes = nuevos;
+      elConductor.modelo = '';
+    },
     alumbrar(nivel) {
       charcos.visible = nivel > 0;
       charcos.material.opacity = nivel * FUERZA_DEL_CHARCO;
@@ -662,6 +673,7 @@ function crearCharcos() {
 /** El que trae las llantas entre las fijas. */
 const SIN_CHASIS: Chasis = { radio: 0, brazos: 1, entreEjes: 1, dosRuedas: false };
 const QUIETO = enReposo();
+const SIN_TENIR = 0xffffff;
 const carroceria = new Matrix4();
 const ladear = new Matrix4();
 const otra = new Matrix4();
@@ -676,22 +688,15 @@ function mecer(matriz: Matrix4, { cabeceo, recuesto }: Gesto, alto: number): voi
     .multiply(otra.makeTranslation(0, -alto, 0));
 }
 
-/** En el orden de `DEL_CONDUCTOR`. */
-function armarConductor({ cuerpo, pierna, apoyo }: Conductor): BufferGeometry[] {
-  const { muslo, canilla, pie } = apoyo;
-  const partes = { cuerpo, pierna, muslo, canilla, pie };
-  return DEL_CONDUCTOR.map((cual) => enCurva(partes[cual], BRILLO.fijas));
-}
-
 /** Cómo va una parte respecto a la moto: el cuerpo se echa hacia la curva y la pierna baja el pie. */
 function acomodarParte(
   matriz: Matrix4,
   { manos, apoyo: { andando, parado } }: Conductor,
-  parte: (typeof DEL_CONDUCTOR)[number],
+  parte: ParteDeConductor['va'],
   { recuesto, pie }: Gesto,
 ): void {
   matriz.identity();
-  if (parte === 'pierna') return;
+  if (parte === 'quieta') return;
   if (parte === 'cuerpo') {
     // Se corre más lo que está más arriba, y nada a la altura de las manos: así no sueltan el manubrio.
     const corre = -Math.tan(recuesto * ACOMPANA);

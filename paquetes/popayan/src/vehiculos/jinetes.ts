@@ -104,8 +104,10 @@ export function sentado(
   deAtras = false,
 ): Pieza[] {
   const conPies = detalle !== 'lejos' || !deAtras;
+  const { tronco, casco, visera, piel } = torso(ropa, postura, detalle, deAtras);
   return [
-    ...torso(ropa, postura, detalle, deAtras),
+    ...[...tronco, ...casco, ...visera, ...piel],
+    ...(conPies ? aLosLados(1, (lado) => brazo(postura, lado, ropa.arriba, detalle)) : []),
     ...aLosLados(1, (lado) => piernaEntera(piernaDe(postura, lado), ropa.abajo, detalle)),
     ...(conPies ? aLosLados(1, (lado) => zapato(alLado(lado, postura.tobillo), detalle)) : []),
   ];
@@ -114,54 +116,74 @@ export function sentado(
 /** Dónde quedan la rodilla y el tobillo izquierdos con el pie en el piso, sin estirar la pierna. */
 const AL_PISO = { rodilla: [0.26, 0.53, 0], tobillo: [0.34, 0.125, -0.16] } as const;
 
-/** El mismo que va en el tránsito, en partes: se echa hacia la curva y al parar baja el pie izquierdo. */
-export function conductor(ropa: Ropa, postura: Postura): Conductor {
+/** Lo que toma el color de quien juega. */
+const SIN_TENIR = 0xffffff;
+
+/**
+ * El mismo que va en el tránsito, en partes: se echa hacia la curva y al parar baja el pie izquierdo. Cada parte toma
+ * el color de quien juega.
+ */
+export function conductor(postura: Postura): Conductor {
   const andando = piernaDe(postura, 1);
-  const { cadera, rodilla, tobillo } = andando;
-  const [arriba, medio, abajo] = PIERNA;
+  const quieta = piernaDe(postura, -1);
   const lados = LADOS.cerca.miembro;
+  // Con una punta redonda en cada coyuntura basta: la que sigue entra en ella.
+  const tramo = (puntos: Puntos, redondo = true) => miembro(puntos, SIN_TENIR, lados, redondo);
+  const muslo = ({ cadera, rodilla }: Pierna) =>
+    tramo([
+      [cadera, PIERNA[0]],
+      [rodilla, PIERNA[1]],
+    ]);
+  const canilla = ({ rodilla, tobillo }: Pierna) =>
+    tramo(
+      [
+        [rodilla, PIERNA[1]],
+        [tobillo, PIERNA[2]],
+      ],
+      false,
+    );
+  const blanca = { arriba: SIN_TENIR, abajo: SIN_TENIR, manos: SIN_TENIR, casco: SIN_TENIR };
+  const { tronco, casco, visera, piel } = torso(blanca, postura, 'cerca', false);
+  const brazos = [1, -1].map((lado) => puntosDelBrazo(postura, lado));
   return {
-    cuerpo: torso(ropa, postura, 'cerca', false),
-    manos: postura.mano[1],
-    pierna: [
-      piernaEntera(piernaDe(postura, -1), ropa.abajo, 'cerca'),
-      zapato(alLado(-1, postura.tobillo), 'cerca'),
+    partes: [
+      {
+        va: 'cuerpo',
+        tinte: 'arriba',
+        piezas: [...tronco, ...brazos.map((uno) => tramo(uno.slice(0, 2)))],
+      },
+      { va: 'cuerpo', tinte: 'mangas', piezas: brazos.map((uno) => tramo(uno.slice(1), false)) },
+      { va: 'cuerpo', tinte: 'piel', piezas: piel },
+      { va: 'cuerpo', tinte: 'casco', piezas: casco },
+      { va: 'cuerpo', piezas: visera },
+      { va: 'quieta', tinte: 'abajo', piezas: [muslo(quieta)] },
+      { va: 'quieta', tinte: 'canillas', piezas: [canilla(quieta)] },
+      { va: 'quieta', tinte: 'zapatos', piezas: [zapato(quieta.tobillo, 'cerca', SIN_TENIR)] },
+      { va: 'muslo', tinte: 'abajo', piezas: [muslo(andando)] },
+      { va: 'canilla', tinte: 'canillas', piezas: [canilla(andando)] },
+      { va: 'pie', tinte: 'zapatos', piezas: [zapato(andando.tobillo, 'cerca', SIN_TENIR)] },
     ],
-    apoyo: {
-      muslo: [
-        miembro(
-          [
-            [cadera, arriba],
-            [rodilla, medio],
-          ],
-          ropa.abajo,
-          lados,
-        ),
-      ],
-      canilla: [
-        miembro(
-          [
-            [rodilla, medio],
-            [tobillo, abajo],
-          ],
-          ropa.abajo,
-          lados,
-        ),
-      ],
-      pie: [zapato(tobillo, 'cerca')],
-      andando,
-      parado: { cadera, ...AL_PISO },
-    },
+    manos: postura.mano[1],
+    apoyo: { andando, parado: { cadera: andando.cadera, ...AL_PISO } },
   };
 }
 
-/** De la cadera hacia arriba, con los brazos y el casco. */
+const puntosDelBrazo = ({ hombro: [y, z], codo, mano }: Postura, lado: number): Puntos => [
+  [alLado(lado, [0.19, y - 0.04, z]), 0.068],
+  [alLado(lado, codo), 0.053],
+  [alLado(lado, mano), 0.038],
+];
+
+const brazo = (postura: Postura, lado: number, color: number, detalle: Detalle) =>
+  miembro(puntosDelBrazo(postura, lado), color, LADOS[detalle].miembro, detalle !== 'lejos');
+
+/** De la cadera hacia arriba, sin los brazos. */
 function torso(
   { arriba, manos, casco: color = CASCO }: Ropa,
-  { cadera, hombro, codo, mano }: Postura,
+  { cadera, hombro, mano }: Postura,
   detalle: Detalle,
   deAtras: boolean,
-): Pieza[] {
+) {
   const fino = detalle !== 'lejos';
   const lados = LADOS[detalle];
   const [yc, zc] = cadera;
@@ -169,8 +191,8 @@ function torso(
   const cabeza: Medida = [0, yh + 0.27, zh + 0.07];
   const tubo = (puntos: Puntos, suyo: number, cuantos = lados.miembro) =>
     miembro(puntos, suyo, cuantos, fino);
-  return [
-    ...(fino
+  return {
+    tronco: fino
       ? [
           // El tronco: la cadera, la cintura y el pecho.
           tubo(
@@ -192,65 +214,56 @@ function torso(
             arriba,
           ),
         ]
-      : [troncoDeLejos(cadera, hombro, arriba, deAtras)]),
-    ...(fino || !deAtras
-      ? aLosLados(1, (lado) =>
-          tubo(
-            [
-              [alLado(lado, [0.19, yh - 0.04, zh]), 0.068],
-              [alLado(lado, codo), 0.053],
-              [alLado(lado, mano), 0.038],
+      : [troncoDeLejos(cadera, hombro, arriba, deAtras)],
+    // Cerrado, más angosto en la mentonera.
+    casco: [
+      torno(
+        [0, cabeza[1], cabeza[2]],
+        fino
+          ? [
+              [0.085, -0.165],
+              [0.12, -0.09],
+              [0.138, 0.01],
+              [0.122, 0.09],
+              [0.07, 0.145],
+              [0, 0.16],
+            ]
+          : [
+              [0.1, -0.165],
+              [0.14, 0.0],
+              [0.105, 0.115],
+              [0, 0.155],
             ],
-            arriba,
-          ),
-        )
-      : []),
-    // Un casco cerrado, más angosto en la mentonera.
-    torno(
-      [0, cabeza[1], cabeza[2]],
-      fino
+        lados.cabeza,
+        color,
+      ),
+    ],
+    visera: fino || !deAtras ? [visera(cabeza, fino)] : [],
+    piel:
+      fino && !deAtras
         ? [
-            [0.085, -0.165],
-            [0.12, -0.09],
-            [0.138, 0.01],
-            [0.122, 0.09],
-            [0.07, 0.145],
-            [0, 0.16],
-          ]
-        : [
-            [0.1, -0.165],
-            [0.14, 0.0],
-            [0.105, 0.115],
-            [0, 0.155],
-          ],
-      lados.cabeza,
-      color,
-    ),
-    ...(fino || !deAtras ? [visera(cabeza, fino)] : []),
-    ...(fino && !deAtras
-      ? [
-          vara(
-            [
-              [0, yh + 0.04, zh + 0.01],
-              [0, yh + 0.17, zh + 0.05],
-            ],
-            0.055,
-            manos,
-            4,
-          ),
-          ...aLosLados(1, (lado) =>
-            tubo(
+            vara(
               [
-                [alLado(lado, mano), 0.044],
-                [alLado(lado, [mano[0] - 0.05, mano[1], mano[2] + 0.02]), 0.04],
+                [0, yh + 0.04, zh + 0.01],
+                [0, yh + 0.17, zh + 0.05],
               ],
+              0.055,
               manos,
-              3,
+              4,
             ),
-          ),
-        ]
-      : []),
-  ];
+            ...aLosLados(1, (lado) =>
+              tubo(
+                [
+                  [alLado(lado, mano), 0.044],
+                  [alLado(lado, [mano[0] - 0.05, mano[1], mano[2] + 0.02]), 0.04],
+                ],
+                manos,
+                3,
+              ),
+            ),
+          ]
+        : [],
+  };
 }
 
 /** De una sola pieza y de seis lados: de lejos basta. */
@@ -279,7 +292,7 @@ const troncoDeLejos = (
     color,
   );
 
-const zapato = ([x, y, z]: Medida, detalle: Detalle): Pieza => {
+const zapato = ([x, y, z]: Medida, detalle: Detalle, color = ZAPATO): Pieza => {
   if (detalle === 'lejos') {
     return vara(
       [
@@ -287,7 +300,7 @@ const zapato = ([x, y, z]: Medida, detalle: Detalle): Pieza => {
         [x, y - 0.06, z + 0.18],
       ],
       0.055,
-      ZAPATO,
+      color,
       3,
     );
   }
@@ -302,7 +315,7 @@ const zapato = ([x, y, z]: Medida, detalle: Detalle): Pieza => {
       [x + medio * 0.8, y + sube, z + adelante],
       [x - medio * 0.8, y + sube, z + adelante],
     ]),
-    ZAPATO,
+    color,
   );
 };
 

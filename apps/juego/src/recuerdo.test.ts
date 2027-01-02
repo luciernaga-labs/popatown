@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { eligio, recordar } from './recuerdo.ts';
+import { eligio, guardar, leerGuardado, recordar } from './recuerdo.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -16,6 +16,11 @@ test('Recuerda cada elección aparte, y la olvida al deshacerla', () => {
   expect(eligio('sin-sirio')).toBe(false);
   recordar('en-silencio', false);
   expect(eligio('en-silencio')).toBe(false);
+  expect(leerGuardado('personaje')).toBeNull();
+  guardar('personaje', { piel: 'clara' });
+  expect(leerGuardado('personaje')).toEqual({ piel: 'clara' });
+  guardado.set('personaje', '{dañado');
+  expect(leerGuardado('personaje')).toBeNull();
 });
 
 test('Si el navegador no deja guardar, no se cae', () => {
@@ -24,5 +29,7 @@ test('Si el navegador no deja guardar, no se cae', () => {
   };
   vi.stubGlobal('localStorage', { getItem: negar, setItem: negar, removeItem: negar });
   expect(() => recordar('en-silencio', true)).not.toThrow();
+  expect(() => guardar('personaje', {})).not.toThrow();
+  expect(leerGuardado('personaje')).toBeNull();
   expect(eligio('en-silencio')).toBe(false);
 });

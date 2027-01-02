@@ -1,5 +1,5 @@
 /** Metros del piso a los ojos. */
-const ALTURA = 1.65;
+export const ALTURA = 1.65;
 /** Qué tan rápido alcanza un cambio de altura. Un bordillo toma un cuarto de segundo. */
 const RAPIDEZ = 14;
 /** El vaivén al caminar: metros que sube y baja, y vueltas en radianes por cada metro andado. */

@@ -78,22 +78,26 @@ export interface ModeloDeVehiculo {
 
 /** Sentado en su sitio, con las mismas medidas del modelo. */
 export interface Conductor {
-  /** De la cadera hacia arriba. Se echa hacia la curva sin soltar las manos. */
-  readonly cuerpo: readonly Pieza[];
+  readonly partes: readonly ParteDeConductor[];
   /** Metros del piso a las manos. */
   readonly manos: number;
-  /** La pierna que no se mueve. */
-  readonly pierna: readonly Pieza[];
-  /** La que baja al piso al parar. */
-  readonly apoyo: {
-    readonly muslo: readonly Pieza[];
-    readonly canilla: readonly Pieza[];
-    readonly pie: readonly Pieza[];
-    /** Donde están dibujadas las piezas, y a dónde van al parar. */
-    readonly andando: Pierna;
-    readonly parado: Pierna;
-  };
+  /** La pierna que baja al piso al parar: donde están dibujadas las piezas, y a dónde van. */
+  readonly apoyo: { readonly andando: Pierna; readonly parado: Pierna };
 }
+
+export interface ParteDeConductor {
+  /**
+   * Con qué se mueve. El cuerpo, de la cadera hacia arriba, se echa hacia la curva sin soltar las manos; el muslo,
+   * la canilla y el pie son de la pierna que baja al parar.
+   */
+  readonly va: 'cuerpo' | 'quieta' | 'muslo' | 'canilla' | 'pie';
+  /** Qué color de quien juega toma. Sus piezas van en blanco. Si falta, tienen el suyo. */
+  readonly tinte?: Tinte;
+  readonly piezas: readonly Pieza[];
+}
+
+/** Las mangas y las canillas van aparte porque pueden ir descubiertas. */
+export type Tinte = 'arriba' | 'mangas' | 'abajo' | 'canillas' | 'zapatos' | 'piel' | 'casco';
 
 export interface Pierna {
   readonly cadera: Medida;

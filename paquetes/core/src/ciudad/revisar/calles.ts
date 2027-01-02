@@ -105,13 +105,11 @@ function revisarVehiculo(clave: string, modelo: ModeloDeVehiculo, problemas: str
   }
   const deRueda = ruedas.map(({ piezas }, i) => [`rueda ${i + 1}`, piezas] as const);
   const deCerca = { ...quietas, ...Object.fromEntries(deRueda) };
-  const suyas = conductor && {
-    cuerpo: conductor.cuerpo,
-    pierna: conductor.pierna,
-    muslo: conductor.apoyo.muslo,
-    canilla: conductor.apoyo.canilla,
-    pie: conductor.apoyo.pie,
-  };
+  const suyas =
+    conductor &&
+    Object.fromEntries(
+      conductor.partes.map(({ va, tinte = 'sin tinte', piezas }) => [`${va} (${tinte})`, piezas]),
+    );
   const versiones = { cerca: deCerca, lejos, ...(suyas && { conductor: suyas }) };
   for (const [version, partes] of Object.entries(versiones)) {
     for (const [parte, piezas] of Object.entries<readonly Pieza[]>({ ...partes })) {

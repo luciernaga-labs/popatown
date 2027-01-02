@@ -1,5 +1,6 @@
 /** Lo que la persona eligió y se respeta en la próxima visita. */
-type Eleccion = 'sin-sirio' | 'en-silencio' | 'sin-lluvia' | 'moto-desde-los-ojos';
+type Eleccion =
+  'sin-sirio' | 'en-silencio' | 'sin-lluvia' | 'moto-desde-los-ojos' | 'otra-vista-a-pie';
 
 /** En una ventana privada el navegador puede negar el almacenamiento: ahí la elección dura la visita. */
 export function eligio(cual: Eleccion): boolean {
@@ -16,5 +17,22 @@ export function recordar(cual: Eleccion, si: boolean): void {
     else localStorage.removeItem(cual);
   } catch {
     // Sin almacenamiento no hay dónde recordarlo.
+  }
+}
+
+/** Lo que se guardó con `guardar`, o nada si no hay o está dañado. Pudo cambiarlo cualquiera: hay que revisarlo. */
+export function leerGuardado(cual: 'personaje'): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(cual) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+export function guardar(cual: 'personaje', dato: object): void {
+  try {
+    localStorage.setItem(cual, JSON.stringify(dato));
+  } catch {
+    // Dura la visita.
   }
 }

@@ -128,7 +128,7 @@ export function vestir(
       ropa,
       mangaLarga: ropa === 'saco' || (ropa === 'camisa' && suerte('manga') < CAMISA_LARGA),
       zapatos,
-      suela: esOscuro(zapatos) ? SUELA_OSCURA : SUELA_BLANCA,
+      suela: suelaDe(zapatos),
       medias: color('medias', personaje.medias ?? MEDIAS),
       curvas: personaje.curvas ?? 0,
       encorvado: personaje.encorvado ?? 0,
@@ -168,6 +168,8 @@ function velloDe({ bigote = 0, barba = 0 }: Personaje, suerte: number): Aspecto[
   if (suerte < bigote) return 'bigote';
   return suerte < bigote + barba ? 'barba' : undefined;
 }
+
+export const suelaDe = (zapatos: number) => (esOscuro(zapatos) ? SUELA_OSCURA : SUELA_BLANCA);
 
 const esOscuro = (color: number) => Math.max(color >> 16, (color >> 8) & 0xff, color & 0xff) < 0x70;
 

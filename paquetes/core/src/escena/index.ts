@@ -3,7 +3,9 @@ import { reunirAves } from '../animales/aves.ts';
 import { reunirCompanero } from '../animales/companero.ts';
 import { reunirAnimales } from '../animales/manada.ts';
 import { crearCalendario } from '../calendario/calendario.ts';
+import { A_LA_ESPALDA } from '../camara/hombro.ts';
 import { aberturaAPie, campoAPie, campoDeToma } from '../camara/lente.ts';
+import type { Libre } from '../camara/vitrina.ts';
 import { type Arriba, crearArriba } from '../choques/arriba.ts';
 import { crearChoquesDeCalzada } from '../choques/calzada.ts';
 import { type Choques, crearChoques } from '../choques/choques.ts';
@@ -13,6 +15,13 @@ import type { Ciudad, Coordenada, Vehiculo } from '../ciudad/contrato.ts';
 import { apoyarCasas } from '../edificio/apoyo.ts';
 import { reunirManecillas } from '../edificio/manecillas.ts';
 import { crearEstimador } from '../estimadas/estimar.ts';
+import {
+  type Eleccion,
+  leerEleccion,
+  tintesDe,
+  type Vestido,
+  vestirPropio,
+} from '../gente/propio.ts';
 import { crearUbicar, type Donde, type Ubicar } from '../lugares/lugares.ts';
 import { crearALaVista } from '../malla/a-la-vista.ts';
 import type { Palanca, Toque } from '../mandos/dedos.ts';
@@ -48,7 +57,7 @@ import { iluminar } from './luz.ts';
 import { crearMontura } from './montura.ts';
 import { crearObjetos } from './objetos.ts';
 import { crearOido } from './oido.ts';
-import { CERCA_A_PIE, crearPaseo } from './paseo.ts';
+import { CERCA_A_PIE, crearPaseo, type Propio, type Vistas } from './paseo.ts';
 import { crearPausas, SEGUIDO_A_LA_VISTA } from './pausas.ts';
 import { pesarMallas } from './peso.ts';
 import { crearSuelo } from './suelo.ts';
@@ -75,6 +84,8 @@ const DESDE_EL_AIRE = 12;
 const VE_A_LA_GENTE = 20;
 /** Metros del piso a los ojos de quien va en moto: ahí lo miran, y no a la cámara. */
 const OJOS_EN_MOTO = 1.6;
+/** Lo mismo de quien camina, en partes de su altura. */
+const A_LOS_OJOS = 0.94;
 /** Metros del centro de alguien a un muro cuando se quita. */
 const CUERPO_DE_ALGUIEN = 0.25;
 /** Los pasos de la carga, en orden, con los milisegundos que tarda cada uno en un computador. */
@@ -153,10 +164,12 @@ export interface Avisos {
   readonly sombraQueAcompana?: boolean;
   /** Empieza sin `Ciudad.companero`. Con `Escena.acompanar` se trae después. */
   readonly sinCompanero?: boolean;
-  /** Empieza con las motos vistas desde los ojos. Si falta, se ven desde atrás. */
-  readonly desdeLosOjos?: boolean;
-  /** Cada vez que la persona cambia de vista en una moto. */
-  readonly alCambiarVista?: (desdeLosOjos: boolean) => void;
+  /** Lo que al empezar se ve desde los ojos, a pie y en moto. Si falta, todo se ve desde atrás. */
+  readonly desdeLosOjos?: Vistas;
+  /** Cada vez que la persona cambia de vista. */
+  readonly alCambiarVista?: (desdeLosOjos: Vistas) => void;
+  /** Cómo se ve quien juega. Si falta, con lo primero de `Gente.propio`. */
+  readonly eleccion?: Eleccion;
   /**
    * El tiempo que hace al entrar. Si falta, la ciudad no tiene clima: siempre está seca, no se prepara nada para
    * mojarla y `Escena.ponerTiempo` no hace nada.
@@ -194,7 +207,7 @@ export interface VehiculoALaMano {
 
 export { type Adelanto, adelantarEscena } from './adelanto.ts';
 export type { Muestra } from './ensayo.ts';
-export type { Donde, Llegada, Palanca };
+export type { Donde, Eleccion, Libre, Llegada, Palanca, Vistas };
 
 export interface Escena {
   /** Pone la cámara y pinta en ese momento. Mientras dure, no se camina. */
@@ -203,6 +216,13 @@ export interface Escena {
   soltar(): void;
   /** Trae a `Ciudad.companero`, o lo manda a casa. Si la ciudad no tiene, no pasa nada. */
   acompanar(va: boolean): void;
+  /** Cambia cómo se ve quien juega. Si la ciudad no tiene `Gente.propio`, no pasa nada. */
+  vestir(eleccion: Eleccion): void;
+  /**
+   * Muestra a quien juega de frente en esa parte de la pantalla, a pie o en moto. Mientras tanto no anda. Sin
+   * ella vuelve la cámara de siempre.
+   */
+  mostrarPropio(libre?: Libre): void;
   /** Dónde está quien juega y hacia dónde mira. Sirve para `Avisos.llegada`. */
   dondeEsta(): Llegada & { readonly hora: number };
   contar(): Contadores;
@@ -266,14 +286,16 @@ export async function crearEscena(
   const apoyos = apoyarCasas(ciudad, proyeccion, relieve.terrenoEn, estimar);
   await ceder('apoyos');
   const rumbo = aRadianes(ciudad.paseo?.giro);
+  /** Desde dónde se mira al entrar. */
+  const entran = proyeccion.aMetros(ciudad.paseo?.desde ?? ciudad.origen);
+  const aLaEspalda = ciudad.gente?.propio && !avisos.desdeLosOjos?.pie ? A_LA_ESPALDA : 0;
+  const desdeDonde = {
+    x: entran.x - Math.sin(rumbo) * aLaEspalda,
+    z: entran.z + Math.cos(rumbo) * aLaEspalda,
+  };
   const aspectoAhora = () => lienzo.clientWidth / lienzo.clientHeight || 1;
   const alaVista = (aspecto = aspectoAhora(), siempre = DAN_SOMBRA) =>
-    crearALaVista(
-      proyeccion.aMetros(ciudad.paseo?.desde ?? ciudad.origen),
-      rumbo,
-      aberturaAPie(aspecto),
-      siempre,
-    );
+    crearALaVista(desdeDonde, rumbo, aberturaAPie(aspecto), siempre);
   const camara = new PerspectiveCamera();
   camara.far = ALCANCE_DE_LA_VISTA;
   const clima = conClima ? crearClima(pintor, mundo, brisa, tactil) : undefined;
@@ -356,6 +378,16 @@ export async function crearEscena(
   await edificios.levantar((parte) => ceder('edificios', parte), alaVista());
 
   const montura = crearMontura(ciudad.vehiculos);
+  const vestuario = ciudad.gente?.propio;
+  let vestido: Vestido | undefined;
+  const vestirse = (eleccion: unknown) => {
+    if (!vestuario) return;
+    vestido = vestirPropio(vestuario, leerEleccion(vestuario, eleccion));
+    const tintes = tintesDe(vestido);
+    transito?.vestir(tintes);
+    montura.vestir(tintes);
+  };
+  vestirse(avisos.eleccion);
   const ponerMontura = () => {
     const suya = toma ? undefined : paseo.montura;
     montura.grupo.visible = suya !== undefined;
@@ -403,6 +435,7 @@ export async function crearEscena(
   };
 
   const menosMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
+  let propioPuesto: Propio | undefined;
   let segundos = 0;
   let horaFija = false;
   let abiertos: readonly string[] | undefined;
@@ -487,7 +520,12 @@ export async function crearEscena(
       vehiculo || suyos.length > 0 ? { carros: suyos, vehiculo, cabe: dondeCabe() } : {};
     if (!carro || suya) {
       const companero = paseo.dondeCompanero;
-      return { jugador: en, rapidez: suya?.rapidez, ...carros, ojos: camara.position, companero };
+      const { propio } = paseo;
+      const aPie = { jugador: en, rapidez: suya?.rapidez, ...carros, companero };
+      if (!propio || !vestido) return { ...aPie, ojos: camara.position };
+      const { aspecto } = vestido;
+      const ojos = { ...en, y: propio.lugar.y + aspecto.altura * A_LOS_OJOS };
+      return { ...aPie, ojos, propio: { ...propio, aspecto } };
     }
     // La cámara va atrás: que nadie la tape.
     const suyo = { jugador: camara.position, rapidez: carro.rapidez, ...carros };
@@ -558,7 +596,11 @@ export async function crearEscena(
     // Aunque estén quietos, a pie hay que quitar de encima a quien quede en la cara.
     // Sin avance también: la cámara pudo girar, y solo está puesta la gente que se veía.
     // Al cerrar un negocio hay que quitar a los suyos aunque ya no quede nadie más a la vista. Igual con los de los andenes que se alejan.
-    if (cambiaron || llegaron || seMojan || (hayGente && (anda || !quietos)))
+    const suyo = toma ? undefined : paseo.propio;
+    const cambioElPropio = suyo !== propioPuesto;
+    propioPuesto = suyo;
+    const seMueven = suyo !== undefined || hayGente;
+    if (cambiaron || llegaron || seMojan || cambioElPropio || (seMueven && (anda || !quietos)))
       gente.mover(segundos, quietos, {
         camara,
         reloj,
@@ -630,6 +672,7 @@ export async function crearEscena(
     {
       conVaiven,
       desdeLosOjos: avisos.desdeLosOjos,
+      cuerpo: vestido?.aspecto,
       alArrancar: avisos.alArrancar,
       tiempo: inicial,
     },
@@ -769,6 +812,15 @@ export async function crearEscena(
       viene = tiempo;
       // Con menos movimiento el bucle puede estar quieto: no hay quién lo lleve poco a poco.
       if (menosMovimiento.matches) paseo.ponerTiempo(asentar(tiempo));
+      bucle.pedir();
+    },
+    vestir(eleccion) {
+      vestirse(eleccion);
+      propioPuesto = undefined;
+      bucle.pedir();
+    },
+    mostrarPropio(libre) {
+      paseo.mostrar(libre);
       bucle.pedir();
     },
     acompanar(va) {

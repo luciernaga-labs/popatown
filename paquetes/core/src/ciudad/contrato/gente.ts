@@ -185,7 +185,39 @@ export interface Andenes {
   readonly alcance: number;
 }
 
+/** Algo que se puede escoger. La clave es lo que se guarda, y no debe cambiar. */
+export interface Opcion<Valor = number> {
+  readonly clave: string;
+  /** Cómo se le dice a quien escoge. */
+  readonly nombre: string;
+  readonly valor: Valor;
+}
+
+/** Con qué se viste quien juega. De cada lista, la primera es la que trae puesta. Los colores son sRGB. */
+export interface Vestuario {
+  /** Lo que no se escoge. */
+  readonly cuerpo: {
+    /** En metros. */
+    readonly altura: number;
+    /** De 0 a 1: cuánto se angosta la cintura frente a la cadera. */
+    readonly curvas: number;
+    readonly zapatos: number;
+    readonly medias: number;
+  };
+  readonly piel: readonly Opcion[];
+  readonly peinado: readonly Opcion<Peinado>[];
+  readonly pelo: readonly Opcion[];
+  readonly prenda: readonly Opcion<{ readonly ropa: Ropa; readonly mangaLarga: boolean }>[];
+  readonly arriba: readonly Opcion[];
+  readonly piernas: readonly Opcion<'pantalon' | 'pantaloneta' | 'falda'>[];
+  readonly abajo: readonly Opcion[];
+  /** Solo se ve en una moto. */
+  readonly casco: readonly Opcion[];
+}
+
 export interface Gente {
+  /** Quien juega, visto desde atrás. Si falta, a pie solo se ve desde los ojos. */
+  readonly propio?: Vestuario;
   readonly personajes: Readonly<Record<string, Personaje>>;
   /** Personas por cada 100 m de ruta. Con más de 3 ya no sube casi: hay un grupo por carril y no usan carriles que se crucen. */
   readonly densidad: number;
