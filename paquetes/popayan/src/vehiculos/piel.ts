@@ -78,7 +78,7 @@ export function leer(linea: readonly Par[], en: number): number {
 }
 
 /** Como `leer`, pero sin quiebres: la línea pasa curva por cada punto. */
-function leerCurva(linea: readonly Par[], en: number): number {
+export function leerCurva(linea: readonly Par[], en: number): number {
   const i = linea.findIndex(([x]) => x >= en);
   const [a, b] = [linea[i - 1], linea[i]];
   if (!a || !b) return leer(linea, en);
@@ -543,7 +543,7 @@ export const franja = (piel: Piel, [desde, hasta]: Par, arriba: number, color: n
       const alturas = piel.costillas[Math.floor(piel.costillas.length / 2)]?.puntos ?? [];
       const quiebres = alturas.map(([, y]) => y).filter((y) => y > 0.45 && y < arriba - 0.03);
       const filas = quiebres.map((y) => tramo.map(([z, abajo]): Par => [z, Math.max(abajo, y)]));
-      return enElCostado(piel, [tramo, ...filas, tramo.map(([z]): Par => [z, arriba])], color, 1.3);
+      return enElCostado(piel, [tramo, ...filas, tramo.map(([z]): Par => [z, arriba])], color, 2.4);
     });
 };
 

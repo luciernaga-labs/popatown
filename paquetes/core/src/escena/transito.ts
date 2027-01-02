@@ -8,7 +8,6 @@ import {
   Group,
   Matrix4,
   type PerspectiveCamera,
-  Quaternion,
   Sphere,
   Vector3,
   Vector4,
@@ -22,12 +21,9 @@ import type { Apoyos } from '../camara/suspension.ts';
 import type {
   Ciudad,
   ColorDeSemaforo,
-  Conductor,
   Medida,
-  ParteDeConductor,
   Pieza,
   PiezasDeVehiculo,
-  Rueda,
   Tinte,
   Vehiculo,
 } from '../ciudad/contrato.ts';
@@ -44,14 +40,16 @@ import {
   type Candidato,
   carrosCercanos,
   DETALLE,
+  doblaHacia,
   pinturaDe,
   repartirDetalle,
   timonDe,
 } from '../transito/cercanos.ts';
-import { type Andado, type Chasis, enReposo, type Gesto, gesticular } from '../transito/gesto.ts';
+import { type Andado, type Chasis, enReposo, gesticular } from '../transito/gesto.ts';
 import type { Parqueado } from '../transito/parqueados.ts';
 import { ALCANCE, CUPO } from '../transito/reparto.ts';
 import { colorDe, estaPorCambiar } from '../transito/semaforos.ts';
+import { type Andar, acomodarParte, mecer, movilesDe, voltear } from './aparejo.ts';
 import { ponerBrillo } from './brillo.ts';
 import { aGeometria } from './geometria.ts';
 import { crearMaterialDeLote } from './lotes.ts';
@@ -80,16 +78,17 @@ const PARTES = [
   'luces',
 ] as const satisfies readonly (keyof PiezasDeVehiculo)[];
 /** Cuánto refleja cada parte. Los vidrios van en la misma copia que las fijas: no suman ninguna. */
-const BRILLO = { fijas: 0, vidrios: 0.3, pintadas: 0.8, luces: 0.35 } as const;
+const BRILLO = { fijas: 0, vidrios: 0.3, pintadas: 0.55, luces: 0.35 } as const;
 
 /** Cuántos llevan llantas que giran y stops aparte: los que van con todo el detalle y el del jugador. */
 const APAREJOS = DETALLE.cupo + 1;
-/** Las llantas de un vehículo. Un par de atrás doble va en una sola pieza. */
-const RUEDAS = 4;
-/** Cuánto se aviva un stop al frenar. Lo que pase de 1 brilla hasta de día. */
+/** Cuánto se avivan un stop al frenar y una direccional al titilar. Lo que pase de 1 brilla hasta de día. */
 const AL_FRENAR = 3.2;
-/** Radianes que se echa el cuerpo por cada uno que se acuesta la moto. */
-const ACOMPANA = 0.5;
+const AL_TITILAR = 1.5;
+/** Veces por segundo que cambia una direccional. */
+const TITILA = 3;
+/** Radianes de timón desde los que quien juega va doblando, y no apenas corrigiendo. */
+const YA_DOBLA = 0.3;
 /** Radianes que la moto descansa hacia el pie que está en el piso. */
 const EN_EL_PIE = 0.05;
 /** Metros. Si se mueve más en un cuadro, lo pusieron en otra parte. */
@@ -140,66 +139,55 @@ export function crearTransito(
 ): TransitoEnEscena {
   // Varios vehículos pueden compartir modelo: se guarda una sola vez.
   const modelos = new Set(Object.values(vehiculos).map(({ modelo }) => modelo));
-  const geometrias = [...modelos].map((modelo) => {
-    const [cerca, lejos] = [modelo.cerca, modelo.lejos].map((version) =>
-      PARTES.map((parte) =>
-        unir(
-          (parte === 'fijas' ? (['fijas', 'vidrios'] as const) : [parte]).flatMap((cual) => {
+  const todas: BufferGeometry[] = [];
+  const guardar = (geometria: BufferGeometry) => todas.push(geometria) - 1;
+  const conCurva = new Map<readonly Pieza[], number>();
+  /** Las cuatro llantas de un carro suelen ser la misma, y dos motos comparten manubrio: se guardan una vez. */
+  const formaDe = (piezas: readonly Pieza[], brillo: number) => {
+    const forma = conCurva.get(piezas) ?? guardar(enCurva(piezas, brillo));
+    conCurva.set(piezas, forma);
+    return forma;
+  };
+  const guardadas = new Map(
+    [...modelos].map((modelo) => {
+      const versiones = [modelo.cerca, modelo.lejos].map((version) =>
+        PARTES.map((parte) => {
+          const cuales = parte === 'fijas' ? (['fijas', 'vidrios'] as const) : [parte];
+          const mallas = cuales.flatMap((cual) => {
             const piezas = version[cual] ?? [];
             return piezas.length > 0 ? [enCurva(piezas, BRILLO[cual])] : [];
-          }),
-        ),
-      ),
-    );
-    const { stops = [], rodaje, pata } = modelo.cerca;
-    // Las cuatro llantas suelen ser la misma: se guarda una vez.
-    const llantas = [...new Set(rodaje?.ruedas.map(({ piezas }) => piezas))];
-    return {
-      modelo,
-      versiones: [cerca ?? [], lejos ?? []],
-      stops: stops.length > 0 ? enCurva(stops, BRILLO.luces) : undefined,
-      pata: pata && enCurva(pata, BRILLO.fijas),
-      conductor: modelo.conductor?.partes.map(({ piezas }) => enCurva(piezas, BRILLO.fijas)),
-      llantas: new Map(llantas.map((piezas) => [piezas, enCurva(piezas, BRILLO.fijas)])),
-    };
-  });
-  const foco = enCurva([disco()], 0);
-  const todas = [
-    foco,
-    ...geometrias.flatMap(({ versiones, stops, pata, conductor = [], llantas }) => [
-      ...versiones.flat(),
-      ...(stops ? [stops] : []),
-      ...(pata ? [pata] : []),
-      ...conductor,
-      ...llantas.values(),
-    ]),
-  ];
+          });
+          return mallas.length > 0 ? guardar(unir(mallas)) : undefined;
+        }),
+      );
+      const moviles = movilesDe(modelo).map((movil) => {
+        const { es = 'fijas' } = movil;
+        const brillo = es === 'pintura' ? BRILLO.pintadas : es === 'fijas' ? 0 : BRILLO.luces;
+        return { ...movil, forma: formaDe(movil.piezas, brillo) };
+      });
+      const conductor = modelo.conductor?.partes.map(({ piezas }) => formaDe(piezas, 0));
+      return [modelo, { versiones, moviles, conductor }] as const;
+    }),
+  );
+  const foco = guardar(enCurva([disco()], 0));
+  const masMoviles = Math.max(0, ...[...guardadas.values()].map(({ moviles }) => moviles.length));
   const vertices = todas.reduce((suma, una) => suma + una.getAttribute('position').count, 0);
   const indices = todas.reduce((suma, una) => suma + (una.getIndex()?.count ?? 0), 0);
   const material = crearMaterialDeLote({ seAviva: true });
   const delConductor = Math.max(0, ...[...modelos].map((uno) => uno.conductor?.partes.length ?? 0));
   const malla = new BatchedMesh(
     (CUPO + 1 + CUPO_PARQUEADOS + semaforos.length) * PARTES.length +
-      APAREJOS * (RUEDAS + 2) +
+      APAREJOS * masMoviles +
       delConductor,
     vertices,
     indices,
     material,
   );
-  const guardadas = new Map(
-    geometrias.map(({ modelo, versiones, stops, pata, conductor, llantas }) => [
-      modelo,
-      {
-        versiones: versiones.map((version) => version.map((una) => malla.addGeometry(una))),
-        stops: stops && malla.addGeometry(stops),
-        pata: pata && malla.addGeometry(pata),
-        conductor: conductor?.map((una) => malla.addGeometry(una)),
-        llantas: new Map([...llantas].map(([piezas, una]) => [piezas, malla.addGeometry(una)])),
-      },
-    ]),
-  );
-  const formaDelFoco = semaforos.length > 0 ? malla.addGeometry(foco) : 0;
-  for (const una of todas) una.dispose();
+  for (const una of todas) {
+    // Las numera en el orden en que llegan, igual que `guardar`.
+    malla.addGeometry(una);
+    una.dispose();
+  }
   // Lo que le falte a la transparencia para llegar a 1 es el brillo de noche, como en los objetos.
   const [BLANCO, ENCENDIDO] = [new Vector4(1, 1, 1, 1), new Vector4(1, 1, 1, 0)];
   const crearPuesto = (indice: number, conLuces: boolean) => {
@@ -225,10 +213,14 @@ export function crearTransito(
   /** El único que se ve encima de lo suyo es quien juega: los demás vienen en su modelo. */
   const elConductor = { copias: Array.from({ length: delConductor }, nuevaCopia), modelo: '' };
   let tintes: Partial<Record<Tinte, number>> = {};
-  const crearAparejo = () => {
-    const [stop = 0, pata = 0, ...ruedas] = Array.from({ length: RUEDAS + 2 }, nuevaCopia);
-    return { stop, pata, ruedas, quien: '', modelo: '', gesto: enReposo(), avance: 0, luz: 'dia' };
-  };
+  const crearAparejo = () => ({
+    copias: Array.from({ length: masMoviles }, nuevaCopia),
+    ...{ quien: '', modelo: '', gesto: enReposo(), avance: 0 },
+    /** Hacia dónde avisa que va a doblar. */
+    dobla: 0,
+    /** Qué luces tiene prendidas: solo se pintan al cambiar. */
+    luz: -1,
+  });
   type Aparejo = ReturnType<typeof crearAparejo>;
   const aparejos = Array.from({ length: APAREJOS }, crearAparejo);
   const { aMetros } = crearProyeccion(origen);
@@ -238,7 +230,7 @@ export function crearTransito(
       .makeRotationY(Math.PI - (poste.giro * Math.PI) / 180)
       .setPosition(pie.x, alturaEn(pie), pie.z);
     return COLORES.map((color) => {
-      const copia = malla.addInstance(formaDelFoco);
+      const copia = malla.addInstance(foco);
       const [x, y, z] = poste.luces[color];
       malla.setMatrixAt(copia, new Matrix4().makeTranslation(x, y, z).premultiply(sitio));
       return { color, copia };
@@ -277,9 +269,7 @@ export function crearTransito(
   };
   const soltar = (aparejo: Aparejo) => {
     aparejo.quien = '';
-    for (const copia of [aparejo.stop, aparejo.pata, ...aparejo.ruedas]) {
-      malla.setVisibleAt(copia, false);
-    }
+    for (const copia of aparejo.copias) malla.setVisibleAt(copia, false);
   };
   /** Lo que mueve cada uno. Va por carro y no por puesto: el puesto cambia con la distancia. */
   const aparejoDe = (quien: string): Aparejo | undefined => {
@@ -288,39 +278,45 @@ export function crearTransito(
     if (libre && !suyo) Object.assign(libre, { quien, modelo: '', gesto: enReposo() });
     return libre;
   };
-  /** Pone lo que se mueve aparte de la carrocería: llantas y stops. */
+  /** Cuenta para que titilen las direccionales. */
+  let tictac = 0;
+  /** Pone lo que se mueve o se prende aparte de la carrocería. */
   const equipar = (
     aparejo: Aparejo,
     vehiculo: string,
     { modelo }: Vehiculo,
-    escala: number,
-    luz: 'parqueado' | 'andando' | 'frenando',
+    anda: boolean,
+    pinturaSuya: () => number,
   ) => {
-    const { stop, pata, ruedas, gesto } = aparejo;
-    const { rodaje, stops } = modelo.cerca;
-    const formas = guardadas.get(modelo);
+    const { copias, gesto, dobla } = aparejo;
+    const { moviles = [] } = guardadas.get(modelo) ?? {};
     if (aparejo.modelo !== vehiculo) {
       aparejo.modelo = vehiculo;
-      malla.setVisibleAt(stop, stops !== undefined);
-      if (formas?.stops !== undefined) malla.setGeometryIdAt(stop, formas.stops);
-      if (formas?.pata !== undefined) malla.setGeometryIdAt(pata, formas.pata);
-      for (const [i, copia] of ruedas.entries()) {
-        const cual = formas?.llantas.get(rodaje?.ruedas[i]?.piezas ?? []);
-        malla.setVisibleAt(copia, cual !== undefined);
-        if (cual !== undefined) malla.setGeometryIdAt(copia, cual);
+      aparejo.luz = -1;
+      for (const [i, copia] of copias.entries()) {
+        const movil = moviles[i];
+        malla.setVisibleAt(copia, movil !== undefined);
+        if (!movil) continue;
+        malla.setGeometryIdAt(copia, movil.forma);
+        pintar(copia, movil.es === 'pintura' ? pinturaSuya() : SIN_TENIR);
       }
     }
-    if (aparejo.luz !== luz) {
-      aparejo.luz = luz;
-      const fuerza = luz === 'frenando' ? AL_FRENAR : 1;
-      malla.setColorAt(stop, pintura.set(fuerza, fuerza, fuerza, luz === 'parqueado' ? 1 : 0));
-    }
-    malla.setMatrixAt(stop, carroceria);
-    malla.setVisibleAt(pata, luz === 'parqueado' && formas?.pata !== undefined);
-    malla.setMatrixAt(pata, carroceria);
-    for (const [i, copia] of ruedas.entries()) {
-      const rueda = rodaje?.ruedas[i];
-      if (rueda) malla.setMatrixAt(copia, ponerRueda(matriz, sitio, rueda, gesto, escala));
+    const avisa = anda && Math.floor(tictac * TITILA) % 2 === 0 ? dobla : 0;
+    const luz = anda ? 2 + avisa + (gesto.frena ? 3 : 0) : 0;
+    const cambia = aparejo.luz !== luz;
+    aparejo.luz = luz;
+    for (const [i, { es, poner }] of moviles.entries()) {
+      const copia = copias[i] ?? 0;
+      malla.setMatrixAt(copia, poner(matriz, andar));
+      if (!cambia || !es || es === 'pintura') continue;
+      if (es === 'pata') {
+        malla.setVisibleAt(copia, !anda);
+        continue;
+      }
+      const titila = avisa === (es === 'izquierda' ? -1 : es === 'derecha' ? 1 : 2);
+      const fuerza = es === 'stop' && gesto.frena && anda ? AL_FRENAR : titila ? AL_TITILAR : 1;
+      const prendida = es === 'izquierda' || es === 'derecha' ? titila : anda;
+      malla.setColorAt(copia, pintura.set(fuerza, fuerza, fuerza, prendida ? 0 : 1));
     }
   };
   const chasisDe = ({ largo, modelo }: Vehiculo): Chasis => {
@@ -355,13 +351,15 @@ export function crearTransito(
     const { indice, copias, esfera } = puesto;
     const { escala, version } = carro;
     const quien = `${carro.quien}-${version}`;
-    for (const copia of copias) malla.setVisibleAt(copia, true);
-    if (puesto.quien !== quien) {
-      puesto.quien = quien;
-      for (const [j, copia] of copias.entries()) {
-        malla.setGeometryIdAt(copia, guardadas.get(modelo)?.versiones[version]?.[j] ?? 0);
-        if (PARTES[j] === 'pintadas') pintar(copia, pinturaSuya());
-      }
+    const formas = guardadas.get(modelo)?.versiones[version] ?? [];
+    const cambia = puesto.quien !== quien;
+    puesto.quien = quien;
+    for (const [j, copia] of copias.entries()) {
+      const forma = formas[j];
+      malla.setVisibleAt(copia, forma !== undefined);
+      if (!cambia || forma === undefined) continue;
+      malla.setGeometryIdAt(copia, forma);
+      if (PARTES[j] === 'pintadas') pintar(copia, pinturaSuya());
     }
     // Las llantas quedan más o menos a un tercio del largo.
     // Los que alguien mueve también quedan en un andén, en un parque o en un puente.
@@ -381,15 +379,13 @@ export function crearTransito(
     // Una moto se acuesta con todo y llantas, desde el piso. En lo demás solo se mece la carrocería.
     const descansa = carro.seVe ? gesto.pie * EN_EL_PIE : 0;
     if (dosRuedas) sitio.multiply(ladear.makeRotationZ(gesto.recuesto - descansa));
-    carroceria.copy(sitio);
-    if (!dosRuedas) mecer(carroceria, gesto, radio * escala);
-    carroceria.multiply(estirar.makeScale(escala, escala, escala));
+    rodante.copy(sitio).multiply(estirar.makeScale(escala, escala, escala));
+    carroceria.copy(rodante);
+    if (!dosRuedas) mecer(carroceria, gesto, radio);
+    voltear(andar.voltea, modelo.cerca.manubrio, gesto.timon);
+    andar.gesto = gesto;
     for (const copia of copias) malla.setMatrixAt(copia, carroceria);
-    if (aparejo) {
-      const anda = indice <= CUPO;
-      const luz = anda ? (gesto.frena ? 'frenando' : 'andando') : 'parqueado';
-      equipar(aparejo, carro.vehiculo, tipo, escala, luz);
-    }
+    if (aparejo) equipar(aparejo, carro.vehiculo, tipo, indice <= CUPO, pinturaSuya);
     esfera.center.setFromMatrixPosition(sitio);
     esfera.radius = largo;
     if (!charcos.visible || indice > CUPO) return;
@@ -426,8 +422,8 @@ export function crearTransito(
       }
     }
     if (!modelo?.conductor || !formas) return;
-    for (const [i, { va }] of modelo.conductor.partes.entries()) {
-      acomodarParte(matriz, modelo.conductor, va, gesto);
+    for (const [i, parte] of modelo.conductor.partes.entries()) {
+      acomodarParte(matriz, modelo.conductor, parte, gesto, andar.voltea);
       malla.setMatrixAt(copias[i] ?? 0, matriz.premultiply(carroceria));
     }
   };
@@ -521,6 +517,7 @@ export function crearTransito(
       const reloj = antes.reloj + (ahora.reloj - antes.reloj) * parte;
       const segundos = Math.max(0, reloj - relojDeAntes);
       relojDeAntes = reloj;
+      tictac = reloj;
       for (const [i, puesto] of puestos.entries()) {
         const carro = carros[i];
         const vehiculo = vehiculos[carro?.vehiculo ?? ''];
@@ -547,6 +544,7 @@ export function crearTransito(
             );
           }
           aparejo.avance = carro.avance;
+          aparejo.dobla = doblaHacia(calles, carro);
         }
         const pinta = () => pinturaDe(ahora, carro, vehiculo.modelo.pinturas);
         poner(puesto, vehiculo, { ...carro, version }, pinta, aparejo);
@@ -575,6 +573,7 @@ export function crearTransito(
           chasis.get(propio.vehiculo) ?? SIN_CHASIS,
         );
         dondeIba = { x: propio.x, z: propio.z };
+        elDelPropio.dobla = Math.abs(propio.timon) > YA_DOBLA ? Math.sign(propio.timon) : 0;
         poner(elPropio, vehiculo, suyo, () => pinturaPorTono(propio), elDelPropio);
         sentar(seVe ? propio.vehiculo : undefined, elDelPropio.gesto);
         if (propio.soloLuz) {
@@ -674,78 +673,14 @@ function crearCharcos() {
 const SIN_CHASIS: Chasis = { radio: 0, brazos: 1, entreEjes: 1, dosRuedas: false };
 const QUIETO = enReposo();
 const SIN_TENIR = 0xffffff;
-const carroceria = new Matrix4();
+const [carroceria, rodante] = [new Matrix4(), new Matrix4()];
+const andar: Andar = { carroceria, rodante, voltea: new Matrix4(), gesto: QUIETO };
 const ladear = new Matrix4();
-const otra = new Matrix4();
 const estirar = new Matrix4();
-
-/** Inclina la carrocería sobre sus ejes: la trompa baja y el techo se va a un lado. */
-function mecer(matriz: Matrix4, { cabeceo, recuesto }: Gesto, alto: number): void {
-  matriz
-    .multiply(otra.makeTranslation(0, alto, 0))
-    .multiply(otra.makeRotationX(cabeceo))
-    .multiply(otra.makeRotationZ(recuesto))
-    .multiply(otra.makeTranslation(0, -alto, 0));
-}
-
-/** Cómo va una parte respecto a la moto: el cuerpo se echa hacia la curva y la pierna baja el pie. */
-function acomodarParte(
-  matriz: Matrix4,
-  { manos, apoyo: { andando, parado } }: Conductor,
-  parte: ParteDeConductor['va'],
-  { recuesto, pie }: Gesto,
-): void {
-  matriz.identity();
-  if (parte === 'quieta') return;
-  if (parte === 'cuerpo') {
-    // Se corre más lo que está más arriba, y nada a la altura de las manos: así no sueltan el manubrio.
-    const corre = -Math.tan(recuesto * ACOMPANA);
-    matriz.set(1, corre, 0, -corre * manos, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
-    return;
-  }
-  const [desde, hasta] = HUESO[parte];
-  const [antes, despues] = [
-    mover(andando[desde], parado[desde], pie),
-    mover(andando[hasta], parado[hasta], pie),
-  ];
-  if (parte !== 'pie') {
-    frente.fromArray(andando[hasta]).sub(costado.fromArray(andando[desde])).normalize();
-    arriba.copy(despues).sub(antes).normalize();
-    matriz.makeRotationFromQuaternion(vuelta.setFromUnitVectors(frente, arriba));
-  }
-  const [x, y, z] = andando[desde];
-  matriz.setPosition(antes).multiply(otra.makeTranslation(-x, -y, -z));
-}
-
-/** De dónde a dónde va cada parte de la pierna. El pie no gira: cuelga del tobillo. */
-const HUESO = {
-  muslo: ['cadera', 'rodilla'],
-  canilla: ['rodilla', 'tobillo'],
-  pie: ['tobillo', 'tobillo'],
-} as const;
-
-const mover = (desde: Medida, hasta: Medida, parte: number) =>
-  new Vector3().fromArray(desde).lerp(new Vector3().fromArray(hasta), parte);
-
-function ponerRueda(
-  matriz: Matrix4,
-  sitio: Matrix4,
-  { centro: [x, y, z], dobla }: Rueda,
-  { giro, timon }: Gesto,
-  escala: number,
-): Matrix4 {
-  matriz.copy(sitio).multiply(otra.makeTranslation(x * escala, y * escala, z * escala));
-  if (dobla) matriz.multiply(otra.makeRotationY(-timon));
-  matriz.multiply(otra.makeRotationX(giro));
-  // La cara de afuera mira hacia +x. Con una escala negativa quedaría al revés por dentro.
-  if (x < 0) matriz.multiply(otra.makeRotationY(Math.PI));
-  return matriz.multiply(otra.makeScale(escala, escala, escala));
-}
 
 const frente = new Vector3();
 const costado = new Vector3();
 const arriba = new Vector3();
-const vuelta = new Quaternion();
 
 /** Pone algo sobre la calle, inclinado como la calle. Mira la altura en las cuatro puntas de una cruz. */
 function apoyar(

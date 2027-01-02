@@ -77,20 +77,35 @@ export interface ModeloDeVehiculo {
 }
 
 /** Sentado en su sitio, con las mismas medidas del modelo. */
-export interface Conductor {
-  readonly partes: readonly ParteDeConductor[];
+export interface Conductor extends Jinete {
   /** Metros del piso a las manos. */
   readonly manos: number;
   /** La pierna que baja al piso al parar: donde están dibujadas las piezas, y a dónde van. */
   readonly apoyo: { readonly andando: Pierna; readonly parado: Pierna };
 }
 
+/** Lo que se mueve de quien va encima. */
+export interface Jinete {
+  readonly partes: readonly ParteDeConductor[];
+  /** Si faltan, los brazos no siguen al manubrio. */
+  readonly brazos?: readonly Brazo[];
+}
+
+/** Donde están dibujadas las piezas del brazo cuando el manubrio va derecho. */
+export interface Brazo {
+  readonly hombro: Medida;
+  readonly codo: Medida;
+  readonly mano: Medida;
+}
+
 export interface ParteDeConductor {
   /**
    * Con qué se mueve. El cuerpo, de la cadera hacia arriba, se echa hacia la curva sin soltar las manos; el muslo,
-   * la canilla y el pie son de la pierna que baja al parar.
+   * la canilla y el pie son de la pierna que baja al parar. Las manos voltean con el manubrio, y el brazo y el antebrazo las siguen.
    */
-  readonly va: 'cuerpo' | 'quieta' | 'muslo' | 'canilla' | 'pie';
+  readonly va: 'cuerpo' | 'quieta' | 'muslo' | 'canilla' | 'pie' | 'manos' | 'brazo' | 'antebrazo';
+  /** Cuál de `brazos` es. Si falta, el primero. */
+  readonly cual?: number;
   /** Qué color de quien juega toma. Sus piezas van en blanco. Si falta, tienen el suyo. */
   readonly tinte?: Tinte;
   readonly piezas: readonly Pieza[];
@@ -119,10 +134,26 @@ export interface PiezasDeVehiculo {
 export interface PiezasDeCerca extends PiezasDeVehiculo {
   /** Las luces que se avivan al frenar. */
   readonly stops?: readonly Pieza[];
+  /** La de la izquierda y la de la derecha. Titilan al doblar. */
+  readonly direccionales?: readonly [readonly Pieza[], readonly Pieza[]];
+  /** Lo que voltea con la llanta de adelante en una moto o un monopatín. */
+  readonly manubrio?: Manubrio;
+  /** Lo que sigue al manubrio de quien ya viene en el modelo. */
+  readonly jinete?: Jinete;
   /** Si faltan, las llantas van entre las fijas y no giran. */
   readonly rodaje?: Rodaje;
   /** La que lo sostiene mientras está parqueado: al manejarlo se recoge. */
   readonly pata?: readonly Pieza[];
+}
+
+/** Las piezas van donde quedan con el timón derecho. Las llantas que doblan giran con él. */
+export interface Manubrio {
+  /** Un punto del tubo sobre el que gira, y cuántos radianes se echa ese tubo hacia atrás. */
+  readonly pasa: Medida;
+  readonly inclinacion: number;
+  readonly fijas: readonly Pieza[];
+  readonly pintadas?: readonly Pieza[];
+  readonly luces?: readonly Pieza[];
 }
 
 export interface Rodaje {

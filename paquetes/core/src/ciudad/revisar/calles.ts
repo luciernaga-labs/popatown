@@ -1,5 +1,5 @@
 import { AVISO, ENTRE_TODOS, PASO_AL_CRUZAR } from '../cebras.ts';
-import type { Ciudad, ModeloDeVehiculo, Pieza } from '../contrato.ts';
+import type { Ciudad, Jinete, ModeloDeVehiculo, Pieza } from '../contrato.ts';
 import { esTela } from '../tela.ts';
 import { revisarPieza } from './objetos.ts';
 import { colorMalo, crearRevisor, metrosEntre, type Revision } from './revision.ts';
@@ -94,7 +94,7 @@ function revisarVehiculo(clave: string, modelo: ModeloDeVehiculo, problemas: str
   if (pinturas.some(colorMalo)) {
     problemas.push(`${clave}: una pintura no está entre 0 y 0xffffff.`);
   }
-  const { rodaje, ...quietas } = cerca;
+  const { rodaje, manubrio, jinete, direccionales, ...quietas } = cerca;
   const { radio = 1, brazos = 1, ruedas = [] } = rodaje ?? {};
   crearRevisor(problemas)(clave, 'radio de una rueda', radio);
   if (!(Number.isInteger(brazos) && brazos > 0)) {
@@ -104,12 +104,26 @@ function revisarVehiculo(clave: string, modelo: ModeloDeVehiculo, problemas: str
     problemas.push(`${clave}: lleva de una a cuatro ruedas.`);
   }
   const deRueda = ruedas.map(({ piezas }, i) => [`rueda ${i + 1}`, piezas] as const);
-  const deCerca = { ...quietas, ...Object.fromEntries(deRueda) };
-  const suyas =
-    conductor &&
-    Object.fromEntries(
-      conductor.partes.map(({ va, tinte = 'sin tinte', piezas }) => [`${va} (${tinte})`, piezas]),
+  const deQuien = (quien: Jinete | undefined) =>
+    (quien?.partes ?? []).map(
+      ({ va, cual = 0, tinte = 'sin tinte', piezas }) =>
+        [`${va} ${cual + 1} (${tinte})`, piezas] as const,
     );
+  const { fijas, pintadas, luces } = manubrio ?? {};
+  const deCerca = {
+    ...quietas,
+    // Las de una moto pueden ir todas en el manubrio.
+    ...(luces && quietas.luces.length === 0 && { luces }),
+    ...Object.fromEntries([
+      ...deRueda,
+      ...deQuien(jinete),
+      ...(direccionales ?? []).map((piezas, i) => [`direccional ${i + 1}`, piezas] as const),
+      ...Object.entries({ fijas, pintadas, luces }).flatMap(([parte, piezas]) =>
+        piezas ? [[`${parte} del manubrio`, piezas] as const] : [],
+      ),
+    ]),
+  };
+  const suyas = conductor && Object.fromEntries(deQuien(conductor));
   const versiones = { cerca: deCerca, lejos, ...(suyas && { conductor: suyas }) };
   for (const [version, partes] of Object.entries(versiones)) {
     for (const [parte, piezas] of Object.entries<readonly Pieza[]>({ ...partes })) {

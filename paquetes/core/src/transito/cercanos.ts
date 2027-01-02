@@ -84,6 +84,21 @@ export function timonDe(
   return Math.atan((entreEjes * gira) / (2 * PARA_LA_CURVA));
 }
 
+/** Metros antes de la esquina en que se prende la direccional, y radianes desde los que ya es doblar. */
+const AVISA = 14;
+const ES_DOBLAR = 0.6;
+
+/** Hacia dónde va a doblar: 1 es a la derecha, -1 a la izquierda y 0 si sigue derecho. */
+export function doblaHacia(
+  { red, vehiculos }: Calles,
+  { ruta, avance, vehiculo, rumbo }: Pick<Visible, 'ruta' | 'avance' | 'vehiculo' | 'rumbo'>,
+): number {
+  const hasta = Math.min(avance + AVISA, largoDe(red, ruta) - 0.1);
+  const luego = dondeVa(red, ruta, hasta, vehiculos[vehiculo]?.adelanta).rumbo;
+  const gira = giroCorto(luego - rumbo);
+  return Math.abs(gira) > ES_DOBLAR ? Math.sign(gira) : 0;
+}
+
 /** Uno que podría llevar todo el detalle. */
 export interface Candidato {
   readonly quien: string;

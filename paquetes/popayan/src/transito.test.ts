@@ -126,8 +126,14 @@ test('los modelos caben en el presupuesto y en sus medidas', () => {
       [modelo.cerca, topes.cerca],
       [modelo.lejos, topes.lejos],
     ] as const) {
-      const { rodaje, ...quietas }: PiezasDeCerca = version;
-      const cuerpo = armar(Object.values(quietas).flat()).posiciones;
+      const { rodaje, manubrio, jinete, direccionales, ...quietas }: PiezasDeCerca = version;
+      const cuerpo = armar([
+        ...Object.values(quietas).flat(),
+        ...[manubrio?.fijas, manubrio?.pintadas, manubrio?.luces, ...(direccionales ?? [])].flatMap(
+          (piezas) => piezas ?? [],
+        ),
+        ...(jinete?.partes ?? []).flatMap(({ piezas }) => piezas),
+      ]).posiciones;
       // Las llantas se arman en el origen: aquí van a su sitio, con las de un lado de espaldas.
       const llantas = (rodaje?.ruedas ?? []).flatMap(({ centro, piezas }) =>
         Array.from(armar(piezas).posiciones, (valor, i) => {
