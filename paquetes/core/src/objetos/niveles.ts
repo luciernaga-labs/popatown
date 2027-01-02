@@ -7,7 +7,10 @@ const RECORTE_EN_CELULAR = 0.7;
 /** Qué versión se dibuja a esa distancia: 0 es la completa. */
 export function escogerNivel({ lejos = [] }: Modelo, distancia: number, tactil: boolean): number {
   const recorte = tactil ? RECORTE_EN_CELULAR : 1;
-  return lejos.filter(({ desde }) => distancia >= desde * recorte).length;
+  // Sin listas de paso: se pregunta por cada objeto de la ciudad en cada cuadro.
+  let nivel = 0;
+  for (const { desde } of lejos) if (distancia >= desde * recorte) nivel++;
+  return nivel;
 }
 
 /** De la versión completa a la más simple. */

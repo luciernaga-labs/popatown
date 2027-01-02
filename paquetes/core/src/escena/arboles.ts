@@ -9,7 +9,8 @@ import {
   MeshLambertMaterial,
   Vector3,
 } from 'three';
-import type { Ciudad } from '../ciudad/contrato.ts';
+import type { Arbol, Ciudad } from '../ciudad/contrato.ts';
+import type { Caja } from '../malla/cajas.ts';
 import type { Proyeccion } from '../mapa/proyeccion.ts';
 import { levantarArbol } from '../objetos/arbol.ts';
 import { BORDE, repartirDetalle, triangulosVisibles } from '../objetos/detalle.ts';
@@ -27,6 +28,13 @@ const HOJA_MAXIMA = 8;
 /** Metros. Una hoja se encoge al acercarse a la cámara, para no verla cortada en la cara. */
 const EN_LA_CARA = { nada: '0.3', toda: '1.0' };
 
+export interface ArbolesEnEscena {
+  /** Tiene todos sus árboles desde el comienzo, sin nada adentro. */
+  readonly grupo: Group;
+  /** Levanta los que faltan, o solo los que `cuales` escoja. Entre uno y otro llama a `ceder`. */
+  levantar(ceder: () => Promise<void>, cuales?: (caja: Caja) => boolean): Promise<void>;
+}
+
 /**
  * Siembra los árboles. Cada uno pierde hojas al alejarse y las que quedan crecen, así que no hay un
  * salto entre una versión de cerca y otra de lejos. La sombra siempre sale del árbol completo.
@@ -37,22 +45,30 @@ export function crearArboles(
   proyeccion: Proyeccion,
   tactil: boolean,
   brisa: Brisa,
-): Group {
+): ArbolesEnEscena {
   const grupo = new Group();
   const tope = tactil ? TOPE_CELULAR : TOPE_COMPUTADOR;
-  const plantas = arboles.flatMap((arbol) => {
-    const especie = especies[arbol.especie];
-    if (!especie) return [];
-    const follaje = levantarArbol(arbol, especie);
-    const pie = proyeccion.aMetros(arbol.en);
-    const detalle = { value: 1 };
-    const planta = new Mesh(aGeometria(follaje), crearMaterial(detalle, arbol.altura, brisa));
-    planta.position.set(pie.x, pieDeArbol(relieve, pie), pie.z);
-    planta.castShadow = true;
-    const { triangulosDeMadera, triangulosDeHojas } = follaje;
-    const tamano = { triangulosDeMadera, triangulosDeHojas };
-    return [{ planta, detalle, tamano, arbol }];
-  });
+  const vacia = aGeometria(SIN_HOJAS);
+  const faltan = new Set(
+    arboles.flatMap((arbol) => {
+      const especie = especies[arbol.especie];
+      if (!especie) return [];
+      const pie = proyeccion.aMetros(arbol.en);
+      const detalle = { value: 1 };
+      const planta = new Mesh(vacia, crearMaterial(detalle, arbol.altura, brisa));
+      planta.position.set(pie.x, pieDeArbol(relieve, pie), pie.z);
+      planta.visible = false;
+      planta.castShadow = true;
+      grupo.add(planta);
+      return [{ planta, detalle, arbol, especie }];
+    }),
+  );
+  const plantas: {
+    readonly planta: Mesh;
+    readonly detalle: { value: number };
+    readonly tamano: Pick<Follaje, 'triangulosDeMadera' | 'triangulosDeHojas'>;
+    readonly arbol: Arbol;
+  }[] = [];
 
   const ojo = new Vector3();
   const anterior = new Vector3(Number.NaN);
@@ -75,16 +91,42 @@ export function crearArboles(
     for (const [i, { detalle }] of plantas.entries()) detalle.value = partes[i] ?? 1;
   };
 
-  for (const { planta, detalle, tamano } of plantas) {
-    planta.onBeforeShadow = () => planta.geometry.setDrawRange(0, Number.POSITIVE_INFINITY);
-    planta.onBeforeRender = (_pintor, _mundo, camara) => {
-      repartir(camara);
-      planta.geometry.setDrawRange(0, triangulosVisibles(tamano, detalle.value) * 3);
-    };
-    grupo.add(planta);
-  }
-  return grupo;
+  return {
+    grupo,
+    async levantar(ceder, cuales = () => true) {
+      for (const falta of faltan) {
+        const { planta, detalle, arbol, especie } = falta;
+        const { x, z } = planta.position;
+        const ancho = arbol.radioCopa;
+        if (!cuales({ x0: x - ancho, x1: x + ancho, z0: z - ancho, z1: z + ancho })) continue;
+        const follaje = levantarArbol(arbol, especie);
+        const { triangulosDeMadera, triangulosDeHojas } = follaje;
+        const tamano = { triangulosDeMadera, triangulosDeHojas };
+        planta.geometry = aGeometria(follaje);
+        planta.onBeforeShadow = () => planta.geometry.setDrawRange(0, Number.POSITIVE_INFINITY);
+        planta.onBeforeRender = (_pintor, _mundo, camara) => {
+          repartir(camara);
+          planta.geometry.setDrawRange(0, triangulosVisibles(tamano, detalle.value) * 3);
+        };
+        planta.visible = true;
+        plantas.push({ planta, detalle, tamano, arbol });
+        faltan.delete(falta);
+        // Con uno más, los triángulos se reparten otra vez aunque la cámara siga quieta.
+        anterior.setScalar(Number.NaN);
+        await ceder();
+      }
+    },
+  };
 }
+
+const SIN_HOJAS: Follaje = {
+  posiciones: new Float32Array(),
+  normales: new Float32Array(),
+  colores: new Float32Array(),
+  hojas: new Float32Array(),
+  triangulosDeMadera: 0,
+  triangulosDeHojas: 0,
+};
 
 /** Los formatos cortos ocupan la mitad. En las hojas, a la normal le bastan 8 bits: en un muro no. */
 function aGeometria({ posiciones, normales, colores, hojas }: Follaje): BufferGeometry {

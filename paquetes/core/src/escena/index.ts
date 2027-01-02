@@ -340,7 +340,8 @@ export async function crearEscena(
   estrenarConLuz(telas?.malla);
   await ceder('adornos');
   const arboles = crearArboles(ciudad, relieve, proyeccion, tactil, brisa);
-  estrenarConLuz(arboles);
+  estrenarConLuz(arboles.grupo);
+  await arboles.levantar(pausas.ceder, alaVista());
   await ceder('arboles');
   const humo = crearHumo(ciudad, relieve, proyeccion, brisa);
   const manecillas = reunirManecillas(ciudad, proyeccion, apoyos);
@@ -402,7 +403,9 @@ export async function crearEscena(
   ];
   alumbrar(aRatos);
 
-  const alVientoCerca = crearCercania([...esferasDe(arboles), ...(telas?.esferas ?? [])]);
+  const medirAlViento = () =>
+    crearCercania([...esferasDe(arboles.grupo), ...(telas?.esferas ?? [])]);
+  let alVientoCerca = medirAlViento();
 
   const vista = crearVista(
     camara,
@@ -722,6 +725,7 @@ export async function crearEscena(
     Pick<Carga, 'programas' | 'alEntrar' | 'subir' | 'completar' | 'pintar'>
   > {
     // Si giraron el celular durante la carga, ahora se ve más ancho.
+    await arboles.levantar(pausas.ceder, alaVista());
     await edificios.levantar(pausas.ceder, alaVista());
     const mide = ajustarLienzo();
     if (mide) acomodar();
@@ -736,6 +740,8 @@ export async function crearEscena(
     const cortas = crearPausas(undefined, SEGUIDO_A_LA_VISTA);
     await pausas.ceder();
     const completar = await cronometrar(async () => {
+      await arboles.levantar(cortas.ceder);
+      alVientoCerca = medirAlViento();
       await completarSuelo(cortas.ceder);
       await edificios.levantar(cortas.ceder);
       clima?.anotar(edificios.grupo);

@@ -51,6 +51,8 @@ export function conUnoDeCada(muestra: Muestra): Ciudad {
       },
     ],
     vias: [],
+    // Ya repartido y sin nada: las mallas del piso se piden vacías, y publicado el juego no trae con qué repartir.
+    piso: { partes: [], anillos: '', nuevas: '', ajustes: '', puntos: ['', ''] },
     especies: { una: { porte: 'domo', colores: { tronco: 0, hojas: [0, 1] } } },
     arboles: [
       {

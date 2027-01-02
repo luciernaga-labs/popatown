@@ -1,5 +1,5 @@
 import type { Punto } from '../mapa/proyeccion.ts';
-import type { ParteDeSuelo } from './repartir.ts';
+import type { ParteDeSuelo } from './parte.ts';
 
 /** Metros. Más angostas solo repiten los mismos lados en más franjas. */
 const ANCHO_DE_FRANJA = 2;

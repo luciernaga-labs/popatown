@@ -105,7 +105,7 @@ test('los materiales de Three.js todavía traen las partes donde entra el viento
   const brisa = crearBrisa(viento);
   const proyeccion = crearProyeccion(ciudad.origen);
   const enPlano = { partes: [], alturaEn: () => 0, terrenoEn: () => 0 };
-  const [arbol] = crearArboles(ciudad, enPlano, proyeccion, false, brisa).children;
+  const [arbol] = crearArboles(ciudad, enPlano, proyeccion, false, brisa).grupo.children;
   const telas = crearTelas(ciudad, proyeccion, brisa, SIN_DESNIVEL);
   if (!(arbol instanceof Mesh) || !telas) throw new Error('Faltan el árbol o la bandera');
   for (const { material } of [arbol, telas.malla]) {

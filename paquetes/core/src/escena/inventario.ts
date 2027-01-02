@@ -58,8 +58,11 @@ export async function inventariar(ciudad: Ciudad): Promise<Inventario> {
     const suyos = crearObjetos({ ...ciudad, objetos }, relieve, proyeccion, true, agujas);
     return pesar(new Group().add(...(suyos?.mallas ?? [])));
   };
-  const sembrar = (arboles: NonNullable<Ciudad['arboles']>) =>
-    pesar(crearArboles({ ...ciudad, arboles }, relieve, proyeccion, true, brisa));
+  const sembrar = async (arboles: NonNullable<Ciudad['arboles']>) => {
+    const suyos = crearArboles({ ...ciudad, arboles }, relieve, proyeccion, true, brisa);
+    await suyos.levantar(sinPausas);
+    return pesar(suyos.grupo);
+  };
 
   const suelo = crearSuelo(relieve, ciudad, proyeccion);
   const completarSuelo = await suelo.levantar(sinPausas, () => true);
@@ -75,7 +78,7 @@ export async function inventariar(ciudad: Ciudad): Promise<Inventario> {
   const sinTriangulos = (cosa: Object3D | undefined): Peso => ({ ...pesar(cosa), triangulos: 0 });
   const partes = {
     edificios: await levantar(edificios),
-    árboles: sembrar(arboles),
+    árboles: await sembrar(arboles),
     suelo: pesar(new Group().add(suelo.grupo, suelo.calzada)),
     objetos: poner(objetos, reunirManecillas(ciudad, proyeccion, apoyos)),
     telas: pesar(crearTelas(ciudad, proyeccion, brisa, apoyos)?.malla),
@@ -102,7 +105,7 @@ export async function inventariar(ciudad: Ciudad): Promise<Inventario> {
       }
       for (const clave of Object.keys(especies)) {
         const suyos = arboles.filter(({ especie }) => especie === clave);
-        cosas.push({ nombre: `${clave} (${suyos.length} árboles)`, ...sembrar(suyos) });
+        cosas.push({ nombre: `${clave} (${suyos.length} árboles)`, ...(await sembrar(suyos)) });
       }
       return cosas;
     },

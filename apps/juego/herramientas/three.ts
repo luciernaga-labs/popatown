@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { Plugin } from 'vite';
+import { type Plugin, parseAst } from 'vite';
 
 /** Las formas de pintar de Three.js que usa el juego, por su nombre en `ShaderLib`. Lo demás no se baja. */
 const SE_USAN: Readonly<Record<string, string>> = {
@@ -8,11 +8,28 @@ const SE_USAN: Readonly<Record<string, string>> = {
   depth: 'depth',
   distance: 'distance',
 };
-/** Lo que pide alguno de los programas que se quitan. `ShaderMaterial` trae el suyo y no está aquí. */
+/**
+ * Partes que `WebGLRenderer` siempre arma y el juego no usa, con lo mínimo para que no se note: realidad virtual,
+ * reflejos del entorno, fondos borrosos, datos agrupados y efectos sobre la imagen.
+ */
+const SIN_USO: Readonly<Record<string, string>> = {
+  WebXRManager:
+    'class WebXRManager extends EventDispatcher { enabled = false; isPresenting = false; getEnvironmentBlendMode() {} setAnimationLoop() {} dispose() {} }',
+  WebGLEnvironments:
+    'function WebGLEnvironments() { return { get: ( texture ) => texture ?? null, dispose() {} }; }',
+  BackgroundBlurGenerator: 'class BackgroundBlurGenerator {}',
+  WebGLUniformsGroups:
+    'function WebGLUniformsGroups() { return { bind() {}, update() {}, dispose() {} }; }',
+  WebGLOutput: 'class WebGLOutput {}',
+};
+/** Clases de animar y de cargar archivos: no se usan, pero lo que se les agrega por fuera impide quitarlas. */
+const AGREGADO_SIN_USO = /^(?:\w*KeyframeTrack|PropertyBinding|Loader)\.[\w.]+ = [^;]*;$/gm;
+/** Lo que pide algo de lo que se quita. `ShaderMaterial` trae su programa y no está aquí. */
 const PIDE_OTRO =
-  /\b(?:Mesh(?!Basic|Lambert|Depth|Distance)\w+Material|(?:Points|Sprite|Shadow|LineDashed)Material|PMREMGenerator|CubeTexture\w*|envMap)\b|\.environment\b/;
+  /\b(?:Mesh(?!Basic|Lambert|Depth|Distance)\w+Material|(?:Points|Sprite|Shadow|LineDashed)Material|PMREMGenerator|CubeTexture\w*|envMap|Equirectangular\w+Mapping|backgroundBlurriness|[uU]niformsGroups?|outputBufferType|setEffects|\w+KeyframeTrack|Animation(?:Clip|Mixer)|PropertyBinding|\w*(?:Texture|Object|File|Image|Material|Geometry)Loader)\b|\.(?:environment|xr)\b/;
 
 const THREE = /\/three\/build\/three\.module\.js$/;
+const NUCLEO = /\/three\/build\/three\.core\.js$/;
 const DE_THREE = /\/three\/build\//;
 const TEXTO = /^(?:var|const) ([\w$]+) = ("(?:[^"\\]|\\.)*");$/gm;
 const TABLA = /^const ShaderChunk = \{([^}]*)\};$/m;
@@ -61,7 +78,7 @@ export function losQueSeUsan(codigo: string): ReadonlySet<string> {
   return hacenFalta;
 }
 
-/** Three.js sin el texto de los programas que el juego no usa. El código queda igual. */
+/** Three.js sin los programas ni las partes que el juego no usa. El resto del código queda igual. */
 export function aligerarThree(codigo: string): string {
   const trozos = leerTrozos(codigo);
   const hacenFalta = losQueSeUsan(codigo);
@@ -71,11 +88,36 @@ export function aligerarThree(codigo: string): string {
   const sobran = new Set(
     [...trozos].flatMap(([nombre, texto]) => (hacenFalta.has(nombre) ? [] : [texto])),
   );
-  return codigo
+  return quitarPartes(codigo)
     .replace(TEXTO, (linea, variable: string, texto: string) =>
       sobran.has(JSON.parse(texto)) ? `const ${variable} = ${QUITADO};` : linea,
     )
     .replace(LUZ_DEL_FISICO, 'const DATA = new Uint16Array( 0 );');
+}
+
+/** Cambia las partes de `SIN_USO` por su versión mínima. */
+function quitarPartes(codigo: string): string {
+  const faltan = new Map(Object.entries(SIN_USO));
+  let liviano = codigo;
+  // De abajo arriba: así los puestos de las que faltan no se corren.
+  for (const parte of parseAst(codigo).body.toReversed()) {
+    if (parte.type !== 'ClassDeclaration' && parte.type !== 'FunctionDeclaration') continue;
+    const nombre = parte.id?.name ?? '';
+    const minima = faltan.get(nombre);
+    if (!minima) continue;
+    liviano = liviano.slice(0, parte.start) + minima + liviano.slice(parte.end);
+    faltan.delete(nombre);
+  }
+  if (faltan.size > 0) throw new Error(`Three.js cambió: no trae ${[...faltan.keys()]}`);
+  return liviano;
+}
+
+/** El otro archivo de Three.js, sin lo que obliga a bajar clases que nadie usa. */
+export function aligerarNucleo(codigo: string): string {
+  if (codigo.search(AGREGADO_SIN_USO) < 0) {
+    throw new Error('Three.js cambió: no se halla lo que se le agrega a sus clases de animar');
+  }
+  return codigo.replace(AGREGADO_SIN_USO, '');
 }
 
 /** Lo primero que usa ese código y ya no se baja, si usa algo. */
@@ -90,7 +132,7 @@ export function loQueFalta(codigo: string, hay: ReadonlySet<string>): string | u
 }
 
 /**
- * Quita de Three.js, solo al publicar, los programas que el juego no usa: son texto, y el empaquetador no sabe que
+ * Quita de Three.js, solo al publicar, los programas y las partes que el juego no usa: el empaquetador no sabe que
  * sobran. Detiene la compilación si alguien empieza a usar uno.
  */
 export const aligerarThreeAlPublicar = (): Plugin => {
@@ -101,6 +143,7 @@ export const aligerarThreeAlPublicar = (): Plugin => {
     applyToEnvironment: ({ name }) => name === 'client',
     transform(codigo, id) {
       if (THREE.test(id)) return { code: aligerarThree(codigo), map: null };
+      if (NUCLEO.test(id)) return { code: aligerarNucleo(codigo), map: null };
       if (!DE_THREE.test(id)) usos.set(id, codigo);
       return null;
     },
