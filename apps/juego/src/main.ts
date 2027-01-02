@@ -76,6 +76,8 @@ const escena = await crearEscena(lienzo, ciudad, {
   cronometrar: mide,
   sombraQueAcompana: pedido.has('sombra'),
   sinCompanero: !conSirio,
+  desdeLosOjos: eligio('moto-desde-los-ojos'),
+  alCambiarVista: (ojos) => recordar('moto-desde-los-ojos', ojos),
   tiempo,
   llegada,
   alPintar: () => {
@@ -248,9 +250,10 @@ function mostrarVehiculo(cual: VehiculoALaMano | undefined): void {
   pito.hidden = !cual?.encima || cual.clase === 'monopatin';
   if (!cual) return;
   if (cual.encima) ayuda.hidden = true;
-  const estado = `${cual.clase}-${cual.encima ? 'encima' : 'cerca'}`;
+  const vista = cual.desdeLosOjos ? 'ojos' : 'encima';
+  const estado = `${cual.clase}-${cual.encima ? vista : 'cerca'}`;
   avisoDeVehiculo.classList.toggle('encima', cual.encima);
-  avisoDeVehiculo.classList.toggle('en-manubrio', cual.encima && cual.clase !== 'carro');
+  avisoDeVehiculo.classList.toggle('en-manubrio', cual.desdeLosOjos);
   for (const texto of avisoDeVehiculo.querySelectorAll<HTMLElement>('[data-para]')) {
     texto.hidden = !texto.dataset['para']?.split(' ').includes(estado);
   }

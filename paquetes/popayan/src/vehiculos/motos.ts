@@ -25,6 +25,7 @@ import {
 } from './formas.ts';
 import {
   cajon,
+  conductor,
   DE_PARRILLERO,
   DERECHO,
   type Detalle,
@@ -34,6 +35,14 @@ import {
   type Ropa,
   sentado,
 } from './jinetes.ts';
+
+/** Las mismas mangas y manos que se ven en el manubrio desde los ojos. */
+const DE_QUIEN_JUEGA: Ropa = {
+  arriba: 0x4d6378,
+  abajo: 0x2b3442,
+  manos: 0xb27e5b,
+  casco: 0xa83a2c,
+};
 
 const ASIENTO = 0x232325;
 const MOTOR = 0x5c6063;
@@ -592,7 +601,8 @@ function deCalle(clase: DeCalle, { ropa, pareja, caja: baul, pinturas }: Moto): 
       ...(fino ? [] : EJES.flatMap((eje) => ruedaDeLejos(eje, clase.rueda))),
       ...clase.fijas(fino),
       ...manubrio(y, z, medio, fino),
-      ...(ropa ? sentado(ropa, clase.postura, detalle) : pata(clase.rueda.radio)),
+      ...(ropa ? sentado(ropa, clase.postura, detalle) : []),
+      ...(ropa || fino ? [] : pata(clase.rueda.radio)),
       ...(pareja ? sentado(pareja, DE_PARRILLERO, detalle, true) : []),
       ...(baul === undefined ? [] : cajon([0, 0.9, -0.8], baul, fino)),
       ...(fino ? [...espejos(y, z), ...cola(0.76, -1.0, clase.cola)] : []),
@@ -604,8 +614,12 @@ function deCalle(clase: DeCalle, { ropa, pareja, caja: baul, pinturas }: Moto): 
     ...version(true),
     stops: [clase.stop],
     rodaje: rodajeDeMoto(EJES, clase.rueda),
+    ...(!ropa && { pata: pata(clase.rueda.radio) }),
   };
-  return { cerca, lejos: version(false), pinturas };
+  return {
+    ...{ cerca, lejos: version(false), pinturas },
+    ...(!ropa && { conductor: conductor(DE_QUIEN_JUEGA, clase.postura) }),
+  };
 }
 
 /** Llantas chiquitas, escudo adelante, plataforma para los pies y todo el motor tapado. */
@@ -667,7 +681,8 @@ function automatica({ ropa, pinturas }: Moto): ModeloDeVehiculo {
         ]),
         0x39444c,
       ),
-      ...(ropa ? sentado(ropa, EN_SILLA, fino ? 'cerca' : 'lejos') : pata(llanta.radio)),
+      ...(ropa ? sentado(ropa, EN_SILLA, fino ? 'cerca' : 'lejos') : []),
+      ...(ropa || fino ? [] : pata(llanta.radio)),
       ...(fino
         ? [
             ...espejos(1.03, 0.32),
@@ -756,8 +771,12 @@ function automatica({ ropa, pinturas }: Moto): ModeloDeVehiculo {
     ...version(true),
     stops: [stop],
     rodaje: rodajeDeMoto([atras, adelante], llanta),
+    ...(!ropa && { pata: pata(llanta.radio) }),
   };
-  return { cerca, lejos: version(false), pinturas };
+  return {
+    ...{ cerca, lejos: version(false), pinturas },
+    ...(!ropa && { conductor: conductor(DE_QUIEN_JUEGA, EN_SILLA) }),
+  };
 }
 
 const PIEL = 0xa9764f;

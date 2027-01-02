@@ -1,6 +1,6 @@
 import { BatchedMesh, Matrix4, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import { expect, test } from 'vitest';
-import type { Ciudad, Pieza } from '../ciudad/contrato.ts';
+import type { Ciudad, Pierna, Pieza, Vehiculo } from '../ciudad/contrato.ts';
 import { crearProyeccion } from '../mapa/proyeccion.ts';
 import { NIVEL_CALZADA } from '../suelo/repartir.ts';
 import type { Circulacion } from '../transito/avanzar.ts';
@@ -141,4 +141,48 @@ test('los vidrios no suman copias, y sin ellos también se arma', () => {
   const con = copias([caja]);
   expect(con.copias).toBe(sin.copias);
   expect(con.brillan).toBeGreaterThan(sin.brillan);
+});
+
+test('quien juega se ve encima de su moto sin sumar llamadas, y desde los ojos no', () => {
+  const { carro } = ciudad.vehiculos ?? {};
+  if (!carro) throw new Error('Falta el carro');
+  const piezas = [caja];
+  const cadera = [0.1, 0.9, -0.2] as const;
+  const andando: Pierna = { cadera, rodilla: [0.2, 0.8, 0.2], tobillo: [0.2, 0.4, 0] };
+  const parado: Pierna = { cadera, rodilla: [0.25, 0.5, 0], tobillo: [0.3, 0.1, -0.1] };
+  const apoyo = { muslo: piezas, canilla: piezas, pie: piezas, andando, parado };
+  const rueda = { centro: [0, 0.3, 0.6], piezas } as const;
+  const rodaje = { radio: 0.3, brazos: 5, ruedas: [rueda] };
+  const moto: Vehiculo = {
+    ...carro,
+    clase: 'moto',
+    modelo: {
+      ...carro.modelo,
+      cerca: { ...version, rodaje, pata: piezas },
+      conductor: { cuerpo: piezas, manos: 1, pierna: piezas, apoyo },
+    },
+  };
+  const transito = crearTransito({ ...ciudad, vehiculos: { moto } }, calles, enLoma);
+  expect(transito.grupo.children).toHaveLength(3);
+  const [malla] = transito.grupo.children;
+  if (!(malla instanceof BatchedMesh)) throw new Error('Falta la malla');
+  const visibles = () =>
+    Array.from({ length: malla.instanceCount }, (_, i) => i).filter((i) => malla.getVisibleAt(i));
+  const apoyos = { delante: 0, detras: 0, izquierda: 0, derecha: 0 };
+  const suya = { ...{ id: 1, vehiculo: 'moto', tono: 0, x: 500, z: 0, rumbo: 0 }, apoyos };
+  const propio = { ...suya, velocidad: 0, timon: 0 };
+  transito.parquear([], propio, { ...propio, soloLuz: true }, 1);
+  expect(visibles()).toHaveLength(0);
+  // Tres partes de la moto, su llanta y las cinco de quien la maneja. La pata va recogida.
+  transito.parquear([], propio, propio, 1);
+  expect(visibles()).toHaveLength(9);
+  const pie = visibles()
+    .map((i) => new Vector3().setFromMatrixPosition(malla.getMatrixAt(i, new Matrix4())).y)
+    .toSorted((a, b) => a - b)[0];
+  expect(pie).toBeLessThan(50 + NIVEL_CALZADA - 0.2);
+  // Al bajarse queda sola, en su pata.
+  transito.parquear([suya], propio, undefined, 1);
+  const quedan = visibles().length;
+  expect(quedan).toBeGreaterThanOrEqual(3);
+  expect(quedan).toBeLessThanOrEqual(5);
 });

@@ -26,7 +26,8 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Pulgar en la mitad izquierda | Caminar; empujado hasta el borde, correr |
 | Pulgar en la mitad derecha | Mirar |
 | Tocar un monopatín, una moto o un carro parqueado que esté al lado | Subirse; ahí el pulgar izquierdo acelera, frena y dobla |
-| Soltar la palanca y tocar el manubrio, o el carro | Bajarse |
+| Soltar la palanca y tocar el carro, la moto o el manubrio | Bajarse |
+| Dos toques seguidos en la mitad derecha, en moto | Cambiar entre verla desde atrás y desde los ojos |
 | Botón de la corneta | Aparece en carro y en moto: pitar |
 | Botón de arriba a la izquierda | Quitar o poner el sonido |
 
@@ -37,6 +38,7 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Clic en la ciudad y mover el ratón | Mirar |
 | `Shift` | Correr |
 | `E` junto a un monopatín, una moto o un carro parqueado | Subirse; ahí `A` y `D` doblan, `S` frena y `Shift` acelera más. Si hay varios, al que se mira. Con la misma tecla se baja |
+| `V` | En moto, cambiar entre verla desde atrás y desde los ojos |
 | `H` | Pitar, en carro o en moto |
 | `M` | Quitar o poner el sonido |
 | `Esc` | Soltar el ratón |

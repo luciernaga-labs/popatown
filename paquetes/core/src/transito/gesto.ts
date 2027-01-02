@@ -14,6 +14,8 @@ export interface Gesto {
   readonly velocidad: number;
   readonly empuje: number;
   readonly lateral: number;
+  /** Cuánto ha bajado el pie quien va en una moto: 1 es en el piso. */
+  readonly pie: number;
 }
 
 /** Lo que hizo desde el cuadro anterior. Hacia atrás va en negativo. */
@@ -50,14 +52,25 @@ const PRENDE = -1.1;
 const APAGA = -0.4;
 /** Metros por segundo. Quieto se queda pisando el freno. */
 const QUIETO = 0.15;
+/** Metros por segundo. Más despacio, o hacia atrás, una moto se ayuda con el pie. */
+const CON_EL_PIE = 0.7;
 
 export const enReposo = (velocidad = 0): Gesto => ({
   ...{ giro: 0, timon: 0, cabeceo: 0, recuesto: 0, empuje: 0, lateral: 0 },
   velocidad,
   frena: false,
+  pie: velocidad < CON_EL_PIE ? 1 : 0,
 });
 
 const entre = (valor: number, tope: number) => Math.min(Math.max(valor, -tope), tope);
+
+/** Metros por segundo al cuadrado que lo empujan en la curva, positivos si dobla a la derecha. */
+export const haciaElLado = (velocidad: number, timon: number, entreEjes: number) =>
+  (velocidad ** 2 * Math.tan(timon)) / entreEjes;
+
+/** Radianes que se acuesta una moto hacia adentro de la curva. */
+export const acostarse = (lateral: number) =>
+  entre(Math.atan(lateral / GRAVEDAD) * DE_MOTO, TOPE_DE_MOTO);
 
 export function gesticular(
   antes: Gesto,
@@ -68,7 +81,7 @@ export function gesticular(
   const parte = Math.min(1, segundos * SUAVE);
   const hacia = (desde: number, hasta: number) => desde + (hasta - desde) * parte;
   const empuje = hacia(antes.empuje, (velocidad - antes.velocidad) / segundos);
-  const lateral = hacia(antes.lateral, (velocidad ** 2 * Math.tan(timon)) / entreEjes);
+  const lateral = hacia(antes.lateral, haciaElLado(velocidad, timon, entreEjes));
   const tope = (SIN_ENGANAR * Math.PI * 2) / brazos;
   const quieto = Math.abs(velocidad) < QUIETO;
   // Al dar reversa, frenar empuja hacia adelante.
@@ -77,12 +90,11 @@ export function gesticular(
     giro: (antes.giro + entre(metros / radio, tope)) % (Math.PI * 2),
     timon,
     cabeceo: dosRuedas ? 0 : entre(-empuje * CABECEO, TOPE),
-    recuesto: dosRuedas
-      ? entre(Math.atan(lateral / GRAVEDAD) * DE_MOTO, TOPE_DE_MOTO)
-      : entre(-lateral * RECUESTO, TOPE),
+    recuesto: dosRuedas ? acostarse(lateral) : entre(-lateral * RECUESTO, TOPE),
     frena: quieto || pierde < (antes.frena ? APAGA : PRENDE),
     velocidad,
     empuje,
     lateral,
+    pie: hacia(antes.pie, dosRuedas && velocidad < CON_EL_PIE ? 1 : 0),
   };
 }

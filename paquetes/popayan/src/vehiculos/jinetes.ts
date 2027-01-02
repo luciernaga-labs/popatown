@@ -1,4 +1,4 @@
-import type { Medida, Pieza } from '@popatown/core';
+import type { Conductor, Medida, Pierna, Pieza } from '@popatown/core';
 import { caja, torno, vara } from '../objetos/formas.ts';
 import { aLosLados, casco, pegado } from './formas.ts';
 
@@ -72,28 +72,108 @@ const LADOS = {
   lejos: { tronco: 6, miembro: 3, cabeza: 5 },
 };
 
+type Puntos = readonly (readonly [en: Medida, radio: number])[];
+
+const miembro = (puntos: Puntos, color: number, lados: number, redondo = true): Pieza => ({
+  forma: 'tubo',
+  puntos,
+  lados,
+  redondo,
+  color,
+});
+
+/** Gruesos de la pierna en la cadera, la rodilla y el tobillo. */
+const PIERNA = [0.095, 0.068, 0.048] as const;
+
+const piernaDe = ({ cadera: [y, z], rodilla, tobillo }: Postura, lado: number): Pierna => ({
+  cadera: alLado(lado, [0.09, y - 0.03, z + 0.02]),
+  rodilla: alLado(lado, rodilla),
+  tobillo: alLado(lado, tobillo),
+});
+
+const piernaEntera = ({ cadera, rodilla, tobillo }: Pierna, color: number, detalle: Detalle) => {
+  const puntos = [cadera, rodilla, tobillo].map((en, i) => [en, PIERNA[i] ?? 0] as const);
+  return miembro(puntos, color, LADOS[detalle].miembro, detalle !== 'lejos');
+};
+
 export function sentado(
-  { arriba, abajo, manos, casco: color = CASCO }: Ropa,
-  { cadera, hombro, codo, mano, rodilla, tobillo }: Postura,
+  ropa: Ropa,
+  postura: Postura,
   detalle: Detalle,
   /** Quien va atrás: lo que quien maneja le tapa no se dibuja. */
   deAtras = false,
+): Pieza[] {
+  const conPies = detalle !== 'lejos' || !deAtras;
+  return [
+    ...torso(ropa, postura, detalle, deAtras),
+    ...aLosLados(1, (lado) => piernaEntera(piernaDe(postura, lado), ropa.abajo, detalle)),
+    ...(conPies ? aLosLados(1, (lado) => zapato(alLado(lado, postura.tobillo), detalle)) : []),
+  ];
+}
+
+/** Dónde quedan la rodilla y el tobillo izquierdos con el pie en el piso, sin estirar la pierna. */
+const AL_PISO = { rodilla: [0.26, 0.53, 0], tobillo: [0.34, 0.125, -0.16] } as const;
+
+/** El mismo que va en el tránsito, en partes: se echa hacia la curva y al parar baja el pie izquierdo. */
+export function conductor(ropa: Ropa, postura: Postura): Conductor {
+  const andando = piernaDe(postura, 1);
+  const { cadera, rodilla, tobillo } = andando;
+  const [arriba, medio, abajo] = PIERNA;
+  const lados = LADOS.cerca.miembro;
+  return {
+    cuerpo: torso(ropa, postura, 'cerca', false),
+    manos: postura.mano[1],
+    pierna: [
+      piernaEntera(piernaDe(postura, -1), ropa.abajo, 'cerca'),
+      zapato(alLado(-1, postura.tobillo), 'cerca'),
+    ],
+    apoyo: {
+      muslo: [
+        miembro(
+          [
+            [cadera, arriba],
+            [rodilla, medio],
+          ],
+          ropa.abajo,
+          lados,
+        ),
+      ],
+      canilla: [
+        miembro(
+          [
+            [rodilla, medio],
+            [tobillo, abajo],
+          ],
+          ropa.abajo,
+          lados,
+        ),
+      ],
+      pie: [zapato(tobillo, 'cerca')],
+      andando,
+      parado: { cadera, ...AL_PISO },
+    },
+  };
+}
+
+/** De la cadera hacia arriba, con los brazos y el casco. */
+function torso(
+  { arriba, manos, casco: color = CASCO }: Ropa,
+  { cadera, hombro, codo, mano }: Postura,
+  detalle: Detalle,
+  deAtras: boolean,
 ): Pieza[] {
   const fino = detalle !== 'lejos';
   const lados = LADOS[detalle];
   const [yc, zc] = cadera;
   const [yh, zh] = hombro;
   const cabeza: Medida = [0, yh + 0.27, zh + 0.07];
-  const miembro = (
-    puntos: readonly (readonly [en: Medida, radio: number])[],
-    suyo: number,
-    cuantos = lados.miembro,
-  ): Pieza => ({ forma: 'tubo', puntos, lados: cuantos, redondo: fino, color: suyo });
+  const tubo = (puntos: Puntos, suyo: number, cuantos = lados.miembro) =>
+    miembro(puntos, suyo, cuantos, fino);
   return [
     ...(fino
       ? [
           // El tronco: la cadera, la cintura y el pecho.
-          miembro(
+          tubo(
             [
               [[0, yc, zc], 0.145],
               [[0, (yc * 2 + yh) / 3, (zc * 2 + zh) / 3], 0.14],
@@ -103,7 +183,7 @@ export function sentado(
             arriba,
             lados.tronco,
           ),
-          miembro(
+          tubo(
             [
               [[-0.18, yh - 0.03, zh], 0.072],
               [[0, yh, zh], 0.085],
@@ -115,7 +195,7 @@ export function sentado(
       : [troncoDeLejos(cadera, hombro, arriba, deAtras)]),
     ...(fino || !deAtras
       ? aLosLados(1, (lado) =>
-          miembro(
+          tubo(
             [
               [alLado(lado, [0.19, yh - 0.04, zh]), 0.068],
               [alLado(lado, codo), 0.053],
@@ -125,17 +205,6 @@ export function sentado(
           ),
         )
       : []),
-    ...aLosLados(1, (lado) =>
-      miembro(
-        [
-          [alLado(lado, [0.09, yc - 0.03, zc + 0.02]), 0.095],
-          [alLado(lado, rodilla), 0.068],
-          [alLado(lado, tobillo), 0.048],
-        ],
-        abajo,
-      ),
-    ),
-    ...(fino || !deAtras ? aLosLados(1, (lado) => zapato(alLado(lado, tobillo), detalle)) : []),
     // Un casco cerrado, más angosto en la mentonera.
     torno(
       [0, cabeza[1], cabeza[2]],
@@ -170,7 +239,7 @@ export function sentado(
             4,
           ),
           ...aLosLados(1, (lado) =>
-            miembro(
+            tubo(
               [
                 [alLado(lado, mano), 0.044],
                 [alLado(lado, [mano[0] - 0.05, mano[1], mano[2] + 0.02]), 0.04],
