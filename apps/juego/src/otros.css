@@ -1,188 +1,175 @@
-.panel {
+/* Sobre el juego, sin taparlo: la invitación y la ficha de alguien. */
+.suelto {
   position: fixed;
   bottom: 48px;
   left: 16px;
-  box-sizing: border-box;
-  width: 300px;
+  width: 320px;
   max-height: calc(100dvh - 120px);
-  padding: 14px 16px;
-  overflow: auto;
-  border-radius: 14px;
-  background: rgb(255 255 255 / 94%);
-  color: #222;
-  font-size: 14px;
-  touch-action: pan-y;
 }
 
-.panel h2 {
-  margin: 0 0 8px;
-  font-size: 18px;
-  overflow-wrap: anywhere;
+/* Llena la pantalla y el juego sigue de fondo, oscurecido. */
+#tarjeta {
+  position: fixed;
+  top: var(--desde, 0);
+  right: 0;
+  left: 0;
+  height: var(--alto, 100dvh);
+  padding: calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 26px)
+    calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 26px);
+  background: linear-gradient(
+    rgb(10 12 32 / 45%),
+    rgb(10 12 32 / 78%) 38%,
+    rgb(10 12 32 / 94%) 62%,
+    #0a0c20
+  );
 }
 
-.panel h3 {
-  margin: 12px 0 4px;
-  font-size: 14px;
-}
-
-.panel p {
-  margin: 0 0 8px;
-}
-
-.panel .aviso {
-  color: #444;
-  font-size: 12px;
-}
-
-.panel .falla {
-  color: #a3200d;
-  font-weight: 600;
-}
-
-.panel .falla:empty,
-.panel .estado:empty {
-  margin: 0;
-}
-
-.panel .campos {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.panel input {
-  /* Más pequeña, un iPhone agranda la página al escribir. */
-  font-size: 16px;
-  -webkit-user-select: text;
-  user-select: text;
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  height: 40px;
-  margin-top: 2px;
-  padding: 0 10px;
-  border: 1px solid #767676;
-  border-radius: 8px;
-  background: #fff;
-  color: #222;
-}
-
-.panel input[aria-invalid="true"] {
-  border-color: #a3200d;
-}
-
-.panel .botones {
+#tarjeta:not([hidden]) {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
 }
 
-.panel button,
-.panel .boton {
-  flex: 1;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 0 8px;
-  border: 1px solid #8c3f26;
-  border-radius: 8px;
-  background: none;
-  color: #8c3f26;
-  font: inherit;
-  line-height: 42px;
-  text-align: center;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
+#tarjeta > * {
+  flex: none;
 }
 
-.panel .principal {
-  background: #8c3f26;
-  color: #fff;
+/* A su izquierda queda el botón del sonido. */
+#tarjeta .cuantos {
+  min-height: 24px;
+  margin: 0 0 24px 48px;
+  font-weight: 600;
+  text-align: right;
 }
 
-.panel .enlace {
-  display: block;
-  border: 0;
-  text-decoration: underline;
+#tarjeta h2 {
+  /* Todo queda abajo, al alcance del pulgar. Si no cabe, se desliza. */
+  margin: auto 0 22px;
+  font-size: 50px;
+  /* «¿Quién eres?» va en dos renglones. */
+  white-space: pre-line;
+  text-wrap: balance;
 }
 
-.panel .botones + .estado:not(:empty) {
-  margin-top: 8px;
+#tarjeta .entrar {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 62px;
+  padding: 0 18px;
+  font-family: var(--titular);
+  font-size: 28px;
+  font-synthesis: none;
+  font-weight: 900;
+  line-height: 58px;
+  text-transform: uppercase;
 }
 
-.panel ul {
+#tarjeta .entrar::after {
+  content: "›" / "";
+}
+
+#tarjeta .enlaces {
+  margin: 8px 0;
+}
+
+#tarjeta .aviso {
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.panel li {
+#tarjeta li {
   display: flex;
   gap: 8px;
   align-items: center;
   margin-bottom: 4px;
 }
 
-.panel li span {
+#tarjeta li span {
   flex: 1;
   overflow-wrap: anywhere;
 }
 
-.panel li button {
-  flex: none;
+/* La columna lo taparía, y es lo primero que alguien busca cuando la ciudad suena. */
+body:has(#tarjeta:not([hidden])) #sonido {
+  z-index: 1;
+}
+
+@media (min-width: 700px) and (min-height: 560px) {
+  #tarjeta {
+    right: auto;
+    width: 500px;
+    padding-right: 90px;
+    padding-left: 40px;
+    background: linear-gradient(90deg, rgb(10 12 32 / 92%) 82%, rgb(10 12 32 / 0%));
+  }
+
+  #tarjeta h2 {
+    font-size: 60px;
+  }
+
+  /* En lo que deja libre la columna. */
+  body:has(#tarjeta:not([hidden])) #ayuda {
+    left: calc(50% + 230px);
+    max-width: min(640px, calc(100vw - 500px));
+  }
+}
+
+/* Con el teléfono acostado no hay alto: los campos van uno al lado del otro. */
+@media (max-height: 559px) and (orientation: landscape) {
+  #tarjeta {
+    background: linear-gradient(90deg, rgb(10 12 32 / 92%), rgb(10 12 32 / 80%));
+  }
+
+  #tarjeta .cuantos {
+    margin-bottom: 8px;
+  }
+
+  #tarjeta h2 {
+    margin-bottom: 14px;
+    font-size: 36px;
+    white-space: normal;
+  }
+
+  #tarjeta .campos {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+}
+
+@media (pointer: coarse), (max-width: 699px), (max-height: 559px) {
+  body:has(#tarjeta:not([hidden]))
+    :is(#creditos, #ayuda, #aviso-vehiculo, #aviso-persona, #lugar, #sin-sala, #pito) {
+    visibility: hidden;
+  }
 }
 
 /* Encima del aviso de los vehículos: pueden salir los dos. */
 #aviso-persona {
-  position: fixed;
   bottom: 108px;
-  left: 50%;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  margin: 0;
-  padding: 8px 16px;
-  translate: -50% 0;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 85%);
-  color: #222;
-  font-size: 14px;
-  pointer-events: none;
 }
 
 #sin-sala {
-  position: fixed;
   top: calc(max(env(safe-area-inset-top), var(--bajo-creditos, 0px)) + 50px);
-  left: 50%;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  box-sizing: border-box;
-  margin: 0;
-  padding: 8px 16px;
-  translate: -50% 0;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 90%);
-  color: #222;
-  font-size: 14px;
-  text-align: center;
-  pointer-events: none;
 }
 
-#sin-sala:empty {
-  padding: 0;
+#con-cuantos {
+  top: calc(env(safe-area-inset-top) + 16px);
+  right: calc(env(safe-area-inset-right) + 16px);
+  left: auto;
+  translate: none;
 }
 
-#aviso-persona .con-dedos {
+:is(#sin-sala, #con-cuantos):empty {
   display: none;
 }
 
-/* Mientras se escoge solo importa el personaje. */
-body:has(#personaje:popover-open) :is(.panel, #aviso-persona) {
-  visibility: hidden;
-}
-
-.panel[hidden],
-.panel [hidden],
 #aviso-persona[hidden] {
   display: none;
+}
+
+/* Sin sitio para los dos: la tarjeta y la ficha mandan. */
+body:has(:is(#tarjeta, #ficha):not([hidden])) #con-cuantos,
+body:has(#personaje:popover-open) :is(#aviso-persona, #con-cuantos) {
+  visibility: hidden;
 }
 
 /* La ficha ya dice a quién se está viendo. */
@@ -200,16 +187,16 @@ body:has(#ficha:not([hidden])) #aviso-persona {
     bottom: calc(env(safe-area-inset-bottom) + 216px);
   }
 
-  #aviso-persona .con-teclas {
-    display: none;
-  }
-
-  #aviso-persona .con-dedos {
-    display: inline;
+  /* Arriba están los enlaces y el nombre de la calle. */
+  #con-cuantos {
+    top: auto;
+    right: auto;
+    bottom: calc(env(safe-area-inset-bottom) + 12px);
+    left: calc(env(safe-area-inset-left) + 12px);
   }
 
   /* Debajo de los créditos y del nombre de la calle, y lejos de los pulgares. */
-  .panel {
+  .suelto {
     --arriba: calc(max(env(safe-area-inset-top), var(--bajo-creditos, 0px)) + 50px);
     top: var(--arriba);
     bottom: auto;
@@ -218,16 +205,11 @@ body:has(#ficha:not([hidden])) #aviso-persona {
     max-height: calc(100dvh - var(--arriba) - 12px);
     translate: -50% 0;
   }
-
-  .panel .campos {
-    grid-template-columns: 1fr 1fr;
-    align-items: end;
-  }
 }
 
-/* Acostado no caben los dos: la ayuda vuelve al cerrar la tarjeta. */
+/* Acostado no caben los dos: la ayuda vuelve al cerrar el panel. */
 @media (pointer: coarse) and (orientation: landscape) {
-  body:has(.panel:not([hidden])) #ayuda {
+  body:has(.suelto:not([hidden])) #ayuda {
     visibility: hidden;
   }
 

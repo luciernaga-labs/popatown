@@ -39,7 +39,7 @@ export function crearFicha({ saludar, ocultar }: Avisos) {
   });
   const elemento = crear(
     'section',
-    { id: 'ficha', className: 'panel', hidden: true },
+    { id: 'ficha', className: 'panel suelto', hidden: true },
     titulo,
     usuario,
     crear('div', { className: 'botones' }, saluda, ver, oculta),

@@ -1,7 +1,7 @@
 import { bindings, defineConfig, exports } from 'cf/config';
 
 /**
- * El interruptor de «ver a otras personas», para la sala y para el juego. Apagado, `/sala` no existe y el juego no trae
+ * El interruptor de «ver a otras personas», para la sala y para el juego. Apagado, `/sala` y `/cuantos` no existen y el juego no trae
  * ese código. Cambiarlo pide compilar y publicar.
  */
 export const HAY_OTROS = true;
@@ -16,7 +16,7 @@ export default defineConfig({
     assets: {
       // Sin las dos últimas, cada dirección que no existe gastaría una petición del plan: casi todas son de robots
       // que buscan archivos o carpetas.
-      runWorkerFirst: ['/tiempo', '/sala', '!/*.*', '!/*/*'],
+      runWorkerFirst: ['/tiempo', '/sala', '/cuantos', '!/*.*', '!/*/*'],
     },
     env: { ARCHIVOS: bindings.assets(), OTROS: bindings.json(HAY_OTROS) },
     // Cloudflare pide decir dónde guardaría, aunque la sala no guarda nada.

@@ -1,0 +1,169 @@
+/* El estilo de todos los paneles. Dónde va cada uno, en `estilos.css` y `otros.css`. */
+.panel {
+  box-sizing: border-box;
+  padding: 20px;
+  overflow: auto;
+  border: 0;
+  background: rgb(10 12 32 / 90%);
+  color: #fff;
+  color-scheme: dark;
+  font:
+    500 15px / 1.45 "Avenir Next",
+    system-ui,
+    sans-serif;
+  touch-action: pan-y;
+}
+
+.panel :is(h1, h2, h3) {
+  margin: 20px 0 8px;
+  font-family: var(--titular);
+  font-synthesis: none;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.panel :is(h1, h2) {
+  font-size: 30px;
+}
+
+.panel h3 {
+  font-size: 18px;
+}
+
+.panel > :is(h1, h2):first-child {
+  margin-top: 0;
+}
+
+.panel p {
+  margin: 0 0 12px;
+}
+
+.panel a {
+  color: #fff;
+}
+
+.panel .aviso {
+  color: #d3d5e2;
+  font-size: 13px;
+}
+
+.panel .falla {
+  color: #ffb4a3;
+  font-weight: 600;
+}
+
+.panel :is(.falla, .estado):empty {
+  margin: 0;
+}
+
+.panel .campos {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.panel input:not([type="radio"]) {
+  -webkit-user-select: text;
+  user-select: text;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid #fff;
+  border-radius: 0;
+  background: none;
+  color: #fff;
+  /* Con menos de 16 puntos, un iPhone agranda la página al escribir. */
+  font: inherit;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.panel input::placeholder {
+  color: #c9cbd8;
+  opacity: 1;
+}
+
+.panel input[aria-invalid="true"] {
+  border-color: #ffb4a3;
+}
+
+.panel .botones {
+  display: flex;
+  gap: 8px;
+}
+
+.panel :is(button, .boton) {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid rgb(255 255 255 / 60%);
+  border-radius: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  line-height: 40px;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.panel .botones > * {
+  flex: 1;
+}
+
+.panel .principal {
+  border-color: #fff;
+  background: #fff;
+  color: #0a0c20;
+}
+
+.panel .enlace {
+  flex: none;
+  padding: 0;
+  border: 0;
+}
+
+.panel .enlaces {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.panel :is(a, button, input):focus-visible {
+  outline: 3px solid #ffc978;
+  outline-offset: 3px;
+}
+
+/* En un campo basta con la línea. */
+.panel input:not([type="radio"]):focus-visible {
+  border-color: #ffc978;
+  box-shadow: 0 2px #ffc978;
+  outline: none;
+}
+
+.panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel .botones + .estado:not(:empty) {
+  margin-top: 12px;
+}
+
+.panel[hidden],
+.panel [hidden] {
+  display: none;
+}
+
+/* Mientras se escoge solo importa el personaje. */
+body:has(#personaje:popover-open) .panel:not(:popover-open) {
+  visibility: hidden;
+}

@@ -1,7 +1,7 @@
 import { aFecha, crearCalendario } from '@popatown/core';
 import { popayan } from '@popatown/popayan';
 import { expect, test } from 'vitest';
-import { fechaLocal, horaLocal, leerFecha, leerHora } from './hora.ts';
+import { decirHora, fechaLocal, horaLocal, leerFecha, leerHora } from './hora.ts';
 
 test('lee la hora de la dirección', () => {
   expect(leerHora('17:30')).toBe(17.5);
@@ -10,6 +10,18 @@ test('lee la hora de la dirección', () => {
   for (const mala of [null, '', '24', '9:75', 'tarde', '-3']) {
     expect(leerHora(mala)).toBeUndefined();
   }
+});
+
+test.each([
+  [0.1, 'las 12:06 de la noche'],
+  [1, 'la 1:00 de la mañana'],
+  [9.05, 'las 9:03 de la mañana'],
+  [12.5, 'las 12:30 de la tarde'],
+  [13.25, 'la 1:15 de la tarde'],
+  [18.25, 'las 6:15 de la tarde'],
+  [19, 'las 7:00 de la noche'],
+])('dice %s como «%s»', (hora, texto) => {
+  expect(decirHora(hora)).toBe(texto);
 });
 
 test('sabe qué hora es en Popayán', () => {

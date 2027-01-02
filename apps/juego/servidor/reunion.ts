@@ -55,6 +55,8 @@ export function crearReunion(conexiones: () => readonly Conexion[]) {
 
   return {
     despedir,
+    /** Personas que ya se presentaron. */
+    cuantos: () => estan().filter(({ quien }) => quien.persona).length,
     /** Si cabe otra persona de esa red. */
     cabe(ahora: number, red: string): boolean {
       const todos = estan();

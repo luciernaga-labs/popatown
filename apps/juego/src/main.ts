@@ -50,6 +50,7 @@ const compartir = buscar<HTMLButtonElement>('#compartir');
 const comoQuedo = buscar('#como-quedo');
 const portada = buscar('#portada');
 const barra = buscar<HTMLProgressElement>('#portada progress');
+const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 
 const pedido = new URLSearchParams(location.search);
 const mide = pedido.has('medir');
@@ -180,7 +181,10 @@ function adelantar() {
 }
 
 function noAbrio(error: unknown): never {
-  barra.replaceWith('No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.');
+  portada.classList.add('fallo');
+  buscar('#portada .barra').replaceWith(
+    'No se pudo abrir la ciudad. Recarga la página o prueba en otro navegador.',
+  );
   throw error;
 }
 
@@ -286,7 +290,14 @@ function nombrarCompanero(): void {
 }
 
 function mostrar(): void {
-  portada.remove();
+  // Al medir se quita de una vez: desvanecerla le costaría a la tarjeta gráfica justo lo que se mide.
+  if (mide || quieto.matches) portada.remove();
+  else {
+    portada.classList.add('se-va');
+    portada.addEventListener('animationend', ({ target }) => {
+      if (target === portada) portada.remove();
+    });
+  }
   ayuda.hidden = mide;
 }
 

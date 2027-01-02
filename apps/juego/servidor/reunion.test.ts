@@ -159,3 +159,13 @@ test.each([
 ])('la red de %j es %j', (direccion, red) => {
   expect(redDe(direccion)).toBe(red);
 });
+
+test('la cuenta solo trae a quienes ya se presentaron y no se han ido', () => {
+  llegar();
+  expect(reunion.cuantos()).toBe(0);
+  const ana = entrar('Ana');
+  entrar('Luz');
+  expect(reunion.cuantos()).toBe(2);
+  reunion.despedir(ana.conexion);
+  expect(reunion.cuantos()).toBe(1);
+});

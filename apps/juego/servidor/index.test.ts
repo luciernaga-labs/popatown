@@ -8,7 +8,8 @@ const LAS_10 = Date.parse('2026-12-30T15:00:00Z');
 const traer = vi.fn<(direccion: string, opciones: RequestInit) => Promise<Response>>();
 const archivos = vi.fn(async (_: Request) => new Response(null, { status: 404 }));
 const sala = vi.fn(async (_: Request) => new Response('sala'));
-const salas = vi.fn((_: string) => ({ fetch: sala }));
+const cuantos = vi.fn(async () => 4);
+const salas = vi.fn((_: string) => ({ fetch: sala, cuantos }));
 let guardados: Map<string, Response>;
 let tareas: Promise<unknown>[];
 
@@ -38,6 +39,7 @@ beforeEach(() => {
   archivos.mockClear();
   sala.mockClear();
   salas.mockClear();
+  cuantos.mockReset().mockResolvedValue(4);
   traer.mockReset().mockImplementation(responderBien);
   vi.useFakeTimers({ now: LAS_10, toFake: ['Date'] });
   vi.stubGlobal('fetch', traer);
@@ -134,9 +136,26 @@ test('a la sala solo se entra por WebSocket y desde el mismo sitio', async () =>
   expect(sala).toHaveBeenCalledOnce();
 });
 
+test('dice cuántas personas hay, solo el número, y despierta la sala una vez', async () => {
+  const respuesta = await pedir('https://ejemplo.test/cuantos?quien=yo');
+  expect(respuesta.headers.get('Cache-Control')).toBe('max-age=15');
+  expect(await respuesta.text()).toBe('4');
+  expect(await (await pedir('https://ejemplo.test/cuantos?quien=otra')).json()).toBe(4);
+  expect(cuantos).toHaveBeenCalledOnce();
+  expect([...guardados.keys()]).toEqual(['https://ejemplo.test/cuantos']);
+});
+
+test('si la sala no responde, la cuenta falla y no se guarda', async () => {
+  cuantos.mockRejectedValue(new Error('Sin cupo'));
+  expect((await pedir('https://ejemplo.test/cuantos')).status).toBe(503);
+  expect(guardados.size).toBe(0);
+  expect((await pedir('https://ejemplo.test/cuantos', { method: 'POST' })).status).toBe(405);
+});
+
 test('apagada, la sala no existe', async () => {
   const headers = { Upgrade: 'websocket', Origin: 'https://ejemplo.test' };
   expect((await pedir('https://ejemplo.test/sala', { headers }, false)).status).toBe(404);
+  expect((await pedir('https://ejemplo.test/cuantos', undefined, false)).status).toBe(404);
   expect(salas).not.toHaveBeenCalled();
   expect((await pedir(undefined, undefined, false)).status).toBe(200);
 });

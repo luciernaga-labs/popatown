@@ -6,6 +6,7 @@ import {
   type Vestuario,
 } from '@popatown/core';
 import type { Libre } from '@popatown/core/escena';
+import { crear } from './panel.ts';
 
 /** En el orden en que se escogen. */
 const GRUPOS: Readonly<Record<Rasgo, string>> = {
@@ -29,13 +30,14 @@ export function ponerVestidor(
   const puesta = leerEleccion(vestuario, deAntes);
   const rasgos = Object.entries(GRUPOS) as [Rasgo, string][];
   lista.replaceChildren(
-    ...rasgos.map(([rasgo, titulo]) => {
-      const grupo = document.createElement('fieldset');
-      const nombre = document.createElement('legend');
-      nombre.textContent = titulo;
-      grupo.append(nombre, ...vestuario[rasgo].map((una) => crearOpcion(rasgo, una, puesta)));
-      return grupo;
-    }),
+    ...rasgos.map(([rasgo, titulo]) =>
+      crear(
+        'fieldset',
+        {},
+        crear('legend', {}, titulo),
+        ...vestuario[rasgo].map((una) => crearOpcion(rasgo, una, puesta)),
+      ),
+    ),
   );
   lista.addEventListener('change', () => {
     const marcadas = lista.querySelectorAll<HTMLInputElement>('input:checked');
@@ -45,11 +47,9 @@ export function ponerVestidor(
 }
 
 function crearOpcion(rasgo: Rasgo, { clave, nombre, valor }: Opcion<unknown>, puesta: Eleccion) {
-  const etiqueta = document.createElement('label');
-  const boton = document.createElement('input');
-  Object.assign(boton, { type: 'radio', name: rasgo, value: clave });
+  const boton = crear('input', { type: 'radio', name: rasgo, value: clave });
   boton.checked = puesta[rasgo] === clave;
-  etiqueta.append(boton);
+  const etiqueta = crear('label', {}, boton);
   if (typeof valor === 'number') {
     etiqueta.title = nombre;
     boton.ariaLabel = nombre;
