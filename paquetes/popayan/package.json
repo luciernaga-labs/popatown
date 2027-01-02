@@ -10,7 +10,8 @@
     "./lugar": "./src/lugar.ts",
     "./muestra": "./src/muestra.ts",
     "./piso": "./src/piso.ts",
-    "./vehiculos": "./src/vehiculos.ts"
+    "./vehiculos": "./src/vehiculos.ts",
+    "./vestuario": "./src/vestuario.ts"
   },
   "scripts": {
     "datos": "node herramientas/descargar.ts",

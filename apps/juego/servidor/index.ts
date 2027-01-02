@@ -7,10 +7,16 @@ import { leerModelo, pedirModelo } from './modelo.ts';
 interface Entorno {
   /** Los archivos del sitio. */
   readonly ARCHIVOS: { fetch(pedido: Request): Promise<Response> };
+  /** Si se puede ver a otras personas. Apagado, es como si la sala no existiera. */
+  readonly OTROS: boolean;
 }
 interface Contexto {
   /** Deja terminar algo después de responder. */
   waitUntil(tarea: Promise<unknown>): void;
+  /** Lo que sale de `entrada.ts`. */
+  readonly exports: {
+    readonly Sala: { getByName(nombre: string): { fetch(pedido: Request): Promise<Response> } };
+  };
 }
 
 interface Guardado {
@@ -26,10 +32,19 @@ const PACIENCIA = 3000;
 /** Segundos que dura guardado: más que los 90 minutos en que un dato todavía sirve. */
 const SE_GUARDA = 2 * 3600;
 
-/** Solo responde `/tiempo`. A las fuentes les llega siempre la misma pregunta, sin nada de quien visita. */
+/** Una sola para todos. */
+const SALA = 'popayan';
+
+/** Responde `/tiempo` y `/sala`. A las fuentes les llega siempre la misma pregunta, sin nada de quien visita. */
 export default {
-  async fetch(pedido: Request, { ARCHIVOS }: Entorno, contexto: Contexto): Promise<Response> {
+  async fetch(
+    pedido: Request,
+    { ARCHIVOS, OTROS }: Entorno,
+    contexto: Contexto,
+  ): Promise<Response> {
     const { origin, pathname } = new URL(pedido.url);
+    if (pathname === '/sala' && OTROS) return entrarALaSala(pedido, origin, contexto);
+    if (pathname === '/sala') return new Response(null, { status: 404 });
     // El resto son direcciones que no existen: que respondan igual que siempre.
     if (pathname !== '/tiempo') return ARCHIVOS.fetch(pedido);
     if (pedido.method !== 'GET') {
@@ -40,6 +55,19 @@ export default {
     });
   },
 };
+
+/** Solo desde la página del juego: otro sitio podría conectar a sus visitantes sin que lo supieran. */
+async function entrarALaSala(
+  pedido: Request,
+  origen: string,
+  { exports: { Sala } }: Contexto,
+): Promise<Response> {
+  if (pedido.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+    return new Response(null, { status: 426, headers: { Upgrade: 'websocket' } });
+  }
+  if (pedido.headers.get('Origin') !== origen) return new Response(null, { status: 403 });
+  return Sala.getByName(SALA).fetch(pedido);
+}
 
 async function traerClima(clave: string, contexto: Contexto): Promise<Clima> {
   const ahora = Date.now();

@@ -18,6 +18,9 @@ import { eligio, guardar, leerGuardado, recordar } from './recuerdo.ts';
 import { ponerSonido } from './sonido.ts';
 import { leerTiempos, SECO } from './tiempo.ts';
 
+/** Lo pone `vite.config.ts` al compilar. */
+declare const HAY_OTROS: boolean;
+
 /** Con qué vista se entra a pie la primera vez: `true` es desde los ojos, y `false`, desde atrás. */
 const A_PIE_DESDE_LOS_OJOS = false;
 
@@ -54,7 +57,7 @@ const mide = pedido.has('medir');
 const bajando = bajarCiudad().catch(noAbrio);
 const ahora = new Date();
 const adelanto = adelantar();
-const { popayan } = await bajando;
+const { popayan, entradas } = await bajando;
 /** Antes de esta línea ya se leyeron y corrieron todos los módulos, y con ellos los datos de la ciudad. */
 const evaluado = performance.now();
 
@@ -145,6 +148,12 @@ for (const [i, sigue] of siguen.entries()) {
 if (!mide && !pedidoAMano) ponerClima();
 // Al medir no suena nada, para que las medidas se puedan comparar con las de antes.
 if (!mide) ponerSonido(escena, ciudad, { sonido, pito });
+if (HAY_OTROS && !mide) {
+  import('./otros.ts').then(
+    ({ verOtros }) => verOtros(escena, creditos, buscar('#personaje')),
+    () => undefined,
+  );
+}
 if (mide) medir(escena, ciudad, lienzo, { evaluado, aparecio }, [llegadaAlPuente]);
 
 /**
@@ -255,13 +264,18 @@ function paraMedir(): Ciudad {
   return llena;
 }
 
-/** Se entra al día y a la hora que son allá, o a los que pida la dirección. */
+/**
+ * Se entra al día y a la hora que son allá, o a los que pida la dirección, y por cualquiera de las entradas. El sitio que
+ * pida un enlace de «Estoy aquí» manda sobre ella.
+ */
 function deHoy(ahora: Date): Ciudad {
   const { luz, festivos } = popayan;
-  if (!luz) return popayan;
+  const entrada = entradas[Math.floor(Math.random() * entradas.length)];
+  const llega = { ...popayan, ...(popayan.paseo && { paseo: { ...popayan.paseo, ...entrada } }) };
+  if (!luz) return llega;
   const hoy = fechaLocal(ahora, luz.utc);
   return {
-    ...popayan,
+    ...llega,
     luz: { ...luz, entrada: hora ?? horaLocal(ahora, luz.utc) },
     fecha: leerFecha(pedido.get('dia'), hoy, crearCalendario(festivos)) ?? hoy,
   };

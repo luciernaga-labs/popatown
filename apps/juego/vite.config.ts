@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { defineConfig, type Plugin } from 'vite';
+import { HAY_OTROS } from './cloudflare.config.ts';
 import { cuidarDescarga } from './herramientas/descarga.ts';
 import { aligerarMapas } from './herramientas/mapas.ts';
 import { pedirCiudad } from './herramientas/pedir-ciudad.ts';
@@ -24,13 +25,15 @@ const sitio: Plugin = {
 };
 
 /**
- * Kilobytes comprimidos que puede bajar el juego. Pesa 702 el 2 de enero de 2027: unos 50 son el piso ya recortado, que
- * se pagan a propósito para no repartirlo en cada visita. Los 58 de margen son para personas, vehículos y ver a otros, no
+ * Kilobytes comprimidos que puede bajar el juego. Pesa 708 el 2 de enero de 2027: unos 50 son el piso ya recortado, que
+ * se pagan a propósito para no repartirlo en cada visita. Los 52 de margen son para personas y vehículos, no
  * para otra librería ni otro archivo de datos grande: eso se decide antes.
  */
 const TOPE_DE_DESCARGA = 760;
 
 export default defineConfig({
+  // Apagado, el juego ni siquiera trae ese código.
+  define: { HAY_OTROS: JSON.stringify(HAY_OTROS) },
   plugins: [
     sitio,
     aligerarMapas(),

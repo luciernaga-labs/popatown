@@ -1,4 +1,4 @@
-import { Group, type Object3D, PerspectiveCamera, Scene } from 'three';
+import { Group, type Object3D, PerspectiveCamera, type Ray, Scene } from 'three';
 import { reunirAves } from '../animales/aves.ts';
 import { reunirCompanero } from '../animales/companero.ts';
 import { reunirAnimales } from '../animales/manada.ts';
@@ -65,6 +65,7 @@ import { crearTelas } from './telas.ts';
 import { crearToques } from './toques.ts';
 import { crearTransito } from './transito.ts';
 import { crearBrisa, crearCercania, esferasDe } from './viento.ts';
+import { type ComoEsVisitante, crearVisitantes, type VisitantesEnEscena } from './visitantes.ts';
 import { crearVista } from './vista.ts';
 
 /** Metros que hay que andar para volver a mirar en qué lugar se está. */
@@ -82,6 +83,8 @@ const A_LOS_PIES = 5;
 const DESDE_EL_AIRE = 12;
 /** Metros a los que el carro del jugador ve a quien tiene al frente. Con toda, frena en menos. */
 const VE_A_LA_GENTE = 20;
+/** En partes de la pantalla: a donde se mira. */
+const EN_EL_CENTRO = { x: 0.5, y: 0.5 };
 /** Metros del piso a los ojos de quien va en moto: ahí lo miran, y no a la cámara. */
 const OJOS_EN_MOTO = 1.6;
 /** Lo mismo de quien camina, en partes de su altura. */
@@ -205,6 +208,13 @@ export interface VehiculoALaMano {
   readonly desdeLosOjos: boolean;
 }
 
+export interface AvisosDeVisitantes {
+  /** Cada vez que alguien queda a la mano o deja de estarlo: el que se mira, o el más cercano si se juega con dedos. */
+  readonly alCambiar: (id: string | undefined) => void;
+  /** Lo tocaron con un dedo. */
+  readonly alTocar: (id: string) => void;
+}
+
 export { type Adelanto, adelantarEscena } from './adelanto.ts';
 export type { Muestra } from './ensayo.ts';
 export type { Donde, Eleccion, Libre, Llegada, Palanca, Vistas };
@@ -224,7 +234,20 @@ export interface Escena {
    */
   mostrarPropio(libre?: Libre): void;
   /** Dónde está quien juega y hacia dónde mira. Sirve para `Avisos.llegada`. */
-  dondeEsta(): Llegada & { readonly hora: number };
+  dondeEsta(): Llegada & { readonly hora: number; readonly aPie: boolean };
+  /**
+   * Pone a otra persona en la ciudad, o la lleva caminando hasta ahí si ya estaba. Sin sitio, la quita. Caben 30 y no
+   * estorban el paso. Cómo es solo cuenta al llegar.
+   */
+  ponerVisitante(
+    id: string,
+    donde: Omit<Llegada, 'inclinacion'> | undefined,
+    como?: ComoEsVisitante,
+  ): void;
+  /** Hace que esa persona salude con la mano. */
+  saludarVisitante(id: string): void;
+  /** Empieza a avisar cuál tiene cerca quien juega. */
+  atenderVisitantes(avisos: AvisosDeVisitantes): void;
   contar(): Contadores;
   /** Lo que se oye desde donde está quien juega. No dibuja ni cambia nada. */
   oir(): Oido;
@@ -444,6 +467,8 @@ export async function crearEscena(
   let abiertos: readonly string[] | undefined;
   let tiempoPuesto: EstadoDelTiempo | undefined;
   let livianas: LivianasEnEscena | undefined;
+  /** Falta hasta que llega alguien: quien anda solo no paga nada. */
+  let visitantes: VisitantesEnEscena | undefined;
   gente.mover(segundos, menosMovimiento.matches);
   const toques = crearToques(camara, relieve.alturaEn, ciudad.vehiculos);
   const claseDe = (vehiculo = '') => ciudad.vehiculos?.[vehiculo]?.clase ?? 'carro';
@@ -470,6 +495,25 @@ export async function crearEscena(
     }
     aLaMano = ahora;
     avisos.alCambiarVehiculo?.(ahora);
+  };
+  let atienden: AvisosDeVisitantes | undefined;
+  let visitanteALaMano: string | undefined;
+  /** Solo a pie, y si ningún edificio queda en medio. */
+  const verVisitante = (rayo?: Ray): string | undefined => {
+    if (toma || paseo.comoVa !== 'pie') return undefined;
+    const cual = visitantes?.aLaMano(rayo);
+    return cual && !calles?.tapa?.(paseo.en, cual.en) ? cual.id : undefined;
+  };
+  const avisarVisitante = () => {
+    if (!atienden || !visitantes) return;
+    const ahora = verVisitante(tactil ? undefined : toques.rayo(EN_EL_CENTRO));
+    if (ahora === visitanteALaMano) return;
+    visitanteALaMano = ahora;
+    atienden.alCambiar(ahora);
+  };
+  const tocarVisitante = (parte: Toque) => {
+    const cual = atienden && verVisitante(toques.rayo(parte));
+    if (cual !== undefined) atienden?.alTocar(cual);
   };
   let ubicar: Ubicar | undefined;
   let miradoEn: Punto | undefined;
@@ -498,7 +542,11 @@ export async function crearEscena(
     if (toma) return false;
     const { carro } = paseo;
     const parte = { x: en.x / lienzo.clientWidth, y: en.y / lienzo.clientHeight };
-    if (paseo.comoVa === 'pie') return paseo.subirse(toques.cual(parte, paseo.alAlcance));
+    if (paseo.comoVa === 'pie') {
+      const sube = paseo.subirse(toques.cual(parte, paseo.alAlcance));
+      if (!sube) tocarVisitante(parte);
+      return sube;
+    }
     // Mientras un pulgar maneja, el otro puede rozar el manubrio sin querer.
     if (maneja) return false;
     const loToca = paseo.montura
@@ -609,8 +657,11 @@ export async function crearEscena(
         reloj,
         ...porDondeVa(),
       });
+    const caminan = visitantes?.mover(camara, performance.now() / 1000, quietos) ?? false;
+    avisarVisitante();
     if (anda || (vistos.volando && !quietos)) return calidad.cuadrosAlAndar;
-    if (llueve || ((hayGente || hayCarros || vistos.alguno) && !quietos)) return calidad.cuadros;
+    if (llueve || caminan || ((hayGente || hayCarros || vistos.alguno) && !quietos))
+      return calidad.cuadros;
     if (ruedan || (sopla && alVientoCerca(camara)) || (hayHumo && humo?.seVe(camara))) {
       return calidad.cuadrosAlViento;
     }
@@ -774,6 +825,14 @@ export async function crearEscena(
     mundo.add(livianas.malla);
   }
 
+  function recibirVisitantes({ gente: datos }: Ciudad): VisitantesEnEscena | undefined {
+    if (!datos) return undefined;
+    const nuevos = crearVisitantes(datos, relieve);
+    alumbrar([nuevos.grupo]);
+    mundo.add(nuevos.grupo);
+    return nuevos;
+  }
+
   if (avisos.alCambiarLugar) ubicar = crearUbicar(ciudad, proyeccion);
   // Después de la última pausa: antes la ciudad no está lista para responder.
   entrada.escuchar();
@@ -839,7 +898,25 @@ export async function crearEscena(
       inclinacion: aGrados(entrada.inclinacion()),
       ...(paseo.arriba && { arriba: true }),
       hora: paseo.hora,
+      aPie: paseo.comoVa === 'pie',
     }),
+    ponerVisitante(id, donde, como) {
+      if (donde) visitantes ??= recibirVisitantes(ciudad);
+      const paso = donde && {
+        ...proyeccion.aMetros(donde.desde),
+        rumbo: aRadianes(donde.giro),
+        arriba: donde.arriba ?? false,
+      };
+      visitantes?.poner(id, paso, performance.now() / 1000, como);
+      bucle.pedir();
+    },
+    saludarVisitante(id) {
+      visitantes?.saludar(id, performance.now() / 1000);
+      bucle.pedir();
+    },
+    atenderVisitantes(nuevos) {
+      atienden = nuevos;
+    },
     oir,
     tapado: (hacia) => calles?.tapa?.(paseo.en, hacia) ?? false,
     contar: () => ({
