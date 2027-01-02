@@ -93,7 +93,7 @@ function pedirProgramas(pintor: WebGLRenderer, muestra: Muestra, conClima: boole
     suelo.calzada,
     crearEdificios(ciudad, proyeccion, relieve, apoyos).grupo,
     crearTelas(ciudad, proyeccion, brisa, apoyos)?.malla,
-    crearArboles(ciudad, relieve, proyeccion, tactil, brisa),
+    crearArboles(ciudad, relieve, proyeccion, tactil, brisa).grupo,
     ...(crearObjetos(ciudad, relieve, proyeccion, tactil)?.mallas ?? []),
     crearGente(ciudad, relieve, proyeccion, tactil, undefined, conClima).grupo,
   ];

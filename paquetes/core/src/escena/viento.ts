@@ -42,9 +42,10 @@ export const ONDAS = `
     return sin(6.2831853 * vuelta * veces + fase);
   }`;
 
+/** De lo que ya está levantado. */
 export const esferasDe = (grupo: Object3D): Sphere[] =>
   grupo.children.flatMap((hijo) => {
-    if (!(hijo instanceof Mesh)) return [];
+    if (!(hijo instanceof Mesh && hijo.visible)) return [];
     hijo.updateMatrixWorld();
     hijo.geometry.computeBoundingSphere();
     const { boundingSphere } = hijo.geometry;

@@ -1,5 +1,5 @@
 import { crearAzar } from '../azar/azar.ts';
-import type { Ciudad, Foco } from '../ciudad/contrato.ts';
+import type { Ciudad, Detalle, Edificio, Foco } from '../ciudad/contrato.ts';
 import type { Apoyos } from '../edificio/apoyo.ts';
 import { ubicar } from '../edificio/tramo.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
@@ -34,6 +34,8 @@ export function reunirFocos(
 ): FocoPuesto[] {
   const { objetos = [], modelos = {}, luz } = ciudad;
   if (!luz?.alumbrado) return [];
+  // Medir los muros demora, y casi ninguna casa tiene un foco.
+  const conFocos = { ...ciudad, edificios: ciudad.edificios.filter(tieneFoco) };
   return [
     ...objetos.flatMap(({ id, modelo, en, giro, enPuente }) => {
       const pie = proyeccion.aMetros(en);
@@ -43,19 +45,31 @@ export function reunirFocos(
         return poner(suyo, foco, ponerEn(pie, giro, foco.en ?? [0, 0]), piso);
       });
     }),
-    ...recorrerDetalles(ciudad, proyeccion).flatMap(({ id, edificio, detalle, tramo, centro }) => {
-      if (detalle.tipo !== 'adorno' || !detalle.foco) return [];
-      const [x, y, z] = ubicar(tramo, centro, detalle.base, detalle.separacion ?? 0);
-      const [fueraX, , fueraZ] = ubicar(tramo, centro, 0, DELANTE_DEL_MURO);
-      const piso = alturaEn({ x: fueraX, z: fueraZ });
-      return [poner(id, detalle.foco, { x, z }, y + apoyos(edificio).base, piso)];
-    }),
+    ...recorrerDetalles(conFocos, proyeccion).flatMap(
+      ({ id, edificio, detalle, tramo, centro }) => {
+        if (detalle.tipo !== 'adorno' || !detalle.foco) return [];
+        const [x, y, z] = ubicar(tramo, centro, detalle.base, detalle.separacion ?? 0);
+        const [fueraX, , fueraZ] = ubicar(tramo, centro, 0, DELANTE_DEL_MURO);
+        const piso = alturaEn({ x: fueraX, z: fueraZ });
+        return [poner(id, detalle.foco, { x, z }, y + apoyos(edificio).base, piso)];
+      },
+    ),
     ...(luz.alumbrado.focos ?? []).map((foco) => {
       const pie = proyeccion.aMetros(foco.en);
       return poner(foco.id, foco, pie, terrenoEn(pie));
     }),
   ];
 }
+
+const tieneFoco = ({ fachada }: Edificio) =>
+  [fachada, ...(fachada?.cuerpos ?? [])]
+    .flatMap((acabado) => acabado?.frentes ?? [])
+    .some(({ detalles = [] }) => detalles.some(alumbra));
+
+const alumbra = (detalle: Detalle): boolean =>
+  detalle.tipo === 'adorno'
+    ? detalle.foco !== undefined
+    : detalle.tipo === 'vano' && (detalle.dentro ?? []).some(alumbra);
 
 const poner = (
   id: string,

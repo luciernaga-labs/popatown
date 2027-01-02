@@ -4,6 +4,8 @@ import { defineConfig, type Plugin } from 'vite';
 import { cuidarDescarga } from './herramientas/descarga.ts';
 import { aligerarMapas } from './herramientas/mapas.ts';
 import { pedirCiudad } from './herramientas/pedir-ciudad.ts';
+import { sinRepartir } from './herramientas/piso.ts';
+import { podarClases } from './herramientas/poda.ts';
 import { aligerarThreeAlPublicar } from './herramientas/three.ts';
 import { ARCHIVOS, ponerSitio } from './sitio/sitio.ts';
 
@@ -22,9 +24,9 @@ const sitio: Plugin = {
 };
 
 /**
- * Kilobytes comprimidos que puede bajar el juego. Pesa 743 el 1 de enero de 2027: 78 son el piso ya recortado, que
- * se pagan a propósito para no repartirlo en cada visita. Los 17 de margen alcanzan para un módulo mediano, no para otra
- * librería ni otro archivo de datos grande: eso se decide antes.
+ * Kilobytes comprimidos que puede bajar el juego. Pesa 702 el 2 de enero de 2027: unos 50 son el piso ya recortado, que
+ * se pagan a propósito para no repartirlo en cada visita. Los 58 de margen son para personas, vehículos y ver a otros, no
+ * para otra librería ni otro archivo de datos grande: eso se decide antes.
  */
 const TOPE_DE_DESCARGA = 760;
 
@@ -32,7 +34,9 @@ export default defineConfig({
   plugins: [
     sitio,
     aligerarMapas(),
+    sinRepartir(),
     aligerarThreeAlPublicar(),
+    podarClases(),
     pedirCiudad(['/src/vehiculos.ts', '/src/casas-y-calles.ts', '/src/ciudad.ts']),
     cuidarDescarga(TOPE_DE_DESCARGA),
     cloudflare({ viteEnvironment: { name: 'servidor' } }),

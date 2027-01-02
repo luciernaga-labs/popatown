@@ -6,9 +6,9 @@ import { type Anillo, sinHilos, triangular, unir } from '../malla/poligonos.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import type { CotaPuesta } from './cota.ts';
 import { type Tramo, tramosDe } from './eje.ts';
+import { HORIZONTE, type ParteDeSuelo } from './parte.ts';
 import { type Franja, repartirEnFranjas, SIN_RUMBO } from './pavimento.ts';
 import type { PuentePuesto } from './puentes.ts';
-import { HORIZONTE, type ParteDeSuelo } from './repartir.ts';
 import { crearTerreno, type Donde, EN_TODAS_PARTES, type TerrenoPuesto } from './terreno.ts';
 
 /** En milímetros, la precisión con que se reparte el suelo. */

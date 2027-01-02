@@ -97,12 +97,16 @@ export function crearTerreno(terreno?: Terreno, proyeccion?: Proyeccion): Terren
   const punto = (i: number, j: number) => redondear({ x: oeste + i * paso, z: norte + j * paso });
 
   const terrenoEn = ({ x, z }: Punto) => {
-    const [u, v] = [(x - oeste) / paso, (z - norte) / paso];
+    // Sin listas de paso: en cada cuadro lo preguntan todos los que se mueven.
+    const u = (x - oeste) / paso;
+    const v = (z - norte) / paso;
     if (!(u >= 0 && v >= 0 && u <= celdasX && v <= celdasZ)) return 0;
     const i = Math.min(Math.floor(u), celdasX - 1);
     const j = Math.min(Math.floor(v), celdasZ - 1);
-    const [aLoLargo, aLoAncho] = [u - i, v - j];
-    const [inicio, final] = [en(i, j), en(i + 1, j + 1)];
+    const aLoLargo = u - i;
+    const aLoAncho = v - j;
+    const inicio = en(i, j);
+    const final = en(i + 1, j + 1);
     // Cada celda son dos triángulos, partidos de noroccidente a suroriente, como los dibuja el piso.
     // Con una superficie curva, los pies se hundirían o quedarían en el aire.
     if (aLoLargo >= aLoAncho) {

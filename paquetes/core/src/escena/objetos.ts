@@ -197,8 +197,12 @@ function crearLote(
   const alPintar = malla.onBeforeRender.bind(malla);
   const alDarSombra = malla.onBeforeShadow.bind(malla);
   const ojo = new Vector3();
+  const anterior = new Vector3(Number.NaN);
   malla.onBeforeRender = (...datos) => {
     ojo.setFromMatrixPosition(datos[2].matrixWorld);
+    const quieto = ojo.equals(anterior);
+    anterior.copy(ojo);
+    if (quieto) return alPintar(...datos);
     usarNivel(({ modelo, sitio, escala }) =>
       escogerNivel(modelo, ojo.distanceTo(sitio) / escala, tactil),
     );
@@ -206,6 +210,7 @@ function crearLote(
   };
   malla.onBeforeShadow = (...datos) => {
     usarNivel(() => NIVEL_DE_SOMBRA);
+    anterior.setScalar(Number.NaN);
     alDarSombra(...datos);
   };
   // Una sola llamada las dibuja todas: ordenarlas por distancia no ahorra nada.

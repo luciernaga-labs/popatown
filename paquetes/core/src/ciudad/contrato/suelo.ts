@@ -208,7 +208,8 @@ export interface Terreno {
 
 /**
  * El piso de una ciudad ya repartido, para no repartirlo en cada visita. Lo arma `recortarPiso`: no se escribe a mano.
- * Guarda solo las formas: el color, la altura y el dibujo de cada zona siguen saliendo de la ciudad.
+ * Guarda solo las formas, y las que ya están en la ciudad solo las nombra: el color, la altura y el dibujo de cada zona
+ * siguen saliendo de ella.
  */
 export interface PisoRecortado {
   /** De dónde sale cada parte y cuántos anillos tiene. Un número es el puesto de la zona en `Ciudad.suelos`. */
@@ -218,6 +219,13 @@ export interface PisoRecortado {
    * o cero si es la que sigue sin usar. Las partes vecinas comparten puntas. Lo escribe `escribirCifras`.
    */
   readonly anillos: string;
+  /**
+   * Cada punta nueva puede estar donde hay otra conocida: una de la ciudad, o la orilla de una calle. Dice cuánto se corre
+   * en esa lista desde la última que se usó, o cero si no se parece a ninguna y va en `puntos`.
+   */
+  readonly nuevas: string;
+  /** De dos en dos: los milímetros que les faltan a las conocidas para ser la punta exacta. */
+  readonly ajustes: string;
   /** De dos en dos: milímetros al oriente y al sur desde la punta de antes. Lo escribe `escribirPartidas`. */
   readonly puntos: readonly [gruesas: string, finas: string];
 }

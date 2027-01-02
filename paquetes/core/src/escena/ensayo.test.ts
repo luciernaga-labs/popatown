@@ -27,7 +27,7 @@ test('el ensayo trae un letrero y una tela', () => {
 
 test('el ensayo trae un árbol, lo macizo, las hojas, alguien y un carrito', () => {
   expect(
-    crearArboles(ciudad, relieve, proyeccion, true, crearBrisa(undefined)).children,
+    crearArboles(ciudad, relieve, proyeccion, true, crearBrisa(undefined)).grupo.children,
   ).toHaveLength(1);
   expect(crearObjetos(ciudad, relieve, proyeccion, true)?.mallas).toHaveLength(2);
   const { gente } = ciudad;
@@ -37,4 +37,9 @@ test('el ensayo trae un árbol, lo macizo, las hojas, alguien y un carrito', () 
     crearGente(una, relieve, proyeccion, true).grupo.children.length;
   expect(mallasDe(sinCarrito)).toBeGreaterThan(1);
   expect(mallasDe(ciudad)).toBe(mallasDe(sinCarrito) + 1);
+});
+
+test('el ensayo trae su piso: publicado, el juego no tiene con qué repartirlo', () => {
+  expect(ciudad.piso).toBeDefined();
+  expect(relieve.partes).toEqual([]);
 });

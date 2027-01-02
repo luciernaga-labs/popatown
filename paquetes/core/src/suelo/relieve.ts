@@ -1,9 +1,10 @@
 import type { Ciudad } from '../ciudad/contrato.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { parteEn } from './nivel.ts';
+import type { ParteDeSuelo } from './parte.ts';
 import { type PuentePuesto, ponerPuentes } from './puentes.ts';
 import { abrirPiso } from './recortado.ts';
-import { type ParteDeSuelo, repartirSuelo } from './repartir.ts';
+import { repartirSuelo } from './repartir.ts';
 import { crearTerreno, type TerrenoPuesto } from './terreno.ts';
 
 /** El piso de la ciudad y a qué altura queda. Nadie más la calcula: así nada se hunde ni flota. */

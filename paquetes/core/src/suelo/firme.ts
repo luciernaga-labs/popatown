@@ -1,7 +1,7 @@
 import type { Punto } from '../mapa/proyeccion.ts';
 import { parteEn } from './nivel.ts';
+import type { ParteDeSuelo } from './parte.ts';
 import type { Relieve } from './relieve.ts';
-import type { ParteDeSuelo } from './repartir.ts';
 
 /** Parte de la velocidad que deja cada piso. En la calzada y el andén, toda. */
 const RITMOS: Partial<Record<ParteDeSuelo['superficie'], number>> = {

@@ -1,4 +1,4 @@
-import type { Ciudad, DibujoPuesto, OrigenDeParte, Suelo, Superficie } from '../ciudad/contrato.ts';
+import type { Ciudad, Suelo, Superficie } from '../ciudad/contrato.ts';
 import { type Caja, cajaDe, seTocan } from '../malla/cajas.ts';
 import {
   type Anillo,
@@ -15,58 +15,24 @@ import {
 } from '../malla/poligonos.ts';
 import type { Proyeccion, Punto } from '../mapa/proyeccion.ts';
 import { agrupar } from './agrupar.ts';
-import { type CotaPuesta, ponerCota } from './cota.ts';
+import {
+  ANCHO_ANDEN,
+  ANCHO_BORDILLO,
+  aspectoDe,
+  HORIZONTE,
+  NIVEL_CALZADA,
+  type ParteDeSuelo,
+  type ParteRepartida,
+  ubicar,
+  type Zona,
+} from './parte.ts';
 
-export interface ParteDeSuelo {
-  readonly superficie: Suelo['superficie'] | 'bordillo' | 'base';
-  /** Contornos y huecos, como los devuelve `malla/poligonos.ts`. */
-  readonly anillos: readonly Anillo[];
-  /** Metros sobre el terreno. Cero si tiene `cota`. */
-  readonly nivel: number;
-  /** Si está, manda sobre el terreno y el nivel. */
-  readonly cota?: CotaPuesta;
-  /** Si falta, es el de su superficie. */
-  readonly color?: number;
-  readonly dibujo?: Omit<DibujoPuesto, 'eje'> & { readonly eje: readonly Punto[] };
-}
-
-/** Recuerda de dónde salió, para poder guardarla sin lo que ya dice la ciudad. */
-export interface ParteRepartida extends ParteDeSuelo {
-  readonly de: OrigenDeParte;
-}
-
-/** Una zona de la ciudad con la altura y el dibujo como llegan en los datos. */
-type Zona = Omit<ParteRepartida, 'dibujo' | 'cota'> & Pick<Suelo, 'cota' | 'dibujo'>;
+export { NIVEL_CALZADA, type ParteDeSuelo };
 
 const tieneAlturaPropia = ({ nivel, cota }: Zona | ParteDeSuelo) =>
   nivel !== 0 || cota !== undefined;
 
-/** Lo que una zona dice de sí misma, sin sus formas. */
-export const aspectoDe = ({ superficie, nivel = 0, cota, color, dibujo }: Suelo) => ({
-  superficie,
-  nivel,
-  ...(cota === undefined ? {} : { cota }),
-  ...(color === undefined ? {} : { color }),
-  ...(dibujo ? { dibujo } : {}),
-});
-
-/** Pone en metros la altura y el dibujo de una zona. */
-export const ubicar = (
-  { dibujo, cota, ...zona }: Zona,
-  proyeccion: Proyeccion,
-): ParteRepartida => ({
-  ...zona,
-  ...(cota === undefined ? {} : { cota: ponerCota(cota, proyeccion) }),
-  ...(dibujo
-    ? { dibujo: { ...dibujo, eje: dibujo.eje?.map(proyeccion.aMetros) ?? HACIA_EL_ORIENTE } }
-    : {}),
-});
-
-/** Medidas en metros, todas estimadas. */
-export const NIVEL_CALZADA = -0.15;
-const ANCHO_BORDILLO = 0.15;
-const ANCHO_ANDEN = 1.5;
-/** Una rendija más angosta entre dos calles es un descuadre del mapa, no un separador. */
+/** Medidas en metros, todas estimadas. Una rendija más angosta entre dos calles es un descuadre del mapa, no un separador. */
 const RENDIJA = 0.6;
 /** Si hasta el muro falta menos que esto, el andén llega a él. */
 const HUECO_HASTA_EL_MURO = 10;
@@ -92,18 +58,6 @@ const HILO = 0.02;
 const DETALLE_CALZADA = 0.05;
 /** El borde de afuera del andén da contra las casas o los lotes: ahí se nota menos. */
 const DETALLE_ANDEN = 0.12;
-const RADIO_BASE = 1500;
-const LADOS_BASE = 48;
-/** Hasta donde llega el piso. */
-export const HORIZONTE: Anillo = Array.from({ length: LADOS_BASE }, (_, i) => {
-  const angulo = (i / LADOS_BASE) * Math.PI * 2;
-  return { x: Math.cos(angulo) * RADIO_BASE, z: Math.sin(angulo) * RADIO_BASE };
-});
-const HACIA_EL_ORIENTE: readonly Punto[] = [
-  { x: 0, z: 0 },
-  { x: 1, z: 0 },
-];
-
 /**
  * Reparte el piso sin que dos partes se monten: así no parpadean. Cada parte toma lo que pide
  * menos lo que ya tomaron las anteriores, y la base se queda con el resto.
