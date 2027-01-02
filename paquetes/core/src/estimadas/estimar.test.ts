@@ -2,18 +2,8 @@ import { expect, test } from 'vitest';
 import type { Ciudad, Edificio, Frente, ReglasDeFachada } from '../ciudad/contrato.ts';
 import { ponerEdificio } from '../edificio/edificio.ts';
 import { Malla } from '../malla/malla.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { crearCiudad, SIN_COLOR } from '../pruebas/ciudad.ts';
+import { cuadrado as caja, crearCiudad, proyeccion, SIN_COLOR } from '../pruebas/ciudad.ts';
 import { estimarFachadas } from './estimar.ts';
-
-const proyeccion = crearProyeccion([0, 0]);
-const caja = (x0: number, z0: number, x1: number, z1: number) =>
-  [
-    { x: x0, z: z0 },
-    { x: x1, z: z0 },
-    { x: x1, z: z1 },
-    { x: x0, z: z1 },
-  ].map(proyeccion.aCoordenada);
 
 const reglas: ReglasDeFachada = {
   semilla: 1,

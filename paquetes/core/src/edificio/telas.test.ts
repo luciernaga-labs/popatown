@@ -1,8 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Edificio, Estilo, Medida, Pieza } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { SIN_COLOR } from '../pruebas/ciudad.ts';
+import { cuadrado, proyeccion, SIN_COLOR } from '../pruebas/ciudad.ts';
 import { ponerEdificio } from './edificio.ts';
 import { ponerTelas } from './telas.ts';
 
@@ -11,8 +10,6 @@ const estilo: Estilo = {
   alturaPiso: 3,
   colores: SIN_COLOR,
 };
-const proyeccion = crearProyeccion([0, 0]);
-const esquina = (x: number, z: number) => proyeccion.aCoordenada({ x, z });
 
 const FILAS: readonly (readonly Medida[])[] = [2, 1.5, 1].map((alto, i) => [
   [0, alto, 1],
@@ -28,7 +25,7 @@ const franja = (i: number, alViento: boolean): Pieza => ({
 
 const casa = (alViento: boolean): Edificio => ({
   id: 'casa',
-  contorno: [esquina(0, 0), esquina(10, 0), esquina(10, 8), esquina(0, 8)],
+  contorno: cuadrado(0, 0, 10, 8),
   fachada: {
     techo: 'plano',
     frentes: [

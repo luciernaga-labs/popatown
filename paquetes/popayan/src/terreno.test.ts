@@ -1,18 +1,11 @@
-import {
-  apoyarCasas,
-  crearProyeccion,
-  crearRelieve,
-  type Punto,
-  reunirEstorbos,
-  rodea,
-  SUBIDA_MAXIMA,
-  vanosDe,
-} from '@popatown/core';
+import { apoyarCasas, type Punto, reunirEstorbos, SUBIDA_MAXIMA, vanosDe } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { PISO as PISO_DE_LA_HERRERIA } from './fachadas/herreria-planta.ts';
 import { PISO_DE_LA_TERRAZA } from './fachadas/negret-planta.ts';
 import { parqueCaldas } from './fachadas/parque-caldas.ts';
 import { popayan } from './index.ts';
+import { proyeccion, relieve } from './pruebas/ciudad.ts';
+import { pisoEn as loQuePisa } from './pruebas/piso.ts';
 import { PISO_DE_LA_BIBLIOTECA } from './suelo/biblioteca.ts';
 import { PISO_DE_LA_IGLESIA } from './suelo/ermita.ts';
 import {
@@ -24,8 +17,6 @@ import {
 } from './suelo/palacio-nacional.ts';
 import { calles, terreno } from './terreno.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
 const apoyos = apoyarCasas(popayan, proyeccion, relieve.terrenoEn);
 
 /** Un punto cada medio metro. */
@@ -253,9 +244,7 @@ test('la subida de la Ermita es solo para caminar, entre andenes más altos', ()
   const [x, z] = [(b.x - a.x) / largo, (b.z - a.z) / largo];
   const pisoEn = (metros: number, alSur: number) => {
     const punto = { x: a.x + x * metros - z * alSur, z: a.z + z * metros + x * alSur };
-    const parte = relieve.partes.find(
-      ({ anillos }) => anillos.filter((anillo) => rodea(anillo, punto)).length % 2 === 1,
-    );
+    const parte = loQuePisa(punto);
     return parte && `${parte.superficie} ${parte.nivel}`;
   };
   // Sin las bocas, que son de las carreras. El andén del sur llega hasta las gradas.

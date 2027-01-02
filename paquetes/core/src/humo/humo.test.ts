@@ -1,8 +1,7 @@
 import { expect, test } from 'vitest';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { proyeccion } from '../pruebas/ciudad.ts';
 import { avivar, BOCANADAS, reunirHumo } from './humo.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
 const plano = { alturaEn: () => 0 };
 const fuente = { id: 'parrilla', en: [0, 0], altura: 0.9, radio: 0.3 } as const;
 

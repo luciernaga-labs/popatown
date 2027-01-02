@@ -1,28 +1,26 @@
 import { expect, test } from 'vitest';
 import type { Cupula } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
+import { proyeccion, SIN_COLOR } from '../pruebas/ciudad.ts';
+import { verticesDe } from '../pruebas/medir.ts';
 import { ponerCupula } from './cupula.ts';
 
 const RADIO = 6;
 const COLOR = 0x0000ff;
-const proyeccion = crearProyeccion([0, 0]);
 
 /** Rumbos en grados de las costillas, donde nacen. */
 function rumbos(costillas: Cupula['costillas']): number[] {
   const malla = new Malla();
-  const colores = { muro: 0, techo: 0, carpinteria: 0, hierro: 0, piedra: 0 };
   const cupula: Cupula = {
     centro: [0, 0],
     radio: RADIO,
     arranque: 10,
     ...(costillas && { costillas }),
   };
-  ponerCupula(malla, cupula, 8, { cielo: 0, suelo: 0, via: 0, ...colores }, proyeccion);
-  const pies = Array.from({ length: malla.posiciones.length / 3 }, (_, i) => i)
-    .filter((i) => (malla.colores[i * 3 + 2] ?? 0) > 0.5)
-    .filter((i) => (malla.posiciones[i * 3 + 1] ?? 0) < 10.1)
-    .map((i) => Math.atan2(malla.posiciones[i * 3 + 2] ?? 0, malla.posiciones[i * 3] ?? 0));
+  ponerCupula(malla, cupula, 8, SIN_COLOR, proyeccion);
+  const pies = verticesDe(malla)
+    .filter(({ y, color }) => color > 127 && y < 10.1)
+    .map(({ x, z }) => Math.atan2(z, x));
   const grados = pies.map((angulo) => Math.round((angulo * 1800) / Math.PI) / 10);
   return [...new Set(grados)].sort((a, b) => a - b);
 }

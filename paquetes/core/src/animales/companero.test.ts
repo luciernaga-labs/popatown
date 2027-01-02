@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { crearChoques } from '../choques/choques.ts';
+import { metrosEntre as lejos } from '../mapa/medir.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import {
   type Acompanante,
@@ -27,7 +28,6 @@ const crear = (muros: readonly Muro[] = [], nivelEn = (_: Punto) => 0): Acompana
     },
   };
 };
-const lejos = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
 const INICIO: Dueno = { x: 0, z: 0, rumbo: 0 };
 
 /** El dueño va por esos puntos a esa rapidez y al final se queda quieto esos segundos. */

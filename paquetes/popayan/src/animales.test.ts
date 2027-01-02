@@ -3,9 +3,8 @@ import {
   bultosDe,
   crearChoques,
   crearMundo,
-  crearProyeccion,
-  crearRelieve,
   dondeEsta,
+  metrosEntre as lejos,
   Malla,
   nivelEn,
   type Punto,
@@ -13,36 +12,19 @@ import {
   poblar,
   poblarAndenes,
   ponerEdificio,
+  RADIO_JUGADOR,
   reunirAnimales,
-  reunirEstorbos,
+  rumboA,
   trazarRutas,
   ubicarCampanas,
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { popayan } from './index.ts';
+import { conTodo, metidoEn } from './pruebas/calle.ts';
+import { proyeccion, relieve } from './pruebas/ciudad.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
 const { partes: suelo } = relieve;
-const { muros, postes, personas, negocios } = reunirEstorbos(popayan, relieve, proyeccion);
-/** Con todos los negocios abiertos y toda la gente. */
-const estorbos = {
-  muros,
-  postes: [...postes, ...personas, ...negocios.flatMap((negocio) => negocio.postes)],
-};
 const animales = reunirAnimales(popayan, suelo, proyeccion, false);
-const lejos = (a: Punto, b: Punto) => Math.hypot(a.x - b.x, a.z - b.z);
-
-const alBorde = (en: Punto) =>
-  Math.min(
-    ...estorbos.postes.map(({ centro, radio }) => lejos(en, centro) - radio),
-    ...estorbos.muros.map(([a, b]) => {
-      const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const parte = ((en.x - a.x) * dx + (en.z - a.z) * dz) / (dx * dx + dz * dz || 1);
-      const t = Math.min(Math.max(parte, 0), 1);
-      return lejos(en, { x: a.x + dx * t, z: a.z + dz * t });
-    }),
-  );
 
 describe('sitios', () => {
   const sitios = [
@@ -54,7 +36,7 @@ describe('sitios', () => {
   ];
 
   test.each(sitios)('$id anda por piso libre y parejo', ({ centro, radio, cuerpo }) => {
-    expect(alBorde(centro)).toBeGreaterThan(radio + cuerpo);
+    expect(-metidoEn(centro, conTodo)).toBeGreaterThan(radio + cuerpo - RADIO_JUGADOR);
     const nivel = nivelEn(suelo, centro);
     for (let i = 0; i < 24; i++) {
       const angulo = (i * Math.PI) / 12;
@@ -100,7 +82,7 @@ test('Francia empieza echada mirando a la calle', () => {
   if (!francia) throw new Error('Falta Francia');
   const [cadera, , cabeza] = bultosDe(francia.andanza, animales.inicio['francia']?.reloj ?? 0);
   if (!cadera || !cabeza) throw new Error('Falta su cuerpo');
-  const rumbo = Math.atan2(cabeza.centro.x - cadera.centro.x, cadera.centro.z - cabeza.centro.z);
+  const rumbo = rumboA(cadera.centro, cabeza.centro);
   expect((rumbo * 180) / Math.PI).toBeCloseTo(69);
 });
 
@@ -137,7 +119,7 @@ function alturasEn(posiciones: readonly number[], { x, z }: Punto): number[] {
 }
 
 test('corriendo diez minutos alrededor del perro, ni se tocan ni se atraviesan', () => {
-  const entorno = { choques: crearChoques(estorbos), animales };
+  const entorno = { choques: crearChoques(conTodo), animales };
   const [perro] = animales.perros;
   if (!perro) throw new Error('Falta el perro');
   let mundo = crearMundo(popayan, entorno);
@@ -147,9 +129,8 @@ test('corriendo diez minutos alrededor del perro, ni se tocan ni se atraviesan',
   let anduvo = 0;
   let antes = mundo.animales[perro.id]?.reloj ?? 0;
   for (let i = 0; i < 36_000; i++) {
-    const { x, z } = mundo.jugador;
     // Va siempre hacia el perro, con un desvío que cambia: lo rodea, se le para delante y a ratos se va.
-    const hacia = Math.atan2(centro.x - x, z - centro.z) + Math.sin(i * 0.013) * 1.4;
+    const hacia = rumboA(mundo.jugador, centro) + Math.sin(i * 0.013) * 1.4;
     const seVa = i % 1800 > 900;
     const rumbo = hacia + (seVa && lejos(centro, mundo.jugador) < 6 ? Math.PI : 0);
     const orden = { adelante: i % 700 < 500 ? 1 : 0, lado: 0, rumbo, correr: i % 1400 < 700 };

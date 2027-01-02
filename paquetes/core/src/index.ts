@@ -151,6 +151,7 @@ export { Malla, sumar, type Vector } from './malla/malla.ts';
 export { engrosar, restar, rodea } from './malla/poligonos.ts';
 export { ubicarCampanas } from './mapa/campanas.ts';
 export { type Dato, escribirMapa, leerMapa, type MapaLiviano } from './mapa/liviano.ts';
+export { metrosALinea, metrosEntre, rumboA } from './mapa/medir.ts';
 export { ALCANCE_DE_LA_VISTA } from './mapa/mirada.ts';
 export { crearProyeccion, type Punto } from './mapa/proyeccion.ts';
 export {
@@ -169,7 +170,7 @@ export { ponerEn, solidosDe } from './objetos/solidos.ts';
 export { abrirCalles } from './suelo/abrir-calles.ts';
 export { enderezarCalles } from './suelo/enderezar.ts';
 export { crearFirme } from './suelo/firme.ts';
-export { nivelEn } from './suelo/nivel.ts';
+export { nivelEn, parteEn } from './suelo/nivel.ts';
 export { abrirPiso, recortarPiso } from './suelo/recortado.ts';
 export { crearRelieve, pieDeArbol } from './suelo/relieve.ts';
 export { type ParteDeSuelo, repartirSuelo } from './suelo/repartir.ts';

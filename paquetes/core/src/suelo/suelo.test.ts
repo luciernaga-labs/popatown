@@ -12,6 +12,7 @@ import {
   unir,
 } from '../malla/poligonos.ts';
 import { crearCiudad, cuadrado, en, proyeccion } from '../pruebas/ciudad.ts';
+import { areaDe as area } from '../pruebas/medir.ts';
 import { NIVEL_CALZADA, type ParteDeSuelo, repartirSuelo } from './repartir.ts';
 import { empezarSuelo, ponerSuelo } from './suelo.ts';
 import { crearTerreno } from './terreno.ts';
@@ -48,8 +49,6 @@ const ciudad = crearCiudad({
   ],
 });
 const partes = repartirSuelo(ciudad, proyeccion);
-const area = (anillos: readonly Anillo[]) =>
-  anillos.reduce((suma, anillo) => suma + giro(anillo) / 2, 0);
 const zona = (cumple: (parte: ParteDeSuelo) => boolean) =>
   unir(partes.filter(cumple).flatMap(({ anillos }) => anillos));
 const cruce = (a: readonly Anillo[], b: readonly Anillo[]) => area(a) - area(restar(a, b));

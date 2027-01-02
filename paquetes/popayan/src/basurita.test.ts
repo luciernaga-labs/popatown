@@ -1,20 +1,9 @@
-import {
-  arrastrar,
-  crearChoques,
-  crearProyeccion,
-  crearRelieve,
-  regar,
-  reunirEstorbos,
-  rodea,
-  soploEn,
-} from '@popatown/core';
+import { arrastrar, regar, rodea, soploEn } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { basurita } from './basurita.ts';
 import { popayan } from './index.ts';
-
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
-const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion));
+import { choques } from './pruebas/calle.ts';
+import { proyeccion, relieve } from './pruebas/ciudad.ts';
 
 test('cada reguero nace en un sitio despejado', () => {
   for (const { id, en } of basurita.regueros) {

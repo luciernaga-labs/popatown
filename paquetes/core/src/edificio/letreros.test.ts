@@ -1,12 +1,11 @@
 import { expect, test } from 'vitest';
 import type { Detalle, Edificio, Estilo, Rumbo } from '../ciudad/contrato.ts';
 import { Malla } from '../malla/malla.ts';
-import { crearProyeccion } from '../mapa/proyeccion.ts';
-import { SIN_COLOR } from '../pruebas/ciudad.ts';
+import { cuadrado, proyeccion, SIN_COLOR } from '../pruebas/ciudad.ts';
+import { verticesDe } from '../pruebas/medir.ts';
 import { ponerEdificio } from './edificio.ts';
 import { acomodar, armarLetreros, letrerosDe, MAYUSCULA } from './letreros.ts';
 
-const proyeccion = crearProyeccion([0, 0]);
 const estilo: Estilo = {
   pisosPorDefecto: 2,
   alturaPiso: 4,
@@ -25,22 +24,15 @@ const letrero = {
 /** Un cuadrado de 10 m con el centro en el origen. */
 const casa = (mira: Rumbo, detalles: readonly Detalle[]): Edificio => ({
   id: 'casa',
-  contorno: [
-    [-5, -5],
-    [5, -5],
-    [5, 5],
-    [-5, 5],
-  ].map(([x = 0, z = 0]) => proyeccion.aCoordenada({ x, z })),
+  contorno: cuadrado(-5, -5, 5, 5),
   fachada: { techo: 'plano', frentes: [{ mira, pisos: [], detalles }] },
 });
 
 /** Las puntas del cuadro de un letrero, con lo que lee cada una en la imagen. */
 function armar(mira: Rumbo, detalle: Detalle) {
   const { malla, uv } = armarLetreros(letrerosDe(casa(mira, [detalle]), estilo, proyeccion));
-  return Array.from({ length: malla.posiciones.length / 3 }, (_, i) => ({
-    x: malla.posiciones[i * 3] ?? 0,
-    y: malla.posiciones[i * 3 + 1] ?? 0,
-    z: malla.posiciones[i * 3 + 2] ?? 0,
+  return verticesDe(malla).map((vertice, i) => ({
+    ...vertice,
     u: uv[i * 2] ?? 0,
     v: uv[i * 2 + 1] ?? 0,
   }));

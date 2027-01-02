@@ -1,16 +1,7 @@
-import {
-  avanzar,
-  crearArriba,
-  crearChoques,
-  crearMundo,
-  crearProyeccion,
-  crearRelieve,
-  type Mundo,
-  type Punto,
-  reunirEstorbos,
-} from '@popatown/core';
+import type { Punto } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
-import { popayan } from '../index.ts';
+import { alturasDe, caminar, saltoMayor } from '../pruebas/calle.ts';
+import { p, relieve } from '../pruebas/ciudad.ts';
 import {
   ARCOS,
   CUSTODIA,
@@ -20,37 +11,6 @@ import {
   medirEje,
   RIO,
 } from './humilladero.ts';
-
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
-const entorno = {
-  choques: crearChoques(reunirEstorbos(popayan, relieve, proyeccion)),
-  arriba: crearArriba(relieve),
-};
-const inicio = crearMundo(popayan);
-
-/** Va derecho de punto en punto, corriendo. Devuelve cada paso hasta llegar o hasta quedarse atascado. */
-function caminar([salida, ...paradas]: readonly Punto[]) {
-  if (!salida) throw new Error('Falta de dónde sale');
-  let mundo: Mundo = { ...inicio, jugador: { ...salida, rumbo: 0 } };
-  const pasos = [mundo.jugador];
-  for (const parada of paradas) {
-    const falta = () => Math.hypot(parada.x - mundo.jugador.x, parada.z - mundo.jugador.z);
-    const tope = (falta() / 5.25) * 60 * 1.6 + 120;
-    for (let i = 0; i < tope && falta() > 0.4; i++) {
-      const { x, z } = mundo.jugador;
-      const rumbo = Math.atan2(parada.x - x, z - parada.z);
-      mundo = avanzar(mundo, { adelante: 1, lado: 0, rumbo, correr: true }, entorno);
-      pasos.push(mundo.jugador);
-    }
-    if (falta() > 0.4) return { llega: false, pasos };
-  }
-  return { llega: true, pasos };
-}
-const pies = (jugador: Mundo['jugador']) => relieve.alturaEn(jugador, jugador.arriba);
-const saltoMayor = (pasos: readonly Mundo['jugador'][]) =>
-  Math.max(...pasos.slice(1).map((paso, i) => Math.abs(pies(paso) - pies(pasos[i] ?? paso))));
-const p = (x: number, z: number): Punto => ({ x, z });
 
 const sobre = (eje: Eje, afuera: readonly [Punto, Punto]) => [
   afuera[0],
@@ -69,9 +29,9 @@ describe.each(Object.entries(PUENTES))('el puente: %s', (_, { eje, ruta }) => {
   ])('se cruza de punta a punta %s', (_, puntos) => {
     const { llega, pasos } = caminar(puntos);
     expect(llega).toBe(true);
-    expect(saltoMayor(pasos)).toBeLessThan(0.3);
+    expect(saltoMayor(alturasDe(pasos))).toBeLessThan(0.3);
     const { largo } = medirEje(eje);
-    const encima = pasos.filter(({ arriba }) => arriba);
+    const encima = pasos.filter(({ jugador }) => jugador.arriba);
     expect(encima.length / 60).toBeGreaterThan((largo / 5.25) * 0.8);
   });
 
@@ -86,11 +46,11 @@ describe.each(Object.entries(PUENTES))('el puente: %s', (_, { eje, ruta }) => {
           en(largo * parte),
         ]);
         expect(llega).toBe(true);
-        expect(pasos.at(-1)?.arriba).toBe(true);
+        expect(pasos.at(-1)?.jugador.arriba).toBe(true);
         const afuera = en(largo * parte, lado);
         const salto = caminar([punta ?? p(0, 0), ...ruta.slice(1, 2), en(largo * parte), afuera]);
         expect(salto.llega).toBe(false);
-        expect(salto.pasos.at(-1)?.arriba).toBe(true);
+        expect(salto.pasos.at(-1)?.jugador.arriba).toBe(true);
       }
     }
   });
@@ -111,7 +71,7 @@ describe('por debajo y alrededor', () => {
     const cerrados = libres.filter(({ desde, hasta }) => {
       const s = (enZ(desde) + enZ(hasta)) / 2;
       const { llega, pasos } = caminar([en(s, -6), en(s, 6)]);
-      return !llega || pasos.some(({ arriba }) => arriba);
+      return !llega || pasos.some(({ jugador }) => jugador.arriba);
     });
     expect(cerrados).toEqual([]);
   });
@@ -184,8 +144,8 @@ describe('por debajo y alrededor', () => {
   ])('se baja y se sube por %s', (_, ruta) => {
     for (const puntos of [ruta, ruta.toReversed()]) {
       const { llega, pasos } = caminar(puntos);
-      expect(llega, JSON.stringify(pasos.at(-1))).toBe(true);
-      expect(saltoMayor(pasos)).toBeLessThan(0.4);
+      expect(llega, JSON.stringify(pasos.at(-1)?.jugador)).toBe(true);
+      expect(saltoMayor(alturasDe(pasos))).toBeLessThan(0.4);
     }
   });
 

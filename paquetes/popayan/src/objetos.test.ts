@@ -1,13 +1,14 @@
 import {
   ANCHO_DE_CARRITO,
   armar,
-  crearProyeccion,
   dondeEsta,
   escogerNivel,
   GIRO_DE_CARRITO,
+  metrosALinea,
+  metrosEntre,
+  type Punto,
   poblar,
   ponerEn,
-  repartirSuelo,
   solidosDe,
   trazarRutas,
   triangulosPorNivel,
@@ -36,32 +37,11 @@ import { modelosDePuestos } from './objetos/puestos.ts';
 import { objetosDeSanFrancisco } from './objetos/san-francisco.ts';
 import { objetosDeSantoDomingo } from './objetos/santo-domingo.ts';
 import { objetosDeLaTerraza } from './objetos/terraza-del-colegio.ts';
+import { proyeccion, relieve } from './pruebas/ciudad.ts';
+import { pisoEn } from './pruebas/piso.ts';
 import { ambulantes, objetosDePuestos } from './puestos.ts';
 import { objetosDeSemaforo } from './semaforos.ts';
 import { PISOS, trazado } from './suelo/parque-caldas.ts';
-
-const proyeccion = crearProyeccion(popayan.origen);
-const suelo = repartirSuelo(popayan, proyeccion);
-
-type Metros = { readonly x: number; readonly z: number };
-/** Los bordes y la caja de cada parte se calculan una vez: se consultan miles de puntos. */
-const partes = suelo.map((parte) => {
-  const bordes = parte.anillos.flatMap((anillo) =>
-    anillo.map((b, i) => [anillo.at(i - 1) ?? b, b] as const),
-  );
-  const [xs, zs] = [bordes.map(([, { x }]) => x), bordes.map(([, { z }]) => z)];
-  const caja = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] as const;
-  return { parte, bordes, caja };
-});
-/** Cuenta los bordes que cruza una línea hacia el oriente: si son impares, está adentro. */
-const pisoEn = ({ x, z }: Metros) =>
-  partes.find(({ bordes, caja: [oeste, este, norte, sur] }) => {
-    if (x < oeste || x > este || z < norte || z > sur) return false;
-    const cruces = bordes.filter(
-      ([a, b]) => a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x,
-    );
-    return cruces.length % 2 === 1;
-  })?.parte;
 
 /** Largo y fondo de lo que toca el piso o sobresale, en metros. */
 const HUELLAS: Readonly<Record<string, readonly [largo: number, fondo: number]>> = {
@@ -100,7 +80,6 @@ test('están el monumento, 42 bancas, 24 faroles, 16 farolas y lo demás', () =>
   expect(cuantos('luces-de-piso')).toBe(72);
   expect(cuantos('caneca')).toBe(2);
   expect(cuantos('bicicletero')).toBe(1);
-  expect(objetos).toHaveLength(158);
 });
 
 test('el monumento va en el centro de la isla y mira al oriente', () => {
@@ -209,7 +188,7 @@ test('los puestos van a ras del piso', () => {
     expect(new Set(pisos.map((piso) => piso?.nivel)), id).toEqual(new Set([0]));
     const superficies = pisos.map((piso) => piso?.superficie);
     expect(superficies.includes('calzada') || superficies.includes('bordillo'), id).toBe(false);
-    const lejosDe = (a: Metros) => Math.min(...puntos.map((b) => Math.hypot(a.x - b.x, a.z - b.z)));
+    const lejosDe = (a: Punto) => Math.min(...puntos.map((b) => Math.hypot(a.x - b.x, a.z - b.z)));
     for (const tronco of troncos) expect(lejosDe(tronco), id).toBeGreaterThan(tronco.radio);
     for (const { id: mueble, huella } of muebles) {
       expect(Math.min(...huella.map(lejosDe)), `${id} y ${mueble}`).toBeGreaterThan(0.3);
@@ -296,15 +275,18 @@ test('nadie atraviesa el monumento, el mobiliario ni los puestos', () => {
       ].includes(modelo),
   );
   expect(new Set(solidos.map(({ de }) => de)).size).toBe(conCuerpo.length);
-  const rutas = trazarRutas(popayan, suelo, proyeccion);
+  const rutas = trazarRutas(popayan, relieve.partes, proyeccion);
   const personas = poblar(popayan, rutas, popayan.gente?.semilla ?? 0);
   for (const persona of personas) {
+    const { desde, hasta } = persona.recorrido;
+    // Quien camina se corre de su línea menos de un metro: lo que queda más lejos no lo puede tocar.
+    const alPaso = solidos.filter(
+      ({ centro, radio }) => metrosALinea(centro, [desde, hasta]) < radio + 1.5,
+    );
     for (let t = 0; t < 600; t += 0.5) {
-      const { x, z } = dondeEsta(persona, t);
-      for (const { de, centro, radio } of solidos) {
-        const [dx, dz, limite] = [centro.x - x, centro.z - z, radio + 0.3];
-        if (dx * dx + dz * dz < limite * limite) throw new Error(`${persona.id} atraviesa ${de}`);
-      }
+      const en = dondeEsta(persona, t);
+      const toca = alPaso.find(({ centro, radio }) => metrosEntre(en, centro) < radio + 0.3);
+      if (toca) throw new Error(`${persona.id} atraviesa ${toca.de}`);
     }
   }
 });

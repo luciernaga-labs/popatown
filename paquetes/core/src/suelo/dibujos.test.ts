@@ -57,7 +57,10 @@ describe.each(Object.entries(DIBUJOS))('%s', (_, dibujo) => {
   const muestra = pintarDibujo(dibujo, LADO);
 
   test('sale igual cada vez', () => {
-    expect(pintarDibujo(dibujo, LADO)).toEqual(muestra);
+    const { datos, ...otra } = pintarDibujo(dibujo, LADO);
+    expect(otra).toEqual({ ...muestra, datos: undefined });
+    // Comparados con `toEqual`, si no son iguales Vitest tarda minutos en escribir la diferencia.
+    expect(datos.findIndex((dato, i) => dato !== muestra.datos[i])).toBe(-1);
   });
 
   test('se repite sin que se note dónde', () => {

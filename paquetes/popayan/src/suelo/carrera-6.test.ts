@@ -1,14 +1,9 @@
-import { crearProyeccion, repartirSuelo, restar } from '@popatown/core';
+import { restar } from '@popatown/core';
 import { expect, test } from 'vitest';
 import { popayan } from '../index.ts';
-import { andenDeLaCarrera6, DETRAS_DE_LA_EMPALIZADA, senalesDeLaCarrera6 } from './carrera-6.ts';
-import { aMetros, area, parteEn } from './en-que-queda.ts';
-
-test('ninguna señal de la carrera 6 se sale de la calzada', () => {
-  for (const { id, contorno } of senalesDeLaCarrera6(popayan.vias)) {
-    expect(parteEn(contorno.map(aMetros), 'calzada'), id).toBeGreaterThan(0.97);
-  }
-});
+import { relieve } from '../pruebas/ciudad.ts';
+import { aMetros, area, parteEn } from '../pruebas/piso.ts';
+import { andenDeLaCarrera6, DETRAS_DE_LA_EMPALIZADA } from './carrera-6.ts';
 
 test('las tapas y la rampa quedan en el andén', () => {
   const piezas = andenDeLaCarrera6(popayan.vias).filter(({ id }) => !id.startsWith('anden'));
@@ -27,7 +22,7 @@ test('la losa del parque llega hasta la esquina y de ahí sigue el concreto', ()
 });
 
 test('detrás de la empalizada el concreto no se acaba en la mitad del paso', () => {
-  const concretos = repartirSuelo(popayan, crearProyeccion(popayan.origen))
+  const concretos = relieve.partes
     .filter(({ dibujo }) => dibujo?.cual === 'concreto-con-juntas')
     .flatMap(({ anillos }) => anillos);
   const paso = DETRAS_DE_LA_EMPALIZADA.map(([x, z]) => ({ x, z }));

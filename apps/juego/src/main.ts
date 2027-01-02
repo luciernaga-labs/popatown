@@ -193,7 +193,7 @@ function ponerClima(): void {
     const llueve = clima.lluvia > 0;
     escena.ponerTiempo(llueve && seco ? SECO : clima);
     sinLluvia.hidden = !llueve;
-    sinLluvia.textContent = seco ? 'Poner la lluvia' : 'Quitar la lluvia';
+    sinLluvia.textContent = `${seco ? 'Poner' : 'Quitar'} la lluvia`;
     creditoDelClima.hidden = clima.de === 'nadie';
     if (clima.de === 'nadie') return;
     const { texto, enlace } = CREDITOS_DEL_CLIMA[clima.de];
@@ -282,7 +282,7 @@ function deHoy(ahora: Date): Ciudad {
 }
 
 function nombrarCompanero(): void {
-  companero.textContent = conSirio ? 'Ir sin Sirio' : 'Ir con Sirio';
+  companero.textContent = `Ir ${conSirio ? 'sin' : 'con'} Sirio`;
 }
 
 function mostrar(): void {

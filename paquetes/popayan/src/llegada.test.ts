@@ -1,23 +1,21 @@
 import {
   buscarLlegada,
   type Coordenada,
-  crearArriba,
   crearChoques,
   crearMundo,
-  crearProyeccion,
-  crearRelieve,
   crearUbicar,
+  metrosEntre,
   type Punto,
   RADIO_JUGADOR,
   reunirEstorbos,
 } from '@popatown/core';
 import { describe, expect, test } from 'vitest';
 import { popayan } from './index.ts';
+import { arriba } from './pruebas/calle.ts';
+import { p, proyeccion, relieve } from './pruebas/ciudad.ts';
 
-const proyeccion = crearProyeccion(popayan.origen);
-const relieve = crearRelieve(popayan, proyeccion);
+/** Como cuando puede llover: la gente quieta también se va. */
 const choques = crearChoques(reunirEstorbos(popayan, relieve, proyeccion, true));
-const arriba = crearArriba(relieve);
 const ubicar = crearUbicar(popayan, proyeccion);
 
 const llegar = (desde: Coordenada, giro = 90, porEncima = false) =>
@@ -35,10 +33,8 @@ const centroDe = (id: string): Punto => {
   const suma = (eje: 'x' | 'z') => puntos.reduce((total, punto) => total + punto[eje], 0);
   return { x: suma('x') / puntos.length, z: suma('z') / puntos.length };
 };
-const metros = (a: Coordenada, b: Coordenada) => {
-  const [p, q] = [proyeccion.aMetros(a), proyeccion.aMetros(b)];
-  return Math.hypot(p.x - q.x, p.z - q.z);
-};
+const metros = (a: Coordenada, b: Coordenada) =>
+  metrosEntre(proyeccion.aMetros(a), proyeccion.aMetros(b));
 
 describe('entrar por un enlace', () => {
   test('un sitio libre queda igual, con su mirada', () => {
@@ -122,13 +118,13 @@ describe('los lugares', () => {
   });
 
   test('todos se alcanzan a oír desde algún sitio de la ciudad', () => {
-    const oidos = new Set<string | undefined>();
+    const faltan = new Set((popayan.lugares ?? []).map((lugar) => lugar.nombre));
     for (let x = -440; x <= 800; x += 4) {
       for (let z = -510; z <= 380; z += 4) {
-        if (choques.cabe({ x, z }, RADIO_JUGADOR)) oidos.add(nombre(x, z));
+        const suyo = nombre(x, z) ?? '';
+        if (faltan.has(suyo) && choques.cabe(p(x, z), RADIO_JUGADOR)) faltan.delete(suyo);
       }
     }
-    const faltan = (popayan.lugares ?? []).filter((lugar) => !oidos.has(lugar.nombre));
-    expect(faltan.map((lugar) => lugar.nombre)).toEqual([]);
+    expect([...faltan]).toEqual([]);
   });
 });
