@@ -1,6 +1,7 @@
 import './otros.css';
 import type { Escena } from '@popatown/core/escena';
 import { leerPresentacion } from '../servidor/apodo.ts';
+import { decirConmigo, decirCuantos, pedirCuantos } from './cuantos.ts';
 import { crearFicha, ENTRE_MIS_SALUDOS } from './ficha.ts';
 import { crear, crearBoton } from './panel.ts';
 import { crearPerfil } from './perfil.ts';
@@ -47,17 +48,25 @@ export function verOtros(escena: Ciudad, creditos: HTMLElement, vestidor: HTMLEl
     const recado = turno.decir(aPie ? crearPaso(desde, giro, arriba) : null, performance.now());
     if (recado) conexion.mandar(recado);
   };
-  const sinSala = crear('p', { id: 'sin-sala' });
+  const sinSala = crear('p', { id: 'sin-sala', className: 'letrero' });
   sinSala.role = 'status';
+  const conCuantos = crear('p', { id: 'con-cuantos', className: 'letrero' });
+  const ponerCuantos = () => {
+    conCuantos.textContent = decirConmigo(turno.cuantos);
+  };
   /** Una vez por cada caída, y no en cada intento. */
   let seDijo = false;
   const conexion = crearConexion({
     alOir(recado) {
       if (recado.tipo === 'estan') seDijo = false;
       aplicar(turno.oir(recado));
+      ponerCuantos();
       contar();
     },
-    alCaerse: () => aplicar(turno.soltar()),
+    alCaerse() {
+      aplicar(turno.soltar());
+      ponerCuantos();
+    },
     alNoEntrar() {
       if (seDijo) return;
       seDijo = true;
@@ -81,10 +90,15 @@ export function verOtros(escena: Ciudad, creditos: HTMLElement, vestidor: HTMLEl
       aplicar(turno.repasar());
     },
   });
-  const tarjeta = crearTarjeta(perfil, {
+  const tarjeta = crearTarjeta(perfil, vestidor, {
     alEntrar: () => entrar(),
     alIrSolo: () => entrar(),
     alMostrar: () => aplicar(turno.repasar()),
+    // Ya adentro lo dice la conexión: no hace falta preguntar, y la cuenta del sitio lo incluiría a uno.
+    async contar() {
+      if (perfil.presentacion && !perfil.solo) return decirConmigo(turno.cuantos);
+      return decirCuantos(await pedirCuantos());
+    },
   });
   const boton = crearBoton('', () => {
     invitacion.hidden = true;
@@ -94,13 +108,13 @@ export function verOtros(escena: Ciudad, creditos: HTMLElement, vestidor: HTMLEl
   });
   const invitacion = crear(
     'section',
-    { className: 'panel', hidden: true },
+    { className: 'panel suelto', hidden: true },
     crear('p', {}, '¿Quieres ver a quienes están caminando por aquí?'),
     crear(
       'div',
       { className: 'botones' },
       crearBoton('Ponerme un apodo', () => boton.click(), 'principal'),
-      crearBoton('Seguir solo', () => {
+      crearBoton('Ir solo', () => {
         perfil.irSolo();
         entrar();
       }),
@@ -120,7 +134,7 @@ export function verOtros(escena: Ciudad, creditos: HTMLElement, vestidor: HTMLEl
   const nombre = crear('b');
   const aviso = crear(
     'p',
-    { id: 'aviso-persona', hidden: true },
+    { id: 'aviso-persona', className: 'letrero', hidden: true },
     crear('span', { className: 'con-teclas' }, crear('kbd', {}, 'F'), ' para ver a '),
     crear('span', { className: 'con-dedos' }, 'Toca a '),
     nombre,
@@ -148,7 +162,7 @@ export function verOtros(escena: Ciudad, creditos: HTMLElement, vestidor: HTMLEl
   });
 
   creditos.prepend(boton);
-  creditos.before(aviso, sinSala, invitacion, tarjeta.elemento, ficha.elemento);
+  creditos.before(aviso, sinSala, conCuantos, invitacion, tarjeta.elemento, ficha.elemento);
   // El personaje viaja al entrar: si escogió otro, sale y vuelve, como al cambiar de apodo.
   vestidor.addEventListener('toggle', () => {
     const cerrado = !vestidor.matches(':popover-open');
@@ -157,7 +171,7 @@ export function verOtros(escena: Ciudad, creditos: HTMLElement, vestidor: HTMLEl
   // En celular los créditos van arriba y ocupan de uno a tres renglones.
   new ResizeObserver(() => {
     const { bottom } = creditos.getBoundingClientRect();
-    for (const elemento of [sinSala, invitacion, tarjeta.elemento, ficha.elemento]) {
+    for (const elemento of [sinSala, invitacion, ficha.elemento]) {
       elemento.style.setProperty('--bajo-creditos', `${bottom}px`);
     }
   }).observe(creditos);

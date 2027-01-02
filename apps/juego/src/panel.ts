@@ -1,3 +1,5 @@
+import './panel.css';
+
 /** Un elemento con sus propiedades y lo que lleva adentro. Los textos entran como texto, nunca como HTML. */
 export function crear<Cual extends keyof HTMLElementTagNameMap>(
   cual: Cual,

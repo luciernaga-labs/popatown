@@ -15,7 +15,12 @@ interface Contexto {
   waitUntil(tarea: Promise<unknown>): void;
   /** Lo que sale de `entrada.ts`. */
   readonly exports: {
-    readonly Sala: { getByName(nombre: string): { fetch(pedido: Request): Promise<Response> } };
+    readonly Sala: {
+      getByName(nombre: string): {
+        fetch(pedido: Request): Promise<Response>;
+        cuantos(): Promise<number>;
+      };
+    };
   };
 }
 
@@ -32,10 +37,13 @@ const PACIENCIA = 3000;
 /** Segundos que dura guardado: más que los 90 minutos en que un dato todavía sirve. */
 const SE_GUARDA = 2 * 3600;
 
+/** Segundos que se repite la misma cuenta de personas: así muchas visitas juntas despiertan la sala una sola vez. */
+const CUENTA = 15;
+
 /** Una sola para todos. */
 const SALA = 'popayan';
 
-/** Responde `/tiempo` y `/sala`. A las fuentes les llega siempre la misma pregunta, sin nada de quien visita. */
+/** Responde `/tiempo`, `/sala` y `/cuantos`. A las fuentes les llega siempre la misma pregunta, sin nada de quien visita. */
 export default {
   async fetch(
     pedido: Request,
@@ -44,12 +52,11 @@ export default {
   ): Promise<Response> {
     const { origin, pathname } = new URL(pedido.url);
     if (pathname === '/sala' && OTROS) return entrarALaSala(pedido, origin, contexto);
-    if (pathname === '/sala') return new Response(null, { status: 404 });
+    if (pathname === '/cuantos' && OTROS) return contar(pedido, `${origin}/cuantos`, contexto);
+    if (pathname === '/sala' || pathname === '/cuantos') return new Response(null, { status: 404 });
     // El resto son direcciones que no existen: que respondan igual que siempre.
     if (pathname !== '/tiempo') return ARCHIVOS.fetch(pedido);
-    if (pedido.method !== 'GET') {
-      return new Response(null, { status: 405, headers: { Allow: 'GET' } });
-    }
+    if (pedido.method !== 'GET') return soloGet();
     return Response.json(await traerClima(`${origin}/tiempo`, contexto), {
       headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
     });
@@ -67,6 +74,25 @@ async function entrarALaSala(
   }
   if (pedido.headers.get('Origin') !== origen) return new Response(null, { status: 403 });
   return Sala.getByName(SALA).fetch(pedido);
+}
+
+const soloGet = () => new Response(null, { status: 405, headers: { Allow: 'GET' } });
+
+/** Cuántas personas hay en la sala: un número, sin nada de nadie ni de quien pregunta. */
+async function contar(pedido: Request, clave: string, contexto: Contexto): Promise<Response> {
+  if (pedido.method !== 'GET') return soloGet();
+  const cache = await caches.open('cuantos').catch(() => undefined);
+  const guardada = await cache?.match(clave).catch(() => undefined);
+  if (guardada) return guardada;
+  const cuantos = await contexto.exports.Sala.getByName(SALA)
+    .cuantos()
+    .catch(() => undefined);
+  if (cuantos === undefined) return new Response(null, { status: 503 });
+  const respuesta = Response.json(cuantos, {
+    headers: { 'Cache-Control': `max-age=${CUENTA}`, 'X-Content-Type-Options': 'nosniff' },
+  });
+  if (cache) contexto.waitUntil(cache.put(clave, respuesta.clone()).catch(() => undefined));
+  return respuesta;
 }
 
 async function traerClima(clave: string, contexto: Contexto): Promise<Clima> {

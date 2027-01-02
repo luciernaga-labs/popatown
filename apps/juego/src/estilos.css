@@ -1,3 +1,10 @@
+:root {
+  /* Gruesas y angostas, de las que ya trae cada sistema: Apple, Android y Windows. */
+  --titular:
+    "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, Impact, "Arial Narrow",
+    sans-serif;
+}
+
 html,
 body {
   height: 100%;
@@ -23,39 +30,215 @@ body {
   touch-action: none;
 }
 
-/* Tapa la ciudad mientras se arma. Los créditos quedan encima y sí responden. */
+/* Tapa la ciudad mientras se arma. */
 #portada {
   position: fixed;
   inset: 0;
-  display: grid;
-  gap: 20px;
-  align-content: center;
-  justify-items: center;
-  padding: 24px;
-  background: #f8f6f1;
-  color: #5a4034;
-  font-size: 16px;
-  text-align: center;
+  z-index: 2;
+  overflow: hidden;
+  background: #171f4a;
+  color: #fff;
+  font:
+    500 16px / 1.4 "Avenir Next",
+    system-ui,
+    sans-serif;
   touch-action: none;
+}
+
+#portada img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+#portada img.llego {
+  opacity: 1;
+}
+
+/* Para que el texto se lea sobre cualquier imagen. */
+#portada::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgb(10 12 32 / 72%),
+    rgb(10 12 32 / 30%) 34%,
+    rgb(10 12 32 / 10%) 50%,
+    rgb(10 12 32 / 88%) 80%,
+    rgb(10 12 32 / 96%)
+  );
+  content: "";
+}
+
+/* A lo ancho, el texto va a la izquierda: lo demás de la imagen queda limpio. */
+@media (orientation: landscape) {
+  #portada::after {
+    background:
+      linear-gradient(90deg, rgb(10 12 32 / 74%) 25%, rgb(10 12 32 / 0%) 70%),
+      linear-gradient(rgb(10 12 32 / 0%) 55%, rgb(10 12 32 / 88%));
+  }
+}
+
+#portada > :is(.titular, .pie) {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 26px);
+  left: calc(env(safe-area-inset-left) + 26px);
+  z-index: 1;
 }
 
 #portada p {
   margin: 0;
-  font-size: clamp(44px, 9vw, 72px);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+}
+
+#portada .titular {
+  font-family: var(--titular);
+  font-size: 38px;
+  font-synthesis: none;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+#portada > .titular {
+  top: calc(env(safe-area-inset-top) + min(58px, 6dvh));
+  font-size: min(21.5vw, 21dvh, 170px);
+  line-height: 0.86;
+}
+
+#portada .pie {
+  bottom: calc(env(safe-area-inset-bottom) + min(40px, 6dvh));
+  text-wrap: balance;
+}
+
+#portada .pie .titular {
+  margin-bottom: 8px;
+}
+
+#portada .barra {
+  position: relative;
+  height: 4px;
+  margin-top: 24px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 25%);
 }
 
 #portada progress {
-  width: min(280px, 70vw);
-  height: 16px;
-  accent-color: #8c3f26;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  appearance: none;
+  background: none;
+  color: #fff;
+}
+
+#portada progress::-webkit-progress-bar {
+  background: none;
+}
+
+#portada progress::-webkit-progress-value {
+  background: #fff;
+}
+
+#portada progress::-moz-progress-bar {
+  background: #fff;
+}
+
+#portada progress:indeterminate::-moz-progress-bar {
+  background: none;
+}
+
+/* Mientras baja no se sabe cuánto falta: va y viene, sin decir un número. Con `translate` sigue aunque la página
+   esté ocupada. */
+#portada .barra:has(:indeterminate)::after {
+  position: absolute;
+  inset: 0 70% 0 0;
+  background: #fff;
+  content: "";
+  animation: buscar 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes buscar {
+  to {
+    translate: 233.4%;
+  }
+}
+
+#portada.se-va {
+  pointer-events: none;
+  animation: abrirse 0.9s ease-in forwards;
+}
+
+#portada.se-va img {
+  animation: acercarse 0.9s ease-in forwards;
+}
+
+@keyframes abrirse {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes acercarse {
+  to {
+    scale: 1.06;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #portada img {
+    transition: none;
+  }
+
+  #portada .barra:has(:indeterminate)::after {
+    right: 0;
+    opacity: 0.5;
+    animation: none;
+  }
 }
 
 @media (scripting: none) {
-  #portada progress {
+  #portada .barra {
     display: none;
+  }
+}
+
+/* Lo que se lee encima del juego. Dónde va cada uno, abajo. */
+.letrero {
+  position: fixed;
+  left: 50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 7px 14px;
+  background: rgb(10 12 32 / 78%);
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.letrero .con-dedos,
+#portada .con-dedos {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  :is(.letrero, #portada) .con-teclas {
+    display: none;
+  }
+
+  .letrero .con-dedos:not([hidden]) {
+    display: inline;
+  }
+
+  #portada .con-dedos {
+    display: block;
   }
 }
 
@@ -64,7 +247,7 @@ body {
   right: env(safe-area-inset-right);
   bottom: env(safe-area-inset-bottom);
   display: flex;
-  background: rgb(255 255 255 / 80%);
+  background: rgb(10 12 32 / 78%);
 }
 
 #creditos a,
@@ -72,64 +255,55 @@ body {
   padding: 4px 8px;
   border: 0;
   background: none;
-  color: #222;
+  color: #fff;
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
 }
 
 #acerca {
-  box-sizing: border-box;
-  width: min(480px, calc(100vw - 32px));
+  width: min(520px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
-  padding: 20px;
-  overflow: auto;
-  border: 0;
-  border-radius: 12px;
-  background: #fff;
-  color: #222;
   font-size: 16px;
 }
 
-#acerca h1,
+#acerca::backdrop {
+  background: rgb(10 12 32 / 55%);
+}
+
+#acerca h1 {
+  font-size: 44px;
+}
+
 #acerca h2 {
-  margin: 0 0 8px;
   font-size: 22px;
 }
 
-#acerca h2 {
-  font-size: 16px;
-}
-
-#acerca p {
-  margin: 0 0 16px;
+#acerca button {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
 }
 
 /* A un lado, para verse mientras se escoge. */
 #personaje {
   inset: auto auto 16px 16px;
-  box-sizing: border-box;
-  width: min(300px, calc(100vw - 32px));
+  width: min(320px, calc(100vw - 32px));
   max-height: calc(100dvh - 88px);
   margin: 0;
-  padding: 16px;
-  overflow: auto;
-  border: 0;
-  border-radius: 12px;
-  background: rgb(255 255 255 / 92%);
-  color: #222;
-  font-size: 14px;
 }
 
+/* Recibe el foco al abrir solo para que un lector de pantalla empiece ahí. */
 #personaje h1 {
-  margin: 0 0 8px;
-  font-size: 18px;
+  outline: none;
 }
 
+/* Siempre a la mano, aunque la lista siga. */
 #personaje > button {
-  min-height: 44px;
-  padding: 0 24px;
-  font: inherit;
+  position: sticky;
+  /* El borde del panel, para que no asome la lista por debajo. */
+  bottom: -20px;
+  width: 100%;
 }
 
 #vestidor fieldset {
@@ -141,15 +315,25 @@ body {
 }
 
 #vestidor legend {
+  padding: 0;
   font-weight: 600;
 }
 
 #vestidor label {
   display: flex;
   align-items: center;
-  min-width: 36px;
-  min-height: 36px;
-  margin-right: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: 12px;
+}
+
+#vestidor label[title] {
+  justify-content: center;
+  margin-right: 0;
+}
+
+#vestidor input {
+  accent-color: #fff;
 }
 
 #vestidor input[style] {
@@ -157,17 +341,17 @@ body {
   height: 28px;
   margin: 0;
   appearance: none;
-  border: 1px solid rgb(0 0 0 / 45%);
+  border: 1px solid rgb(255 255 255 / 60%);
   border-radius: 50%;
 }
 
 #vestidor input[style]:checked {
-  outline: 3px solid #8c3f26;
+  outline: 3px solid #fff;
   outline-offset: 2px;
 }
 
 #vestidor input[style]:focus-visible {
-  box-shadow: 0 0 0 7px #1a5fb4;
+  box-shadow: 0 0 0 8px #ffc978;
 }
 
 /* Mientras se escoge solo importa el personaje. */
@@ -185,36 +369,40 @@ body:has(#personaje:popover-open) :is(#ayuda, #aviso-vehiculo, #lugar, #palanca)
 
 #avisos {
   margin: 0 0 16px;
-  padding-left: 20px;
   font-size: 14px;
 }
 
-#acerca a {
-  color: #8c3f26;
+#avisos li {
+  margin-bottom: 6px;
+}
+
+/* Si no abrió, solo queda el aviso. */
+#portada.fallo [data-dice] {
+  display: none;
+}
+
+/* Los enlaces salen con la ciudad. Si no abrió, sirven para saber más. */
+#portada.fallo ~ #creditos {
+  z-index: 2;
+}
+
+body:has(#portada:not(.fallo, .se-va)) #creditos {
+  visibility: hidden;
 }
 
 #sin-javascript {
   position: fixed;
-  top: 0;
-  margin: 16px;
+  bottom: 0;
+  z-index: 3;
+  margin: 26px;
+  color: #fff;
   font-size: 16px;
 }
 
 #ayuda {
-  position: fixed;
   top: calc(env(safe-area-inset-top) + 12px);
-  left: 50%;
-  box-sizing: border-box;
-  width: max-content;
   /* A cada lado queda libre el sitio del botón del sonido. */
   max-width: min(640px, calc(100vw - 136px));
-  padding: 8px 16px;
-  translate: -50% 0;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 80%);
-  color: #222;
-  font-size: 14px;
-  pointer-events: none;
 }
 
 #ayuda p {
@@ -225,43 +413,27 @@ body:has(#personaje:popover-open) :is(#ayuda, #aviso-vehiculo, #lugar, #palanca)
   margin: 0;
 }
 
-kbd {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: #fff;
-  font: inherit;
-  font-weight: 600;
-}
-
-#acerca kbd {
-  background: #eee;
-}
-
 #ayuda .con-dedos {
   display: none;
 }
 
+kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 20%);
+  font: inherit;
+  font-weight: 600;
+}
+
 /* Nunca se esconde del todo: un lector de pantalla solo avisa lo que cambia en algo que ya estaba. */
 #lugar {
-  position: fixed;
   top: calc(max(env(safe-area-inset-top), var(--debajo-de, 0px)) + 12px);
-  left: 50%;
-  box-sizing: border-box;
-  width: max-content;
   max-width: calc(100vw - 136px);
-  margin: 0;
-  padding: 6px 14px;
-  translate: -50% 0;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 80%);
-  color: #222;
   font-size: 15px;
   font-weight: 600;
-  text-align: center;
   text-wrap: balance;
   opacity: 0;
   transition: opacity 0.5s;
-  pointer-events: none;
 }
 
 #lugar.se-ve {
@@ -342,24 +514,7 @@ kbd {
 }
 
 #aviso-vehiculo {
-  position: fixed;
   bottom: 64px;
-  left: 50%;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  margin: 0;
-  padding: 8px 16px;
-  translate: -50% 0;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 85%);
-  color: #222;
-  font-size: 14px;
-  text-align: center;
-  pointer-events: none;
-}
-
-#aviso-vehiculo .con-dedos {
-  display: none;
 }
 
 /* Al manejar solo hace falta leerlo una vez. */
@@ -385,10 +540,6 @@ kbd {
 }
 
 @media (pointer: coarse) {
-  #ayuda .con-teclas {
-    display: none;
-  }
-
   #ayuda .con-dedos {
     display: flex;
   }
@@ -406,14 +557,6 @@ kbd {
     }
   }
 
-  #aviso-vehiculo .con-teclas {
-    display: none;
-  }
-
-  #aviso-vehiculo .con-dedos:not([hidden]) {
-    display: inline;
-  }
-
   /* Arriba están el sonido y los créditos. */
   #ayuda {
     max-width: min(640px, calc(100vw - 16px));
@@ -429,6 +572,7 @@ kbd {
       left: auto;
       max-width: min(240px, 32vw);
       padding: 8px 12px;
+      text-align: start;
       translate: none;
       font-size: 13px;
     }
@@ -484,7 +628,7 @@ kbd {
   #creditos a,
   #creditos button {
     padding: 14px 8px;
-    background: rgb(255 255 255 / 80%) content-box;
+    background: rgb(10 12 32 / 78%) content-box;
     pointer-events: auto;
   }
 }
@@ -532,7 +676,6 @@ kbd {
   font-size: 14px;
 }
 
-#acerca button,
 #medidor button {
   display: block;
   width: 100%;

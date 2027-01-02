@@ -18,6 +18,10 @@ export class Sala extends DurableObject {
     return new Response(null, { status: 101, webSocket: suya });
   }
 
+  cuantos(): number {
+    return this.reunion.cuantos();
+  }
+
   override webSocketMessage(suya: WebSocket, texto: string | ArrayBuffer): void {
     this.reunion.oir(suya, texto, Date.now());
   }

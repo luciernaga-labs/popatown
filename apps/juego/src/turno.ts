@@ -33,6 +33,10 @@ export function crearTurno(oculta: (persona: Persona) => boolean = () => false) 
     get haySala() {
       return otros.size > 0;
     },
+    /** Las demás personas en la sala, sin contar a quien juega. */
+    get cuantos() {
+      return otros.size;
+    },
     quienEs: (id: string) => otros.get(id)?.persona,
     /** Qué cambia en la ciudad con lo que dijo la sala. */
     oir(recado: DeLaSala): readonly Cambio[] {

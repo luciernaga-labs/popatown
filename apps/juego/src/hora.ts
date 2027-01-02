@@ -14,6 +14,16 @@ export function horaLocal(ahora: Date, utc: number): number {
   return (universal + utc + 24) % 24;
 }
 
+/** La dice como se dice en voz alta: `las 6:15 de la tarde`. */
+export function decirHora(hora: number): string {
+  const minutos = Math.floor(hora * 60 + 0.001) % 1440;
+  const enPunto = Math.floor(minutos / 60);
+  const doce = enPunto % 12 || 12;
+  const parte = enPunto < 1 || enPunto >= 19 ? 'noche' : enPunto < 12 ? 'mañana' : 'tarde';
+  const reloj = `${doce}:${String(minutos % 60).padStart(2, '0')}`;
+  return `${doce === 1 ? 'la' : 'las'} ${reloj} de la ${parte}`;
+}
+
 /** La fecha que es ahora donde el reloj va así de corrido de la hora universal. */
 export const fechaLocal = (ahora: Date, utc: number): Fecha =>
   Math.floor((ahora.getTime() / 3_600_000 + utc) / 24);

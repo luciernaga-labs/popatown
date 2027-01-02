@@ -7,6 +7,8 @@ interface Avisos {
   readonly alEntrar: () => void;
   readonly alIrSolo: () => void;
   readonly alMostrar: () => void;
+  /** Qué decir de cuánta gente hay, o nada. */
+  readonly contar: () => Promise<string>;
 }
 
 export interface Tarjeta {
@@ -22,8 +24,16 @@ const FALLAS = {
   instagram: 'Escribe solo tu usuario de Instagram, sin enlaces, o deja el espacio vacío.',
 };
 
-/** Donde se escribe el apodo. Después sirve para cambiarlo, borrarlo, ir solo o volver a ver a quien se ocultó. */
-export function crearTarjeta(perfil: Perfil, { alEntrar, alIrSolo, alMostrar }: Avisos): Tarjeta {
+/**
+ * Donde se escribe el apodo. Después sirve para cambiarlo, borrarlo, ir solo o volver a ver a quien se ocultó.
+ * `vestidor` es la ventana de «Mi personaje».
+ */
+export function crearTarjeta(
+  perfil: Perfil,
+  vestidor: HTMLElement,
+  { alEntrar, alIrSolo, alMostrar, contar }: Avisos,
+): Tarjeta {
+  const cuantos = crear('p', { className: 'cuantos' });
   const titulo = crear('h2', { id: 'titulo-tarjeta' });
   const falla = crear('p', { id: 'falla-tarjeta', className: 'falla' });
   falla.role = 'alert';
@@ -41,6 +51,7 @@ export function crearTarjeta(perfil: Perfil, { alEntrar, alIrSolo, alMostrar }: 
     name: 'instagram',
     autocomplete: 'off',
     autocapitalize: 'none',
+    placeholder: '@tu_usuario',
     spellcheck: false,
     enterKeyHint: 'go',
   });
@@ -49,12 +60,22 @@ export function crearTarjeta(perfil: Perfil, { alEntrar, alIrSolo, alMostrar }: 
     { id: 'aviso-tarjeta', className: 'aviso' },
     'Los demás ven tu apodo, tu Instagram si lo pones y por dónde caminas en el juego, nunca tu ubicación real. No se guarda en el servidor, solo en este navegador. Si eres menor de edad, mejor no pongas tu Instagram.',
   );
-  const entrar = crear('button', { type: 'submit', className: 'principal' });
-  const solo = crearBoton('Seguir solo', () => {
-    perfil.irSolo();
-    cerrar();
-    alIrSolo();
-  });
+  const entrar = crear('button', { type: 'submit', className: 'principal entrar' });
+  const solo = crearBoton(
+    'Ir solo',
+    () => {
+      perfil.irSolo();
+      cerrar();
+      alIrSolo();
+    },
+    'enlace',
+  );
+  // La tarjeta se esconde mientras tanto, y sigue ahí al volver con lo que ya se había escrito.
+  const personaje = crear(
+    'button',
+    { type: 'button', className: 'enlace', popoverTargetElement: vestidor },
+    'Mi personaje',
+  );
   const borrar = crearBoton(
     'Borrar mis datos',
     () => {
@@ -77,19 +98,21 @@ export function crearTarjeta(perfil: Perfil, { alEntrar, alIrSolo, alMostrar }: 
   const elemento = crear(
     'form',
     { id: 'tarjeta', className: 'panel', noValidate: true, hidden: true },
+    cuantos,
     titulo,
     crear(
       'div',
       { className: 'campos' },
       crear('label', {}, 'Apodo', apodo),
-      crear('label', {}, 'Instagram (opcional)', instagram),
+      crear('label', {}, 'Instagram, opcional', instagram),
     ),
     falla,
+    entrar,
+    crear('div', { className: 'enlaces' }, solo, personaje),
     aviso,
-    crear('div', { className: 'botones' }, entrar, solo),
-    estado,
     conOcultos,
-    crear('div', { className: 'botones' }, borrar, cierra),
+    estado,
+    crear('div', { className: 'enlaces' }, borrar, cierra),
   );
   elemento.setAttribute('aria-labelledby', titulo.id);
   for (const campo of [apodo, instagram]) {
@@ -122,7 +145,7 @@ export function crearTarjeta(perfil: Perfil, { alEntrar, alIrSolo, alMostrar }: 
   const poner = () => {
     const { presentacion } = perfil;
     const adentro = presentacion !== undefined && !perfil.solo;
-    titulo.textContent = adentro ? 'Así te ven los demás' : '¿Cómo te llamas?';
+    titulo.textContent = adentro ? 'Así te ven los demás' : '¿Quién\neres?';
     entrar.textContent = adentro ? 'Guardar' : 'Entrar';
     apodo.value = presentacion?.apodo ?? '';
     instagram.value = presentacion?.instagram ?? '';
@@ -132,6 +155,22 @@ export function crearTarjeta(perfil: Perfil, { alEntrar, alIrSolo, alMostrar }: 
     fallar(undefined);
     ponerOcultos();
   };
+  /** El teclado del celular tapa la página sin achicarla: la tarjeta se queda con lo que sí se ve. */
+  const acomodar = ({ height, offsetTop }: VisualViewport) => {
+    elemento.style.setProperty('--alto', `${height}px`);
+    elemento.style.setProperty('--desde', `${offsetTop}px`);
+  };
+  const aLaVista = window.visualViewport;
+  aLaVista?.addEventListener('scroll', () => acomodar(aLaVista));
+  aLaVista?.addEventListener('resize', () => {
+    acomodar(aLaVista);
+    const escribe = document.activeElement;
+    if (elemento.hidden || !(escribe instanceof HTMLInputElement) || !elemento.contains(escribe)) {
+      return;
+    }
+    entrar.scrollIntoView({ block: 'nearest' });
+    escribe.scrollIntoView({ block: 'nearest' });
+  });
   const cerrar = () => {
     const tenia = elemento.contains(document.activeElement);
     elemento.hidden = true;
@@ -159,6 +198,10 @@ export function crearTarjeta(perfil: Perfil, { alEntrar, alIrSolo, alMostrar }: 
     abrir(tomarFoco) {
       desde = tomarFoco ? document.activeElement : null;
       poner();
+      cuantos.textContent = '';
+      contar().then((texto) => {
+        cuantos.textContent = texto;
+      });
       elemento.hidden = false;
       if (tomarFoco) apodo.focus();
     },

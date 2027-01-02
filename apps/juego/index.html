@@ -28,7 +28,7 @@
       content="Una representación digital de Popayán, la Ciudad Blanca. Camina en 3D por el Parque Caldas y el centro histórico desde el navegador, gratis y sin instalar nada."
     />
     <link rel="canonical" href="%SITIO%/" />
-    <meta name="theme-color" content="#f8f6f1" />
+    <meta name="theme-color" content="#0a0c20" />
     <link rel="icon" href="/icono-192.png" type="image/png" sizes="192x192" />
     <link rel="icon" href="/icono.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/icono-180.png" />
@@ -112,7 +112,7 @@
         <path class="calla" d="M32 19l10 10M42 19L32 29" />
       </svg>
     </button>
-    <p id="aviso-vehiculo" hidden>
+    <p id="aviso-vehiculo" class="letrero" hidden>
       <span class="con-teclas" data-para="carro-cerca"><kbd>E</kbd> para manejar</span>
       <span class="con-teclas" data-para="moto-cerca"><kbd>E</kbd> para subirte a la moto</span>
       <span class="con-teclas" data-para="monopatin-cerca"><kbd>E</kbd> para tomar el monopatín</span>
@@ -127,8 +127,8 @@
       <span class="con-dedos" data-para="moto-ojos">Toca el manubrio para bajarte. Dos toques a la derecha cambian la vista</span>
       <span class="con-dedos" data-para="monopatin-ojos">Toca el manubrio para bajarte</span>
     </p>
-    <p id="lugar" role="status"></p>
-    <div id="ayuda" hidden>
+    <p id="lugar" class="letrero" role="status"></p>
+    <div id="ayuda" class="letrero" hidden>
       <p class="con-teclas">
         <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para caminar, <kbd>Shift</kbd> para correr</span>
         <span><kbd>E</kbd> junto a un monopatín, una moto o un carro quieto: subirse y bajarse</span>
@@ -143,11 +143,18 @@
       </p>
     </div>
     <div id="portada">
-      <p>Popatown</p>
-      <progress aria-label="Cargando la ciudad"></progress>
+      <p class="titular">Popa<br />town</p>
+      <div class="pie">
+        <p class="titular" data-dice="lugar"></p>
+        <p data-dice="donde"></p>
+        <p class="con-teclas" data-dice="teclas"></p>
+        <p class="con-dedos" data-dice="dedos"></p>
+        <div class="barra"><progress aria-label="Cargando la ciudad"></progress></div>
+      </div>
     </div>
+    <!-- portada -->
     <noscript><p id="sin-javascript">Para caminar por la ciudad hay que activar JavaScript.</p></noscript>
-    <main id="acerca" popover aria-labelledby="titulo">
+    <main id="acerca" class="panel" popover aria-labelledby="titulo">
       <h1 id="titulo">Popatown</h1>
       <p>
         Una representación digital de Popayán, la Ciudad Blanca de Colombia, hecha con código y datos
@@ -166,7 +173,7 @@
       <h2>Estoy aquí</h2>
       <p>
         Manda un enlace que abre en la misma esquina, mirando igual y a la misma hora. No lleva nada tuyo.
-        <button id="compartir" type="button" disabled>Compartir este sitio</button>
+        <button id="compartir" class="principal" type="button" disabled>Compartir este sitio</button>
         <span id="como-quedo" role="status"></span>
       </p>
       <h2>Cómo caminar</h2>
@@ -225,10 +232,10 @@
       <ul id="avisos"></ul>
       <button type="button" popovertarget="acerca" popovertargetaction="hide">Cerrar</button>
     </main>
-    <div id="personaje" popover role="dialog" aria-labelledby="titulo-personaje">
+    <div id="personaje" class="panel" popover role="dialog" aria-labelledby="titulo-personaje">
       <h1 id="titulo-personaje" tabindex="-1" autofocus>Mi personaje</h1>
       <div id="vestidor"></div>
-      <button type="button" popovertarget="personaje" popovertargetaction="hide">Listo</button>
+      <button class="principal" type="button" popovertarget="personaje" popovertargetaction="hide">Listo</button>
     </div>
     <footer id="creditos">
       <button id="mi-personaje" type="button" popovertarget="personaje" hidden>Mi personaje</button>

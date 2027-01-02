@@ -84,7 +84,7 @@ Cloudflare publica `main` y crea un link de prueba para las demás ramas del rep
 | Deploy command | `pnpm publicar` |
 | Preview command | `pnpm publicar-prueba` |
 
-El sitio es de archivos, menos `/tiempo`: ahí corre el código de `apps/juego/servidor`. El Worker se describe en `apps/juego/cloudflare.config.ts`. `pnpm publicar` sube lo último que se compiló, así que antes va `pnpm revisar`. Para probar en local lo mismo que se publica: `pnpm build` y después `pnpm --filter @popatown/juego exec vite preview`.
+El sitio es de archivos, menos `/tiempo`, `/sala` y `/cuantos`: ahí corre el código de `apps/juego/servidor`. El Worker se describe en `apps/juego/cloudflare.config.ts`. `pnpm publicar` sube lo último que se compiló, así que antes va `pnpm revisar`. Para probar en local lo mismo que se publica: `pnpm build` y después `pnpm --filter @popatown/juego exec vite preview`.
 
 La dirección pública se cambia en `apps/juego/sitio/sitio.ts`. De ahí la toman la página y los archivos para buscadores.
 

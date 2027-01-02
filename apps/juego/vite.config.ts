@@ -3,6 +3,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import { defineConfig, type Plugin } from 'vite';
 import { HAY_OTROS } from './cloudflare.config.ts';
 import { cuidarDescarga } from './herramientas/descarga.ts';
+import { ponerEnLinea } from './herramientas/en-linea.ts';
 import { aligerarMapas } from './herramientas/mapas.ts';
 import { pedirCiudad } from './herramientas/pedir-ciudad.ts';
 import { sinRepartir } from './herramientas/piso.ts';
@@ -36,6 +37,7 @@ export default defineConfig({
   define: { HAY_OTROS: JSON.stringify(HAY_OTROS) },
   plugins: [
     sitio,
+    ponerEnLinea('<!-- portada -->', 'src/portada.ts'),
     aligerarMapas(),
     sinRepartir(),
     aligerarThreeAlPublicar(),
