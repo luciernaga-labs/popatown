@@ -73,6 +73,8 @@ const A_LOS_PIES = 5;
 const DESDE_EL_AIRE = 12;
 /** Metros a los que el carro del jugador ve a quien tiene al frente. Con toda, frena en menos. */
 const VE_A_LA_GENTE = 20;
+/** Metros del piso a los ojos de quien va en moto: ahí lo miran, y no a la cámara. */
+const OJOS_EN_MOTO = 1.6;
 /** Metros del centro de alguien a un muro cuando se quita. */
 const CUERPO_DE_ALGUIEN = 0.25;
 /** Los pasos de la carga, en orden, con los milisegundos que tarda cada uno en un computador. */
@@ -151,6 +153,10 @@ export interface Avisos {
   readonly sombraQueAcompana?: boolean;
   /** Empieza sin `Ciudad.companero`. Con `Escena.acompanar` se trae después. */
   readonly sinCompanero?: boolean;
+  /** Empieza con las motos vistas desde los ojos. Si falta, se ven desde atrás. */
+  readonly desdeLosOjos?: boolean;
+  /** Cada vez que la persona cambia de vista en una moto. */
+  readonly alCambiarVista?: (desdeLosOjos: boolean) => void;
   /**
    * El tiempo que hace al entrar. Si falta, la ciudad no tiene clima: siempre está seca, no se prepara nada para
    * mojarla y `Escena.ponerTiempo` no hace nada.
@@ -182,6 +188,8 @@ export interface VehiculoALaMano {
   readonly clase: 'carro' | NonNullable<Vehiculo['clase']>;
   /** Si ya va en él. Si no, está al alcance. */
   readonly encima: boolean;
+  /** Si lo ve desde encima, con el manubrio al frente, y no desde atrás. */
+  readonly desdeLosOjos: boolean;
 }
 
 export { type Adelanto, adelantarEscena } from './adelanto.ts';
@@ -379,6 +387,11 @@ export async function crearEscena(
       camara.lookAt(mira.x, relieve.terrenoEn(mira) + toma.alturaHacia, mira.z);
     } else {
       paseo.ponerCamara(camara);
+      const campo = campoAPie(camara.aspect) + paseo.abre;
+      if (camara.fov !== campo) {
+        camara.fov = campo;
+        camara.updateProjectionMatrix();
+      }
     }
   };
 
@@ -397,18 +410,28 @@ export async function crearEscena(
   let livianas: LivianasEnEscena | undefined;
   gente.mover(segundos, menosMovimiento.matches);
   const toques = crearToques(camara, relieve.alturaEn, ciudad.vehiculos);
+  const claseDe = (vehiculo = '') => ciudad.vehiculos?.[vehiculo]?.clase ?? 'carro';
   const verALaMano = (): VehiculoALaMano | undefined => {
     const { carro, montura: suya } = paseo;
-    if (carro || suya) return { clase: suya?.clase ?? 'carro', encima: true };
+    if (carro || suya) {
+      const clase = claseDe((carro ?? suya)?.vehiculo);
+      return { clase, encima: true, desdeLosOjos: suya !== undefined };
+    }
     const cual = toma ? undefined : paseo.elQueMira;
     // Con dedos hay que tocarlo: si no está en la pantalla, no hay qué avisar.
     if (!cual || (tactil && !toques.enPantalla(cual))) return undefined;
-    return { clase: ciudad.vehiculos?.[cual.vehiculo]?.clase ?? 'carro', encima: false };
+    return { clase: claseDe(cual.vehiculo), encima: false, desdeLosOjos: false };
   };
   let aLaMano: VehiculoALaMano | undefined;
   const avisarVehiculo = () => {
     const ahora = verALaMano();
-    if (ahora?.clase === aLaMano?.clase && ahora?.encima === aLaMano?.encima) return;
+    if (
+      ahora?.clase === aLaMano?.clase &&
+      ahora?.encima === aLaMano?.encima &&
+      ahora?.desdeLosOjos === aLaMano?.desdeLosOjos
+    ) {
+      return;
+    }
     aLaMano = ahora;
     avisos.alCambiarVehiculo?.(ahora);
   };
@@ -429,7 +452,12 @@ export async function crearEscena(
     if (paseo.comoVa !== 'pie') return paseo.bajarse(gente.presentes);
     return !toma && paseo.subirse(paseo.elQueMira);
   };
-  /** A pie se toca el vehículo; en moto o monopatín, el manubrio; en carro, el carro. */
+  const cambiarVista = () => {
+    if (toma || !paseo.cambiarVista()) return false;
+    avisos.alCambiarVista?.(paseo.desdeLosOjos);
+    return true;
+  };
+  /** A pie se toca el vehículo; con el manubrio al frente, el manubrio; desde atrás, el carro o la moto. */
   const tocar = (en: Toque, maneja: boolean) => {
     if (toma) return false;
     const { carro } = paseo;
@@ -461,8 +489,11 @@ export async function crearEscena(
       const companero = paseo.dondeCompanero;
       return { jugador: en, rapidez: suya?.rapidez, ...carros, ojos: camara.position, companero };
     }
-    // Los ojos van atrás del carro: que nadie los tape.
-    return { jugador: camara.position, rapidez: carro.rapidez, ...carros };
+    // La cámara va atrás: que nadie la tape.
+    const suyo = { jugador: camara.position, rapidez: carro.rapidez, ...carros };
+    if (claseDe(carro.vehiculo) !== 'moto') return suyo;
+    const ojos = { ...en, y: relieve.alturaEn(en, paseo.arriba) + OJOS_EN_MOTO };
+    return { ...suyo, ojos, companero: paseo.dondeCompanero };
   };
   /** Deja todo en su sitio para el cuadro que sigue y dice a cuántos por segundo seguir. */
   const acomodar = (pasaron = 0): number => {
@@ -512,7 +543,9 @@ export async function crearEscena(
       const { carro } = paseo;
       const soloLuz = !toma && paseo.montura !== undefined;
       const suyo = carro && { ...carro, soloLuz };
-      transito.parquear(paseo.parqueados, dondeMirar(), suyo, quietos ? 0 : avance);
+      // Quien maneja una moto baja el pie y rueda aunque lo demás esté quieto: lo mueve la persona.
+      const seMece = !quietos || claseDe(carro?.vehiculo) === 'moto';
+      transito.parquear(paseo.parqueados, dondeMirar(), suyo, seMece ? avance : 0);
     }
     const hayCarros = transito?.seVe(camara) ?? false;
     const sopla = brisa.soplar(avance, paseo.hora, quietos, tiempo?.viento);
@@ -572,6 +605,7 @@ export async function crearEscena(
       comoVa: () => paseo.comoVa,
       subirseOBajarse,
       tocar,
+      cambiarVista,
     },
   );
   const conVaiven = !menosMovimiento.matches;
@@ -593,7 +627,12 @@ export async function crearEscena(
       manejo,
     },
     entrada,
-    { conVaiven, alArrancar: avisos.alArrancar, tiempo: inicial },
+    {
+      conVaiven,
+      desdeLosOjos: avisos.desdeLosOjos,
+      alArrancar: avisos.alArrancar,
+      tiempo: inicial,
+    },
   );
   if (avisos.sinCompanero) paseo.acompanar(false);
 

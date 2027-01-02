@@ -8,6 +8,7 @@ import {
   Group,
   Matrix4,
   type PerspectiveCamera,
+  Quaternion,
   Sphere,
   Vector3,
   Vector4,
@@ -21,6 +22,7 @@ import type { Apoyos } from '../camara/suspension.ts';
 import type {
   Ciudad,
   ColorDeSemaforo,
+  Conductor,
   Medida,
   Pieza,
   PiezasDeVehiculo,
@@ -84,6 +86,12 @@ const APAREJOS = DETALLE.cupo + 1;
 const RUEDAS = 4;
 /** Cuánto se aviva un stop al frenar. Lo que pase de 1 brilla hasta de día. */
 const AL_FRENAR = 3.2;
+/** Las partes de quien se ve encima del que maneja el jugador. */
+const DEL_CONDUCTOR = ['cuerpo', 'pierna', 'muslo', 'canilla', 'pie'] as const;
+/** Radianes que se echa el cuerpo por cada uno que se acuesta la moto. */
+const ACOMPANA = 0.5;
+/** Radianes que la moto descansa hacia el pie que está en el piso. */
+const EN_EL_PIE = 0.05;
 /** Metros. Si se mueve más en un cuadro, lo pusieron en otra parte. */
 const SALTO = 3;
 
@@ -107,7 +115,7 @@ export interface TransitoEnEscena {
 /** El carro que maneja el jugador, donde va. */
 export interface Propio extends Omit<Parqueado, 'movido'>, Pick<Andado, 'velocidad' | 'timon'> {
   readonly apoyos: Apoyos;
-  /** Si lo ve desde encima, aquí solo va su luz en el piso. */
+  /** Si lo ve desde los ojos de quien va encima, aquí solo va su luz en el piso. */
   readonly soloLuz?: boolean;
 }
 
@@ -141,22 +149,26 @@ export function crearTransito(
         ),
       ),
     );
-    const { stops = [], rodaje } = modelo.cerca;
+    const { stops = [], rodaje, pata } = modelo.cerca;
     // Las cuatro llantas suelen ser la misma: se guarda una vez.
     const llantas = [...new Set(rodaje?.ruedas.map(({ piezas }) => piezas))];
     return {
       modelo,
       versiones: [cerca ?? [], lejos ?? []],
       stops: stops.length > 0 ? enCurva(stops, BRILLO.luces) : undefined,
+      pata: pata && enCurva(pata, BRILLO.fijas),
+      conductor: modelo.conductor && armarConductor(modelo.conductor),
       llantas: new Map(llantas.map((piezas) => [piezas, enCurva(piezas, BRILLO.fijas)])),
     };
   });
   const foco = enCurva([disco()], 0);
   const todas = [
     foco,
-    ...geometrias.flatMap(({ versiones, stops, llantas }) => [
+    ...geometrias.flatMap(({ versiones, stops, pata, conductor = [], llantas }) => [
       ...versiones.flat(),
       ...(stops ? [stops] : []),
+      ...(pata ? [pata] : []),
+      ...conductor,
       ...llantas.values(),
     ]),
   ];
@@ -164,17 +176,21 @@ export function crearTransito(
   const indices = todas.reduce((suma, una) => suma + (una.getIndex()?.count ?? 0), 0);
   const material = crearMaterialDeLote({ seAviva: true });
   const malla = new BatchedMesh(
-    (CUPO + 1 + CUPO_PARQUEADOS + semaforos.length) * PARTES.length + APAREJOS * (RUEDAS + 1),
+    (CUPO + 1 + CUPO_PARQUEADOS + semaforos.length) * PARTES.length +
+      APAREJOS * (RUEDAS + 2) +
+      DEL_CONDUCTOR.length,
     vertices,
     indices,
     material,
   );
   const guardadas = new Map(
-    geometrias.map(({ modelo, versiones, stops, llantas }) => [
+    geometrias.map(({ modelo, versiones, stops, pata, conductor, llantas }) => [
       modelo,
       {
         versiones: versiones.map((version) => version.map((una) => malla.addGeometry(una))),
         stops: stops && malla.addGeometry(stops),
+        pata: pata && malla.addGeometry(pata),
+        conductor: conductor?.map((una) => malla.addGeometry(una)),
         llantas: new Map([...llantas].map(([piezas, una]) => [piezas, malla.addGeometry(una)])),
       },
     ]),
@@ -197,13 +213,17 @@ export function crearTransito(
   const quietos = Array.from({ length: CUPO_PARQUEADOS }, (_, i) =>
     crearPuesto(CUPO + 1 + i, false),
   );
+  const nuevaCopia = () => {
+    const copia = malla.addInstance(0);
+    malla.setColorAt(copia, BLANCO);
+    malla.setVisibleAt(copia, false);
+    return copia;
+  };
+  /** El único que se ve encima de lo suyo es quien juega: los demás vienen en su modelo. */
+  const elConductor = { copias: DEL_CONDUCTOR.map(nuevaCopia), modelo: '' };
   const crearAparejo = () => {
-    const [stop = 0, ...ruedas] = Array.from({ length: RUEDAS + 1 }, () => malla.addInstance(0));
-    for (const copia of [stop, ...ruedas]) {
-      malla.setColorAt(copia, BLANCO);
-      malla.setVisibleAt(copia, false);
-    }
-    return { stop, ruedas, quien: '', modelo: '', gesto: enReposo(), avance: 0, luz: 'dia' };
+    const [stop = 0, pata = 0, ...ruedas] = Array.from({ length: RUEDAS + 2 }, nuevaCopia);
+    return { stop, pata, ruedas, quien: '', modelo: '', gesto: enReposo(), avance: 0, luz: 'dia' };
   };
   type Aparejo = ReturnType<typeof crearAparejo>;
   const aparejos = Array.from({ length: APAREJOS }, crearAparejo);
@@ -253,7 +273,9 @@ export function crearTransito(
   };
   const soltar = (aparejo: Aparejo) => {
     aparejo.quien = '';
-    for (const copia of [aparejo.stop, ...aparejo.ruedas]) malla.setVisibleAt(copia, false);
+    for (const copia of [aparejo.stop, aparejo.pata, ...aparejo.ruedas]) {
+      malla.setVisibleAt(copia, false);
+    }
   };
   /** Lo que mueve cada uno. Va por carro y no por puesto: el puesto cambia con la distancia. */
   const aparejoDe = (quien: string): Aparejo | undefined => {
@@ -270,13 +292,14 @@ export function crearTransito(
     escala: number,
     luz: 'parqueado' | 'andando' | 'frenando',
   ) => {
-    const { stop, ruedas, gesto } = aparejo;
+    const { stop, pata, ruedas, gesto } = aparejo;
     const { rodaje, stops } = modelo.cerca;
     const formas = guardadas.get(modelo);
     if (aparejo.modelo !== vehiculo) {
       aparejo.modelo = vehiculo;
       malla.setVisibleAt(stop, stops !== undefined);
       if (formas?.stops !== undefined) malla.setGeometryIdAt(stop, formas.stops);
+      if (formas?.pata !== undefined) malla.setGeometryIdAt(pata, formas.pata);
       for (const [i, copia] of ruedas.entries()) {
         const cual = formas?.llantas.get(rodaje?.ruedas[i]?.piezas ?? []);
         malla.setVisibleAt(copia, cual !== undefined);
@@ -289,6 +312,8 @@ export function crearTransito(
       malla.setColorAt(stop, pintura.set(fuerza, fuerza, fuerza, luz === 'parqueado' ? 1 : 0));
     }
     malla.setMatrixAt(stop, carroceria);
+    malla.setVisibleAt(pata, luz === 'parqueado' && formas?.pata !== undefined);
+    malla.setMatrixAt(pata, carroceria);
     for (const [i, copia] of ruedas.entries()) {
       const rueda = rodaje?.ruedas[i];
       if (rueda) malla.setMatrixAt(copia, ponerRueda(matriz, sitio, rueda, gesto, escala));
@@ -316,6 +341,8 @@ export function crearTransito(
       readonly quien: string;
       readonly version: 0 | 1;
       readonly vehiculo: string;
+      /** Si es el del jugador y se ve quién lo maneja. */
+      readonly seVe?: boolean;
     },
     pinturaSuya: () => number,
     aparejo?: Aparejo,
@@ -348,7 +375,8 @@ export function crearTransito(
     sombras.setMatrixAt(indice, matriz.copy(sitio).multiply(estirar));
     const gesto = aparejo?.gesto ?? QUIETO;
     // Una moto se acuesta con todo y llantas, desde el piso. En lo demás solo se mece la carrocería.
-    if (dosRuedas) sitio.multiply(ladear.makeRotationZ(gesto.recuesto));
+    const descansa = carro.seVe ? gesto.pie * EN_EL_PIE : 0;
+    if (dosRuedas) sitio.multiply(ladear.makeRotationZ(gesto.recuesto - descansa));
     carroceria.copy(sitio);
     if (!dosRuedas) mecer(carroceria, gesto, radio * escala);
     carroceria.multiply(estirar.makeScale(escala, escala, escala));
@@ -376,6 +404,25 @@ export function crearTransito(
       )
       .setPosition(0, CHARCO.alto, 0);
     charcos.setMatrixAt(indice, matriz.copy(sitio).multiply(estirar));
+  };
+  /** Pone a quien juega sobre lo que maneja. Falta si no se ve. */
+  const sentar = (vehiculo?: string, gesto = QUIETO) => {
+    const { copias } = elConductor;
+    const modelo = vehiculos[vehiculo ?? '']?.modelo;
+    const formas = modelo && guardadas.get(modelo)?.conductor;
+    const cual = formas ? (vehiculo ?? '') : '';
+    if (elConductor.modelo !== cual) {
+      elConductor.modelo = cual;
+      for (const [i, copia] of copias.entries()) {
+        malla.setVisibleAt(copia, formas !== undefined);
+        if (formas) malla.setGeometryIdAt(copia, formas[i] ?? 0);
+      }
+    }
+    if (!modelo?.conductor || !formas) return;
+    for (const [i, copia] of copias.entries()) {
+      acomodarParte(matriz, modelo.conductor, DEL_CONDUCTOR[i] ?? 'pierna', gesto);
+      malla.setMatrixAt(copia, matriz.premultiply(carroceria));
+    }
   };
   const pinturaPorTono = ({ vehiculo, tono: cual }: Pick<Propio, 'vehiculo' | 'tono'>) => {
     const pinturas = vehiculos[vehiculo]?.modelo.pinturas ?? [];
@@ -506,7 +553,8 @@ export function crearTransito(
       if (otros || cambio) ponerQuietos();
       const vehiculo = vehiculos[propio?.vehiculo ?? ''];
       if (propio && vehiculo) {
-        const suyo = { ...propio, escala: 1, version: 0, quien: `${propio.id}` } as const;
+        const seVe = !propio.soloLuz && vehiculo.modelo.conductor !== undefined;
+        const suyo = { ...propio, escala: 1, version: 0, quien: `${propio.id}`, seVe } as const;
         if (elDelPropio.quien !== suyo.quien) {
           Object.assign(elDelPropio, { quien: suyo.quien, modelo: '', gesto: enReposo() });
           dondeIba = undefined;
@@ -521,6 +569,7 @@ export function crearTransito(
         );
         dondeIba = { x: propio.x, z: propio.z };
         poner(elPropio, vehiculo, suyo, () => pinturaPorTono(propio), elDelPropio);
+        sentar(seVe ? propio.vehiculo : undefined, elDelPropio.gesto);
         if (propio.soloLuz) {
           for (const copia of elPropio.copias) malla.setVisibleAt(copia, false);
           soltar(elDelPropio);
@@ -528,6 +577,7 @@ export function crearTransito(
         }
       } else {
         quitar(elPropio);
+        sentar();
         if (elDelPropio.quien) soltar(elDelPropio);
       }
       sombras.instanceMatrix.needsUpdate = true;
@@ -626,6 +676,52 @@ function mecer(matriz: Matrix4, { cabeceo, recuesto }: Gesto, alto: number): voi
     .multiply(otra.makeTranslation(0, -alto, 0));
 }
 
+/** En el orden de `DEL_CONDUCTOR`. */
+function armarConductor({ cuerpo, pierna, apoyo }: Conductor): BufferGeometry[] {
+  const { muslo, canilla, pie } = apoyo;
+  const partes = { cuerpo, pierna, muslo, canilla, pie };
+  return DEL_CONDUCTOR.map((cual) => enCurva(partes[cual], BRILLO.fijas));
+}
+
+/** Cómo va una parte respecto a la moto: el cuerpo se echa hacia la curva y la pierna baja el pie. */
+function acomodarParte(
+  matriz: Matrix4,
+  { manos, apoyo: { andando, parado } }: Conductor,
+  parte: (typeof DEL_CONDUCTOR)[number],
+  { recuesto, pie }: Gesto,
+): void {
+  matriz.identity();
+  if (parte === 'pierna') return;
+  if (parte === 'cuerpo') {
+    // Se corre más lo que está más arriba, y nada a la altura de las manos: así no sueltan el manubrio.
+    const corre = -Math.tan(recuesto * ACOMPANA);
+    matriz.set(1, corre, 0, -corre * manos, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    return;
+  }
+  const [desde, hasta] = HUESO[parte];
+  const [antes, despues] = [
+    mover(andando[desde], parado[desde], pie),
+    mover(andando[hasta], parado[hasta], pie),
+  ];
+  if (parte !== 'pie') {
+    frente.fromArray(andando[hasta]).sub(costado.fromArray(andando[desde])).normalize();
+    arriba.copy(despues).sub(antes).normalize();
+    matriz.makeRotationFromQuaternion(vuelta.setFromUnitVectors(frente, arriba));
+  }
+  const [x, y, z] = andando[desde];
+  matriz.setPosition(antes).multiply(otra.makeTranslation(-x, -y, -z));
+}
+
+/** De dónde a dónde va cada parte de la pierna. El pie no gira: cuelga del tobillo. */
+const HUESO = {
+  muslo: ['cadera', 'rodilla'],
+  canilla: ['rodilla', 'tobillo'],
+  pie: ['tobillo', 'tobillo'],
+} as const;
+
+const mover = (desde: Medida, hasta: Medida, parte: number) =>
+  new Vector3().fromArray(desde).lerp(new Vector3().fromArray(hasta), parte);
+
 function ponerRueda(
   matriz: Matrix4,
   sitio: Matrix4,
@@ -644,6 +740,7 @@ function ponerRueda(
 const frente = new Vector3();
 const costado = new Vector3();
 const arriba = new Vector3();
+const vuelta = new Quaternion();
 
 /** Pone algo sobre la calle, inclinado como la calle. Mira la altura en las cuatro puntas de una cruz. */
 function apoyar(

@@ -89,7 +89,7 @@ export function revisarVias(
 }
 
 function revisarVehiculo(clave: string, modelo: ModeloDeVehiculo, problemas: string[]): void {
-  const { cerca, lejos, pinturas } = modelo;
+  const { cerca, lejos, pinturas, conductor } = modelo;
   if (pinturas.length === 0) problemas.push(`${clave}: necesita al menos una pintura.`);
   if (pinturas.some(colorMalo)) {
     problemas.push(`${clave}: una pintura no está entre 0 y 0xffffff.`);
@@ -105,7 +105,15 @@ function revisarVehiculo(clave: string, modelo: ModeloDeVehiculo, problemas: str
   }
   const deRueda = ruedas.map(({ piezas }, i) => [`rueda ${i + 1}`, piezas] as const);
   const deCerca = { ...quietas, ...Object.fromEntries(deRueda) };
-  for (const [version, partes] of Object.entries({ cerca: deCerca, lejos })) {
+  const suyas = conductor && {
+    cuerpo: conductor.cuerpo,
+    pierna: conductor.pierna,
+    muslo: conductor.apoyo.muslo,
+    canilla: conductor.apoyo.canilla,
+    pie: conductor.apoyo.pie,
+  };
+  const versiones = { cerca: deCerca, lejos, ...(suyas && { conductor: suyas }) };
+  for (const [version, partes] of Object.entries(versiones)) {
     for (const [parte, piezas] of Object.entries<readonly Pieza[]>({ ...partes })) {
       const nombre = `${clave}, ${parte} de ${version}`;
       if (piezas.length === 0) problemas.push(`${nombre}: no tiene piezas.`);

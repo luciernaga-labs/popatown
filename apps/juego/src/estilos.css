@@ -276,6 +276,7 @@ kbd {
   background: rgb(255 255 255 / 85%);
   color: #222;
   font-size: 14px;
+  text-align: center;
   pointer-events: none;
 }
 
@@ -317,6 +318,14 @@ kbd {
   /* Encima del pito, entre los dos pulgares. */
   #aviso-vehiculo {
     bottom: calc(env(safe-area-inset-bottom) + 104px);
+  }
+
+  /* Acostado, abajo taparía lo que se maneja. */
+  @media (orientation: landscape) {
+    #aviso-vehiculo.encima:not(.en-manubrio) {
+      top: 92px;
+      bottom: auto;
+    }
   }
 
   #aviso-vehiculo .con-teclas {

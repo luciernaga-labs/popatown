@@ -1,5 +1,6 @@
 import type { Mirada } from '../camara/detras.ts';
 import { crearDedos, type Palanca, type Toque } from '../mandos/dedos.ts';
+import { crearDobleToque } from '../mandos/doble.ts';
 import { crearGirador } from '../mandos/giro.ts';
 import type { Orden } from '../mundo/mundo.ts';
 
@@ -12,6 +13,8 @@ const MIRAR_ARRIBA = 1.45;
 const MIRAR_ABAJO = -1.28;
 /** Por el sitio en el teclado, como las demás: sube y baja de lo que esté al alcance. */
 const SUBIRSE = 'KeyE';
+/** En moto, pasa de verse desde atrás a verse desde los ojos. */
+const VISTA = 'KeyV';
 
 type Tecla =
   | 'adelante'
@@ -61,13 +64,15 @@ interface AvisosDeEntrada {
   readonly subirseOBajarse: () => boolean;
   /** Lo mismo con un toque corto en ese punto. `maneja` dice si el otro pulgar lleva la palanca. */
   readonly tocar: (en: Toque, maneja: boolean) => boolean;
+  /** Con la tecla, o con dos toques donde se mira. Dice si había otra vista. */
+  readonly cambiarVista: () => boolean;
 }
 
 /** Vuelve teclas, ratón y dedos una `Orden`. Avisa cuando algo cambia. */
 export function crearEntrada(
   lienzo: HTMLCanvasElement,
   mirada: Mirada,
-  { alCambiar, alMoverPalanca, comoVa, subirseOBajarse, tocar }: AvisosDeEntrada,
+  { alCambiar, alMoverPalanca, comoVa, subirseOBajarse, tocar, cambiarVista }: AvisosDeEntrada,
 ): Entrada {
   let { rumbo, inclinacion } = mirada;
   let arrastra = false;
@@ -76,6 +81,7 @@ export function crearEntrada(
   const { ownerDocument: pagina } = lienzo;
 
   const dedos = crearDedos();
+  const dobleToque = crearDobleToque();
   const girador = crearGirador();
 
   /** En radianes, a la derecha y hacia arriba. */
@@ -93,6 +99,12 @@ export function crearEntrada(
     sinMirar = Number.POSITIVE_INFINITY;
     girador.parar();
     alCambiar();
+  };
+  /** A la izquierda está la palanca: dos toques ahí son para arrancar y no para cambiar de vista. */
+  const alTocar = (toque: Toque, ahora: number) => {
+    const suyo = tocar(toque, dedos.palanca() !== undefined);
+    const aLaDerecha = toque.x >= lienzo.clientWidth / 2;
+    cambiarSi(suyo || (aLaDerecha && dobleToque(toque, ahora) && cambiarVista()));
   };
   const soltarTodo = () => {
     abajo.clear();
@@ -113,6 +125,7 @@ export function crearEntrada(
       const { code, metaKey, ctrlKey, altKey, repeat } = evento;
       if (metaKey || ctrlKey || altKey) return;
       if (code === SUBIRSE && !repeat) cambiarSi(subirseOBajarse());
+      if (code === VISTA && !repeat) cambiarSi(cambiarVista());
       if (!(code in TECLAS)) return;
       evento.preventDefault();
       if (abajo.has(code)) return;
@@ -149,7 +162,7 @@ export function crearEntrada(
         }
         // Un `pointercancel` es del sistema, no de la persona.
         const toque = dedos.soltar(pointerId, tipo === 'pointerup' ? timeStamp : undefined);
-        if (toque) cambiarSi(tocar(toque, dedos.palanca() !== undefined));
+        if (toque) alTocar(toque, timeStamp);
         avisarDedos();
       });
     }

@@ -72,6 +72,33 @@ export interface ModeloDeVehiculo {
   readonly lejos: PiezasDeVehiculo;
   /** Colores sRGB. Cada carro toma uno al azar. */
   readonly pinturas: readonly number[];
+  /** Quien se ve encima cuando lo maneja quien juega. Si falta, no se ve a nadie. */
+  readonly conductor?: Conductor;
+}
+
+/** Sentado en su sitio, con las mismas medidas del modelo. */
+export interface Conductor {
+  /** De la cadera hacia arriba. Se echa hacia la curva sin soltar las manos. */
+  readonly cuerpo: readonly Pieza[];
+  /** Metros del piso a las manos. */
+  readonly manos: number;
+  /** La pierna que no se mueve. */
+  readonly pierna: readonly Pieza[];
+  /** La que baja al piso al parar. */
+  readonly apoyo: {
+    readonly muslo: readonly Pieza[];
+    readonly canilla: readonly Pieza[];
+    readonly pie: readonly Pieza[];
+    /** Donde están dibujadas las piezas, y a dónde van al parar. */
+    readonly andando: Pierna;
+    readonly parado: Pierna;
+  };
+}
+
+export interface Pierna {
+  readonly cadera: Medida;
+  readonly rodilla: Medida;
+  readonly tobillo: Medida;
 }
 
 export interface PiezasDeVehiculo {
@@ -90,6 +117,8 @@ export interface PiezasDeCerca extends PiezasDeVehiculo {
   readonly stops?: readonly Pieza[];
   /** Si faltan, las llantas van entre las fijas y no giran. */
   readonly rodaje?: Rodaje;
+  /** La que lo sostiene mientras está parqueado: al manejarlo se recoge. */
+  readonly pata?: readonly Pieza[];
 }
 
 export interface Rodaje {

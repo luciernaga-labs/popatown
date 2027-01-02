@@ -59,3 +59,21 @@ test('en la curva el carro se va hacia afuera y la moto se acuesta hacia adentro
   expect(moto.recuesto).toBeGreaterThan(0.2);
   expect(moto.recuesto).toBeLessThan(0.5);
 });
+
+test('la moto va derecha en recta y quieta, y se acuesta al lado que dobla', () => {
+  const recuesto = (velocidad: number, timon: number) =>
+    andar(enReposo(velocidad), 90, () => velocidad, { timon, moto: true }).recuesto;
+  expect(recuesto(9, 0)).toBe(0);
+  expect(recuesto(0, 0.5)).toBe(0);
+  expect(recuesto(9, -0.1)).toBeCloseTo(-recuesto(9, 0.1));
+  expect(recuesto(1.5, 0.3)).toBeLessThan(0.05);
+});
+
+test('al parar y en reversa baja el pie, y al arrancar lo recoge', () => {
+  const pie = (desde: number, hasta: number) =>
+    andar(enReposo(desde), 90, () => hasta, { moto: true }).pie;
+  expect(pie(8, 8)).toBe(0);
+  expect(pie(8, 0)).toBeCloseTo(1, 2);
+  expect(pie(8, -2)).toBeCloseTo(1, 2);
+  expect(pie(0, 5)).toBeCloseTo(0, 2);
+});

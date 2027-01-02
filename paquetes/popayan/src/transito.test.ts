@@ -149,6 +149,30 @@ test('los modelos caben en el presupuesto y en sus medidas', () => {
   }
 });
 
+test('en las motos para subirse se ve a quien maneja, y al parar le alcanza la pierna', () => {
+  const solas = Object.entries(vehiculos).filter(([, { clase }]) => clase === 'moto');
+  expect(solas.length).toBeGreaterThan(2);
+  for (const [clave, { modelo }] of solas) {
+    const { conductor, cerca } = modelo;
+    if (!conductor) throw new Error(`${clave}: no se ve a nadie`);
+    const { cuerpo, pierna, apoyo } = conductor;
+    const { muslo, canilla, pie, andando, parado } = apoyo;
+    const posiciones = armar([...cuerpo, ...pierna, ...muslo, ...canilla, ...pie]).posiciones;
+    expect(posiciones.length / 9, clave).toBeLessThan(900);
+    expect(cerca.pata, clave).toBeDefined();
+    const largo = ({ cadera, rodilla, tobillo }: typeof andando) => [
+      Math.hypot(...cadera.map((uno, i) => uno - (rodilla[i] ?? 0))),
+      Math.hypot(...rodilla.map((uno, i) => uno - (tobillo[i] ?? 0))),
+    ];
+    const [antes, despues] = [largo(andando), largo(parado)];
+    for (const [i, uno] of antes.entries()) {
+      expect(Math.abs(uno - (despues[i] ?? 0)), clave).toBeLessThan(0.06);
+    }
+    // La suela queda diez centímetros debajo del tobillo.
+    expect(parado.tobillo[1], clave).toBeLessThan(0.15);
+  }
+});
+
 test('en la avenida de la calle 1, con sus cruces pegados, nadie se queda trancado', () => {
   const calles = crearCalles(popayan, proyeccion);
   if (!calles || !popayan.trafico) throw new Error('Popayán se quedó sin carros');
