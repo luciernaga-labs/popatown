@@ -27,7 +27,7 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Pulgar en la mitad derecha | Mirar |
 | Tocar un monopatín, una moto o un carro parqueado que esté al lado | Subirse; ahí el pulgar izquierdo acelera, frena y dobla |
 | Soltar la palanca y tocar el carro, la moto o el manubrio | Bajarse |
-| Dos toques seguidos en la mitad derecha, en moto | Cambiar entre verla desde atrás y desde los ojos |
+| Dos toques seguidos en la mitad derecha, a pie o en moto | Cambiar entre verse desde atrás y mirar desde los ojos. Cada uno se recuerda aparte |
 | Botón de la corneta | Aparece en carro y en moto: pitar |
 | Botón de arriba a la izquierda | Quitar o poner el sonido |
 
@@ -38,10 +38,12 @@ Se empieza en el parque, frente a la Catedral. En un aparato con teclado y panta
 | Clic en la ciudad y mover el ratón | Mirar |
 | `Shift` | Correr |
 | `E` junto a un monopatín, una moto o un carro parqueado | Subirse; ahí `A` y `D` doblan, `S` frena y `Shift` acelera más. Si hay varios, al que se mira. Con la misma tecla se baja |
-| `V` | En moto, cambiar entre verla desde atrás y desde los ojos |
+| `V` | A pie o en moto, cambiar entre verse desde atrás y mirar desde los ojos |
 | `H` | Pitar, en carro o en moto |
 | `M` | Quitar o poner el sonido |
 | `Esc` | Soltar el ratón |
+
+En «Mi personaje» se escoge cómo se ve quien juega: piel, pelo, ropa y el casco para la moto. Mientras se escoge, se ve de frente. Es opcional y queda guardado solo en ese navegador.
 
 Hay un monopatín a la vista de donde se entra y otros en el Humilladero, San Francisco, el Museo Negret, la Casa Mosquera y la Ermita. Cada vehículo queda donde uno lo deja, y ahí se puede volver a tomar. Todos andan por donde se camina: andenes, plazas y pasto. La gente se asusta y se quita.
 

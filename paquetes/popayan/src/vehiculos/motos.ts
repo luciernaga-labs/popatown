@@ -36,14 +36,6 @@ import {
   sentado,
 } from './jinetes.ts';
 
-/** Las mismas mangas y manos que se ven en el manubrio desde los ojos. */
-const DE_QUIEN_JUEGA: Ropa = {
-  arriba: 0x4d6378,
-  abajo: 0x2b3442,
-  manos: 0xb27e5b,
-  casco: 0xa83a2c,
-};
-
 const ASIENTO = 0x232325;
 const MOTOR = 0x5c6063;
 const CROMO = 0xb9bdc0;
@@ -618,7 +610,7 @@ function deCalle(clase: DeCalle, { ropa, pareja, caja: baul, pinturas }: Moto): 
   };
   return {
     ...{ cerca, lejos: version(false), pinturas },
-    ...(!ropa && { conductor: conductor(DE_QUIEN_JUEGA, clase.postura) }),
+    ...(!ropa && { conductor: conductor(clase.postura) }),
   };
 }
 
@@ -775,7 +767,7 @@ function automatica({ ropa, pinturas }: Moto): ModeloDeVehiculo {
   };
   return {
     ...{ cerca, lejos: version(false), pinturas },
-    ...(!ropa && { conductor: conductor(DE_QUIEN_JUEGA, EN_SILLA) }),
+    ...(!ropa && { conductor: conductor(EN_SILLA) }),
   };
 }
 

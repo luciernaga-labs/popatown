@@ -12,6 +12,7 @@ export { cuantas, duracionDelSalto, posarAve } from './animales/posarse.ts';
 export { type Azar, crearAzar } from './azar/azar.ts';
 export { type Calendario, crearCalendario } from './calendario/calendario.ts';
 export { aFecha, DIAS, diaDeLaSemana } from './calendario/fecha.ts';
+export { crearHombro, NO_CABE } from './camara/hombro.ts';
 export { crearArriba } from './choques/arriba.ts';
 export { crearChoquesDeCalzada } from './choques/calzada.ts';
 export { crearChoques } from './choques/choques.ts';
@@ -66,7 +67,9 @@ export type {
   Motor,
   Negocio,
   Objeto,
+  Opcion,
   Parada,
+  ParteDeConductor,
   Paseo,
   Paso,
   Peinado,
@@ -99,12 +102,14 @@ export type {
   Suelo,
   Superficie,
   Terreno,
+  Tinte,
   Tonos,
   Trafico,
   Transito,
   Vano,
   Vehiculo,
   Venta,
+  Vestuario,
   Via,
   Viento,
 } from './ciudad/contrato.ts';
@@ -130,6 +135,7 @@ export {
 export { sacarPeatones, segundosCaminando } from './gente/cruzar.ts';
 export { gestoDe } from './gente/gesto.ts';
 export { type Caminante, dondeEsta, type Lugar, poblar, poblarAndenes } from './gente/persona.ts';
+export { type Eleccion, leerEleccion, type Rasgo } from './gente/propio.ts';
 export { quedarse } from './gente/quedarse.ts';
 export { crearRelevo } from './gente/relevo.ts';
 export { partirAndenes, trazarRutas } from './gente/rutas.ts';

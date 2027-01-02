@@ -1,6 +1,6 @@
 import { Box3, Group, Matrix4, Mesh, type Ray, Vector3 } from 'three';
 import { bajadaAPie } from '../camara/lente.ts';
-import type { Ciudad, Medida, Pieza } from '../ciudad/contrato.ts';
+import type { Ciudad, Medida, Pieza, Tinte } from '../ciudad/contrato.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { armar } from '../objetos/modelo.ts';
 import { aGeometria, crearMaterial } from './geometria.ts';
@@ -29,6 +29,8 @@ export interface PiezasDeMontura {
 export interface MonturaEnEscena {
   readonly grupo: Group;
   poner(en: Punto, montura: Montura): void;
+  /** De qué color van las mangas y las manos. */
+  vestir(tintes: Pick<Readonly<Record<Tinte, number>>, 'mangas' | 'piel'>): void;
   /** La acomoda a la forma de la pantalla. */
   ajustar(aspecto: number): void;
   /** Si ese rayo pasa por el manubrio. */
@@ -41,8 +43,8 @@ const PIEZAS: Readonly<Record<Montura['clase'], PiezasDeMontura>> = {
 };
 
 const NEGRO = 0x1d1f21;
-const PIEL = 0xb27e5b;
-const TELA = 0x4d6378;
+/** Si la ciudad no dice cómo se ve quien juega. */
+const DE_ENTRADA = { piel: 0xb27e5b, mangas: 0x4d6378 };
 /** Dónde se ve el manubrio, del centro de la pantalla al borde de abajo. */
 const EN_LA_PANTALLA = 0.72;
 /** Metros arriba y abajo del manubrio donde un toque cuenta. A lo ancho, solo entre las dos manos: en las puntas descansan los pulgares. */
@@ -50,7 +52,7 @@ const AL_TOCAR = 0.055;
 const ENTRE_LAS_MANOS = 0.8;
 
 /** El puño, los dedos que lo agarran, el pulgar y el brazo con su manga hasta el hombro. */
-const manoDe = ([x, y, z]: Medida): Pieza[] => {
+const manoDe = ([x, y, z]: Medida, { piel, mangas }: typeof DE_ENTRADA): Pieza[] => {
   const lado = Math.sign(x);
   const en = (dx: number, dy: number, dz: number): Medida => [x + lado * dx, y + dy, z + dz];
   const dedos = [-0.032, -0.011, 0.011, 0.031].map(
@@ -64,7 +66,7 @@ const manoDe = ([x, y, z]: Medida): Pieza[] => {
       ],
       lados: 6,
       redondo: true,
-      color: PIEL,
+      color: piel,
     }),
   );
   return [
@@ -88,7 +90,7 @@ const manoDe = ([x, y, z]: Medida): Pieza[] => {
       ],
       lados: 6,
       redondo: true,
-      color: PIEL,
+      color: piel,
     },
     {
       forma: 'tubo',
@@ -100,7 +102,7 @@ const manoDe = ([x, y, z]: Medida): Pieza[] => {
       ],
       lados: 8,
       redondo: true,
-      color: PIEL,
+      color: piel,
     },
     {
       forma: 'tubo',
@@ -113,7 +115,7 @@ const manoDe = ([x, y, z]: Medida): Pieza[] => {
       ],
       lados: 10,
       redondo: true,
-      color: TELA,
+      color: mangas,
     },
   ];
 };
@@ -143,6 +145,7 @@ export function crearMontura(vehiculos: Ciudad['vehiculos'] = {}): MonturaEnEsce
     malla.geometry = aGeometria(armar(piezas));
   };
   let puesta = '';
+  let tintes = DE_ENTRADA;
   let suyas = MONOPATIN;
   let baja = 0;
   const manubrio = new Box3();
@@ -150,7 +153,7 @@ export function crearMontura(vehiculos: Ciudad['vehiculos'] = {}): MonturaEnEsce
   const armarla = (clase: Montura['clase'], pintura: number) => {
     suyas = PIEZAS[clase];
     const { alTubo, puno, manubrio: donde } = suyas;
-    const manos = [-puno, puno].flatMap((x) => manoDe([x, donde.y, donde.z + alTubo]));
+    const manos = [-puno, puno].flatMap((x) => manoDe([x, donde.y, donde.z + alTubo], tintes));
     cambiar(fija, suyas.fijas(pintura));
     cambiar(direccion, [...suyas.doblan(pintura), ...manos]);
     direccion.position.z = -alTubo;
@@ -175,6 +178,11 @@ export function crearMontura(vehiculos: Ciudad['vehiculos'] = {}): MonturaEnEsce
       grupo.position.set(x, ojos - y + alFrente * baja, z);
       grupo.rotation.y = -rumbo;
       direccion.rotation.y = -dobla;
+    },
+    vestir({ mangas, piel }) {
+      tintes = { mangas, piel };
+      // Se vuelve a armar la próxima vez que se ponga.
+      puesta = '';
     },
     ajustar(aspecto) {
       // Una pantalla ancha abarca menos hacia abajo: en el mismo sitio quedaría contra el borde.

@@ -17,11 +17,18 @@ import {
   DE_MOTO,
   DESDE_LA_SILLA,
   type Detras,
+  type Encuadre,
   seguirAlCarro,
 } from '../camara/detras.ts';
-import { crearOjos } from '../camara/ojos.ts';
+import { A_LA_ESPALDA, crearHombro, type Hombro, NO_CABE } from '../camara/hombro.ts';
+import { campoAPie } from '../camara/lente.ts';
+import { ALTURA, crearOjos } from '../camara/ojos.ts';
 import { type Apoyos, crearSuspension, enElCentro, type Suspension } from '../camara/suspension.ts';
+import { crearVitrina, type Libre, type Vista } from '../camara/vitrina.ts';
 import type { Ciudad, Fecha, Vehiculo } from '../ciudad/contrato.ts';
+import type { Cuerpo, Postura } from '../gente/andar.ts';
+import { crearPasos } from '../gente/pasos.ts';
+import type { Lugar } from '../gente/persona.ts';
 import type { Bulto, VehiculoCerca } from '../mapa/bulto.ts';
 import type { Punto } from '../mapa/proyeccion.ts';
 import { ENTRE_EJES } from '../mundo/manejo.ts';
@@ -61,6 +68,8 @@ export const CERCA_A_PIE = 0.1;
 const CARROS_DE_LA_GENTE = 60;
 /** Metros. Lo que levanta la tabla del monopatín. */
 const ALTO_DE_LA_TABLA = 0.15;
+/** Radianes. A quien va en moto se le muestra un poco de lado: de frente lo tapa el manubrio. */
+const DE_LADO = 0.5;
 /** Metros. Sentado en una moto se mira desde más abajo que de pie. */
 const EN_LA_SILLA = -0.17;
 
@@ -110,10 +119,14 @@ export interface Paseo {
   ponerCamara(camara: PerspectiveCamera): void;
   /** Grados que la vista se abre de más por ir rápido. */
   readonly abre: number;
-  /** En moto pasa de verse desde atrás a verse desde los ojos, o al revés. Dice si iba en una. */
-  cambiarVista(): boolean;
-  /** Si en moto se ve desde los ojos. Se recuerda al bajarse. */
-  readonly desdeLosOjos: boolean;
+  /** Pasa de verse desde atrás a verse desde los ojos, o al revés. Dice qué vista cambió, si alguna puede. */
+  cambiarVista(): keyof Vistas | undefined;
+  /** Muestra a quien juega de frente en esa parte de la pantalla, y mientras tanto no anda. Sin ella, vuelve. */
+  mostrar(libre: Libre | undefined): void;
+  /** Si se ve desde los ojos, a pie y en moto. */
+  readonly desdeLosOjos: Vistas;
+  /** Cómo se dibuja quien juega, a pie y desde atrás. Falta si no se ve. Mientras no se mueva, es el mismo. */
+  readonly propio: Propio | undefined;
   /** Cómo va ahora. No mira la entrada: ella misma lo pregunta. */
   readonly comoVa: 'pie' | 'monopatin' | 'volante';
   /** Cómo se dibuja la moto o el monopatín desde los ojos de quien va encima. Falta si no va en uno o si se ve desde atrás. */
@@ -168,17 +181,32 @@ export interface Montura extends Pick<Parqueado, 'vehiculo' | 'tono'> {
   readonly rapidez: number;
 }
 
+/** A pie y en moto se recuerdan por separado. */
+export interface Vistas {
+  readonly pie: boolean;
+  readonly moto: boolean;
+}
+
+export interface Propio {
+  readonly postura: Postura;
+  /** Dónde tiene los pies. */
+  readonly lugar: Lugar;
+}
+
 interface Ajustes {
   /** Si la cámara sube y baja un poco con cada paso. */
   readonly conVaiven: boolean;
-  /** Si en moto se ve desde los ojos. Si falta, desde atrás. */
-  readonly desdeLosOjos?: boolean | undefined;
+  /** Lo que se ve desde los ojos. Si falta, todo se ve desde atrás. */
+  readonly desdeLosOjos?: Vistas | undefined;
+  /** El cuerpo de quien juega. Si falta, a pie siempre se ve desde los ojos. */
+  readonly cuerpo?: Cuerpo | undefined;
   /** Una sola vez, cuando la persona empieza a caminar. */
   readonly alArrancar?: (() => void) | undefined;
   /** El tiempo que hace al entrar. Si falta, la ciudad no tiene clima. */
   readonly tiempo?: EstadoDelTiempo | undefined;
 }
 
+const DESDE_ATRAS: Vistas = { pie: false, moto: false };
 const QUIETO = { adelante: 0, lado: 0, correr: false };
 const EN_EL_SUELO: Apoyos = { delante: 0, detras: 0, izquierda: 0, derecha: 0 };
 
@@ -188,7 +216,7 @@ export function crearPaseo(
   { alturaEn, terrenoEn }: Pick<Relieve, 'alturaEn' | 'terrenoEn'>,
   entorno: Entorno,
   entrada: Entrada,
-  { conVaiven, alArrancar, tiempo, desdeLosOjos = false }: Ajustes,
+  { conVaiven, alArrancar, tiempo, cuerpo, desdeLosOjos = DESDE_ATRAS }: Ajustes,
 ): Paseo {
   let mundo = crearMundo(ciudad, entorno, tiempo);
   let antes = mundo;
@@ -199,8 +227,9 @@ export function crearPaseo(
   const ojos = crearOjos(alturaEn(en, mundo.jugador.arriba), conVaiven);
   let altura = ojos.mover(alturaEn(en, mundo.jugador.arriba), 0, 0);
 
-  /** Solo al manejar un carro, o una moto que se ve desde atrás. */
+  /** Falta al ver desde los ojos. */
   let detras: Detras | undefined;
+  let hombro: Hombro | undefined;
   let conSusOjos = desdeLosOjos;
   let curva: Curva = SIN_CURVA;
   let ojo: (Punto & { readonly y: number }) | undefined;
@@ -227,11 +256,61 @@ export function crearPaseo(
     const { choques, arriba } = entorno;
     return (mundo.jugador.arriba && arriba ? arriba.choques : choques).alcance(...tramo);
   };
+  const encuadre = (): Encuadre | undefined => {
+    const { carro } = mundo.jugador;
+    if (enMoto()) return conSusOjos.moto ? undefined : DE_MOTO;
+    return carro && DE_CARRO;
+  };
+  const aPie = () => !mundo.jugador.carro && !mundo.jugador.monopatin;
+  const vitrina = crearVitrina({ alcance }, pisoEn);
+  const pasos = cuerpo && crearPasos(cuerpo, alturaEn, { ...mundo.jugador, arriba: false });
+  let propio: Propio | undefined;
   const ponerDetras = () => {
-    const vaAtras = mundo.jugador.carro && !(enMoto() && conSusOjos);
-    detras = vaAtras ? crearDetras({ alcance }, pisoEn, enMoto() ? DE_MOTO : DE_CARRO) : undefined;
+    const suyo = encuadre();
+    // En un monopatín siempre se ve desde los ojos.
+    hombro = cuerpo && aPie() && !conSusOjos.pie ? crearHombro({ alcance }, pisoEn) : undefined;
+    detras = hombro ?? (suyo && crearDetras({ alcance }, pisoEn, suyo));
     ojo = undefined;
     curva = SIN_CURVA;
+    propio = undefined;
+    const { rumbo, arriba = false } = mundo.jugador;
+    pasos?.plantar(en, rumbo, arriba);
+  };
+  const mirada = () => ({ rumbo: entrada.orden().rumbo, inclinacion: entrada.inclinacion() });
+  ponerDetras();
+  /** Lleva a quien camina y a la cámara que lo sigue. Dice si algo se mueve todavía. */
+  const seguirAPie = (
+    { rumbo, va }: { readonly rumbo: number; readonly va: Punto },
+    segundos: number,
+    quietos: boolean,
+  ): boolean => {
+    const { cara } = vitrina;
+    if (!pasos || !aPie()) return false;
+    if (!hombro && cara === undefined) {
+      propio = undefined;
+      return false;
+    }
+    const { x, z } = en;
+    const { arriba = false } = mundo.jugador;
+    const marcha = {
+      ...{ x, z, arriba, rumbo: cara ?? rumbo },
+      rapidez: Math.hypot(va.x, va.z),
+      mira: cara ?? entrada.orden().rumbo,
+      adelante: (falta: number) => ({ x: x + va.x * falta, z: z + va.z * falta }),
+    };
+    // Con menos movimiento aparece ya volteado.
+    if (quietos && cara !== undefined && Math.abs(girarHacia(pasos.lugar.rumbo, cara)) > 0.1) {
+      pasos.plantar(en, cara, arriba);
+      propio = undefined;
+    }
+    const anda = pasos.avanzar(marcha, segundos);
+    // Con menos movimiento la cámara no llega tarde a nada.
+    const tarda = quietos ? Number.POSITIVE_INFINITY : segundos;
+    ojo = hombro?.mover(en, mirada(), tarda, altura - ALTURA);
+    const tapa = (hombro?.tapa() ?? true) && vitrina.parte * A_LA_ESPALDA < NO_CABE;
+    if (tapa) propio = undefined;
+    else if (anda || !propio) propio = { postura: pasos.posar(), lugar: pasos.lugar };
+    return anda || hombro?.quieta() === false;
   };
   /** La cámara de la moto siente la curva: se ladea, llega tarde y se aleja con la velocidad. */
   const tomarLaCurva = (giro: number, segundos: number, quietos: boolean): boolean => {
@@ -265,11 +344,10 @@ export function crearPaseo(
   /** La mirada sigue al carro o a la moto. Dice si todavía se mueve. */
   const seguirAlFrente = (rumbo: number, segundos: number, quietos: boolean): boolean => {
     if (!mundo.jugador.carro) return false;
-    const mirada = { rumbo: entrada.orden().rumbo, inclinacion: entrada.inclinacion() };
     const giro = girarHacia(rumboDelCarro, rumbo);
     rumboDelCarro = rumbo;
     const vuelveA = !detras ? DESDE_LA_SILLA : (enMoto() ? DE_MOTO : DE_CARRO).inclinacion;
-    const nueva = seguirAlCarro(mirada, giro, rumbo, entrada.sinMirar(), segundos, vuelveA);
+    const nueva = seguirAlCarro(mirada(), giro, rumbo, entrada.sinMirar(), segundos, vuelveA);
     entrada.ponerMirada(nueva);
     apoyos = suspension?.mover({ ...en, rumbo }, segundos) ?? EN_EL_SUELO;
     const sigue = tomarLaCurva(giro, segundos, quietos);
@@ -324,7 +402,7 @@ export function crearPaseo(
       const { rumbo: ahora, monopatin, carro } = mundo.jugador;
       const suya = monopatin ?? carro;
       const clase = claseDe(suya?.vehiculo ?? '');
-      if (!suya || !clase || detras) return undefined;
+      if (!suya || !clase || detras || (enMoto() && vitrina.cara !== undefined)) return undefined;
       const { rumbo } = antes.jugador;
       const apunta = rumbo + girarHacia(rumbo, ahora) * (guardado / PASO);
       return {
@@ -366,8 +444,10 @@ export function crearPaseo(
     get elQueMira() {
       return elQueMira(buscarAlAlcance(), mundo.jugador, entrada.orden().rumbo);
     },
-    subirse: (cual) => cambiar(subirse(mundo, entorno, cual, entrada.orden().rumbo)),
-    bajarse: (presentes) => cambiar(bajarse(mundo, entorno, presentes)),
+    subirse: (cual) =>
+      vitrina.cara === undefined && cambiar(subirse(mundo, entorno, cual, entrada.orden().rumbo)),
+    bajarse: (presentes) =>
+      vitrina.cara === undefined && cambiar(bajarse(mundo, entorno, presentes)),
     estorbos: (presentes) => estorbosCerca(mundo, entorno, presentes),
     frenar() {
       mundo = frenar(mundo);
@@ -417,8 +497,10 @@ export function crearPaseo(
       pasar(segundos, { ...QUIETO, rumbo }, { ...alrededor, quietos, foco });
     },
     seguir(segundos, quietos, alrededor) {
-      const gira = entrada.girar(segundos);
-      const orden = entrada.orden();
+      const seMuestra = vitrina.cara !== undefined;
+      const llega = vitrina.avanzar(quietos ? Number.POSITIVE_INFINITY : segundos);
+      const gira = !seMuestra && entrada.girar(segundos);
+      const orden = seMuestra ? { ...QUIETO, rumbo: mundo.jugador.rumbo } : entrada.orden();
       pasar(segundos, orden, { ...alrededor, quietos });
       const parado = !seMueve(mundo.jugador, orden);
       // Al parar se dibuja donde quedó de verdad: entre dos pasos se vería un temblor al volver a arrancar.
@@ -436,28 +518,60 @@ export function crearPaseo(
       const rueda = monopatin !== undefined || carro !== undefined;
       const sube = monopatin ? ALTO_DE_LA_TABLA : enMoto() ? EN_LA_SILLA : 0;
       const piso = alturaEn(en, mundo.jugador.arriba) + sube;
-      altura = ojos.mover(piso, rueda ? 0 : andado, segundos);
+      altura = ojos.mover(piso, rueda || detras ? 0 : andado, segundos);
       const rumbo = a.rumbo + girarHacia(a.rumbo, b.rumbo) * parte;
       const sigue = seguirAlFrente(rumbo, segundos, quietos);
-      return gira || sigue || !parado || !ojos.quietos();
+      const va = { x: (b.x - a.x) / PASO, z: (b.z - a.z) / PASO };
+      const camina = seguirAPie({ rumbo: b.rumbo, va }, segundos, quietos);
+      return llega || gira || sigue || camina || !parado || !ojos.quietos();
     },
     ponerCamara(camara) {
-      if (ojo) camara.position.set(ojo.x, ojo.y, ojo.z);
-      else camara.position.set(en.x, altura, en.z);
-      const rumbo = entrada.orden().rumbo - curva.atraso;
-      camara.rotation.set(entrada.inclinacion(), -rumbo, -curva.ladeo, 'YXZ');
+      const { rumbo, inclinacion } = mirada();
+      const normal = {
+        ...(ojo ?? { ...en, y: altura }),
+        ...{ rumbo: rumbo - curva.atraso, inclinacion },
+      };
+      if (vitrina.cara === undefined) {
+        ponerVista(camara, normal, curva.ladeo);
+        if (camara.view) camara.clearViewOffset();
+        camara.view = null;
+        return;
+      }
+      const { aspect } = camara;
+      const vista = vitrina.mirar(en, pisoEn(en), normal, campoAPie(aspect), aspect);
+      ponerVista(camara, vista, curva.ladeo * (1 - vitrina.parte));
+      camara.setViewOffset(aspect, 1, -vista.corre.x * aspect, -vista.corre.y, aspect, 1);
     },
     get abre() {
       return curva.afan * AL_CORRER.grados;
     },
     cambiarVista() {
-      if (!enMoto()) return false;
-      conSusOjos = !conSusOjos;
+      if (vitrina.cara !== undefined) return undefined;
+      const cual = enMoto() ? 'moto' : aPie() && cuerpo ? 'pie' : undefined;
+      if (!cual) return undefined;
+      conSusOjos = { ...conSusOjos, [cual]: !conSusOjos[cual] };
       ponerDetras();
-      return true;
+      return cual;
+    },
+    mostrar(libre) {
+      if (!libre || !(enMoto() || (cuerpo && aPie()))) return vitrina.cerrar();
+      const { rumbo } = enMoto() ? mundo.jugador : mirada();
+      vitrina.abrir(en, libre, rumbo + (enMoto() ? DE_LADO : Math.PI));
+    },
+    get propio() {
+      return propio;
     },
     get desdeLosOjos() {
       return conSusOjos;
     },
   };
+}
+
+function ponerVista(
+  camara: PerspectiveCamera,
+  { x, y, z, rumbo, inclinacion }: Vista,
+  ladeo: number,
+) {
+  camara.position.set(x, y, z);
+  camara.rotation.set(inclinacion, -rumbo, -ladeo, 'YXZ');
 }

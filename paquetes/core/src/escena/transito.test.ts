@@ -150,7 +150,8 @@ test('quien juega se ve encima de su moto sin sumar llamadas, y desde los ojos n
   const cadera = [0.1, 0.9, -0.2] as const;
   const andando: Pierna = { cadera, rodilla: [0.2, 0.8, 0.2], tobillo: [0.2, 0.4, 0] };
   const parado: Pierna = { cadera, rodilla: [0.25, 0.5, 0], tobillo: [0.3, 0.1, -0.1] };
-  const apoyo = { muslo: piezas, canilla: piezas, pie: piezas, andando, parado };
+  const va = ['cuerpo', 'quieta', 'muslo', 'canilla', 'pie'] as const;
+  const partes = va.map((cual) => ({ va: cual, tinte: 'abajo' as const, piezas }));
   const rueda = { centro: [0, 0.3, 0.6], piezas } as const;
   const rodaje = { radio: 0.3, brazos: 5, ruedas: [rueda] };
   const moto: Vehiculo = {
@@ -159,7 +160,7 @@ test('quien juega se ve encima de su moto sin sumar llamadas, y desde los ojos n
     modelo: {
       ...carro.modelo,
       cerca: { ...version, rodaje, pata: piezas },
-      conductor: { cuerpo: piezas, manos: 1, pierna: piezas, apoyo },
+      conductor: { partes, manos: 1, apoyo: { andando, parado } },
     },
   };
   const transito = crearTransito({ ...ciudad, vehiculos: { moto } }, calles, enLoma);

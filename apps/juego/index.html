@@ -133,11 +133,12 @@
         <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para caminar, <kbd>Shift</kbd> para correr</span>
         <span><kbd>E</kbd> junto a un monopatín, una moto o un carro quieto: subirse y bajarse</span>
         <span>Flechas o ratón para mirar: clic lo toma y <kbd>Esc</kbd> lo suelta</span>
+        <span><kbd>V</kbd> para cambiar la vista</span>
         <span><kbd>M</kbd> para quitar o poner el sonido</span>
       </p>
       <p class="con-dedos">
         <span>Pulgar izquierdo: caminar. Hasta el borde: correr</span>
-        <span>Pulgar derecho: mirar</span>
+        <span>Pulgar derecho: mirar. Dos toques: cambiar la vista</span>
         <span>Junto a un monopatín, una moto o un carro quieto: tócalo para subirte</span>
       </p>
     </div>
@@ -181,8 +182,13 @@
         Queda donde lo dejes.
       </p>
       <p>
-        La moto se ve desde atrás. Con <kbd>V</kbd>, o con dos toques seguidos en la mitad derecha de
-        la pantalla, se ve desde los ojos de quien la maneja, y al revés. Se acuerda de lo que escogiste.
+        A pie y en moto te ves desde atrás. Con <kbd>V</kbd>, o con dos toques seguidos en la mitad
+        derecha de la pantalla, pasas a ver desde tus ojos, y al revés. Cada una se acuerda de lo que
+        escogiste.
+      </p>
+      <p>
+        En «Mi personaje» escoges cómo te ves: piel, pelo, ropa y casco. Se guarda solo en este
+        navegador.
       </p>
       <p>
         Se manejan con las mismas teclas, o con el pulgar izquierdo. Las motos y los carros pitan con
@@ -215,7 +221,13 @@
       <ul id="avisos"></ul>
       <button type="button" popovertarget="acerca" popovertargetaction="hide">Cerrar</button>
     </main>
+    <div id="personaje" popover role="dialog" aria-labelledby="titulo-personaje">
+      <h1 id="titulo-personaje" tabindex="-1" autofocus>Mi personaje</h1>
+      <div id="vestidor"></div>
+      <button type="button" popovertarget="personaje" popovertargetaction="hide">Listo</button>
+    </div>
     <footer id="creditos">
+      <button id="mi-personaje" type="button" popovertarget="personaje" hidden>Mi personaje</button>
       <button id="companero" type="button" hidden>Ir sin Sirio</button>
       <button id="sin-lluvia" type="button" hidden>Quitar la lluvia</button>
       <button type="button" popovertarget="acerca">Acerca de</button>

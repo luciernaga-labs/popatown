@@ -105,6 +105,84 @@ body {
   margin: 0 0 16px;
 }
 
+/* A un lado, para verse mientras se escoge. */
+#personaje {
+  inset: auto auto 16px 16px;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 32px));
+  max-height: calc(100dvh - 88px);
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 92%);
+  color: #222;
+  font-size: 14px;
+}
+
+#personaje h1 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+#personaje > button {
+  min-height: 44px;
+  padding: 0 24px;
+  font: inherit;
+}
+
+#vestidor fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+#vestidor legend {
+  font-weight: 600;
+}
+
+#vestidor label {
+  display: flex;
+  align-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  margin-right: 8px;
+}
+
+#vestidor input[style] {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid rgb(0 0 0 / 45%);
+  border-radius: 50%;
+}
+
+#vestidor input[style]:checked {
+  outline: 3px solid #8c3f26;
+  outline-offset: 2px;
+}
+
+#vestidor input[style]:focus-visible {
+  box-shadow: 0 0 0 7px #1a5fb4;
+}
+
+/* Mientras se escoge solo importa el personaje. */
+body:has(#personaje:popover-open) :is(#ayuda, #aviso-vehiculo, #lugar, #palanca) {
+  visibility: hidden;
+}
+
+/* En un celular parado, abajo: arriba sigue viéndose el personaje. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #personaje {
+    width: calc(100vw - 32px);
+    max-height: 46dvh;
+  }
+}
+
 #avisos {
   margin: 0 0 16px;
   padding-left: 20px;
@@ -341,6 +419,23 @@ kbd {
     max-width: min(640px, calc(100vw - 16px));
     top: auto;
     bottom: calc(env(safe-area-inset-bottom) + 104px);
+  }
+
+  /* Acostado, angosta y a la derecha: el personaje y la Catedral quedan en el medio. */
+  @media (orientation: landscape) {
+    #ayuda {
+      right: calc(env(safe-area-inset-right) + 12px);
+      bottom: calc(env(safe-area-inset-bottom) + 12px);
+      left: auto;
+      max-width: min(240px, 32vw);
+      padding: 8px 12px;
+      translate: none;
+      font-size: 13px;
+    }
+
+    #ayuda p {
+      justify-content: start;
+    }
   }
 
   /* En el medio alcanzan los dos pulgares, y ninguno descansa ahí. */

@@ -124,6 +124,8 @@ export function crearEntrada(
     addEventListener('keydown', (evento) => {
       const { code, metaKey, ctrlKey, altKey, repeat } = evento;
       if (metaKey || ctrlKey || altKey) return;
+      // Ahí las flechas escogen.
+      if (evento.target instanceof HTMLInputElement) return;
       if (code === SUBIRSE && !repeat) cambiarSi(subirseOBajarse());
       if (code === VISTA && !repeat) cambiarSi(cambiarVista());
       if (!(code in TECLAS)) return;

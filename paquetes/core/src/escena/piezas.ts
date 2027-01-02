@@ -208,15 +208,21 @@ const DE_LEJOS: readonly Pieza<ParteDeLejos>[] = [
 
 export type Nivel = 'cerca' | 'lejos';
 
-/** Con qué se arma a alguien según lo lejos que esté. */
-export const crearModelos = (): Readonly<
-  Record<
-    Nivel,
-    { readonly partes: Readonly<Record<string, ParteDelCuerpo>>; readonly piezas: readonly Pieza[] }
-  >
-> => ({
+/** Con qué se arma a alguien. */
+export interface ModeloDeCuerpo {
+  readonly partes: Readonly<Record<string, ParteDelCuerpo>>;
+  readonly piezas: readonly Pieza[];
+}
+
+export const crearModeloDeCerca = (): ModeloDeCuerpo => ({
+  partes: crearPartesDeCerca(),
+  piezas: DE_CERCA,
+});
+
+/** Uno según lo lejos que esté. */
+export const crearModelos = (): Readonly<Record<Nivel, ModeloDeCuerpo>> => ({
   lejos: { partes: crearPartesDeLejos(), piezas: DE_LEJOS },
-  cerca: { partes: crearPartesDeCerca(), piezas: DE_CERCA },
+  cerca: crearModeloDeCerca(),
 });
 
 /** Sigue a las dos piernas por igual: de pie cae derecha, y sentada descansa sobre ellas. */

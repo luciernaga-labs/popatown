@@ -1,6 +1,8 @@
 import { InstancedMesh, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { expect, test } from 'vitest';
-import type { Ciudad } from '../ciudad/contrato.ts';
+import type { Ciudad, Vestuario } from '../ciudad/contrato.ts';
+import { crearPasos } from '../gente/pasos.ts';
+import { leerEleccion, vestirPropio } from '../gente/propio.ts';
 import { lejosDelBulto } from '../mapa/bulto.ts';
 import { crearCiudad, en, proyeccion } from '../pruebas/ciudad.ts';
 import { crearRelieve } from '../suelo/relieve.ts';
@@ -401,4 +403,34 @@ test('de un carro que se mete por donde caminan se quitan todos: nadie queda atr
   expect(cerca).toBeGreaterThan(0);
   expect(gente.susto?.numero).toBeGreaterThan(2);
   expect(gente.losQueAndan({ x: 0, z: 0 }, 100, true)).toEqual([]);
+});
+
+const color = { clave: 'uno', nombre: 'Uno', valor: 1 };
+const vestuario: Vestuario = {
+  cuerpo: { altura: 1.68, curvas: 0.3, zapatos: 1, medias: 1 },
+  ...{ piel: [color], pelo: [color], arriba: [color], abajo: [color], casco: [color] },
+  peinado: [{ ...color, valor: 'corto' }],
+  prenda: [{ ...color, valor: { ropa: 'camiseta', mangaLarga: false } }],
+  piernas: [{ ...color, valor: 'pantalon' }],
+};
+
+test('quien juega sale con la gente de cerca, sin una malla más, y se va al mirar desde sus ojos', () => {
+  const gente = crear(ciudad);
+  const cuantos = () =>
+    gente.grupo.children.reduce(
+      (suma, malla) => suma + (malla instanceof InstancedMesh ? malla.count : 0),
+      0,
+    );
+  const mallas = gente.grupo.children.length;
+  const camara = mirar(new Vector3(0, 1.6, 203), new Vector3(0, 1.6, 300));
+  gente.mover(1, false, { camara });
+  expect(cuantos()).toBe(0);
+  const { aspecto } = vestirPropio(vestuario, leerEleccion(vestuario, undefined));
+  const pasos = crearPasos(aspecto, () => 0, { x: 0, z: 206, rumbo: 0, arriba: false });
+  const propio = { postura: pasos.posar(), lugar: pasos.lugar, aspecto };
+  gente.mover(1, false, { camara, propio });
+  expect(cuantos()).toBeGreaterThan(0);
+  expect(gente.grupo.children.length).toBe(mallas);
+  gente.mover(1, false, { camara });
+  expect(cuantos()).toBe(0);
 });

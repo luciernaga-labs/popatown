@@ -155,9 +155,8 @@ test('en las motos para subirse se ve a quien maneja, y al parar le alcanza la p
   for (const [clave, { modelo }] of solas) {
     const { conductor, cerca } = modelo;
     if (!conductor) throw new Error(`${clave}: no se ve a nadie`);
-    const { cuerpo, pierna, apoyo } = conductor;
-    const { muslo, canilla, pie, andando, parado } = apoyo;
-    const posiciones = armar([...cuerpo, ...pierna, ...muslo, ...canilla, ...pie]).posiciones;
+    const { andando, parado } = conductor.apoyo;
+    const { posiciones } = armar(conductor.partes.flatMap(({ piezas }) => piezas));
     expect(posiciones.length / 9, clave).toBeLessThan(900);
     expect(cerca.pata, clave).toBeDefined();
     const largo = ({ cadera, rodilla, tobillo }: typeof andando) => [

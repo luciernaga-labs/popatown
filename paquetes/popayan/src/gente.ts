@@ -5,6 +5,7 @@ import { genteDeLaPlaza } from './objetos/plaza-de-la-biblioteca.ts';
 import { ORIGEN } from './origen.ts';
 import { ambulantes, compras, puestos } from './puestos.ts';
 import { senderosDelHumilladero } from './suelo/humilladero.ts';
+import { vestuario } from './vestuario.ts';
 
 /** Todos los personajes comparten tonos: ninguno queda asociado a un solo grupo. */
 const piel = [0xf0c9a4, 0xd9a47a, 0xb97f56, 0x8f5a3a, 0x5f3b28];
@@ -32,6 +33,7 @@ const bolsos = [0x3a2c24, 0x7a5638, 0x25272b, 0xa8483f, 0xcdbb98];
  * está así de lleno (Alejandro, 29-12-2026). Las proporciones, las alturas y los tonos son estimados.
  */
 const enElParque: Gente = {
+  propio: vestuario,
   personajes: {
     'mujer-jean': {
       altura: 1.6,

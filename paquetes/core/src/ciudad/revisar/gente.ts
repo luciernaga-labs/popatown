@@ -1,4 +1,4 @@
-import type { Ciudad, Gente } from '../contrato.ts';
+import type { Ciudad, Gente, Opcion, Vestuario } from '../contrato.ts';
 import { crearRevisor, metrosEntre, type Revision } from './revision.ts';
 
 export function revisarPoblacion(
@@ -50,13 +50,24 @@ export function revisarPoblacion(
   }
 }
 
+function revisarVestuario({ cuerpo, ...rasgos }: Vestuario, problemas: string[]): void {
+  crearRevisor(problemas)('gente', 'altura de quien juega', cuerpo.altura);
+  for (const [rasgo, opciones] of Object.entries<readonly Opcion<unknown>[]>(rasgos)) {
+    if (opciones.length === 0) problemas.push(`gente: no hay de dónde escoger ${rasgo}.`);
+    if (new Set(opciones.map(({ clave }) => clave)).size < opciones.length) {
+      problemas.push(`gente: hay claves repetidas en ${rasgo}.`);
+    }
+  }
+}
+
 function revisarGente(gente: Gente, problemas: string[]): void {
   const { personajes, densidad, alcance, puestos = [], ambulantes = [], ocupacion = 0 } = gente;
   const queCompran = (gente.ventas ?? []).flatMap(({ id, clientes }) =>
     clientes.map(({ personaje }) => ({ id, personaje })),
   );
   const { bailes = [] } = gente;
-  const { andenes } = gente;
+  const { andenes, propio } = gente;
+  if (propio) revisarVestuario(propio, problemas);
   const revisarMedida = crearRevisor(problemas);
   revisarMedida('gente', 'densidad', densidad);
   revisarMedida('gente', 'alcance', alcance);

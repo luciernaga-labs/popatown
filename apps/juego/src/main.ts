@@ -1,4 +1,4 @@
-import { type Ciudad, crearCalendario } from '@popatown/core';
+import { type Ciudad, crearCalendario, leerEleccion } from '@popatown/core';
 import {
   adelantarEscena,
   crearEscena,
@@ -12,10 +12,14 @@ import { CREDITOS_DEL_CLIMA, seguirClima } from './clima.ts';
 import { fechaLocal, horaLocal, leerFecha, leerHora } from './hora.ts';
 import { crearLetrero } from './lugar.ts';
 import { medir } from './medir.ts';
+import { parteLibre, ponerVestidor } from './personaje.ts';
 import { llegadaAlPuente } from './puente.ts';
-import { eligio, recordar } from './recuerdo.ts';
+import { eligio, guardar, leerGuardado, recordar } from './recuerdo.ts';
 import { ponerSonido } from './sonido.ts';
 import { leerTiempos, SECO } from './tiempo.ts';
+
+/** Con qué vista se entra a pie la primera vez: `true` es desde los ojos, y `false`, desde atrás. */
+const A_PIE_DESDE_LOS_OJOS = false;
 
 /** Segundos entre un tiempo y otro, si la dirección pide varios. */
 const ENTRE_TIEMPOS = 90;
@@ -33,6 +37,7 @@ const pomo = buscar('#palanca span');
 const ayuda = buscar('#ayuda');
 const avisoDeVehiculo = buscar('#aviso-vehiculo');
 const companero = buscar<HTMLButtonElement>('#companero');
+const miPersonaje = buscar<HTMLButtonElement>('#mi-personaje');
 const sinLluvia = buscar<HTMLButtonElement>('#sin-lluvia');
 const creditoDelClima = buscar<HTMLAnchorElement>('#credito-clima');
 const sonido = buscar<HTMLButtonElement>('#sonido');
@@ -71,13 +76,22 @@ const ciudad = mide ? paraMedir() : deHoy(ahora);
 let conSirio = mide || !eligio('sin-sirio');
 let aparecio = 0;
 const lugar = mide ? undefined : crearLetrero(mostrarLugar);
+const vestuario = ciudad.gente?.propio;
+const guardado = leerGuardado('personaje');
 const escena = await crearEscena(lienzo, ciudad, {
   adelanto,
   cronometrar: mide,
   sombraQueAcompana: pedido.has('sombra'),
   sinCompanero: !conSirio,
-  desdeLosOjos: eligio('moto-desde-los-ojos'),
-  alCambiarVista: (ojos) => recordar('moto-desde-los-ojos', ojos),
+  desdeLosOjos: {
+    pie: eligio('otra-vista-a-pie') !== A_PIE_DESDE_LOS_OJOS,
+    moto: eligio('moto-desde-los-ojos'),
+  },
+  alCambiarVista: ({ pie, moto }) => {
+    recordar('otra-vista-a-pie', pie !== A_PIE_DESDE_LOS_OJOS);
+    recordar('moto-desde-los-ojos', moto);
+  },
+  ...(vestuario && { eleccion: leerEleccion(vestuario, guardado) }),
   tiempo,
   llegada,
   alPintar: () => {
@@ -95,6 +109,24 @@ const escena = await crearEscena(lienzo, ciudad, {
   alCambiarVehiculo: mostrarVehiculo,
   ...(lugar && { alCambiarLugar: lugar.llegar }),
 }).catch(noAbrio);
+if (vestuario && !mide) {
+  miPersonaje.hidden = false;
+  ponerVestidor(buscar('#vestidor'), vestuario, guardado, (eleccion) => {
+    escena.vestir(eleccion);
+    guardar('personaje', eleccion);
+  });
+  const ventana = buscar('#personaje');
+  const mostrarse = () => {
+    const abierta = ventana.matches(':popover-open');
+    const { innerWidth: ancho, innerHeight: alto } = window;
+    const desde = finDeLosEnlaces();
+    escena.mostrarPropio(
+      abierta ? parteLibre(ventana.getBoundingClientRect(), { ancho, alto, desde }) : undefined,
+    );
+  };
+  ventana.addEventListener('toggle', mostrarse);
+  addEventListener('resize', mostrarse);
+}
 nombrarCompanero();
 companero.hidden = mide;
 companero.addEventListener('click', () => {
@@ -173,12 +205,13 @@ function ponerClima(): void {
 function mostrarLugar(texto: string | undefined): void {
   // Al irse no se borra: un lector de pantalla todavía puede estar leyéndolo.
   if (texto !== undefined) letrero.textContent = texto;
-  // En celular los créditos van arriba y ocupan uno o dos renglones.
-  const debajo = matchMedia('(pointer: coarse)').matches
-    ? creditos.getBoundingClientRect().bottom
-    : 0;
-  letrero.style.setProperty('--debajo-de', `${debajo}px`);
+  letrero.style.setProperty('--debajo-de', `${finDeLosEnlaces()}px`);
   letrero.classList.toggle('se-ve', texto !== undefined);
+}
+
+/** En celular los créditos van arriba y ocupan uno o dos renglones. */
+function finDeLosEnlaces(): number {
+  return matchMedia('(pointer: coarse)').matches ? creditos.getBoundingClientRect().bottom : 0;
 }
 
 /** Con dedos abre el menú de compartir del celular; si no hay, copia. Si tampoco se puede, deja el enlace a la vista. */
